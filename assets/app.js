@@ -151,7 +151,7 @@
      ========================================================== */
 
   var APP_VERSION = "1.0";
-  var BUILD = 59;                    /* بيتزوّد مع كل زيب */
+  var BUILD = 61;                    /* بيتزوّد مع كل زيب */
 
   /* سجل التحديثات: الأحدث فوق. زوّد سطر واحد في الأول لكل تحديث. */
   /* سجل التحديثات: إدخال واحد نضيف — التطبيق لسه بيتعرض لأول مرة،
@@ -1422,6 +1422,9 @@
       state.sending = false;
       state.abort = null;
       els.sendBtn.disabled = false;
+      var qs = T.getSession && T.getSession();
+      if (qs && qs.usage && qs.usage.chat != null) quotaSave(qs.usage.chat);
+      paintQuota();
     });
   }
 
@@ -1529,6 +1532,17 @@
       return;
     }
     var msg;
+    if (status === 429 && code.indexOf("limit_reached") >= 0) {
+      /* الكوتة خلصت: السيرفر بيبعت رسالته بنفسه، وبنقفل خانة الكتابة */
+      var q = quotaInfo();
+      quotaSave(q ? q.cap : 30);
+      paintQuota();
+      var qmsg = (err && err.serverMessage) || "خلص حد رسايلك النهاردة. بكرة يرجع تاني.";
+      pushMessage({ role: "bot", text: qmsg, ts: Date.now(), chips: [] });
+      renderAll();
+      scrollToEnd(true);
+      return;
+    }
     if (status === 429 || code.indexOf("quota") >= 0 || code.indexOf("limit") >= 0) {
       msg = "خلص حدك النهارده. بكرة يرجع تاني 🤍";
     } else if (status >= 500 && status < 600) {
@@ -2557,8 +2571,18 @@
     }).join("");
   }
 
+  function paintReportBtn() {
+    var b = $("strangerReportBtn");
+    if (!b) return;
+    var S = window.WaneesStranger;
+    var live = !!(S && S.isRunning && S.isRunning() && S.peerId && S.peerId());
+    b.disabled = !live;
+    b.classList.toggle("off", !live);
+  }
+
   function openDrawer() {
     drawer.open = true;
+    paintReportBtn();
     renderConversations();
     $("drawer").classList.add("open");
     $("drawer").setAttribute("aria-hidden", "false");
@@ -2897,6 +2921,110 @@
     var until = vipUntilMs();
     if (until > Date.now()) return true;
     return flag && !until;
+  }
+
+  /* ===== كوتة الرسايل: ٣٠ في اليوم لغير المشتركين ===== */
+  var QUOTA_KEY = "wanees_quota";
+
+  function quotaToday() {
+    try {
+      return new Intl.DateTimeFormat("en-CA", {
+        timeZone: "Africa/Cairo", year: "numeric", month: "2-digit", day: "2-digit"
+      }).format(new Date());
+    } catch (e) {
+      var d = new Date();
+      return d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2);
+    }
+  }
+
+  /* العداد: السيرفر هو المرجع. chat_used بييجي مع كل دخول،
+     وchat_day هو يوم الكوتة بتاع السيرفر (مش بالضرورة نص الليل بتوقيتنا). */
+  function quotaDayKey() {
+    var sess = T.getSession && T.getSession();
+    var sday = sess && sess.chat_day ? String(sess.chat_day) : "";
+    return sday || quotaToday();
+  }
+
+  function quotaResetIfNewDay() {
+    var sess = T.getSession && T.getSession();
+    if (!sess) return;
+    var key = quotaDayKey();
+    var saved = null;
+    try { saved = JSON.parse(localStorage.getItem(QUOTA_KEY) || "null"); } catch (e) { saved = null; }
+    if (sess.chat_used != null) {
+      /* السيرفر عارف الرقم الصح: هو الأول */
+      sess.usage = sess.usage || {};
+      sess.usage.chat = Math.max(0, Number(sess.chat_used) || 0);
+      try { localStorage.setItem(QUOTA_KEY, JSON.stringify({ day: key, used: sess.usage.chat })); } catch (e) {}
+      return;
+    }
+    if (saved && saved.day === key) {
+      sess.usage = sess.usage || {};
+      if (sess.usage.chat == null) sess.usage.chat = Math.max(0, Number(saved.used) || 0);
+      return;
+    }
+    /* يوم جديد من غير رقم من السيرفر: نبدأ من صفر */
+    sess.usage = sess.usage || {};
+    sess.usage.chat = 0;
+    try { localStorage.setItem(QUOTA_KEY, JSON.stringify({ day: key, used: 0 })); } catch (e) {}
+    saveSession(sess);
+  }
+
+  function quotaInfo() {
+    if (vipActive()) return null;
+    var sess = T.getSession && T.getSession();
+    if (!sess) return null;
+    var cap = (sess.caps && sess.caps.chat != null) ? Number(sess.caps.chat) : Number(sess.chat_cap);
+    if (!isFinite(cap) || cap <= 0) return null;
+    var used = 0;
+    if (sess.usage && sess.usage.chat != null) used = Number(sess.usage.chat);
+    else if (sess.chat_used != null) used = Number(sess.chat_used);
+    else if (sess.user && sess.user.chat_used != null) used = Number(sess.user.chat_used);
+    if (!isFinite(used) || used < 0) used = 0;
+    used = Math.min(cap, used);
+    return { cap: cap, used: used, left: Math.max(0, cap - used) };
+  }
+
+  function quotaSave(used) {
+    var n = Math.max(0, Number(used) || 0);
+    var sess = T.getSession && T.getSession();
+    if (sess) {
+      sess.usage = sess.usage || {};
+      sess.usage.chat = n;
+      saveSession(sess);
+    }
+    try { localStorage.setItem(QUOTA_KEY, JSON.stringify({ day: quotaDayKey(), used: n })); } catch (e) {}
+  }
+
+  function setComposerBlocked(on) {
+    if (!els.input || !els.sendBtn) return;
+    els.input.disabled = !!on;
+    els.sendBtn.disabled = !!on;
+    try {
+      els.input.setAttribute("placeholder", on ? "خلصت رسايل النهاردة" : "اكتب اللي في نفسك...");
+    } catch (e) {}
+  }
+
+  function paintQuota() {
+    var el = $("quotaNote");
+    if (!el) return;
+    var q = quotaInfo();
+    if (!q) {
+      el.classList.add("hidden");
+      el.classList.remove("off");
+      setComposerBlocked(false);
+      return;
+    }
+    el.classList.remove("hidden");
+    if (q.left > 0) {
+      el.classList.remove("off");
+      el.textContent = "فاضل " + arNum(q.left) + " " + plural(q.left, "رسالة", "رسالتين", "رسايل") + " النهاردة";
+      setComposerBlocked(false);
+    } else {
+      el.classList.add("off");
+      el.textContent = "خلصت رسايل النهاردة. بكرة الصبح بيرجع تاني.";
+      setComposerBlocked(true);
+    }
   }
 
   function vipDateText(ms) {
@@ -3438,6 +3566,8 @@
     var cu = $("strangerCodeUsedPanel");
     var ci = $("strangerCodeInvalidPanel");
     var lk = $("strangerLinkPanel");
+    var bn = $("strangerBannedPanel");
+    if (bn) bn.classList.toggle("hidden", kind !== "banned");
     if (w) w.classList.toggle("hidden", kind !== "wait");
     if (iv) iv.classList.toggle("hidden", kind !== "invite");
     if (ms) ms.classList.toggle("hidden", kind !== "miss");
@@ -3611,6 +3741,7 @@
     codeFailed = false;
     hideWaitCode();
     waitText = "";
+    try { window.WaneesStranger.stop(); } catch (e) {}
     strangerPanels("link");
   }
 
@@ -3619,6 +3750,7 @@
     startGoogleSignIn();
   }
 
+  /* مش مستخدمة: مفيش طريق للطابور قبل الربط. سايبينها لو احتجناها بعدين */
   function linkQueue() {
     gateReset();
     resumeJoinCode = "";
@@ -3881,6 +4013,7 @@
   }
 
   function strangerAdd(role, text, msgId) {
+    roomLogPush(role, text);
     var it = strangerItem(role, msgId);
     if (!it) return;
     var b = document.createElement("div");
@@ -4024,6 +4157,7 @@
     var invBtn = $("strangerInviteBtn");
     if (invBtn) invBtn.classList.toggle("hidden", s === "connecting");
     if (form) form.classList.toggle("off", !connected);
+    try { paintReportBtn(); } catch (e) {}
     if (connected) {
       var i = $("strangerInput");
       if (i) setTimeout(function () { try { i.focus(); } catch (e) {} }, 120);
@@ -4051,6 +4185,11 @@
     scr0.setAttribute("aria-hidden", "false");
     /* «غريب» للحسابات المربوطة بس — الضيف بنوريه شاشة الربط
        ومنفتحش سوكت اللوبي أصلاً عشان مايترفضش من السيرفر */
+    if (banActive()) {
+      strangerState("waiting");
+      showBanned();
+      return;
+    }
     if (isGuestSession(sess)) {
       inviteClear();
       inviteJoin = false;
@@ -4094,6 +4233,7 @@
       reset: function () {
         var c = $("strangerChat");
         if (c) c.innerHTML = "";
+        roomLog = [];
         strangerTyping(false);
       },
       sticker: strangerSticker,
@@ -4103,6 +4243,12 @@
       progress: strangerProgress,
       progressIn: strangerProgressIn,
       mediaLocked: strangerMediaLocked,
+      banned: function (info) {
+        saveBan({ reason: (info && info.reason) || "", until: (info && info.until) || 0 });
+        strangerState("waiting");
+        showBanned();
+        try { window.WaneesStranger.stop(); } catch (e) {}
+      },
       country: strangerCountry,
       fail: function (code) {
         if (code === "session-expired" || code === "session-invalid") {
@@ -4136,6 +4282,7 @@
   function strangerAnother() {
     if (!window.WaneesStranger || !window.WaneesStranger.isRunning()) { openStranger(); return; }
     recCancel(true);
+    roomLog = [];
     var box = $("strangerChat");
     if (box) box.innerHTML = "";
     var inp = $("strangerInput");
@@ -4371,6 +4518,7 @@
   }
 
   function strangerMediaStart(role, mid, kind) {
+    roomLogPush(role, kind === "voice" ? "[تسجيل صوتي]" : "[صورة]");
     var it = stMediaItem(role, mid);
     if (!it || !it.row) return;
     var b = document.createElement("div");
@@ -4545,43 +4693,132 @@
     note.textContent = total > 1 ? ("بيتبعت… " + Math.round((done / total) * 100) + "%") : "بيتبعت…";
   }
 
+  /* ===== وقف الحساب ===== */
+  var banInfo = { reason: "", until: 0 };
+
+  function loadBan() {
+    try {
+      var b = JSON.parse(localStorage.getItem("wanees_ban") || "null");
+      if (b && (b.reason || b.until)) banInfo = { reason: String(b.reason || ""), until: Number(b.until) || 0 };
+    } catch (e) {}
+  }
+
+  function saveBan(b) {
+    banInfo = { reason: String((b && b.reason) || ""), until: Number((b && b.until) || 0) };
+    try {
+      if (banInfo.reason || banInfo.until) localStorage.setItem("wanees_ban", JSON.stringify(banInfo));
+      else localStorage.removeItem("wanees_ban");
+    } catch (e) {}
+  }
+
+  function banActive() {
+    if (!banInfo.reason && !banInfo.until) return false;
+    if (!banInfo.until) return true;
+    return Number(banInfo.until) > Date.now();
+  }
+
+  function showBanned() {
+    var w = $("strangerBannedWhy"), u = $("strangerBannedUntil");
+    if (w) w.textContent = banInfo.reason ? ("السبب: " + banInfo.reason) : "مخالفة قواعد «غريب».";
+    if (u) u.textContent = banInfo.until ? ("الوقف لحد " + vipDateText(Number(banInfo.until)) + ".") : "الوقف دايم.";
+    strangerPanels("banned");
+    var nx = $("strangerNext");
+    if (nx) nx.classList.add("hidden");
+  }
+
+  /* ===== البلاغات ===== */
+  var repReason = "";
+
   function openReport() {
     closeDrawer();
     var d = $("reportDlg");
     if (!d) return;
-    $("reportText").value = "";
+    var S = window.WaneesStranger;
+    var peer = (S && S.peerId) ? S.peerId() : "";
+    var live = !!(peer && S.isRunning && S.isRunning());
+    repReason = "";
+    Array.prototype.forEach.call(document.querySelectorAll("#reportReasons .rep-chip"), function (b) {
+      b.classList.remove("on");
+    });
+    var tx = $("reportText");
+    if (tx) tx.value = "";
+    var sh = $("reportShare");
+    if (sh) sh.checked = live;
+    var wrap = $("reportShareWrap");
+    if (wrap) wrap.classList.toggle("hidden", !live);
+    var note = $("reportNote");
+    if (note) {
+      note.classList.toggle("hidden", live);
+      if (!live) note.textContent = "البلاغ عن حد بيتبعت وانت جوه محادثة «غريب» معاه.";
+    }
+    var sb = $("reportSend");
+    if (sb) {
+      sb.disabled = !live;
+      sb.textContent = live ? "ابعت البلاغ" : "مش متاح دلوقتي";
+    }
     d.classList.remove("hidden");
     d.setAttribute("aria-hidden", "false");
   }
+
   function closeReport() {
     var d = $("reportDlg");
     if (!d) return;
     d.classList.add("hidden");
     d.setAttribute("aria-hidden", "true");
   }
+
+  function pickReportReason(el) {
+    if (!el) return;
+    repReason = el.getAttribute("data-reason") || "";
+    Array.prototype.forEach.call(document.querySelectorAll("#reportReasons .rep-chip"), function (b) {
+      b.classList.toggle("on", b === el);
+    });
+  }
+
+  /* آخر رسايل الغرفة — بتتفك على الجهاز، والسيرفر مش شايفها غير لو المستخدم شاركها */
+  var roomLog = [];
+
+  function roomLogPush(from, text) {
+    var t = String(text || "").trim();
+    if (!t) return;
+    roomLog.push({ from: from === "me" ? "me" : "them", text: t.slice(0, 500) });
+    if (roomLog.length > 40) roomLog = roomLog.slice(-40);
+  }
+
   function sendReport() {
-    var text = ($("reportText").value || "").trim();
-    if (!text) { toast("اكتب اللي حصل الأول."); return; }
-    var extra = "";
-    try {
-      if (window.WaneesStranger && window.WaneesStranger.isRunning()) {
-        extra = " [غريب: " + window.WaneesStranger.roomId() + " / " + window.WaneesStranger.myId() + "]";
-      }
-    } catch (e) {}
+    var S = window.WaneesStranger;
+    var peer = (S && S.peerId) ? S.peerId() : "";
+    if (!peer || !S.isRunning || !S.isRunning()) {
+      toast("البلاغ عن حد بيتبعت من جوه محادثة «غريب».");
+      return;
+    }
+    if (!repReason) { toast("اختار سبب البلاغ الأول."); return; }
+    var details = ($("reportText").value || "").trim();
+    var share = !!($("reportShare") && $("reportShare").checked);
+    var shared = share ? roomLog.slice(-20) : null;
     var btn = $("reportSend");
     if (btn) btn.disabled = true;
-    function done(ok) {
+    T.report.send({ reported_id: peer, reason: repReason, details: details, shared_messages: shared }).then(function () {
       if (btn) btn.disabled = false;
-      if (!ok) { toast("البلاغ ما وصلش. جرّب تاني."); return; }
       closeReport();
-      toast("البلاغ وصل. شكرًا إنك قلتلنا 🤍");
-    }
-    if (!T.hasBackend() || !T.getSession()) { done(false); return; }
-    try {
-      T.feedback.send("بلاغ غريب: " + text + extra, APP_VERSION, 0)
-        .then(function () { done(true); })
-        .catch(function () { done(false); });
-    } catch (e) { done(false); }
+      toast("تم البلاغ. هنراجع الحساب.");
+      setTimeout(function () {
+        if (window.WaneesStranger && window.WaneesStranger.isRunning()) strangerAnother();
+      }, 900);
+    }).catch(function (err) {
+      if (btn) btn.disabled = false;
+      var code = String((err && (err.code || err.message)) || "");
+      if (code.indexOf("too_many_reports") >= 0 || (err && err.status === 429)) {
+        toast("بلّغت كتير النهاردة. جرّب تاني بكرة.");
+      } else if (code.indexOf("bad_reported_id") >= 0) {
+        toast("مقدرناش نبلّغ عن الشخص ده. جرّب تاني.");
+      } else if (code.indexOf("unauthorized") >= 0 || (err && err.status === 401)) {
+        closeReport();
+        sessionLost("خلص وقت الدخول. سجّل دخول تاني.");
+      } else {
+        toast("البلاغ ما وصلش. جرّب تاني.");
+      }
+    });
   }
 
   function bindStranger() {
@@ -4629,8 +4866,6 @@
     if (cuq) cuq.addEventListener("click", codeUsedQueue);
     var slb = $("strangerLinkBtn");
     if (slb) slb.addEventListener("click", linkFromStranger);
-    var slq = $("strangerLinkQueue");
-    if (slq) slq.addEventListener("click", linkQueue);
     var ivr = $("strangerInvalidRetry");
     if (ivr) ivr.addEventListener("click", invalidRetry);
     var ivq = $("strangerInvalidQueue");
@@ -4738,6 +4973,13 @@
     });
     var r = $("strangerReportBtn");
     if (r) r.addEventListener("click", openReport);
+    var rr = $("reportReasons");
+    if (rr) rr.addEventListener("click", function (e) {
+      var chip = e.target.closest ? e.target.closest(".rep-chip") : null;
+      if (chip) pickReportReason(chip);
+    });
+    var bok = $("strangerBannedOk");
+    if (bok) bok.addEventListener("click", function () { closeStranger(); });
     var rc = $("reportCancel");
     if (rc) rc.addEventListener("click", closeReport);
     var rs = $("reportSend");
@@ -5115,6 +5357,7 @@
 
   function hideAuth() {
     pendingAuthMsg = "";
+    try { quotaResetIfNewDay(); paintQuota(); } catch (e) {}
     $("authScreen").classList.remove("open");
     $("authScreen").setAttribute("aria-hidden", "true");
   }
@@ -5254,9 +5497,12 @@
         state.memory = res[2].sort(function (a, b) { return a.id - b.id; });
         state.reminders = res[3] || [];
 
+        loadBan();
         if (T.hasBackend()) {
           var sess = loadSession();
           T.setSession(sess || null);
+          quotaResetIfNewDay();
+          paintQuota();
           /* أي 401 من أي نداء = الجلسة خلصت */
           try { T.onAuthLost(function () { sessionLost(); }); } catch (e) {}
           /* لو الجلسة قربت تخلص، بنجددها في السكات من غير ما نزعج حد */

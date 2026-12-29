@@ -15,6 +15,7 @@ window.WaneesStranger = (function () {
   var switching = false;          /* بننقل السوكيت بنفسنا؟ مش انقطاع */
   var inRoom = false;             /* إحنا في سوكت الغرفة مش اللوبي */
   var pingTimer = null, lastRequeue = 0;
+  var peerUid = "";               /* معرّف الطرف التاني لو السيرفر بعته (للبلاغات) */
   var seq = 0;
   /* كل جهاز ليه بادئة عشوائية: عشان id الرسالة مايتصادمش بين الطرفين
      (لو الاتنين بدأوا من m1، الرياكشن كان بيقع على رسالة غلط). */
@@ -334,6 +335,12 @@ window.WaneesStranger = (function () {
   }
 
   /* نص الرسالة جاي من أي شكل من السيرفر */
+  function peerIdOf(m) {
+    if (!m) return "";
+    var v = m.peer_id || m.peerId || m.peer_uid || m.peerUid || m.peer || m.uid || "";
+    return String(v || "").replace(/[^A-Za-z0-9_\-]/g, "").slice(0, 40);
+  }
+
   function textOf(m) {
     if (!m) return "";
     if (typeof m.text === "string") return m.text;
@@ -389,6 +396,7 @@ window.WaneesStranger = (function () {
     }
     if (t === "matched") {
       roomId = m.room || "";
+      peerUid = peerIdOf(m);
       role = m.role === "caller" ? "caller" : "callee";
       peers = 1;
       inviteCode = "";                    /* الكود بيتحرق أول ما يتوصلوا */
@@ -429,6 +437,18 @@ window.WaneesStranger = (function () {
         return;
       }
       handleEnc(enc);
+      return;
+    }
+    if (t === "banned") {
+      if (ui.banned) ui.banned({
+        reason: String(m.ban_reason || m.reason || "").slice(0, 200),
+        until: m.banned_until || m.until || 0
+      });
+      running = false;
+      stopPing();
+      detach();
+      inRoom = false;
+      setConnected(false);
       return;
     }
     if (t === "media_locked") {
@@ -474,7 +494,14 @@ window.WaneesStranger = (function () {
       return;
     }
     if (t === "link_required") {
+      /* الحساب مش مربوط: نقفل السوكيت على طول ومفيش أي إعادة محاولة،
+         والبابا بتاعة الربط هي اللي تظهر */
       inviteCode = "";
+      running = false;
+      stopPing();
+      detach();
+      inRoom = false;
+      setConnected(false);
       if (ui.linkRequired) ui.linkRequired();
       return;
     }
@@ -494,6 +521,8 @@ window.WaneesStranger = (function () {
     }
     if (t === "peer_joined") {
       peers = 2;
+      var pu = peerIdOf(m);
+      if (pu) peerUid = pu;
       if (m.peerCountry && ui.country) ui.country(m.peerCountry);
       setConnected(true);
       if (!keyReady) sendPub();          /* تبادل المفاتيح جوه الغرفة (نفس المفتاح لو اتبعت قبل كده) */
@@ -650,7 +679,16 @@ window.WaneesStranger = (function () {
     ws.onclose = function (ev) {
       switching = false;
       if (!running) return;
-      if (ev && (ev.code === 4401 || ev.code === 4403)) {
+      if (ev && ev.code === 4403) {
+        /* link_required: مفيش طابور لغير المربوط */
+        running = false;
+        stopPing();
+        inRoom = false;
+        setConnected(false);
+        if (ui.linkRequired) ui.linkRequired();
+        return;
+      }
+      if (ev && ev.code === 4401) {
         fail("session-invalid", "الجلسة خلصت. سجّل دخول تاني.");
         return;
       }
@@ -919,6 +957,7 @@ window.WaneesStranger = (function () {
   /* «غريب تاني»: نقفل الحالي ونفتح غرفة جديدة */
   function another() {
     if (!running) return;
+    peerUid = "";
     if (ui.typing) ui.typing(false);
     setConnected(false);
     resetKeys();
@@ -951,7 +990,7 @@ window.WaneesStranger = (function () {
     setConnected(false);
     inviteCode = "";
     ui = {};
-    peers = 0; role = ""; myId = ""; roomId = "";
+    peers = 0; role = ""; myId = ""; roomId = ""; peerUid = "";
   }
 
   return {
@@ -978,6 +1017,7 @@ window.WaneesStranger = (function () {
     isConnected: function () { return connected; },
     isKeyReady: function () { return keyReady; },
     roomId: function () { return roomId; },
+    peerId: function () { return peerUid; },
     myId: function () { return myId; }
   };
 })();

@@ -314,9 +314,16 @@
           }
           if (!res.ok) {
             return res.text().then(function (t) {
-              var code = "";
-              try { code = (JSON.parse(t) || {}).error || ""; } catch (e) {}
-              throw TransportError(code || ("HTTP " + res.status), res.status, "server");
+              var code = "", srvMsg = "";
+              try {
+                var j = JSON.parse(t) || {};
+                code = j.error || "";
+                srvMsg = j.message || "";
+              } catch (e) {}
+              var err = TransportError(code || ("HTTP " + res.status), res.status, "server");
+              err.code = code;
+              err.serverMessage = srvMsg;
+              throw err;
             });
           }
           var searchErr = res.headers.get("x-search-error") || "";
@@ -903,6 +910,41 @@
     },
 
     /* رأي المستخدم */
+    report: {
+      send: function (payload) {
+        var base = Transport.backend();
+        if (!base || !session || !session.token) return Promise.reject(TransportError("no-session", 401, "server"));
+        var body = {
+          reported_id: String((payload && payload.reported_id) || "").slice(0, 64),
+          reason: String((payload && payload.reason) || "").slice(0, 120)
+        };
+        var details = String((payload && payload.details) || "").trim().slice(0, 600);
+        if (details) body.details = details;
+        var shared = (payload && payload.shared_messages) || null;
+        if (shared && shared.length) {
+          body.shared_messages = shared.slice(-20).map(function (m) {
+            return { from: m.from === "me" ? "me" : "them", text: String(m.text || "").slice(0, 500) };
+          });
+        }
+        return srvFetch(base + "/api/report", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: "Bearer " + session.token
+          },
+          body: JSON.stringify(body)
+        }).then(function (res) {
+          return res.json().catch(function () { return {}; }).then(function (j) {
+            if (!res.ok) {
+              var err = TransportError(j.error || ("HTTP " + res.status), res.status, "server");
+              err.code = j.error || "";
+              throw err;
+            }
+            return j;
+          });
+        });
+      }
+    },
     feedback: {
       send: function (text, version, rating) {
         var base = Transport.backend();
