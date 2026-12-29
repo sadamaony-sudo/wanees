@@ -148,7 +148,22 @@
      أدوات صغيرة
      ========================================================== */
 
-  var APP_VERSION = "0.1";
+  var APP_VERSION = "0.1.0";
+  var BUILD = 28;                    /* بيتزوّد مع كل زيب */
+
+  /* سجل التحديثات: الأحدث فوق. زوّد سطر واحد في الأول لكل تحديث. */
+  var CHANGELOG = [
+    { v: "0.1.0", b: 28, line: "صفحة «عن التطبيق»، واختيار الصوت (راجل/ست) بقى بيتبع حسابك على أي جهاز." },
+    { v: "0.1.0", b: 27, line: "صور نتايج البحث بقت تظهر تحت الرد، والصورة اللي مش بتفتح بتتشال لوحدها." },
+    { v: "0.1.0", b: 26, line: "الردود بقت تدوّر وتجيب أسماء وعناوين وتليفونات، وممنوع ترد بـ«مش هقدر أساعدك»." },
+    { v: "0.1.0", b: 25, line: "الموقع بيتبعت مع الأسئلة المكانية: جيم، صيدلية، بنك، مخبز، وكمان المطاعم والكافيهات." },
+    { v: "0.1.0", b: 24, line: "الدخول كضيف رجع، ومعاه تنبيه لطيف إنك تربط حسابك عشان كلامك ما يضيعش." },
+    { v: "0.1.0", b: 23, line: "المكالمة بقت أسرع بكتير، وبتتكلم جملة جملة وهي بتكتب." },
+    { v: "0.1.0", b: 21, line: "الدخول بجوجل بضغطة واحدة، من غير نوافذ منبثقة." },
+    { v: "0.1.0", b: 20, line: "البوت بقى يرد على الإيموجي بروح حلوة، ومفيش محاضرات." },
+    { v: "0.1.0", b: 18, line: "تقدر تغيّر اسم التطبيق من الشات أو من الإعدادات." },
+    { v: "0.1.0", b: 16, line: "تقييم بالنجوم في «قولنا رأيك»، وقايمة آراء الناس." }
+  ];
 
   function escapeHtml(s) {
     return String(s == null ? "" : s)
@@ -558,6 +573,17 @@
 
   /* ================= اسم التطبيق ================= */
   var NAME_KEY = "wanees_app_name";
+
+  /* الصوت المختار: "man" أو "woman" */
+  function voiceName() {
+    return state.settings.voiceGender === "f" ? "woman" : "man";
+  }
+
+  /* بيحفظ الصوت على الحساب (ولو السيرفر مش داعمه بنكمل بالنسخة المحلية) */
+  function syncVoice() {
+    if (!T.hasBackend() || !T.getSession()) return;
+    try { T.profile.saveVoice(voiceName()).catch(function () {}); } catch (e) {}
+  }
 
   function appName() {
     return state.appName || "Wanees";
@@ -2258,6 +2284,27 @@
      الإعدادات: ربط العناصر
      ========================================================== */
 
+  /* ================= عن التطبيق ================= */
+  function renderAbout() {
+    $("aboutName").textContent = appName();
+    $("aboutVer").textContent = "الإصدار " + APP_VERSION + " (بناء " + arNum(BUILD) + ")";
+    $("changelog").innerHTML = CHANGELOG.map(function (it) {
+      return '<div class="cl-item"><b>' + escapeHtml(it.v) + " (بناء " + arNum(it.b) + ")</b>" +
+        "<span>" + escapeHtml(it.line) + "</span></div>";
+    }).join("");
+  }
+
+  function openAbout() {
+    renderAbout();
+    $("aboutScreen").classList.add("open");
+    $("aboutScreen").setAttribute("aria-hidden", "false");
+  }
+
+  function closeAbout() {
+    $("aboutScreen").classList.remove("open");
+    $("aboutScreen").setAttribute("aria-hidden", "true");
+  }
+
   function openSettings() {
     fillSettingsForm();
     els.settingsScreen.classList.add("open");
@@ -2318,6 +2365,7 @@
       b.addEventListener("click", function () {
         state.settings.voiceGender = b.getAttribute("data-g") === "f" ? "f" : "m";
         saveSettings();
+        syncVoice();
         fillSettingsForm();
         T.stopSpeaking();
         speak("أهلاً بيك، أنا " + appName() + ". قولي إيه اللي في نفسك.");
@@ -2352,6 +2400,8 @@
       });
     });
 
+    $("aboutBtn").addEventListener("click", openAbout);
+    $("aboutClose").addEventListener("click", closeAbout);
     $("settingsClose").addEventListener("click", closeSettings);
     els.settingsBtn.addEventListener("click", openSettings);
   }
@@ -2744,7 +2794,12 @@
           /* الاسم على الحساب بيغلب اللي على الجهاز */
           try {
             T.profile.get().then(function (remote) {
-              if (remote) applyAppName(remote, false);
+              if (remote && remote.app_name) applyAppName(remote.app_name, false);
+              if (remote && remote.voice) {
+                state.settings.voiceGender = remote.voice === "woman" ? "f" : "m";
+                saveSettings();
+                fillSettingsForm();
+              }
             }).catch(function () {});
           } catch (e) {}
         }

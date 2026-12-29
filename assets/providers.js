@@ -925,13 +925,35 @@
       }
     },
     profile: {
+      /* بيرجّع {app_name, voice} — اللي مش موجود بيرجع فاضي */
       get: function () {
         var base = Transport.backend();
-        if (!base || !session || !session.token) return Promise.resolve("");
+        if (!base || !session || !session.token) return Promise.resolve({ app_name: "", voice: "" });
         return fetch(base + "/api/me", { headers: { Authorization: "Bearer " + session.token } })
           .then(function (res) { return res.ok ? res.json() : null; })
-          .then(function (j) { return (j && j.user && j.user.app_name) || ""; })
-          .catch(function () { return ""; });
+          .then(function (j) {
+            var u = (j && j.user) || {};
+            return { app_name: u.app_name || "", voice: u.voice === "woman" ? "woman" : (u.voice === "man" ? "man" : "") };
+          })
+          .catch(function () { return { app_name: "", voice: "" }; });
+      },
+      saveVoice: function (voice) {
+        var base = Transport.backend();
+        if (!base || !session || !session.token) return Promise.reject(TransportError("no-session", 401, "server"));
+        var v = voice === "woman" ? "woman" : "man";
+        return fetch(base + "/api/me", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: "Bearer " + session.token
+          },
+          body: JSON.stringify({ voice: v })
+        }).then(function (res) {
+          return res.json().catch(function () { return {}; }).then(function (j) {
+            if (!res.ok) throw TransportError(j.error || ("HTTP " + res.status), res.status, "server");
+            return j;
+          });
+        });
       },
       save: function (name) {
         var base = Transport.backend();

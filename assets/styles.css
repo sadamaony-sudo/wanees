@@ -1440,3 +1440,31 @@ html[data-theme="light"] .nudge-later{color:#8A7A66}
   cursor:zoom-in;
 }
 .img-chip[hidden]{display:none}
+
+/* ---------------- عن التطبيق ---------------- */
+.card.row-link{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  width:100%;
+  text-align:right;
+  font-size:14px;
+  color:var(--text);
+}
+.card.row-link svg{width:18px;height:18px;fill:none;stroke:var(--muted-2);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.card.row-link:active{opacity:.7}
+
+.about-head{display:flex;flex-direction:column;align-items:center;text-align:center;gap:4px}
+.about-avatar{width:64px;height:64px;border-radius:20px;margin-bottom:6px}
+.about-head h3{margin:0;font-size:17px}
+.about-ver{margin:0;font-size:12px;color:var(--muted-2);direction:ltr}
+.about-desc{margin:8px 0 0;font-size:12.5px;line-height:1.8;color:var(--muted)}
+.about-dev{margin:0 0 8px;font-size:13px;color:var(--text)}
+
+.changelog{display:flex;flex-direction:column;gap:10px}
+.cl-item{border-right:2px solid rgba(243,173,84,.35);padding-right:10px}
+.cl-item b{display:block;font-size:11.5px;color:var(--amber-2);direction:ltr;text-align:right}
+.cl-item span{font-size:12.5px;line-height:1.7;color:var(--muted)}
+html[data-theme="light"] .cl-item{border-right-color:rgba(224,162,74,.45)}
+html[data-theme="light"] .cl-item b{color:#A9651A}
+html[data-theme="light"] .cl-item span{color:#6B5D4C}
