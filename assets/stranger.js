@@ -51,6 +51,8 @@ window.WaneesStranger = (function () {
     clearInterval(pubRetry); pubRetry = null; pubTries = 0;
     clearTimeout(keyFailTimer); keyFailTimer = null;
     pendingEnc = [];
+    inMedia = {};
+    mediaMime = {};
     if (ui.keyReady) ui.keyReady(false);
     paintState();
   }
@@ -349,10 +351,11 @@ window.WaneesStranger = (function () {
         /* أكتر من حاجة في فريم واحد: بنعرضهم بالترتيب */
         for (var i = 0; i < obj.items.length && i < 20; i++) {
           var it = obj.items[i];
-          if (it && it.t) renderOp({ t: it.t, text: it.text, sticker: it.sticker, emoji: it.emoji, id: it.id || nextId() }, "them");
+          if (it && it.t) { it.id = it.id || nextId(); renderOp(it, "them"); }
         }
       } else {
-        renderOp({ t: obj.t, text: obj.text, sticker: obj.sticker, emoji: obj.emoji, id: obj.id || nextId() }, "them");
+        obj.id = obj.id || nextId();
+        renderOp(obj, "them");
       }
       if (ui.typing) ui.typing(false);
     }).catch(function () { /* فشل الفك: بنتجاهل الرسالة */ });
@@ -413,14 +416,24 @@ window.WaneesStranger = (function () {
       return;
     }
     if (t === "enc") {
-      var enc = String((m.payload && m.payload.c) || "");
+      var pl = m.payload || {};
+      var enc = String(pl.c || "");
       if (!enc) return;
+      if (pl.m) {                     /* فريم وسائط: السيرفر بيعديه زي ما هو */
+        handleMediaFrame(pl);
+        return;
+      }
       if (!keyReady || !aesKey) {
         /* الرسالة سبقت المفتاح: بنحتفظ بيها ونفكها أول ما المفتاح يجهز */
         if (pendingEnc.length < 40) pendingEnc.push(enc);
         return;
       }
       handleEnc(enc);
+      return;
+    }
+    if (t === "media_locked") {
+      /* السيرفر رفض الوسائط: الحساب مش مشترك */
+      if (ui.mediaLocked) ui.mediaLocked();
       return;
     }
     if (t === "mycode") {
@@ -701,6 +714,8 @@ window.WaneesStranger = (function () {
       if (ps && ui.sticker) ui.sticker(ps.pack, ps.id, op.id, side);
     } else if (op.t === "react" && op.emoji && ui.react) {
       ui.react(String(op.id || "").slice(0, 24), String(op.emoji).slice(0, 8), side);
+    } else if (op.t === "mhead") {
+      handleMediaHead(op);
     }
   }
 
@@ -753,6 +768,137 @@ window.WaneesStranger = (function () {
     return true;
   }
 
+  /* ---------- صور وتسجيل صوتي ----------
+     الملف كله بيتشفر مرة واحدة (AES-GCM بمفتاح الغرفة)، والناتج المشفر
+     بيتقسم لقطع. كل قطعة بتروح في فريم عليه علامة m:1، والسيرفر بيعديه
+     زي ما هو من غير ما يفكه. الطرف التاني بيجمع القطع بالـid ويفكها. */
+  var MEDIA_PART = 48000;             /* بايت مشفّر للقطعة: base64 ≈ ٦٤٠٠٠ حرف، تحت سقف السيرفر ٦٥٥٣٦ */
+  var MEDIA_MAX = 10 * 1024 * 1024;   /* سقف الملف */
+  var inMedia = {};                   /* id → { kind, n, parts, got, mime } */
+  var mediaMime = {};                 /* id → نوع الملف (بييجي في رأس صغير) */
+
+  function bytesOf(blob) {
+    return new Promise(function (resolve, reject) {
+      var fr = new FileReader();
+      fr.onload = function () { resolve(new Uint8Array(fr.result)); };
+      fr.onerror = function () { reject(new Error("read")); };
+      fr.readAsArrayBuffer(blob);
+    });
+  }
+
+  function encryptBytes(bytes) {
+    var c = subtle();
+    if (!c || !aesKey) return Promise.reject(new Error("no-key"));
+    var iv = window.crypto.getRandomValues(new Uint8Array(12));
+    return c.encrypt({ name: "AES-GCM", iv: iv }, aesKey, bytes).then(function (ct) {
+      var all = new Uint8Array(iv.length + ct.byteLength);
+      all.set(iv, 0);
+      all.set(new Uint8Array(ct), iv.length);
+      return all;
+    });
+  }
+
+  function decryptBytes(all) {
+    var c = subtle();
+    if (!c || !aesKey) return Promise.reject(new Error("no-key"));
+    if (!all || all.length < 13) return Promise.reject(new Error("short"));
+    return c.decrypt({ name: "AES-GCM", iv: all.subarray(0, 12) }, aesKey, all.subarray(12));
+  }
+
+  function mediaReady() { return !!(running && connected && keyReady); }
+
+  function mediaId() {
+    return "f_" + Math.random().toString(36).slice(2, 8) + Date.now().toString(36).slice(-4);
+  }
+
+  /* إرسال صورة أو تسجيل: مفتاح صغير بيوصف الملف (اسم ونوع)، وبعده القطع */
+  function sendMedia(kind, blob, meta) {
+    if (!mediaReady() || !blob) return Promise.resolve(null);
+    var k = kind === "voice" ? "voice" : "image";
+    var mime = String((blob && blob.type) || "").slice(0, 60);
+    var fid = mediaId();
+    var preview = "";
+    try { preview = URL.createObjectURL(blob); } catch (e) { preview = ""; }
+    if (ui.media) ui.media("me", fid, k, preview, mime);
+    return bytesOf(blob).then(function (bytes) {
+      if (!bytes.length) throw new Error("empty");
+      if (bytes.length > MEDIA_MAX) throw new Error("big");
+      return encryptBytes(bytes).then(function (enc) {
+        var n = Math.max(1, Math.ceil(enc.length / MEDIA_PART));
+        if (n > 4000) throw new Error("big");
+        if (ui.progress) ui.progress(fid, 0, n);
+        /* رأس صغير: النوع والاسم، عشان الطرف التاني يعرض صح */
+        return encryptObj({ t: "mhead", id: fid, mime: mime, name: String((meta && meta.name) || "").slice(0, 40), size: bytes.length })
+          .then(function (h) {
+            send({ type: "enc", payload: { c: h } });
+            var at = 0;
+            function step() {
+              if (at >= n) return Promise.resolve(true);
+              var part = enc.subarray(at * MEDIA_PART, Math.min((at + 1) * MEDIA_PART, enc.length));
+              var frame = { type: "enc", payload: { c: b64(part), m: 1, id: fid, i: at, n: n, kind: k } };
+              at += 1;
+              if (!send(frame)) return Promise.reject(new Error("closed"));
+              if (ui.progress) ui.progress(fid, at, n);
+              return new Promise(function (res) { setTimeout(res, 12); }).then(step);
+            }
+            return step();
+          });
+      });
+    }).then(function () {
+      if (ui.progress) ui.progress(fid, 1, 1, true);
+      return fid;
+    }).catch(function (err) {
+      if (ui.progress) ui.progress(fid, 0, 1, false, (err && err.message === "big") ? "big" : "fail");
+      return null;
+    });
+  }
+
+  /* استقبال قطعة: بنجمعها مع اللي قبلها، ولما تكتمل بنفكها ونعرضها */
+  function handleMediaFrame(pl) {
+    var fid = String(pl.id || "").slice(0, 32);
+    var n = parseInt(pl.n, 10), i = parseInt(pl.i, 10);
+    if (!fid || !(n > 0 && n <= 4000) || !(i >= 0 && i < n)) return;
+    var e = inMedia[fid];
+    if (!e) {
+      e = inMedia[fid] = { kind: pl.kind === "voice" ? "voice" : "img", n: n, parts: new Array(n), got: 0, mime: mediaMime[fid] || "" };
+      if (ui.mediaStart) ui.mediaStart("them", fid, e.kind);
+    }
+    if (e.parts[i]) return;
+    var part;
+    try { part = unb64(pl.c); } catch (err) { return; }
+    e.parts[i] = part;
+    e.got += 1;
+    if (e.got < e.n) {
+      if (ui.progressIn) ui.progressIn(fid, e.got, e.n);
+      return;
+    }
+    var total = 0, j;
+    for (j = 0; j < e.n; j++) {
+      if (!e.parts[j]) return;                 /* فيه قطعة ناقصة */
+      total += e.parts[j].length;
+    }
+    var all = new Uint8Array(total), off = 0;
+    for (j = 0; j < e.n; j++) { all.set(e.parts[j], off); off += e.parts[j].length; }
+    delete inMedia[fid];
+    var mime = e.mime || (e.kind === "voice" ? "audio/webm" : "image/jpeg");
+    decryptBytes(all).then(function (raw) {
+      var blob = null;
+      try { blob = new Blob([raw], { type: mime }); } catch (err) { blob = null; }
+      if (!blob || !blob.size) return;
+      var url = "";
+      try { url = URL.createObjectURL(blob); } catch (err) { return; }
+      if (ui.media) ui.media("them", fid, e.kind, url, mime);
+    }).catch(function () { if (ui.progressIn) ui.progressIn(fid, 0, 0, "bad"); });
+  }
+
+  /* رأس الملف (النوع والاسم) ممكن يوصل قبل القطع أو بعدها */
+  function handleMediaHead(op) {
+    var fid = String(op.id || "").slice(0, 32);
+    if (!fid) return;
+    mediaMime[fid] = String(op.mime || "").slice(0, 60);
+    if (inMedia[fid]) inMedia[fid].mime = mediaMime[fid];
+  }
+
   /* «بيكتب...» — إشارة واحدة كل ٤ ثواني بالكتير (كل إشارة بتتحسب في كوتة السيرفر) */
   var TYPING_EVERY = 4000;
   function typing() {
@@ -798,6 +944,8 @@ window.WaneesStranger = (function () {
     clearTimeout(peerTypingTimer);
     clearTimeout(flushTimer);
     outQ = [];
+    inMedia = {};
+    mediaMime = {};
     if (inviteReq) { clearTimeout(inviteReq.timer); inviteReq.reject(new Error("stopped")); inviteReq = null; }
     if (myCodeReq) { clearTimeout(myCodeReq.timer); myCodeReq.reject(new Error("stopped")); myCodeReq = null; }
     setConnected(false);
@@ -810,6 +958,8 @@ window.WaneesStranger = (function () {
     start: start,
     say: say,
     saySticker: saySticker,
+    sendMedia: sendMedia,
+    mediaReady: mediaReady,
     react: react,
     typing: typing,
     another: another,

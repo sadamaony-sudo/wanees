@@ -150,58 +150,28 @@
      أدوات صغيرة
      ========================================================== */
 
-  var APP_VERSION = "0.1.0";
-  var BUILD = 58;                    /* بيتزوّد مع كل زيب */
+  var APP_VERSION = "1.0";
+  var BUILD = 59;                    /* بيتزوّد مع كل زيب */
 
   /* سجل التحديثات: الأحدث فوق. زوّد سطر واحد في الأول لكل تحديث. */
+  /* سجل التحديثات: إدخال واحد نضيف — التطبيق لسه بيتعرض لأول مرة،
+     فمفيش تاريخ إصلاحات ولا أرقام بيلد تطلع للناس. */
   var CHANGELOG = [
-    { v: "0.1.0", b: 35, line: "الستيكرات بقت صور جاهزة بملفات، وكل ستيكر ليه أنيميشن صغير بيظهر معاه." },
-    { v: "0.1.0", b: 35, line: "إرسال ستيكر مبقاش يقطع الرد، وصوت الجهاز بقى بديل هادي من غير تحذيرات متكررة." },
-    { v: "0.1.0", b: 35, line: "المكالمة بتكمل في الخلفية مع مؤشر عائم بيوريك إنها شغالة والوقت بيمشي." },
-    { v: "0.1.0", b: 35, line: "بياناتك بقت فيها البلد كمان (بقايمة فيها علم كل بلد)، وبتتعدّل من الإعدادات في أي وقت." },
-    { v: "0.1.0", b: 35, line: "زرار كتم للمايك في المكالمة، والكتم بيفضل شغال حتى لو صغّرت المكالمة." },
-    { v: "0.1.0", b: 36, line: "الستيكرات النهائية بقت جاهزة: ٢٤ تعبير بشخصيتين، واحد ولد وواحدة بنت." },
-    { v: "0.1.0", b: 37, line: "لو الدخول خلص، التطبيق بيقولك صريح ويرجّعك تسجل تاني بدل ما يقفل لوحده." },
-    { v: "0.1.0", b: 37, line: "المكالمة لو قفلت قبل ما تجهز بتحاول تاني مرة واحدة بعد شوية، ولو السيرفر مزنوق بتقولك استنى." },
-    { v: "0.1.0", b: 37, line: "أسئلة الفنادق والإقامة والأسعار بقت من بحث حقيقي، ومن غير أي اختراع." },
-    { v: "0.1.0", b: 37, line: "الستيكرات بتتحدّث لوحدها مع كل نسخة جديدة." },
-    { v: "0.1.0", b: 38, line: "اسمك بقى اسمك: التطبيق بيناديك بالاسم اللي كتبته، و«ونيس» اسم التطبيق بس." },
-    { v: "0.1.0", b: 38, line: "الشات مش بيفضل فاضي أبدًا: لو المحادثة مش راضية تتحمّل بيقولك السبب وفيه زر «جرّب تاني»." },
-    { v: "0.1.0", b: 38, line: "مؤشر الكتابة بقى تلات نقط صغيرة، من غير أي صورة." },
-    { v: "0.1.0", b: 39, line: "مفيش أي دايرة أو صورة بتطلع فوق خانة الكتابة، والشاشات المقفولة بتختفي تمامًا." },
-    { v: "0.1.0", b: 39, line: "أسئلة الفنادق: ممنوع أي رقم سعر مش موجود في نتايج البحث." },
-    { v: "0.1.0", b: 40, line: "ميك المكالمة بقى أضمن: لو الطريقة الأولى فشلت بيجرب التانية لوحده، ولو مفيش إذن بيقولك تعمل إيه." },
-    { v: "0.1.0", b: 40, line: "مؤشر الانتظار بقى تلات نقط بس، من غير أي كلام تحته." },
-    { v: "0.1.0", b: 41, line: "قسم «غريب»: مكالمة فيديو مع حد مش عارفه، من غير أي بيانات عنه." },
-    { v: "0.1.0", b: 42, line: "«غريب» بقى شات كتابة مع حد مش عارفه — من غير كاميرا ولا ميك." },
-    { v: "0.1.0", b: 43, line: "«غريب» بقى على طابور السيرفر: لما اللي معاك يمشي بترجع تستنى لوحدك، ومن غير ما تدوس حاجة." },
-    { v: "0.1.0", b: 44, line: "في «غريب»: بتشوف بلد اللي بتكلمه، وتقدر تحط رياكشن على أي رسالة." },
-    { v: "0.1.0", b: 45, line: "رسايل «غريب» بقت مشفرة من تليفونك لتليفونه — السيرفر بيعديها ومش قادر يقراها." },
-    { v: "0.1.0", b: 46, line: "«غريب» على الشاشات الكبيرة بقى عمود في النص، والرسايل بتلزق تحت، وزرار «غريب تاني» بقى أوضح." },
-    { v: "0.1.0", b: 47, line: "في «غريب»: زرار «شارك» يبعت التطبيق لصحابك، وزرار «اعزم صاحبك» بيديك كود يدخل بيه صاحبك على طول من غير طابور." },
-    { v: "0.1.0", b: 49, line: "«غريب» بقى يفتح الشات بسرعة أكتر: لو المفتاح اتأخر، بيتعاد تلقائيًا، ولو مفيش تشفير بيقولك بوضوح بدل ما تفضل واقف." },
-    { v: "0.1.0", b: 50, line: "بقى ليك كود شخصي دايم في «غريب»: أي حد يدخّله يتوصل بيك على طول، والكود مش بيخلص." },
-    { v: "0.1.0", b: 51, line: "«غريب»: كل واحد بيستخدم كود صاحبه مرة واحدة، ولازم تكون مكمّل ملفك قبل ما الكود يشتغل." },
-    { v: "0.1.0", b: 53, line: "«غريب»: فقاعات الرسايل بقت مظبوطة على الموبايل، والرياكشن بيقع على الرسالة اللي اتلمست بالظبط." },
-    { v: "0.1.0", b: 54, line: "«كودي ولينك الدعوة» بقى في القائمة الجانبية، من غير ما تفتح «غريب»." },
-    { v: "0.1.0", b: 55, line: "ربط الحساب بقى في الإعدادات، ولو جوجل رجّعت خطأ التطبيق بيقوله بالعربي بدل ما يفضل واقف." },
-    { v: "0.1.0", b: 56, line: "«غريب»: زرار + جنب رسالة الطرف التاني بيفتح الرياكشنات، و«غريب» بقى للحسابات المربوطة بس." },
-    { v: "0.1.0", b: 57, line: "ونيس VIP: باقة ١٠٠ جنيه في الشهر أو ٢٥٠ جنيه لـ٣ شهور، تحويل فودافون كاش والتفعيل يدوي." },
-    { v: "0.1.0", b: 34, line: "الستيكرات بقت محفوظة مع التطبيق، فبتشتغل حتى من غير نت من أول مرة." },
-    { v: "0.1.0", b: 33, line: "٢٤ ستيكر بشخصيتين: نونو مع الصوت النسائي وزغلول مع الراجل، وكل واحد بيرسم حسب اختيارك." },
-    { v: "0.1.0", b: 33, line: "أول مرة تدخل بيسألك اسمك وسنك وذكر ولا أنثى، وبعدها ما بيسألش تاني." },
-    { v: "0.1.0", b: 32, line: "١٢ ستيكر لونيس تقدر تبعتهم من زرار جنب الإرسال، وهو كمان بيبعتلك ستيكرات." },
-    { v: "0.1.0", b: 30, line: "صفحة «ونيس VIP» في الإعدادات — لسه قريبًا." },
-    { v: "0.1.0", b: 28, line: "صفحة «عن التطبيق»، واختيار الصوت (راجل/ست) بقى بيتبع حسابك على أي جهاز." },
-    { v: "0.1.0", b: 27, line: "صور نتايج البحث بقت تظهر تحت الرد، والصورة اللي مش بتفتح بتتشال لوحدها." },
-    { v: "0.1.0", b: 26, line: "الردود بقت تدوّر وتجيب أسماء وعناوين وتليفونات، وممنوع ترد بـ«مش هقدر أساعدك»." },
-    { v: "0.1.0", b: 25, line: "الموقع بيتبعت مع الأسئلة المكانية: جيم، صيدلية، بنك، مخبز، وكمان المطاعم والكافيهات." },
-    { v: "0.1.0", b: 24, line: "الدخول كضيف رجع، ومعاه تنبيه لطيف إنك تربط حسابك عشان كلامك ما يضيعش." },
-    { v: "0.1.0", b: 23, line: "المكالمة بقت أسرع بكتير، وبتتكلم جملة جملة وهي بتكتب." },
-    { v: "0.1.0", b: 21, line: "الدخول بجوجل بضغطة واحدة، من غير نوافذ منبثقة." },
-    { v: "0.1.0", b: 20, line: "البوت بقى يرد على الإيموجي بروح حلوة، ومفيش محاضرات." },
-    { v: "0.1.0", b: 18, line: "تقدر تغيّر اسم التطبيق من الشات أو من الإعدادات." },
-    { v: "0.1.0", b: 16, line: "تقييم بالنجوم في «قولنا رأيك»، وقايمة آراء الناس." }
+    {
+      v: "الإصدار ١.٠",
+      rows: [
+        ["تم إصدار التطبيق:", "٣٠ ديسمبر ٢٠٢٦"],
+        ["بدأ التطوير:", "٢٧ ديسمبر ٢٠٢٦"],
+        ["تم النشر:", "٣٠ ديسمبر ٢٠٢٦"]
+      ],
+      lines: [
+        "شات ذكي بالمصري، بيرد عليك في أي وقت.",
+        "مكالمات صوتية مع ونيس.",
+        "ستيكرات بشخصيتين.",
+        "قسم «غريب»: شات مع حد مش عارفك.",
+        "«كودي ولينك الدعوة»: تدخل على صاحبك بكود واحد."
+      ]
+    }
   ];
 
   function escapeHtml(s) {
@@ -2886,10 +2856,17 @@
   /* ================= عن التطبيق ================= */
   function renderAbout() {
     $("aboutName").textContent = appName();
-    $("aboutVer").textContent = "الإصدار " + APP_VERSION + " (بناء " + arNum(BUILD) + ")";
+    $("aboutVer").textContent = "الإصدار ١.٠";
     $("changelog").innerHTML = CHANGELOG.map(function (it) {
-      return '<div class="cl-item"><b>' + escapeHtml(it.v) + " (بناء " + arNum(it.b) + ")</b>" +
-        "<span>" + escapeHtml(it.line) + "</span></div>";
+      var rows = (it.rows || []).map(function (r) {
+        return '<div class="cl-row"><span class="cl-k">' + escapeHtml(r[0]) +
+          '</span><span class="cl-v">' + escapeHtml(r[1]) + "</span></div>";
+      }).join("");
+      var lines = (it.lines || []).map(function (l) {
+        return "<li>" + escapeHtml(l) + "</li>";
+      }).join("");
+      return '<div class="cl-item"><span class="cl-ver">' + escapeHtml(it.v) + "</span>" +
+        rows + '<ul class="cl-list">' + lines + "</ul></div>";
     }).join("");
   }
 
@@ -2910,6 +2887,16 @@
     if (typeof v === "number") return v > 1e12 ? v : v * 1000;
     var t = Date.parse(String(v));
     return isFinite(t) ? t : 0;
+  }
+
+  /* vip:true من غير vip_until = اشتراك بلا نهاية */
+  function vipActive() {
+    var sess = T.getSession && T.getSession();
+    if (!sess) return false;
+    var flag = sess.vip === true || (sess.user && sess.user.vip === true);
+    var until = vipUntilMs();
+    if (until > Date.now()) return true;
+    return flag && !until;
   }
 
   function vipDateText(ms) {
@@ -2936,7 +2923,7 @@
 
   function paintVip() {
     var until = vipUntilMs();
-    var active = until > Date.now();
+    var active = vipActive();
     var activeCard = $("vipActiveCard"), buyBox = $("vipBuyBox"), badge = $("vipBadge");
     var note = $("vipFreeNote");
     if (activeCard) activeCard.classList.toggle("hidden", !active);
@@ -2944,7 +2931,9 @@
     if (badge) badge.textContent = active ? "شغال" : "VIP";
     if (note) note.classList.toggle("hidden", active);
     var line = $("vipActiveLine");
-    if (line && active) line.textContent = "اشتراكك شغال لحد " + vipDateText(until) + ".";
+    if (line && active) {
+      line.textContent = until ? ("اشتراكك شغال لحد " + vipDateText(until) + ".") : "اشتراكك شغال.";
+    }
     Array.prototype.forEach.call(document.querySelectorAll("#vipPlans .vip-plan"), function (b) {
       b.classList.toggle("on", b.getAttribute("data-plan") === vipPlan);
     });
@@ -2960,6 +2949,7 @@
 
   function openVip() {
     paintVip();
+    paintMediaLocks();
     $("vipScreen").classList.add("open");
     $("vipScreen").setAttribute("aria-hidden", "false");
   }
@@ -4052,6 +4042,7 @@
     var inp = $("strangerInput");
     if (inp) inp.value = "";
     paintSendState();
+    paintMediaLocks();
     strangerTyping(false);
     toggleStrangerStickers(false);
     closeEmojiBars();
@@ -4107,6 +4098,11 @@
       },
       sticker: strangerSticker,
       react: strangerReact,
+      mediaStart: strangerMediaStart,
+      media: strangerMedia,
+      progress: strangerProgress,
+      progressIn: strangerProgressIn,
+      mediaLocked: strangerMediaLocked,
       country: strangerCountry,
       fail: function (code) {
         if (code === "session-expired" || code === "session-invalid") {
@@ -4120,6 +4116,7 @@
   function closeStranger() {
     if (!strangerOpen) return;
     strangerOpen = false;
+    recCancel(true);
     togglePlusMenu(false);
     inviteClear();
     myCodeOpen = false;
@@ -4138,6 +4135,7 @@
 
   function strangerAnother() {
     if (!window.WaneesStranger || !window.WaneesStranger.isRunning()) { openStranger(); return; }
+    recCancel(true);
     var box = $("strangerChat");
     if (box) box.innerHTML = "";
     var inp = $("strangerInput");
@@ -4178,6 +4176,373 @@
     toggleStrangerStickers(false);
     closeEmojiBars();
     try { inp.focus(); } catch (e) {}
+  }
+
+  /* ===== صور وتسجيل صوتي في «غريب» (للمشتركين) ===== */
+  function isVip() { return vipActive(); }
+
+  function paintMediaLocks() {
+    var locked = !isVip();
+    [["strangerImgBtn", "صورة"], ["strangerVoiceBtn", "تسجيل صوتي"]].forEach(function (pair) {
+      var b = $(pair[0]);
+      if (!b) return;
+      b.classList.toggle("locked", locked);
+      b.setAttribute("aria-label", locked ? (pair[1] + " — للمشتركين") : pair[1]);
+      b.setAttribute("aria-disabled", locked ? "true" : "false");
+    });
+  }
+
+  /* مش مشترك: الزرار بيفتح شاشة الاشتراك بدل ما يرمي رسالة خطأ */
+  function mediaGate() {
+    if (isVip()) return true;
+    closeEmojiBars();
+    togglePlusMenu(false);
+    openVip();
+    return false;
+  }
+
+  /* صورة: نضغطها لأقصى ٢٠٠ كيلو قبل التشفير */
+  function downscaleTo(file, maxBytes) {
+    return new Promise(function (resolve, reject) {
+      var img = new Image();
+      var url = URL.createObjectURL(file);
+      img.onload = function () {
+        var max = 1280, w = img.width, h = img.height;
+        if (w > max || h > max) {
+          var k = Math.min(max / w, max / h);
+          w = Math.round(w * k); h = Math.round(h * k);
+        }
+        var c = document.createElement("canvas");
+        c.width = w; c.height = h;
+        c.getContext("2d").drawImage(img, 0, 0, w, h);
+        URL.revokeObjectURL(url);
+        var round = 0, q = 0.82;
+        function attempt() {
+          c.toBlob(function (blob) {
+            if (!blob) { reject(new Error("image")); return; }
+            if (blob.size <= maxBytes || round >= 4) { resolve(blob); return; }
+            if (q > 0.45) { q -= 0.12; attempt(); return; }
+            round += 1; q = 0.75;
+            var c2 = document.createElement("canvas");
+            c2.width = Math.max(240, Math.round(c.width * 0.75));
+            c2.height = Math.max(240, Math.round(c.height * 0.75));
+            c2.getContext("2d").drawImage(c, 0, 0, c2.width, c2.height);
+            c = c2;
+            attempt();
+          }, "image/jpeg", q);
+        }
+        attempt();
+      };
+      img.onerror = function () { URL.revokeObjectURL(url); reject(new Error("image")); };
+      img.src = url;
+    });
+  }
+
+  function pickStrangerImage() {
+    if (!mediaGate()) return;
+    var S = window.WaneesStranger;
+    if (!S || !S.mediaReady || !S.mediaReady()) { toast("استنى ثانية لما الاتصال يجهز."); return; }
+    var f = $("strangerImgInput");
+    if (f) { f.value = ""; f.click(); }
+  }
+
+  function sendStrangerImage(file) {
+    if (!file) return;
+    var S = window.WaneesStranger;
+    if (!S || !S.mediaReady || !S.mediaReady()) { toast("استنى ثانية لما الاتصال يجهز."); return; }
+    downscaleTo(file, 200 * 1024).then(function (blob) {
+      return S.sendMedia("image", blob, { name: file.name || "" });
+    }).then(function (mid) {
+      if (!mid) toast("الصورة ما اتبعتتش. جرّب تاني.");
+    }).catch(function () { toast("مش عارف أقرا الصورة دي."); });
+  }
+
+  /* صوت: تسجيل بالضغط مرة، وأقصى ٦٠ ثانية */
+  var rec = { mr: null, stream: null, chunks: [], t0: 0, timer: null, mime: "" };
+
+  function recPaint() {
+    var t = $("strangerRecTime");
+    if (!t) return;
+    var s = Math.max(0, Math.min(60, Math.round((Date.now() - rec.t0) / 1000)));
+    t.textContent = Math.floor(s / 60) + ":" + ("0" + (s % 60)).slice(-2);
+  }
+
+  function recShow(on) {
+    var r = $("strangerRec");
+    if (r) r.classList.toggle("hidden", !on);
+    if (on) { var i = $("strangerRecTime"); if (i) i.textContent = "0:00"; }
+  }
+
+  function recStopTracks() {
+    try { if (rec.stream) rec.stream.getTracks().forEach(function (t) { t.stop(); }); } catch (e) {}
+    rec.stream = null;
+  }
+
+  function recCancel(silent) {
+    clearInterval(rec.timer); rec.timer = null;
+    var mr = rec.mr;
+    rec.mr = null;
+    rec.chunks = [];
+    if (mr && mr.state !== "inactive") { try { mr.onstop = null; mr.stop(); } catch (e) {} }
+    recStopTracks();
+    recShow(false);
+    if (!silent) toast("اتلغى التسجيل.");
+  }
+
+  function sendStrangerVoice(blob) {
+    var S = window.WaneesStranger;
+    if (!S || !S.sendMedia) return;
+    S.sendMedia("voice", blob).then(function (mid) {
+      if (!mid) toast("التسجيل ما اتبعتش. جرّب تاني.");
+    });
+  }
+
+  function recStart() {
+    if (!mediaGate()) return;
+    if (rec.mr) return;
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.MediaRecorder) {
+      toast("الجهاز ده مش بيسجل صوت."); return;
+    }
+    navigator.mediaDevices.getUserMedia({ audio: true }).then(function (stream) {
+      rec.stream = stream;
+      var mime = "";
+      ["audio/webm;codecs=opus", "audio/webm", "audio/ogg;codecs=opus", "audio/mp4"].some(function (m) {
+        try { if (MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(m)) { mime = m; return true; } } catch (e) {}
+        return false;
+      });
+      var mr;
+      try {
+        mr = mime ? new MediaRecorder(stream, { mimeType: mime, audioBitsPerSecond: 16000 }) : new MediaRecorder(stream);
+      } catch (e) {
+        try { mr = new MediaRecorder(stream); } catch (e2) {
+          recCancel(true); toast("مش قادرين نسجل على الجهاز ده."); return;
+        }
+      }
+      rec.mr = mr; rec.chunks = []; rec.mime = mr.mimeType || mime || "";
+      mr.ondataavailable = function (e) { if (e.data && e.data.size) rec.chunks.push(e.data); };
+      mr.onstop = function () {
+        var parts = rec.chunks.slice(), m = rec.mime;
+        rec.chunks = []; rec.mr = null;
+        clearInterval(rec.timer); rec.timer = null;
+        recStopTracks();
+        recShow(false);
+        var blob = null;
+        try { blob = new Blob(parts, { type: m || "audio/webm" }); } catch (e) { blob = null; }
+        if (!blob || !blob.size) { toast("التسجيل طلع فاضي. جرّب تاني."); return; }
+        sendStrangerVoice(blob);
+      };
+      mr.start();
+      rec.t0 = Date.now();
+      recShow(true);
+      recPaint();
+      clearInterval(rec.timer);
+      rec.timer = setInterval(function () {
+        recPaint();
+        if (Date.now() - rec.t0 >= 60000) recSend();
+      }, 250);
+    }).catch(function () {
+      toast("مش قادرين نوصل للميك. اتأكد إنك سامح بالتسجيل.");
+    });
+  }
+
+  function recSend() {
+    if (!rec.mr) return;
+    clearInterval(rec.timer); rec.timer = null;
+    var mr = rec.mr;
+    if (mr.state !== "inactive") { try { mr.stop(); } catch (e) {} }
+  }
+
+  /* عرض الصورة/الصوت في الشات */
+  function stMediaItem(role, mid) {
+    var safe = String(mid || "").replace(/"/g, "");
+    var box = $("strangerChat");
+    if (box && safe) {
+      var found = box.querySelector('.st-item[data-id="' + safe + '"]');
+      if (found) {
+        return {
+          wrap: found,
+          row: found.querySelector(".st-row"),
+          btn: found.querySelector(".st-react-open"),
+          reacts: found.querySelector(".st-reacts")
+        };
+      }
+    }
+    return strangerItem(role, mid);
+  }
+
+  function strangerMediaStart(role, mid, kind) {
+    var it = stMediaItem(role, mid);
+    if (!it || !it.row) return;
+    var b = document.createElement("div");
+    b.className = "st-msg media loading " + (role === "me" ? "me" : "them");
+    b.setAttribute("data-media", "1");
+    b.innerHTML = '<span class="st-spin"></span><span class="st-media-note">' +
+      (kind === "voice" ? "تسجيل بيوصل…" : "صورة بتوصل…") + "</span>";
+    it.row.insertBefore(b, it.btn || null);
+    var box = $("strangerChat");
+    if (box) box.scrollTop = box.scrollHeight;
+  }
+
+  function strangerMedia(role, mid, kind, url, mime) {
+    if (!url) return;
+    var it = stMediaItem(role, mid);
+    if (!it || !it.row) return;
+    var b = document.createElement("div");
+    b.className = "st-msg media " + (role === "me" ? "me" : "them");
+    b.setAttribute("data-media", "1");
+    if (kind === "voice") {
+      b.appendChild(buildAudio(url));
+    } else {
+      var img = document.createElement("img");
+      img.src = url;
+      img.alt = "صورة";
+      img.decoding = "async";
+      img.onload = function () {
+        var bx = $("strangerChat");
+        if (bx) bx.scrollTop = bx.scrollHeight;
+      };
+      b.appendChild(img);
+    }
+    var note = document.createElement("div");
+    note.className = "st-media-note";
+    if (role === "me") { note.textContent = "بيتبعت…"; b.appendChild(note); }
+    var old = it.row.querySelector('[data-media="1"]');
+    if (old && old.parentNode) old.parentNode.replaceChild(b, old);
+    else it.row.insertBefore(b, it.btn || null);
+    var box = $("strangerChat");
+    if (box) box.scrollTop = box.scrollHeight;
+  }
+
+  /* الملف اللي جاي من الطرف التاني: نسبة الوصول */
+  /* مشغّل صوت صغير: زرار تشغيل + موجة من الصوت نفسه + المدة */
+  function fmtTime(sec) {
+    var s2 = Math.max(0, Math.round(Number(sec) || 0));
+    return Math.floor(s2 / 60) + ":" + ("0" + (s2 % 60)).slice(-2);
+  }
+
+  function paintWave(wave, ratio) {
+    if (!wave) return;
+    var bars = wave.children;
+    var n = bars.length;
+    var upto = Math.round(n * Math.max(0, Math.min(1, ratio)));
+    for (var i = 0; i < n; i++) bars[i].classList.toggle("on", i < upto);
+  }
+
+  function decodePeaks(url, count) {
+    return new Promise(function (resolve) {
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC || !window.fetch) { resolve(null); return; }
+      fetch(url).then(function (r) { return r.arrayBuffer(); }).then(function (buf) {
+        var ctx = new AC();
+        ctx.decodeAudioData(buf, function (audio) {
+          try {
+            var data = audio.getChannelData(0);
+            var step = Math.floor(data.length / count) || 1;
+            var peaks = [], max = 0.0001;
+            for (var i = 0; i < count; i++) {
+              var sum = 0, start = i * step;
+              for (var j = 0; j < step; j += 32) sum += Math.abs(data[start + j] || 0);
+              var v = sum / Math.max(1, Math.floor(step / 32));
+              peaks.push(v);
+              if (v > max) max = v;
+            }
+            peaks = peaks.map(function (v) { return Math.max(0.12, Math.min(1, v / max)); });
+            try { ctx.close(); } catch (e) {}
+            resolve(peaks);
+          } catch (e) { resolve(null); }
+        }, function () { resolve(null); });
+      }).catch(function () { resolve(null); });
+    });
+  }
+
+  function buildAudio(url) {
+    var wrap = document.createElement("div");
+    wrap.className = "st-audio";
+    var btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "st-play";
+    btn.setAttribute("aria-label", "تشغيل");
+    var PLAY = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5l10.5 6.5L8 18.5z"/></svg>';
+    var PAUSE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h3.6v14H7zM13.4 5H17v14h-3.6z"/></svg>';
+    btn.innerHTML = PLAY;
+    var wave = document.createElement("div");
+    wave.className = "st-wave";
+    var BARS = 24;
+    for (var i = 0; i < BARS; i++) {
+      var sp = document.createElement("span");
+      sp.style.height = "30%";
+      wave.appendChild(sp);
+    }
+    var dur = document.createElement("span");
+    dur.className = "st-dur";
+    dur.textContent = "0:00";
+    var au = document.createElement("audio");
+    au.preload = "metadata";
+    au.src = url;
+    au.onloadedmetadata = function () {
+      dur.textContent = fmtTime(au.duration);
+      paintWave(wave, 0);
+    };
+    decodePeaks(url, BARS).then(function (peaks) {
+      if (!peaks) return;
+      for (var i2 = 0; i2 < BARS; i2++) {
+        if (wave.children[i2]) wave.children[i2].style.height = Math.round(peaks[i2] * 100) + "%";
+      }
+    });
+    btn.addEventListener("click", function () {
+      if (au.paused) { var pr = au.play(); if (pr && pr.catch) pr.catch(function () {}); }
+      else au.pause();
+    });
+    au.addEventListener("play", function () { btn.innerHTML = PAUSE; btn.classList.add("on"); });
+    au.addEventListener("pause", function () { btn.innerHTML = PLAY; btn.classList.remove("on"); });
+    au.addEventListener("timeupdate", function () {
+      var p = au.duration ? (au.currentTime / au.duration) : 0;
+      paintWave(wave, p);
+      dur.textContent = fmtTime(au.currentTime);
+    });
+    au.addEventListener("ended", function () {
+      paintWave(wave, 0);
+      dur.textContent = fmtTime(au.duration);
+    });
+    wrap.appendChild(btn);
+    wrap.appendChild(wave);
+    wrap.appendChild(dur);
+    return wrap;
+  }
+
+  function strangerProgressIn(fid, got, total, bad) {
+    var safe = String(fid || "").replace(/"/g, "");
+    if (!safe) return;
+    var item = document.querySelector('#strangerChat .st-item[data-id="' + safe + '"]');
+    if (!item) return;
+    var note = item.querySelector(".st-media-note");
+    if (!note) return;
+    if (bad) { note.textContent = "الملف ما وصلش كامل."; return; }
+    if (!total) return;
+    note.textContent = "بيوصل… " + Math.round((got / total) * 100) + "%";
+  }
+
+  /* السيرفر رفض الوسائط: الحساب مش مشترك */
+  function strangerMediaLocked() {
+    toast("الصور والتسجيل للمشتركين في ونيس VIP.");
+    openVip();
+  }
+
+  function strangerProgress(mid, done, total, ok, err) {
+    var safe = String(mid || "").replace(/"/g, "");
+    if (!safe) return;
+    var item = document.querySelector('#strangerChat .st-item[data-id="' + safe + '"]');
+    if (!item) return;
+    var note = item.querySelector(".st-media-note");
+    if (!note) return;
+    if (err === "big") { note.textContent = "الملف كبير أوي. جرّب حاجة أصغر."; return; }
+    if (err === "fail") { note.textContent = "ما اتبعتش. جرّب تاني."; return; }
+    if (ok) {
+      note.textContent = "اتبعت.";
+      setTimeout(function () { if (note.parentNode) note.textContent = ""; }, 1800);
+      return;
+    }
+    note.textContent = total > 1 ? ("بيتبعت… " + Math.round((done / total) * 100) + "%") : "بيتبعت…";
   }
 
   function openReport() {
@@ -4340,6 +4705,20 @@
       }
       closeEmojiBars();
     });
+    var sib = $("strangerImgBtn");
+    if (sib) sib.addEventListener("click", pickStrangerImage);
+    var svb = $("strangerVoiceBtn");
+    if (svb) svb.addEventListener("click", recStart);
+    var sfi = $("strangerImgInput");
+    if (sfi) sfi.addEventListener("change", function () {
+      var f = this.files && this.files[0];
+      this.value = "";
+      if (f) sendStrangerImage(f);
+    });
+    var rcc = $("strangerRecCancel");
+    if (rcc) rcc.addEventListener("click", function () { recCancel(false); });
+    var rcs = $("strangerRecSend");
+    if (rcs) rcs.addEventListener("click", recSend);
     var stBtn = $("strangerStickerBtn");
     if (stBtn) stBtn.addEventListener("click", function () { togglePlusMenu(); });
     var pSt = $("strangerPlusStickers");

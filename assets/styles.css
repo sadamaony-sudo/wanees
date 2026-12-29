@@ -2026,3 +2026,82 @@ html[data-theme="light"] .report-text{background:#FFF;border-color:#E7DCCB;color
 .st-emoji-bar button{font-size:19px;line-height:1;padding:3px 5px;border-radius:9px;background:none;border:0}
 .st-emoji-bar button:active{background:rgba(255,255,255,.1)}
 html[data-theme="light"] .st-emoji-bar{background:#FFF9EF;border-color:#E7DCCB}
+
+/* ===== صور وتسجيل صوتي في «غريب» ===== */
+.stranger-composer .st-media{
+  position:relative;flex:0 0 auto;width:38px;height:38px;border-radius:50%;
+  display:flex;align-items:center;justify-content:center;
+  background:rgba(255,255,255,.06);border:1px solid var(--line);color:var(--text);
+}
+.stranger-composer .st-media svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.stranger-composer .st-media .st-lock{
+  display:none;position:absolute;inset-inline-end:-3px;bottom:-3px;width:16px;height:16px;border-radius:50%;
+  background:var(--amber);color:#1A1207;align-items:center;justify-content:center;
+  border:1.5px solid #090714;
+}
+.stranger-composer .st-media .st-lock svg{width:9px;height:9px;stroke-width:2.4}
+.stranger-composer .st-media.locked{color:var(--muted);background:rgba(255,255,255,.035)}
+.stranger-composer .st-media.locked .st-lock{display:flex}
+html[data-theme="light"] .stranger-composer .st-media{background:rgba(0,0,0,.04);border-color:#E7DCCB;color:#2A2333}
+html[data-theme="light"] .stranger-composer .st-media.locked{background:rgba(0,0,0,.02);color:#8A8296}
+html[data-theme="light"] .stranger-composer .st-media .st-lock{border-color:#FFF9EF}
+
+/* شريط التسجيل */
+.st-rec{
+  position:absolute;bottom:calc(64px + env(safe-area-inset-bottom, 0px));inset-inline:10px;z-index:7;
+  display:flex;align-items:center;gap:9px;padding:9px 12px;border-radius:14px;
+  background:#1B1B2E;border:1px solid rgba(229,72,77,.45);
+  box-shadow:0 12px 30px rgba(0,0,0,.5);
+}
+.st-rec.hidden{display:none}
+.st-rec-dot{width:9px;height:9px;border-radius:50%;background:#E5484D;animation:stRecPulse 1s ease-in-out infinite;flex:0 0 auto}
+@keyframes stRecPulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.35;transform:scale(.8)}}
+.st-rec-time{font-size:14px;font-weight:800;font-variant-numeric:tabular-nums;color:#F4EEF9;flex:0 0 auto}
+.st-rec-hint{flex:1 1 auto;font-size:12px;color:#A79FB8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.st-rec button{
+  flex:0 0 auto;padding:7px 12px;border-radius:11px;font-size:13px;font-weight:800;
+  background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.14);color:#F4EEF9;
+}
+.st-rec .st-rec-send{background:var(--amber);border-color:var(--amber);color:#1A1207}
+
+/* فقاعة الصورة/الصوت */
+.st-msg.media{padding:4px!important;background:rgba(255,255,255,.05)!important;border:1px solid var(--line-soft)!important;overflow:hidden}
+.st-msg.media.me{background:rgba(243,173,84,.14)!important;border-color:rgba(243,173,84,.3)!important}
+.st-msg.media img{display:block;max-width:220px;max-height:280px;border-radius:12px}
+.st-msg.media audio{display:block;width:220px;max-width:100%;height:38px}
+.st-msg.media.loading{display:flex;align-items:center;gap:8px;padding:12px 14px!important;min-width:110px;min-height:44px}
+.st-media-note{font-size:12px;color:var(--muted);padding:7px 9px;line-height:1.4}
+.st-spin{width:15px;height:15px;border-radius:50%;border:2px solid rgba(243,173,84,.28);border-top-color:var(--amber);animation:stSpin .8s linear infinite;flex:0 0 auto}
+@keyframes stSpin{to{transform:rotate(360deg)}}
+
+/* سجل التحديثات: إدخال واحد بسيط */
+.cl-item .cl-ver{
+  display:block;font-size:13px;font-weight:800;color:var(--amber-2);
+  direction:rtl;text-align:right;margin:0 0 6px;
+}
+.cl-item .cl-row{display:flex;justify-content:space-between;gap:12px;padding:1px 0}
+.cl-item .cl-row .cl-k,
+.cl-item .cl-row .cl-v{
+  display:inline;direction:rtl;text-align:right;font-size:12.5px;line-height:1.8;
+  font-weight:600;color:var(--muted);
+}
+.cl-item .cl-row .cl-v{font-weight:700;color:var(--text);white-space:nowrap}
+.cl-item .cl-list{margin:9px 0 0;padding-inline-start:16px;list-style:disc}
+.cl-item .cl-list li{font-size:12.5px;line-height:1.9;color:var(--muted);margin:0}
+html[data-theme="light"] .cl-item .cl-row .cl-v{color:#2A2333}
+html[data-theme="light"] .cl-item .cl-list li{color:#6B5D4C}
+
+/* مشغّل الصوت في «غريب» */
+.st-audio{display:flex;align-items:center;gap:8px;padding:5px 7px;min-width:196px}
+.st-play{
+  flex:0 0 auto;width:34px;height:34px;border-radius:50%;
+  background:var(--amber);color:#1A1207;border:0;
+  display:flex;align-items:center;justify-content:center;
+}
+.st-play svg{width:15px;height:15px;fill:currentColor;stroke:none}
+.st-wave{flex:1 1 auto;display:flex;align-items:center;gap:2px;height:26px;min-width:90px}
+.st-wave span{flex:1 1 0;min-width:2px;height:30%;border-radius:2px;background:rgba(255,255,255,.22);transition:background .12s}
+.st-wave span.on{background:var(--amber)}
+.st-dur{flex:0 0 auto;font-size:11.5px;color:var(--muted);font-variant-numeric:tabular-nums;min-width:30px;text-align:center}
+html[data-theme="light"] .st-wave span{background:rgba(0,0,0,.16)}
+html[data-theme="light"] .st-wave span.on{background:var(--amber)}
