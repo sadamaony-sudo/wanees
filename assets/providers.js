@@ -286,6 +286,9 @@
               conversationId: payload.conversationId || "",
               search: !!payload.search
             };
+            /* وضع المكالمة: السيرفر بيستخدم موديل أسرع وبيتخطى البحث
+               إلا لو السؤال عن حاجة حالّة */
+            if (payload.call || payload.mode === "call") b.call = true;
             if (payload.location && payload.location.lat != null) {
               b.location = { lat: payload.location.lat, lon: payload.location.lon };
             }

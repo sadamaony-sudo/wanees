@@ -1614,6 +1614,7 @@
       messages: messages,
       maxTokens: 220,
       mode: "call",
+      call: true,
       onDelta: function (d, full) {
         acc = full || (acc + d);
         pump(false);
