@@ -398,6 +398,17 @@ window.WaneesStranger = (function () {
       }
       return;
     }
+    /* حالات الكود الدائم — الأسماء النهائية بتوصل من وكيل السيرفر،
+       وبنقبل الأسماء المحتملة كلها عشان الربط يبقى سطر واحد بعدين. */
+    if (t === "code_used" || t === "already_used" || t === "code_used_before" || t === "code_taken") {
+      inviteCode = "";
+      if (ui.codeUsed) ui.codeUsed();
+      return;
+    }
+    if (t === "profile_required" || t === "need_profile" || t === "profile_incomplete") {
+      if (ui.needProfile) ui.needProfile();
+      return;
+    }
     if (t === "owner_offline" || t === "invite_waiting" || t === "invite_wait") {
       /* اللي فتح لينك صاحبه: صاحبه مش أونلاين لسه — السوكت بيفضل مفتوح */
       if (ui.inviteWaiting) ui.inviteWaiting(inviteCode);

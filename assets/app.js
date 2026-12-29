@@ -151,7 +151,7 @@
      ========================================================== */
 
   var APP_VERSION = "0.1.0";
-  var BUILD = 50;                    /* بيتزوّد مع كل زيب */
+  var BUILD = 51;                    /* بيتزوّد مع كل زيب */
 
   /* سجل التحديثات: الأحدث فوق. زوّد سطر واحد في الأول لكل تحديث. */
   var CHANGELOG = [
@@ -181,6 +181,7 @@
     { v: "0.1.0", b: 47, line: "في «غريب»: زرار «شارك» يبعت التطبيق لصحابك، وزرار «اعزم صاحبك» بيديك كود يدخل بيه صاحبك على طول من غير طابور." },
     { v: "0.1.0", b: 49, line: "«غريب» بقى يفتح الشات بسرعة أكتر: لو المفتاح اتأخر، بيتعاد تلقائيًا، ولو مفيش تشفير بيقولك بوضوح بدل ما تفضل واقف." },
     { v: "0.1.0", b: 50, line: "بقى ليك كود شخصي دايم في «غريب»: أي حد يدخّله يتوصل بيك على طول، والكود مش بيخلص." },
+    { v: "0.1.0", b: 51, line: "«غريب»: كل واحد بيستخدم كود صاحبه مرة واحدة، ولازم تكون مكمّل ملفك قبل ما الكود يشتغل." },
     { v: "0.1.0", b: 34, line: "الستيكرات بقت محفوظة مع التطبيق، فبتشتغل حتى من غير نت من أول مرة." },
     { v: "0.1.0", b: 33, line: "٢٤ ستيكر بشخصيتين: نونو مع الصوت النسائي وزغلول مع الراجل، وكل واحد بيرسم حسب اختيارك." },
     { v: "0.1.0", b: 33, line: "أول مرة تدخل بيسألك اسمك وسنك وذكر ولا أنثى، وبعدها ما بيسألش تاني." },
@@ -3115,6 +3116,7 @@
 
   var inviteJoin = false, inviteWaitSeen = false, codeFailed = false, joinAt = 0;
   var myCode = "", myCodeOpen = false;
+  var resumeJoinCode = "";        /* كود مستني المستخدم يكمّل ملفه */
   var inviteEndAt = 0, inviteTick = null;
 
   /* عدّاد اللي بيدور دلوقتي: «فيه ١٢ واحد بيدور» */
@@ -3271,10 +3273,12 @@
   function strangerPanels(kind) {
     var w = $("strangerWait"), iv = $("strangerInvitePanel"), ms = $("strangerMissPanel");
     var mc = $("strangerMyCodePanel");
+    var cu = $("strangerCodeUsedPanel");
     if (w) w.classList.toggle("hidden", kind !== "wait");
     if (iv) iv.classList.toggle("hidden", kind !== "invite");
     if (ms) ms.classList.toggle("hidden", kind !== "miss");
     if (mc) mc.classList.toggle("hidden", kind !== "mycode");
+    if (cu) cu.classList.toggle("hidden", kind !== "used");
   }
 
   function inviteExpired() {
@@ -3366,6 +3370,72 @@
     strangerState("waiting");
   }
 
+  /* الكود اتنستخدم قبل كده */
+  function strangerCodeUsed() {
+    if (!strangerOpen) return;
+    inviteClear();
+    inviteJoin = false;
+    inviteWaitSeen = false;
+    codeFailed = false;
+    hideWaitCode();
+    strangerPanels("used");
+  }
+
+  function codeUsedQueue() {
+    inviteClear();
+    inviteJoin = false;
+    waitText = "";
+    strangerState("waiting");
+    try { window.WaneesStranger.cancelInvite(); } catch (e) {}
+  }
+
+  /* الملف ناقص: بنكمّله الأول وبعدها نكمل الدخول بالكود */
+  function profileComplete() {
+    var p = loadProfile();
+    return !!(p && p.name && p.age && p.gender && p.country);
+  }
+
+  function openProfileGateNow() {
+    var g = $("profileGate");
+    if (!g) return;
+    var p = loadProfile() || {};
+    countryPick = p.country || "EG";
+    paintCountry();
+    var n = $("profileName");
+    if (n) n.value = p.name || "";
+    var a = $("profileAge");
+    if (a) a.value = p.age ? String(p.age) : "";
+    Array.prototype.forEach.call(document.querySelectorAll("#profileGender button"), function (b) {
+      b.classList.toggle("on", b.getAttribute("data-g") === (p.gender || ""));
+    });
+    var skip = $("profileSkip");
+    if (skip) skip.classList.add("hidden");
+    g.classList.add("open");
+    g.setAttribute("aria-hidden", "false");
+    setTimeout(function () { try { if (n) n.focus(); } catch (e) {} }, 320);
+  }
+
+  /* السيرفر قال الملف ناقص (أو ملفنا المحلي ناقص) */
+  function strangerNeedProfile() {
+    var code = inviteCode || pendingInviteCode || resumeJoinCode;
+    if (code) resumeJoinCode = code;
+    inviteClear();
+    inviteJoin = false;
+    hideWaitCode();
+    waitText = "";
+    if (strangerOpen) strangerPanels("wait");
+    openProfileGateNow();
+  }
+
+  /* بعد ما الملف يتكمّل: نرجع للكود اللي كان مستني */
+  function resumeJoinIfAny() {
+    if (!resumeJoinCode) return;
+    if (!profileComplete()) return;
+    var code = resumeJoinCode;
+    resumeJoinCode = "";
+    setTimeout(function () { joinByCode(code); }, 400);
+  }
+
   /* التشفير ماجهزش في ٨ ثواني: رسالة واضحة بدل وقفة ساكتة */
   function strangerKeyFail() {
     if (!strangerOpen) return;
@@ -3400,6 +3470,11 @@
     if (c.length < 6) { toast("الكود ناقص. اتأكد منه وجرب تاني."); return; }
     var sess = T.getSession && T.getSession();
     if (!sess || !sess.token) { showAuth(pendingAuthMsg || ""); return; }
+    if (!profileComplete()) {
+      resumeJoinCode = c;
+      openProfileGateNow();
+      return;
+    }
     inviteClear();
     clearTimeout(codeCheckTimer);
     inviteJoin = true;
@@ -3678,6 +3753,8 @@
       inviteWaiting: inviteWaiting,
       inviteFail: inviteFail,
       keyFail: strangerKeyFail,
+      codeUsed: strangerCodeUsed,
+      needProfile: strangerNeedProfile,
       queue: strangerQueue,
       reset: function () {
         var c = $("strangerChat");
@@ -3819,6 +3896,8 @@
     if (mcs) mcs.addEventListener("click", myCodeShare);
     var mck = $("strangerMyCodeBack");
     if (mck) mck.addEventListener("click", myCodeBack);
+    var cuq = $("strangerCodeUsedQueue");
+    if (cuq) cuq.addEventListener("click", codeUsedQueue);
     var cc = $("codeCancel");
     if (cc) cc.addEventListener("click", closeCodeDlg);
     var cg = $("codeGo");
@@ -4137,6 +4216,8 @@
   function closeProfileWith(data) {
     saveProfileLocal(data);
     hideProfileGate();
+    var sk = $("profileSkip");
+    if (sk) sk.classList.remove("hidden");
     /* الاسم اللي كتبه هو اسمه هو — بيتحفظ في البروفايل وفي الإعدادات.
        اسم التطبيق (ونيس) مالوش علاقة بيه ومش بيتلمس هنا. */
     if (data && data.name) {
@@ -4159,6 +4240,7 @@
     } catch (e) {}
   }
   function afterProfileGate(data) {
+    if (data && !data.skipped) resumeJoinIfAny();
     if (state.settings.name) return;
     if (data && data.skipped) setTimeout(askUserName, 1200);
   }
@@ -4569,6 +4651,13 @@
     if (!pendingInviteCode || strangerOpen) return;
     var sess = T.getSession && T.getSession();
     if (!sess || !sess.token) return;
+    if (!profileComplete()) {
+      resumeJoinCode = pendingInviteCode;
+      pendingInviteCode = "";
+      try { sessionStorage.removeItem(PENDING_INVITE_KEY); } catch (e) {}
+      openProfileGateNow();
+      return;
+    }
     inviteJoin = true;
     inviteWaitSeen = false;
     codeFailed = false;
