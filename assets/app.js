@@ -226,18 +226,10 @@
     var hasKey = T.hasKey();
     var el = els.presence;
     el.classList.remove("on", "mock");
-    if (mock) {
-      el.classList.add("mock");
-      els.statusLine.textContent = "وضع التجربة · ردود جاهزة";
-    } else if (T.hasBackend() && T.getSession()) {
+    if (T.hasBackend() && T.getSession()) {
       el.classList.add("on");
-      els.statusLine.textContent = "معاك دلوقتي";
-    } else if (hasKey) {
-      el.classList.add("on");
-      els.statusLine.textContent = "معاك دلوقتي";
-    } else {
-      els.statusLine.textContent = "محتاج مفتاح من الإعدادات";
     }
+    els.statusLine.textContent = "اللي يقعد معاك";
   }
 
   var SESSION_KEY = "wanees_session";
@@ -662,41 +654,19 @@
   }
 
   function handleSendError(err, originalText) {
-    var msg;
     var status = err && err.status;
     var code = (err && err.message) || "";
     if (code.indexOf("session-expired") >= 0 || (status === 401 && T.hasBackend())) {
-      showAuth("الجلسة خلصت. ادخل تاني.");
+      showAuth("خلص وقت الدخول. ادخل تاني.");
       return;
     }
+    var msg;
     if (status === 429 || code.indexOf("quota") >= 0 || code.indexOf("limit") >= 0) {
       msg = "خلص حدك النهارده. بكرة يرجع تاني 🤍";
-      msg += "\n\nلو المشكلة كملت: sadamaony@gmail.com";
-      var m0 = { role: "bot", text: msg, ts: Date.now(), chips: [] };
-      pushMessage(m0);
-      renderAll();
-      scrollToEnd(true);
-      return;
-    }
-    if (T.hasBackend() && !state.settings.mock) {
-      msg = "مش قادر أوصل للسيرفر دلوقتي. جرّب تاني بعد شوية 🙏";
-      msg += "\n\nلو المشكلة كملت: sadamaony@gmail.com";
-      var m1 = { role: "bot", text: msg, ts: Date.now(), chips: [] };
-      pushMessage(m1);
-      renderAll();
-      scrollToEnd(true);
-      return;
-    }
-    if (!T.hasKey() && !state.settings.mock) {
-      msg = "محتاج مفتاح الأول 🔑 افتح الإعدادات وحط مفتاح Gemini، أو شغّل وضع التجربة.";
-    } else if (status === 429) {
-      msg = "المزود مزحوم دلوقتي (حد الاستخدام). استنى شوية وجرّب تاني.";
-    } else if (status === 401 || status === 403) {
-      msg = "المفتاح مرفوض. راجع المفتاح في الإعدادات.";
-    } else if (status === 0 && err && /no-key/.test(err.message || "")) {
-      msg = "الصور محتاجة مفتاح Gemini تحديدًا، وهو مش موجود.";
+    } else if (!navigator.onLine) {
+      msg = "النت واقف عندك. رجّعه وجرّب تاني 🙏";
     } else {
-      msg = "النت قطع أو المزود مش راضي يرد. جرّب تاني 🙏";
+      msg = "في مشكلة في الاتصال. جرّب تاني بعد شوية 🙏";
     }
     msg += "\n\nلو المشكلة كملت: sadamaony@gmail.com";
     var botMsg = { role: "bot", text: msg, ts: Date.now(), chips: [] };
@@ -836,9 +806,7 @@
       $("voiceSheet").classList.remove("hidden");
       $("voiceSheet").setAttribute("aria-hidden", "false");
       buildWave();
-      $("recHint").textContent = T.hasVoiceKey()
-        ? "بتسجل... هحوّلها لكلام أول ما تخلص"
-        : "بتسجل... (من غير مفتاح Groq التحويل بيعتمد على سماع المتصفح)";
+      $("recHint").textContent = "بتسجل... هحوّلها لكلام أول ما تخلص";
       rec.timerId = setInterval(function () {
         $("recTimer").textContent = fmtLen(Date.now() - rec.startedAt);
       }, 200);
@@ -900,7 +868,7 @@
       return send(t, { kind: "voice", audioLen: fmtLen(len) });
     }).catch(function () {
       if (fallback) return send(fallback, { kind: "voice", audioLen: fmtLen(len) });
-      toast("مش عارف أسمع التسجيل. حط مفتاح Groq في الإعدادات.");
+      toast("مش عارف أسمع التسجيل. جرّب تاني أو اكتب اللي عايزه.");
     });
   }
 
@@ -1100,101 +1068,27 @@
     var s = state.settings;
     var serverMode = T.hasBackend();
     var sess = T.getSession();
-    $("keysCard").classList.toggle("hidden", serverMode);
-    $("accountCard").classList.toggle("hidden", !serverMode);
-    if (serverMode) {
-      $("accountEmail").textContent = sess && sess.user && sess.user.email
-        ? "الإيميل: " + sess.user.email
-        : "مش داخل بحساب.";
-      var used = sess && sess.usage ? (sess.usage.chat || 0) : 0;
-      var cap = sess && sess.caps ? (sess.caps.chat || 0) : 0;
-      $("accountUsage").textContent = sess
-        ? "استخدمت " + used + " من " + cap + " رسالة النهارده."
-        : "";
+
+    $("accountCard").classList.toggle("hidden", !serverMode || !sess);
+    if (sess && sess.user) {
+      $("accountEmail").textContent = sess.user.email || "";
     }
-    $("keyGemini").value = s.keys.gemini || "";
-    $("keyGroq").value = s.keys.groq || "";
-    $("keyOpenrouter").value = s.keys.openrouter || "";
-    $("modelGemini").value = s.models.gemini || "";
-    $("modelGroq").value = s.models.groq || "";
-    $("mockToggle").checked = !!s.mock;
-    $("setName").value = s.name || "";
-    $("setGender").value = s.gender || "";
-    $("setLength").value = s.length || "short";
-    $("setCity").value = s.city || "";
+
     $("ttsToggle").checked = !!s.tts;
 
     var gender = s.voiceGender === "f" ? "f" : "m";
     Array.prototype.forEach.call(document.querySelectorAll("#voiceGender button"), function (b) {
       b.classList.toggle("on", b.getAttribute("data-g") === gender);
     });
-    var note = $("voiceNote");
-    if (note) {
-      note.textContent = T.hasKey()
-        ? "مع مفتاح Gemini الردود بتتقرا بصوت Gemini: " +
-          (gender === "f" ? "صوت ست" : "صوت راجل") +
-          " (" + T.ttsVoiceName(gender) + "). من غير مفتاح أو لو النت قطع، بيتكلم بصوت الجهاز."
-        : "من غير مفتاح، الكلام بيطلع بصوت الجهاز العربي. حط مفتاح Gemini عشان تسمع صوت ونيس الحقيقي.";
-    }
-
-    var sel = $("setVoice");
-    sel.innerHTML = '<option value="">صوت الجهاز الافتراضي</option>';
-    T.voices().forEach(function (v) {
-      if (!/^ar/i.test(v.lang)) return;
-      var o = document.createElement("option");
-      o.value = v.voiceURI;
-      o.textContent = v.name + " (" + v.lang + ")";
-      sel.appendChild(o);
-    });
-    sel.value = s.voiceURI || "";
-
-    var keyBits = [];
-    if (s.keys.gemini) keyBits.push("Gemini");
-    if (s.keys.groq) keyBits.push("Groq");
-    if (s.keys.openrouter) keyBits.push("OpenRouter");
-    $("keyState").textContent = keyBits.length
-      ? "المفاتيح المحفوظة: " + keyBits.join("، ") + "."
-      : "مفيش مفاتيح لسه. التطبيق هيشتغل في وضع التجربة بس.";
-    $("storageLine").textContent = state.messages.length + " رسالة محفوظة على الجهاز";
   }
 
   function bindSettings() {
-    var map = [
-      ["keyGemini", function (v) { state.settings.keys.gemini = v.trim(); }],
-      ["keyGroq", function (v) { state.settings.keys.groq = v.trim(); }],
-      ["keyOpenrouter", function (v) { state.settings.keys.openrouter = v.trim(); }],
-      ["modelGemini", function (v) { state.settings.models.gemini = v.trim(); }],
-      ["modelGroq", function (v) { state.settings.models.groq = v.trim(); }],
-      ["setName", function (v) { state.settings.name = v.trim(); }],
-      ["setCity", function (v) { state.settings.city = v.trim(); }]
-    ];
-    map.forEach(function (pair) {
-      var el = $(pair[0]);
-      el.addEventListener("input", function () {
-        pair[1](el.value);
-        saveSettings();
-      });
-    });
-
-    $("setGender").addEventListener("change", function () {
-      state.settings.gender = this.value; saveSettings();
-    });
-    $("setLength").addEventListener("change", function () {
-      state.settings.length = this.value; saveSettings();
-    });
-    $("setVoice").addEventListener("change", function () {
-      state.settings.voiceURI = this.value; saveSettings();
-    });
-    $("mockToggle").addEventListener("change", function () {
-      state.settings.mock = this.checked;
-      saveSettings();
-      toast(this.checked ? "وضع التجربة شغال" : "وضع التجربة مقفول");
-    });
     $("ttsToggle").addEventListener("change", function () {
       state.settings.tts = this.checked;
       saveSettings();
       if (!this.checked) T.stopSpeaking();
     });
+
     Array.prototype.forEach.call(document.querySelectorAll("#voiceGender button"), function (b) {
       b.addEventListener("click", function () {
         state.settings.voiceGender = b.getAttribute("data-g") === "f" ? "f" : "m";
@@ -1204,26 +1098,35 @@
         speak("أهلاً بيك، أنا Wanees. قولي إيه اللي في نفسك.");
       });
     });
+
     $("testVoice").addEventListener("click", function () {
       speak("أهلاً بيك، أنا Wanees. قولي إيه اللي في نفسك.");
     });
-    $("clearMemory").addEventListener("click", function () {
-      dbClear("memory").then(function () {
-        state.memory = [];
-        renderMemory();
-        toast("الذاكرة اتمسحت");
-      });
-    });
-    $("clearChat").addEventListener("click", function () {
-      dbClear("messages").then(function () {
-        state.messages = [];
-        renderAll();
-        fillSettingsForm();
-        toast("الرسايل اتمسحت");
-      });
-    });
+
+    $("logoutBtn").addEventListener("click", logout);
+    $("deleteAccountBtn").addEventListener("click", deleteAccount);
+
     $("settingsClose").addEventListener("click", closeSettings);
     els.settingsBtn.addEventListener("click", openSettings);
+  }
+
+  function deleteAccount() {
+    var sess = T.getSession();
+    var email = sess && sess.user ? sess.user.email : "";
+    var ok = window.confirm("هنمسح كل حاجة على الجهاز. وعشان الحساب يتشال من عندنا، ابعتلنا من نفس الإيميل. نكمل؟");
+    if (!ok) return;
+    var mail = "mailto:sadamaony@gmail.com?subject=" + encodeURIComponent("امسح حسابي") +
+      "&body=" + encodeURIComponent("الإيميل: " + email + "\nعايز أمسح حسابي.");
+    saveSession(null);
+    state.messages = [];
+    state.memory = [];
+    Promise.all([dbClear("messages"), dbClear("memory"), dbClear("reminders")]).then(function () {
+      applyTransportConfig();
+      closeSettings();
+      renderAll();
+      try { window.location.href = mail; } catch (e) {}
+      showAuth("ابعتلنا من الإيميل اللي فتحناه لك، وبنمسح الحساب.");
+    });
   }
 
   /* ==========================================================
@@ -1307,17 +1210,6 @@
     });
     $("logoutBtn").addEventListener("click", logout);
 
-    $("welcomeKey").addEventListener("click", function () {
-      hideWelcome();
-      openSettings();
-    });
-    $("welcomeMock").addEventListener("click", function () {
-      state.settings.mock = true;
-      state.settings.onboarded = true;
-      saveSettings();
-      hideWelcome();
-      toast("وضع التجربة شغال");
-    });
 
     window.addEventListener("resize", setVH);
     if (window.visualViewport) {
@@ -1376,8 +1268,8 @@
     if (code.indexOf("exists") >= 0) return "الإيميل ده معمول بيه حساب قبل كده. ادخل بدل ما تعمل حساب.";
     if (code.indexOf("invalid_credentials") >= 0 || code.indexOf("wrong") >= 0) return "الإيميل أو كلمة السر غلط.";
     if (code.indexOf("rate") >= 0 || code.indexOf("limit") >= 0) return "محاولات كتير. استنى شوية وجرب تاني.";
-    if (code.indexOf("no-backend") >= 0) return "السيرفر مش متظبط في config.js.";
-    return "مش عارف أوصل للسيرفر. اتأكد من النت وجرب تاني.";
+    if (code.indexOf("no-backend") >= 0) return "التطبيق مش متاح دلوقتي. كلمنا على sadamaony@gmail.com.";
+    return "مش عارف أوصلك دلوقتي. اتأكد من النت وجرب تاني.";
   }
 
   function doAuth(e) {
