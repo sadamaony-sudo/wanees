@@ -850,14 +850,34 @@
     getSession: function () { return session; },
     auth: {
       /* جوجل بس: بنبعت الـid_token للسيرفر وهو اللي بيتأكد منه */
-      google: function (idToken) {
+      google: function (idToken, deviceId) {
         var base = Transport.backend();
         if (!base) return Promise.reject(TransportError("no-backend", 0, "server"));
         if (!idToken) return Promise.reject(TransportError("missing_token", 400, "server"));
+        var body = { id_token: idToken };
+        /* device_id بيساعد السيرفر يدمج محادثات الضيف على الحساب الجديد */
+        if (deviceId) body.device_id = deviceId;
         return fetch(base + "/api/auth/google", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ id_token: idToken })
+          body: JSON.stringify(body)
+        }).then(function (res) {
+          return res.json().catch(function () { return {}; }).then(function (j) {
+            if (!res.ok) throw TransportError(j.error || ("HTTP " + res.status), res.status, "server");
+            session = j;
+            return j;
+          });
+        });
+      },
+
+      /* ضيف: من غير حساب، ونفس الحساب لو بعتنا نفس device_id */
+      guest: function (deviceId) {
+        var base = Transport.backend();
+        if (!base) return Promise.reject(TransportError("no-backend", 0, "server"));
+        return fetch(base + "/api/auth/guest", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(deviceId ? { device_id: deviceId } : {})
         }).then(function (res) {
           return res.json().catch(function () { return {}; }).then(function (j) {
             if (!res.ok) throw TransportError(j.error || ("HTTP " + res.status), res.status, "server");

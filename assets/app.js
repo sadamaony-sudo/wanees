@@ -263,6 +263,68 @@
     return "https://accounts.google.com/o/oauth2/v2/auth?" + q.join("&");
   }
 
+  /* ================= ضيف ================= */
+  function ensureGuest() {
+    var btn = $("guestBtn");
+    if (btn) { btn.disabled = true; btn.textContent = "بنجهز..."; }
+    return T.auth.guest(deviceId()).then(function (sess) {
+      rememberDevice(sess && sess.device_id);
+      saveSession(sess);
+      applyTransportConfig();
+      applyConvoAdapter();
+      hideAuth();
+      state.settings.onboarded = true;
+      saveSettings();
+      return openLatestOrNew();
+    }).then(function () {
+      fillSettingsForm();
+      maybeNudgeGuest();
+    }).catch(function (err) {
+      showAuth(authErrorMessage(err));
+    }).then(function () {
+      var b2 = $("guestBtn");
+      if (b2) { b2.disabled = false; b2.textContent = "أو جرّب كضيف"; }
+    });
+  }
+
+  /* التنبيه: تقريبًا كل تالت جلسة، مرة واحدة في الجلسة، ومن غير ما يقفل الشات */
+  var SESSIONS_KEY = "wanees_sessions";
+  var NUDGE_KEY = "wanees_nudge_session";
+
+  function sessionId() {
+    try {
+      var id = sessionStorage.getItem("wanees_sid");
+      if (!id) { id = "s" + Date.now().toString(36); sessionStorage.setItem("wanees_sid", id); }
+      return id;
+    } catch (e) { return "s"; }
+  }
+
+  function bumpSessions() {
+    try {
+      var n = parseInt(localStorage.getItem(SESSIONS_KEY) || "0", 10) || 0;
+      n += 1;
+      localStorage.setItem(SESSIONS_KEY, String(n));
+      return n;
+    } catch (e) { return 0; }
+  }
+
+  function maybeNudgeGuest() {
+    var sess = T.getSession();
+    var box = $("guestNudge");
+    if (!box) return;
+    if (!sess || !sess.guest) { box.classList.add("hidden"); return; }
+    var n = 0;
+    try { n = parseInt(localStorage.getItem(SESSIONS_KEY) || "0", 10) || 0; } catch (e) {}
+    if (!n || n % 3 !== 0) { box.classList.add("hidden"); return; }
+    try { if (localStorage.getItem(NUDGE_KEY) === sessionId()) { box.classList.add("hidden"); return; } } catch (e) {}
+    box.classList.remove("hidden");
+  }
+
+  function hideNudge() {
+    $("guestNudge").classList.add("hidden");
+    try { localStorage.setItem(NUDGE_KEY, sessionId()); } catch (e) {}
+  }
+
   function startGoogleSignIn() {
     if (!googleClientId()) {
       $("authMsg").textContent = "الدخول بجوجل لسه مش متظبط. جرّب تاني بعد شوية.";
@@ -295,16 +357,18 @@
       return;
     }
     showAuth("بندخّلك...");
-    T.auth.google(idToken).then(function (sess) {
+    T.auth.google(idToken, deviceId()).then(function (sess) {
       saveSession(sess);
       applyTransportConfig();
       applyConvoAdapter();
       hideAuth();
       state.settings.onboarded = true;
       saveSettings();
+      $("guestNudge").classList.add("hidden");
       return openLatestOrNew();
     }).then(function () {
       fillSettingsForm();
+      refreshConversations();
       toast("أهلاً بيك 🤍");
     }).catch(function (err) {
       showAuth(authErrorMessage(err));
@@ -2240,6 +2304,12 @@
     });
 
     $("googleBtn").addEventListener("click", startGoogleSignIn);
+    $("guestBtn").addEventListener("click", ensureGuest);
+    $("nudgeLater").addEventListener("click", hideNudge);
+    $("nudgeLink").addEventListener("click", function () {
+      hideNudge();
+      startGoogleSignIn();
+    });
     $("logoutBtn").addEventListener("click", logout);
     $("deleteAccountBtn").addEventListener("click", deleteAccount);
     $("feedbackSend").addEventListener("click", sendFeedback);
@@ -2595,6 +2665,7 @@
 
   function boot() {
     setVH();
+    bumpSessions();
     window.__waneesName = appName;
     applyAppName(currentAppName(), false);
     state.temp = false;
@@ -2667,6 +2738,7 @@
             $("welcomeSheet").classList.remove("hidden");
             $("welcomeSheet").setAttribute("aria-hidden", "false");
           }
+          maybeNudgeGuest();
           handleUrlParams();
           registerSW();
         });

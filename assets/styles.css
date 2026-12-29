@@ -1380,3 +1380,38 @@ html[data-theme="light"] .gbtn-wrap iframe{color-scheme:light}
 .gbtn:active{transform:scale(.985);box-shadow:0 0 0 rgba(0,0,0,0)}
 .gbtn .gicon{width:20px;height:20px;flex:0 0 20px}
 html[data-theme="dark"] .gbtn{background:#FFFFFF;color:#1F1F1F}
+
+/* ---------------- ضيف + تنبيه الربط ---------------- */
+.guest-link{
+  margin:14px auto 0;
+  display:block;
+  font-size:13px;
+  color:var(--muted);
+  text-decoration:underline;
+  text-underline-offset:4px;
+  opacity:.85;
+}
+.guest-link:active{opacity:.6}
+html[data-theme="light"] .guest-link{color:#6B5D4C}
+
+.nudge{
+  margin:0 12px 8px;
+  padding:10px 12px;
+  border-radius:14px;
+  background:rgba(243,173,84,.10);
+  border:1px solid rgba(243,173,84,.22);
+  display:flex;
+  align-items:center;
+  gap:10px;
+  flex-wrap:wrap;
+}
+.nudge p{margin:0;font-size:12px;line-height:1.6;color:var(--text);flex:1 1 160px}
+.nudge-actions{display:flex;align-items:center;gap:8px}
+.nudge-main{
+  padding:7px 12px;border-radius:10px;background:var(--amber);color:#1A1207;
+  font-size:12px;font-weight:700;
+}
+.nudge-later{font-size:12px;color:var(--muted);padding:6px 4px}
+html[data-theme="light"] .nudge{background:rgba(224,162,74,.12);border-color:rgba(224,162,74,.3)}
+html[data-theme="light"] .nudge-main{background:#E0A24A;color:#2A2118}
+html[data-theme="light"] .nudge-later{color:#8A7A66}
