@@ -261,7 +261,7 @@
       return "";
     });
     out.stickerId = "";
-    out.text = out.text.replace(/\[\[\s*sticker\s*:\s*([a-z_]+)\s*\]\]/gi, function (m, id) {
+    out.text = out.text.replace(/\[\[\s*sticker\s*:\s*([a-z0-9_-]+)\s*\]\]/gi, function (m, id) {
       out.stickerId = String(id || "").toLowerCase();
       return "";
     });

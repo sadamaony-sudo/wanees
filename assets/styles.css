@@ -1523,6 +1523,9 @@ html[data-theme="light"] .vip-line.muted{color:#8A7A66}
 .sticker-panel{
   margin:0 12px 8px;
   padding:10px;
+  max-height:340px;
+  overflow-y:auto;
+  -webkit-overflow-scrolling:touch;
   border-radius:16px;
   background:rgba(21,21,39,.96);
   border:1px solid rgba(243,173,84,.18);
@@ -1534,9 +1537,9 @@ html[data-theme="light"] .vip-line.muted{color:#8A7A66}
   gap:8px;
 }
 .sticker-grid button{
-  padding:0;
-  border:0;
-  background:transparent;
+  padding:4px;
+  border:1px solid rgba(243,173,84,.16);
+  background:rgba(243,173,84,.05);
   border-radius:14px;
   overflow:hidden;
   line-height:0;
@@ -1565,3 +1568,36 @@ html[data-theme="light"] .sticker-panel{background:#FFF9EF;border-color:rgba(224
   .composer .send-btn{width:40px;height:40px;flex:0 0 40px}
   .composer{gap:5px;padding-left:8px;padding-right:8px}
 }
+
+/* ---------------- أول مرة: عرفني بنفسك ---------------- */
+.screen.profile{align-items:center;justify-content:center;padding:20px}
+.prof-form{width:100%;display:flex;flex-direction:column;gap:10px;margin-top:14px}
+.prof-field{display:flex;flex-direction:column;gap:6px;text-align:right}
+.prof-field>span{font-size:12.5px;color:var(--muted);padding-right:4px}
+.prof-field input{
+  width:100%;box-sizing:border-box;
+  background:var(--surface);border:1px solid var(--line);
+  border-radius:14px;padding:12px 14px;color:var(--text);
+  font-size:15.5px;font-family:inherit;
+}
+.prof-field input:focus{outline:0;border-color:rgba(243,173,84,.45)}
+.prof-gender{display:flex;gap:8px}
+.prof-gender button{
+  flex:1;padding:12px 0;border-radius:14px;
+  background:var(--surface);border:1px solid var(--line);
+  color:var(--muted);font-size:15px;font-family:inherit;
+  transition:background .16s,color .16s,border-color .16s;
+}
+.prof-gender button.on{
+  background:rgba(243,173,84,.16);border-color:rgba(243,173,84,.55);
+  color:var(--amber);font-weight:600;
+}
+.prof-go{
+  width:100%;margin-top:16px;padding:14px 0;border:0;border-radius:16px;
+  background:linear-gradient(180deg,#F6B968,#E8952F);
+  color:#2A1A05;font-size:16px;font-weight:700;font-family:inherit;
+  box-shadow:0 10px 24px rgba(243,173,84,.22);
+}
+.prof-go:active{transform:scale(.985)}
+html[data-theme="light"] .prof-field input,html[data-theme="light"] .prof-gender button{background:#FFFFFF;border-color:rgba(74,52,28,.14);color:#2A2140}
+html[data-theme="light"] .prof-gender button.on{background:rgba(224,162,74,.16);border-color:rgba(196,131,47,.5);color:#A9651A}

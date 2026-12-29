@@ -99,6 +99,7 @@
       mock: false,
       tts: true,
       voiceGender: "m",
+      voiceSet: false,
       voiceURI: "",
       lastConv: "",
       onboarded: false
@@ -149,10 +150,12 @@
      ========================================================== */
 
   var APP_VERSION = "0.1.0";
-  var BUILD = 32;                    /* بيتزوّد مع كل زيب */
+  var BUILD = 33;                    /* بيتزوّد مع كل زيب */
 
   /* سجل التحديثات: الأحدث فوق. زوّد سطر واحد في الأول لكل تحديث. */
   var CHANGELOG = [
+    { v: "0.1.0", b: 33, line: "٢٤ ستيكر بشخصيتين: نونو مع الصوت النسائي وزغلول مع الراجل، وكل واحد بيرسم حسب اختيارك." },
+    { v: "0.1.0", b: 33, line: "أول مرة تدخل بيسألك اسمك وسنك وذكر ولا أنثى، وبعدها ما بيسألش تاني." },
     { v: "0.1.0", b: 32, line: "١٢ ستيكر لونيس تقدر تبعتهم من زرار جنب الإرسال، وهو كمان بيبعتلك ستيكرات." },
     { v: "0.1.0", b: 30, line: "صفحة «ونيس VIP» في الإعدادات — لسه قريبًا." },
     { v: "0.1.0", b: 28, line: "صفحة «عن التطبيق»، واختيار الصوت (راجل/ست) بقى بيتبع حسابك على أي جهاز." },
@@ -296,6 +299,7 @@
     }).then(function () {
       fillSettingsForm();
       maybeNudgeGuest();
+      maybeProfileGate();
     }).catch(function (err) {
       showAuth(authErrorMessage(err));
     }).then(function () {
@@ -386,6 +390,7 @@
     }).then(function () {
       fillSettingsForm();
       refreshConversations();
+      maybeProfileGate();
       toast("أهلاً بيك 🤍");
     }).catch(function (err) {
       showAuth(authErrorMessage(err));
@@ -486,13 +491,16 @@
     return out.slice(0, 3);
   }
 
-  var STICKER_ONLY = /^\s*\[\[\s*sticker\s*:\s*([a-z_]+)\s*\]\]\s*$/i;
-  var STICKER_ANY = /\[\[\s*sticker\s*:\s*([a-z_]+)\s*\]\]/gi;
+  var STICKER_ONLY = /^\s*\[\[\s*sticker\s*:\s*([a-z0-9_-]+)\s*\]\]\s*$/i;
+  var STICKER_ANY = /\[\[\s*sticker\s*:\s*([a-z0-9_-]+)\s*\]\]/gi;
 
-  function stickerSvg(id) {
+  /* عيلة الستيكر بتمشي مع اختيار الصوت: ست = نونو، راجل = زغلول */
+  function stickerPack() { return state.settings.voiceGender === "f" ? "f" : "m"; }
+
+  function stickerSvg(id, pack) {
     var S = window.WaneesStickers;
     if (!S || !S.has || !S.has(id)) return "";
-    return '<div class="sticker-big">' + S.svg(id) + "</div>";
+    return '<div class="sticker-big">' + S.svg(id, pack || stickerPack()) + "</div>";
   }
 
   function bubbleInner(msg) {
@@ -507,7 +515,7 @@
       sId = mAny ? mAny[1].toLowerCase() : "";
       STICKER_ANY.lastIndex = 0;
     }
-    var sHtml = sId ? stickerSvg(sId) : "";
+    var sHtml = sId ? stickerSvg(sId, msg.stickerPack || stickerPack()) : "";
 
     if (msg.thumb) {
       html += '<img class="thumb" src="' + msg.thumb + '" alt="">';
@@ -943,13 +951,16 @@
   }
 
   /* ================= لوحة الستيكرات ================= */
-  function buildStickerGrid() {
+  function buildStickerGrid(force) {
     var grid = $("stickerGrid");
-    if (!grid || grid.childNodes.length) return;
+    if (!grid) return;
     var S = window.WaneesStickers;
     if (!S) return;
+    var pack = stickerPack();
+    if (!force && grid.childNodes.length && grid.getAttribute("data-pack") === pack) return;
+    grid.setAttribute("data-pack", pack);
     grid.innerHTML = S.IDS.map(function (id) {
-      return '<button type="button" data-sticker="' + id + '" aria-label="' + id + '">' + S.svg(id) + "</button>";
+      return '<button type="button" data-sticker="' + id + '" aria-label="' + id + '">' + S.svg(id, pack) + "</button>";
     }).join("");
   }
 
@@ -966,7 +977,7 @@
     var S = window.WaneesStickers;
     if (!S || !S.has(id)) return;
     toggleStickerPanel(false);
-    send("[[sticker:" + id + "]]", { kind: "sticker" });
+    send("[[sticker:" + id + "]]", { kind: "sticker", stickerPack: stickerPack() });
   }
 
   function send(text, opts) {
@@ -1022,7 +1033,8 @@
       kind: opts.kind || "text",
       ts: Date.now(),
       thumb: opts.thumb || "",
-      audioLen: opts.audioLen || ""
+      audioLen: opts.audioLen || "",
+      stickerPack: opts.stickerPack || ""
     };
     pushMessage(userMsg);
     renderAll();
@@ -2430,8 +2442,10 @@
     Array.prototype.forEach.call(document.querySelectorAll("#voiceGender button"), function (b) {
       b.addEventListener("click", function () {
         state.settings.voiceGender = b.getAttribute("data-g") === "f" ? "f" : "m";
+        state.settings.voiceSet = true;
         saveSettings();
         syncVoice();
+        buildStickerGrid(true);
         fillSettingsForm();
         T.stopSpeaking();
         speak("أهلاً بيك، أنا " + appName() + ". قولي إيه اللي في نفسك.");
@@ -2590,6 +2604,28 @@
     el.style.height = Math.min(120, el.scrollHeight) + "px";
   }
 
+  function bindProfileGate() {
+    var g = $("profileGate");
+    if (!g) return;
+    Array.prototype.forEach.call(document.querySelectorAll("#profileGender button"), function (b) {
+      b.addEventListener("click", function () {
+        Array.prototype.forEach.call(document.querySelectorAll("#profileGender button"), function (x) {
+          x.classList.toggle("on", x === b);
+        });
+      });
+    });
+    $("profileSave").addEventListener("click", submitProfile);
+    $("profileSkip").addEventListener("click", function () {
+      closeProfileWith({ skipped: true, at: Date.now() });
+    });
+    $("profileAge").addEventListener("keydown", function (e) {
+      if (e.key === "Enter") { e.preventDefault(); submitProfile(); }
+    });
+    $("profileName").addEventListener("keydown", function (e) {
+      if (e.key === "Enter") { e.preventDefault(); var a = $("profileAge"); if (a) a.focus(); }
+    });
+  }
+
   function bindUI() {
     els.composer.addEventListener("submit", function (e) {
       e.preventDefault();
@@ -2719,6 +2755,64 @@
     $("lightboxImg").removeAttribute("src");
   }
 
+  /* ================= أول مرة: الاسم والسن والنوع ================= */
+  var PROFILE_KEY = "wanees_profile";
+
+  function loadProfile() {
+    try { return JSON.parse(localStorage.getItem(PROFILE_KEY) || "null"); } catch (e) { return null; }
+  }
+  function saveProfileLocal(p) {
+    try { localStorage.setItem(PROFILE_KEY, JSON.stringify(p)); } catch (e) {}
+  }
+  function hideProfileGate() {
+    var g = $("profileGate");
+    if (!g) return;
+    g.classList.remove("open");
+    g.setAttribute("aria-hidden", "true");
+  }
+  function maybeProfileGate() {
+    var g = $("profileGate");
+    if (!g) return;
+    if (loadProfile()) return;                 /* اتسأل خلاص — مش هنسأل تاني */
+    var n = $("profileName");
+    if (n) {
+      var cur = currentAppName();
+      n.value = cur === "Wanees" ? "" : cur;
+    }
+    g.classList.add("open");
+    g.setAttribute("aria-hidden", "false");
+    setTimeout(function () { var f = $("profileName"); if (f && !f.value) try { f.focus(); } catch (e) {} }, 320);
+  }
+  function profileGenderValue() {
+    var on = document.querySelector("#profileGender button.on");
+    return on ? on.getAttribute("data-g") : "";
+  }
+  function closeProfileWith(data) {
+    saveProfileLocal(data);
+    hideProfileGate();
+    if (data && data.name) applyAppName(data.name, false);
+    if (data && data.gender && !state.settings.voiceSet) {
+      state.settings.voiceGender = data.gender === "female" ? "f" : "m";
+      saveSettings();
+      try { syncVoice(); } catch (e) {}
+      fillSettingsForm();
+    }
+    buildStickerGrid(true);
+    try {
+      if (T.hasBackend() && T.getSession() && data && !data.skipped) {
+        T.profile.saveProfile(data).catch(function () {});
+      }
+    } catch (e) {}
+  }
+  function submitProfile() {
+    var name = normalizeName($("profileName") ? $("profileName").value : "");
+    var age = parseInt($("profileAge") ? $("profileAge").value : "", 10) || 0;
+    if (age && (age < 5 || age > 99)) age = 0;
+    var gender = profileGenderValue();
+    if (!name && !age && !gender) { closeProfileWith({ skipped: true, at: Date.now() }); return; }
+    closeProfileWith({ name: name, age: age, gender: gender, at: Date.now() });
+  }
+
   function showAuth(message) {
     $("authMsg").textContent = message || "";
     $("authScreen").classList.add("open");
@@ -2843,6 +2937,7 @@
     applyTheme(currentTheme());
     bindTheme();
     bindUI();
+    bindProfileGate();
     bindSettings();
     bindDrawer();
 
@@ -2872,6 +2967,22 @@
                 state.settings.voiceGender = remote.voice === "woman" ? "f" : "m";
                 saveSettings();
                 fillSettingsForm();
+              }
+              if (remote && (remote.name || remote.age || remote.gender)) {
+                var had = loadProfile();
+                if (!had) {
+                  saveProfileLocal({
+                    name: remote.name || "",
+                    age: remote.age || 0,
+                    gender: remote.gender || "",
+                    at: Date.now()
+                  });
+                  if (remote.name) applyAppName(remote.name, false);
+                  if (remote.gender && !state.settings.voiceSet) {
+                    state.settings.voiceGender = remote.gender === "female" ? "f" : "m";
+                    saveSettings();
+                  }
+                }
               }
             }).catch(function () {});
           } catch (e) {}
@@ -2914,6 +3025,7 @@
             $("welcomeSheet").setAttribute("aria-hidden", "false");
           }
           maybeNudgeGuest();
+          maybeProfileGate();
           handleUrlParams();
           registerSW();
         });

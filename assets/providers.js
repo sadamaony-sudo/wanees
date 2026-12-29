@@ -925,17 +925,45 @@
       }
     },
     profile: {
-      /* بيرجّع {app_name, voice} — اللي مش موجود بيرجع فاضي */
+      /* بيرجّع {app_name, voice, name, age, gender} — اللي مش موجود بيرجع فاضي */
       get: function () {
         var base = Transport.backend();
-        if (!base || !session || !session.token) return Promise.resolve({ app_name: "", voice: "" });
+        if (!base || !session || !session.token) return Promise.resolve({ app_name: "", voice: "", name: "", age: 0, gender: "" });
         return fetch(base + "/api/me", { headers: { Authorization: "Bearer " + session.token } })
           .then(function (res) { return res.ok ? res.json() : null; })
           .then(function (j) {
             var u = (j && j.user) || {};
-            return { app_name: u.app_name || "", voice: u.voice === "woman" ? "woman" : (u.voice === "man" ? "man" : "") };
+            return {
+              app_name: u.app_name || "",
+              voice: u.voice === "woman" ? "woman" : (u.voice === "man" ? "man" : ""),
+              name: u.name || "",
+              age: parseInt(u.age, 10) || 0,
+              gender: (u.gender === "male" || u.gender === "female") ? u.gender : ""
+            };
           })
-          .catch(function () { return { app_name: "", voice: "" }; });
+          .catch(function () { return { app_name: "", voice: "", name: "", age: 0, gender: "" }; });
+      },
+      /* بيانات أول مرة: الاسم والسن والنوع */
+      saveProfile: function (p) {
+        var base = Transport.backend();
+        if (!base || !session || !session.token) return Promise.reject(TransportError("no-session", 401, "server"));
+        var body = {};
+        if (p && p.name) body.name = String(p.name).slice(0, 30);
+        if (p && p.age) body.age = parseInt(p.age, 10) || 0;
+        if (p && (p.gender === "male" || p.gender === "female")) body.gender = p.gender;
+        return fetch(base + "/api/me", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: "Bearer " + session.token
+          },
+          body: JSON.stringify(body)
+        }).then(function (res) {
+          return res.json().catch(function () { return {}; }).then(function (j) {
+            if (!res.ok) throw TransportError(j.error || ("HTTP " + res.status), res.status, "server");
+            return j;
+          });
+        });
       },
       saveVoice: function (voice) {
         var base = Transport.backend();
