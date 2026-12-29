@@ -1,7 +1,14 @@
 /* Wanees · service worker
-   بيخلي التطبيق يفتح من غير نت، وبيحدّث نفسه في الخلفية. */
+   بيخلي التطبيق يفتح من غير نت، وبيجيب أي نسخة جديدة من أول تحديث.
 
-var CACHE = "wanees-v5";
+   - صفحات التطبيق والكود (HTML/JS/CSS): من الشبكة الأول.
+     لو النت رد بسرعة بنعرض الجديد على طول، ولو النت وقع أو اتأخر
+     أكتر من ٤ ثواني بنعرض النسخة المحفوظة (فالتطبيق بيفتح أوفلاين عادي).
+   - الأيقونات والصور والخطوط: من الكاش الأول (أسرع ومش بتتغير). */
+
+var CACHE = "wanees-v6";
+var NET_TIMEOUT = 4000;
+
 var SHELL = [
   "./",
   "./index.html",
@@ -11,6 +18,7 @@ var SHELL = [
   "./assets/data.js",
   "./assets/providers.js",
   "./assets/prompt.js",
+  "./assets/convo.js",
   "./assets/app.js",
   "./icons/icon-192.png",
   "./icons/icon-512.png",
@@ -36,27 +44,75 @@ self.addEventListener("activate", function (e) {
   );
 });
 
+function isAppCode(req, url) {
+  if (req.mode === "navigate") return true;
+  var d = req.destination;
+  if (d === "document" || d === "script" || d === "style") return true;
+  return /\.(html|js|css|webmanifest)$/i.test(url.pathname);
+}
+
+function putInCache(req, res) {
+  if (!res || res.status !== 200 || res.type !== "basic") return;
+  var copy = res.clone();
+  caches.open(CACHE).then(function (c) { c.put(req, copy); });
+}
+
+function offlineFallback(req) {
+  /* ignoreSearch: الصفحة بتطلب app.js?v=6 والكاش فيه app.js */
+  return caches.match(req, { ignoreSearch: true }).then(function (hit) {
+    if (hit) return hit;
+    if (req.mode === "navigate") {
+      return caches.match("./index.html").then(function (idx) {
+        return idx || new Response("", { status: 504 });
+      });
+    }
+    return new Response("", { status: 504 });
+  });
+}
+
+function networkFirst(req) {
+  return new Promise(function (resolve) {
+    var settled = false;
+    var timer = setTimeout(function () {
+      if (settled) return;
+      settled = true;
+      offlineFallback(req).then(resolve);
+    }, NET_TIMEOUT);
+
+    fetch(req).then(function (res) {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      putInCache(req, res);
+      resolve(res);
+    }).catch(function () {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      offlineFallback(req).then(resolve);
+    });
+  });
+}
+
+function cacheFirst(req) {
+  return caches.match(req).then(function (hit) {
+    if (hit) return hit;
+    return fetch(req).then(function (res) {
+      putInCache(req, res);
+      return res;
+    });
+  });
+}
+
 self.addEventListener("fetch", function (e) {
   var req = e.request;
   if (req.method !== "GET") return;
-  var url = new URL(req.url);
 
-  // أي حاجة بره التطبيق (المزودين، الطقس، الصور) بتروح للنت على طول
+  var url;
+  try { url = new URL(req.url); } catch (err) { return; }
+
+  /* أي حاجة بره التطبيق (السيرفر، الطقس، الصور) بتروح للنت على طول */
   if (url.origin !== location.origin) return;
 
-  e.respondWith(
-    caches.match(req).then(function (hit) {
-      if (hit) return hit;
-      return fetch(req).then(function (res) {
-        if (res && res.status === 200 && res.type === "basic") {
-          var copy = res.clone();
-          caches.open(CACHE).then(function (c) { c.put(req, copy); });
-        }
-        return res;
-      }).catch(function () {
-        if (req.mode === "navigate") return caches.match("./index.html");
-        return new Response("", { status: 504 });
-      });
-    })
-  );
+  e.respondWith(isAppCode(req, url) ? networkFirst(req) : cacheFirst(req));
 });
