@@ -150,10 +150,12 @@
      ========================================================== */
 
   var APP_VERSION = "0.1.0";
-  var BUILD = 34;                    /* بيتزوّد مع كل زيب */
+  var BUILD = 35;                    /* بيتزوّد مع كل زيب */
 
   /* سجل التحديثات: الأحدث فوق. زوّد سطر واحد في الأول لكل تحديث. */
   var CHANGELOG = [
+    { v: "0.1.0", b: 35, line: "الستيكرات بقت صور جاهزة بملفات، وكل ستيكر ليه أنيميشن صغير بيظهر معاه." },
+    { v: "0.1.0", b: 35, line: "إرسال ستيكر مبقاش يقطع الرد، وصوت الجهاز بقى بديل هادي من غير تحذيرات متكررة." },
     { v: "0.1.0", b: 34, line: "الستيكرات بقت محفوظة مع التطبيق، فبتشتغل حتى من غير نت من أول مرة." },
     { v: "0.1.0", b: 33, line: "٢٤ ستيكر بشخصيتين: نونو مع الصوت النسائي وزغلول مع الراجل، وكل واحد بيرسم حسب اختيارك." },
     { v: "0.1.0", b: 33, line: "أول مرة تدخل بيسألك اسمك وسنك وذكر ولا أنثى، وبعدها ما بيسألش تاني." },
@@ -501,7 +503,7 @@
   function stickerSvg(id, pack) {
     var S = window.WaneesStickers;
     if (!S || !S.has || !S.has(id)) return "";
-    return '<div class="sticker-big">' + S.svg(id, pack || stickerPack()) + "</div>";
+    return S.html(id, pack || stickerPack());
   }
 
   function bubbleInner(msg) {
@@ -866,7 +868,11 @@
 
   function historyForModel(limit) {
     var rows = state.messages.slice(-limit);
-    return rows.filter(function (m) { return m.role && (m.text || "").length; });
+    return rows.filter(function (m) { return m.role && (m.text || "").length; })
+      .map(function (m) {
+        /* الستيكر بيتبعت للموديل بوصف مفهوم مش بالعلامة */
+        return m.apiText ? { role: m.role, text: m.apiText } : m;
+      });
   }
 
   function maxTokensFor() {
@@ -961,7 +967,7 @@
     if (!force && grid.childNodes.length && grid.getAttribute("data-pack") === pack) return;
     grid.setAttribute("data-pack", pack);
     grid.innerHTML = S.IDS.map(function (id) {
-      return '<button type="button" data-sticker="' + id + '" aria-label="' + id + '">' + S.svg(id, pack) + "</button>";
+      return '<button type="button" data-sticker="' + id + '" aria-label="' + id + '">' + S.img(id, pack) + "</button>";
     }).join("");
   }
 
@@ -974,11 +980,26 @@
     if (show) scrollToEnd(true);
   }
 
+  /* الستيكر مش جملة: بنبعت للموديل وصف مفهوم بدل العلامة الخام */
+  var STICKER_WORDS = {
+    "laugh": "ضحك", "laugh-hard": "ضحك هستيري", "giggle": "ضحكة خفيفة",
+    "love": "حب", "love-eyes": "عيون حب", "kiss": "بوسة",
+    "sad": "زعل", "cry": "عياط", "angry": "غضب", "annoyed": "ضيق",
+    "shocked": "صدمة", "confused": "حيرة", "think": "تفكير", "smug": "شماتة",
+    "side-eye": "نظرة من تحت لتحت", "clap": "تصفيق", "thumbs-up": "تمام",
+    "no": "لا", "ok": "موافقة", "sleep": "نوم", "coffee": "قهوة",
+    "fire": "حماس", "facepalm": "كف على الوش", "scared": "خوف"
+  };
+  function stickerApiText(id) {
+    var w = STICKER_WORDS[id] || "";
+    return w ? "بعتلك ستيكر " + w : "بعتلك ستيكر";
+  }
+
   function sendSticker(id) {
     var S = window.WaneesStickers;
     if (!S || !S.has(id)) return;
     toggleStickerPanel(false);
-    send("[[sticker:" + id + "]]", { kind: "sticker", stickerPack: stickerPack() });
+    send("[[sticker:" + id + "]]", { kind: "sticker", stickerPack: stickerPack(), apiText: stickerApiText(id) });
   }
 
   function send(text, opts) {
@@ -1035,7 +1056,8 @@
       ts: Date.now(),
       thumb: opts.thumb || "",
       audioLen: opts.audioLen || "",
-      stickerPack: opts.stickerPack || ""
+      stickerPack: opts.stickerPack || "",
+      apiText: opts.apiText || ""
     };
     pushMessage(userMsg);
     renderAll();
@@ -1061,7 +1083,7 @@
 
     var history = historyForModel(40);
     var messages = P.buildMessages({
-      text: clean,
+      text: opts.apiText || clean,
       settings: state.settings,
       facts: state.memory.map(function (m) { return m.text; }),
       reminders: state.reminders.slice(-8),
@@ -1314,24 +1336,15 @@
     }
   }
 
+  /* صوت السيرفر وقع؟ بنكمّل بصوت الجهاز بهدوء، من غير أي تحذير ولا شيب
+     في الفقاعة. لو صوت الجهاز نفسه مش متاح، ساعتها بس بنقول مرة واحدة. */
   function offerDeviceVoice(msg, text) {
-    if (!msg) {
-      toast("الصوت مش شغال دلوقتي.");
-      return;
-    }
-    msg.chips = msg.chips || [];
-    var has = msg.chips.some(function (c) { return c.act === "device"; });
-    if (!has) {
-      msg.chips.push({
-        label: "الصوت مش شغال دلوقتي · اسمعها بصوت الجهاز",
-        act: "device",
-        data: text
-      });
-    }
-    msg._voiceText = text;
-    var node = els.messages.lastElementChild;
-    if (node && node.querySelector(".bubble")) {
-      node.querySelector(".bubble").innerHTML = bubbleInner(msg);
+    if (msg) msg._voiceText = text;
+    try {
+      var p = T.speakDevice(text, { gender: state.settings.voiceGender === "f" ? "f" : "m", rate: 0.95 });
+      if (p && p.catch) p.catch(function () { voiceFallbackNote({}); });
+    } catch (e) {
+      voiceFallbackNote({});
     }
   }
 
@@ -1342,9 +1355,7 @@
       voiceURI: state.settings.voiceURI,
       rate: 0.95,
       gender: state.settings.voiceGender === "f" ? "f" : "m",
-      onFallback: function (err) {
-        voiceFallbackNote(err);
-      }
+      onFallback: function () { /* بنكمّل بصوت الجهاز في صمت */ }
     }).then(function (ok) {
       if (ok === false) offerDeviceVoice(msg, clean);
       return ok !== false;
