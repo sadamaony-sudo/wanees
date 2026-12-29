@@ -43,10 +43,16 @@
   // ترتيب التجربة زي البوت بالظبط: جيميني الأول، وبعده جرو، وبعده أوبن راوتر.
   var ORDER = ["gemini", "groq", "openrouter"];
 
+  function buildConfig() {
+    return (window.WANEES_CONFIG && typeof window.WANEES_CONFIG === "object")
+      ? window.WANEES_CONFIG : {};
+  }
+
+  var session = null;   // { token, expires_at, user, caps, usage }
+
   var config = {
     keys: { gemini: "", groq: "", openrouter: "" },
     models: { gemini: "", groq: "", openrouter: "" },
-    serverTts: false,
     temperature: 0.85
   };
 
@@ -55,7 +61,6 @@
     if (next.keys) config.keys = Object.assign({}, config.keys, next.keys);
     if (next.models) config.models = Object.assign({}, config.models, next.models);
     if (typeof next.temperature === "number") config.temperature = next.temperature;
-    if (typeof next.serverTts === "boolean") config.serverTts = next.serverTts;
   }
 
   function provider(id) {
@@ -239,27 +244,61 @@
       },
 
       speak: function (text, opts) {
-        return deviceSpeak(text, opts);
+        return speakAny(text, opts);
       }
     },
 
     /* ==========================================================
-       ★★★  السيرفر  ★★★
-       المفتاح جوه السيرفر، والمستخدم بيدخل بإيميل وباسورد.
-       نفس شكل الرسايل، فالشات والبرومبت والذاكرة مش بيتغيروا.
+       ★★★  مقعد السيرفر  ★★★
+       لما يبقى فيه باك اند: خلي mode = "server" واملا الدوال دي.
+       كل حاجة تانية في التطبيق هتفضل زي ما هي.
+
+       الشكل المقترح:
+         POST /api/chat   { messages, maxTokens, vision }
+                          → text/event-stream بنفس صيغة OpenAI
+         POST /api/voice  (multipart audio) → { text }
+         POST /api/tts    { text }          → audio/mpeg
+
+       السيرفر هو اللي شايل المفتاح، والجهاز مش شايفه خالص.
        ========================================================== */
     server: {
       chat: function (payload) {
-        var S = window.SadiqServer;
-        if (!S) return Promise.reject(TransportError("no-server", 0, "server"));
-        if (!S.isSignedIn()) return Promise.reject(TransportError("not-signed-in", 401, "server"));
-        return S.chat({
-          messages: payload.messages,
-          maxTokens: payload.maxTokens,
-          vision: !!payload.vision,
-          search: !!payload.search,
+        var base = Transport.backend();
+        if (!base) return Promise.reject(TransportError("no-backend", 0, "server"));
+        if (!session || !session.token) {
+          return Promise.reject(TransportError("no-session", 401, "server"));
+        }
+        return fetch(base + "/api/chat", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: "Bearer " + session.token
+          },
+          body: JSON.stringify({
+            messages: payload.messages,
+            maxTokens: payload.maxTokens || 0
+          }),
           signal: payload.signal
         }).then(function (res) {
+          if (res.status === 401) {
+            session = null;
+            throw TransportError("session-expired", 401, "server");
+          }
+          if (!res.ok) {
+            return res.text().then(function (t) {
+              var code = "";
+              try { code = (JSON.parse(t) || {}).error || ""; } catch (e) {}
+              throw TransportError(code || ("HTTP " + res.status), res.status, "server");
+            });
+          }
+          var cap = parseInt(res.headers.get("x-chat-cap") || "0", 10);
+          var used = parseInt(res.headers.get("x-chat-used") || "0", 10);
+          if (cap && session) {
+            session.caps = session.caps || {};
+            session.usage = session.usage || {};
+            session.caps.chat = cap;
+            session.usage.chat = used;
+          }
           var ct = res.headers.get("content-type") || "";
           if (ct.indexOf("text/event-stream") >= 0 && res.body) {
             return readSSE(res, payload.onDelta);
@@ -272,33 +311,50 @@
           });
         });
       },
-
       transcribe: function (blob, opts) {
-        var S = window.SadiqServer;
-        if (!S) return Promise.reject(TransportError("no-server", 0, "server"));
-        return S.transcribe(blob, opts || {});
-      },
-
-      speak: function (text, opts) {
-        var S = window.SadiqServer;
-        if (!S || !config.serverTts) return deviceSpeak(text, opts);
-        return S.tts(text).then(function (blob) {
-          return playAudioBlob(blob);
-        }).catch(function () {
-          return deviceSpeak(text, opts);
+        var base = Transport.backend();
+        if (!base || !session || !session.token) {
+          return Promise.reject(TransportError("no-session", 401, "server"));
+        }
+        var fd = new FormData();
+        fd.append("audio", blob, "voice-note.webm");
+        return fetch(base + "/api/voice", {
+          method: "POST",
+          headers: { Authorization: "Bearer " + session.token },
+          body: fd,
+          signal: opts && opts.signal
+        }).then(function (res) {
+          if (!res.ok) throw TransportError("voice HTTP " + res.status, res.status, "server");
+          return res.json().then(function (j) { return (j.text || "").trim(); });
         });
       },
-
-      image: function (prompt) {
-        var S = window.SadiqServer;
-        if (!S || !S.isSignedIn()) return Promise.reject(TransportError("not-signed-in", 401, "server"));
-        return S.image(prompt);
-      },
-
-      search: function (query) {
-        var S = window.SadiqServer;
-        if (!S || !S.isSignedIn()) return Promise.reject(TransportError("not-signed-in", 401, "server"));
-        return S.search(query);
+      speak: function (text, opts) {
+        var base = Transport.backend();
+        if (!base || !session || !session.token) return deviceSpeak(text, opts);
+        var clean = String(text || "").slice(0, 900).trim();
+        if (!clean) return Promise.resolve(false);
+        return fetch(base + "/api/tts", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: "Bearer " + session.token
+          },
+          body: JSON.stringify({
+            text: clean,
+            gender: (opts && opts.gender) === "f" ? "f" : "m"
+          }),
+          signal: opts && opts.signal
+        }).then(function (res) {
+          if (!res.ok) throw TransportError("tts HTTP " + res.status, res.status, "server");
+          return res.blob().then(function (b) {
+            lastTTS = "server";
+            return playBlob(b);
+          });
+        }).catch(function (err) {
+          if (err && err.name === "AbortError") return false;
+          lastTTS = "device";
+          return deviceSpeak(text, opts);
+        });
       }
     },
 
@@ -349,21 +405,6 @@
     return eg[0] || ar[0] || null;
   }
 
-  /* صوت جاي من السيرفر (WAV): بنشغله في المتصفح */
-  var audioEl = null;
-  function playAudioBlob(blob) {
-    return new Promise(function (resolve, reject) {
-      try {
-        if (audioEl) { audioEl.pause(); audioEl = null; }
-        var url = URL.createObjectURL(blob);
-        audioEl = new Audio(url);
-        audioEl.onended = function () { URL.revokeObjectURL(url); resolve(true); };
-        audioEl.onerror = function () { URL.revokeObjectURL(url); reject(new Error("audio")); };
-        audioEl.play().catch(function (e) { reject(e); });
-      } catch (e) { reject(e); }
-    });
-  }
-
   function deviceSpeak(text, opts) {
     opts = opts || {};
     return new Promise(function (resolve) {
@@ -384,6 +425,174 @@
       u.onend = function () { resolve(true); };
       u.onerror = function () { resolve(false); };
       window.speechSynthesis.speak(u);
+    });
+  }
+
+
+  /* ---------------- كلام Gemini (نفس صوت الفيديوهات) ---------------- */
+
+  // نفس تعليمات الستايل اللي بتستخدمها في فيديوهات يوتيوب، حرفيًا.
+  var TTS_STYLE_M =
+    "A confident Egyptian man in his late twenties teaching something practical " +
+    "straight to camera: clear, natural Cairo colloquial, warm and energetic but " +
+    "never rushed, every word fully pronounced, short beats between sentences. " +
+    "Not a narrator, not a commercial announcer.";
+  // نفس التعليمات للصوت النسائي، مع كلمة woman بدل man عشان الصوت ميتكسفش.
+  var TTS_STYLE_F = TTS_STYLE_M
+    .replace("Egyptian man", "Egyptian woman")
+    .replace("his late twenties", "her late twenties");
+
+  var TTS_MODELS = ["gemini-3.8-flash-tts", "gemini-3.8-flash-lite-tts"];
+  var TTS_VOICES = {
+    m: ["Orus", "Alnilam", "Iapetus"],
+    f: ["Sulafat", "Leda", "Aoede"]
+  };
+
+  var currentAudio = null;
+  var lastTTS = "";
+
+  function geminiTTSBase() {
+    var p = provider("gemini");
+    var base = ((p && p.base) || "https://generativelanguage.googleapis.com/v1beta/openai")
+      .replace(/\/+$/, "");
+    return base.replace(/\/openai$/, "");
+  }
+
+  function b64ToBytes(b64) {
+    var bin = window.atob(b64 || "");
+    var out = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+    return out;
+  }
+
+  function pcmToWav(bytes, rate) {
+    var header = new ArrayBuffer(44);
+    var v = new DataView(header);
+    function str(off, s) { for (var i = 0; i < s.length; i++) v.setUint8(off + i, s.charCodeAt(i)); }
+    var len = bytes.length;
+    str(0, "RIFF"); v.setUint32(4, 36 + len, true); str(8, "WAVE");
+    str(12, "fmt "); v.setUint32(16, 16, true); v.setUint16(20, 1, true);
+    v.setUint16(22, 1, true); v.setUint32(24, rate, true);
+    v.setUint32(28, rate * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true);
+    str(36, "data"); v.setUint32(40, len, true);
+    return new Blob([header, bytes], { type: "audio/wav" });
+  }
+
+  function playBlob(blob) {
+    return new Promise(function (resolve) {
+      try {
+        stopAudio();
+        var url = URL.createObjectURL(blob);
+        var a = new Audio(url);
+        currentAudio = a;
+        var done = function (ok) {
+          URL.revokeObjectURL(url);
+          if (currentAudio === a) currentAudio = null;
+          resolve(ok);
+        };
+        a.onended = function () { done(true); };
+        a.onerror = function () { done(false); };
+        var p = a.play();
+        if (p && p.catch) p.catch(function () { done(false); });
+      } catch (e) {
+        resolve(false);
+      }
+    });
+  }
+
+  function stopAudio() {
+    if (currentAudio) {
+      try { currentAudio.pause(); } catch (e) {}
+      currentAudio = null;
+    }
+  }
+
+  function geminiSpeakOnce(model, voice, text, style, signal) {
+    var body = {
+      contents: [{
+        role: "user",
+        parts: [{ text: text, speechMetadata: { style: style } }]
+      }],
+      generationConfig: {
+        responseModalities: ["AUDIO"],
+        speechConfig: {
+          voiceConfig: { prebuiltVoiceConfig: { voiceName: voice } }
+        }
+      }
+    };
+    return fetch(geminiTTSBase() + "/models/" + model + ":generateContent", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "x-goog-api-key": keysFor("gemini")
+      },
+      body: JSON.stringify(body),
+      signal: signal
+    }).then(function (res) {
+      if (!res.ok) throw TransportError("tts HTTP " + res.status, res.status, "gemini");
+      return res.json();
+    }).then(function (j) {
+      var cand = j.candidates && j.candidates[0];
+      var part = cand && cand.content && cand.content.parts && cand.content.parts[0];
+      var inline = part && (part.inlineData || part.inline_data);
+      var data = inline && inline.data;
+      if (!data) throw TransportError("tts no audio", 0, "gemini");
+      var bytes = b64ToBytes(data);
+      var isWav = bytes.length > 4 && bytes[0] === 0x52 && bytes[1] === 0x49 &&
+        bytes[2] === 0x46 && bytes[3] === 0x46;
+      return playBlob(isWav ? new Blob([bytes], { type: "audio/wav" }) : pcmToWav(bytes, 24000));
+    });
+  }
+
+  function geminiSpeak(text, opts) {
+    opts = opts || {};
+    if (!keysFor("gemini")) {
+      return Promise.reject(TransportError("no-gemini-key", 0, "gemini"));
+    }
+    var clean = String(text || "").slice(0, 600).trim();
+    if (!clean) return Promise.resolve(false);
+    var gender = opts.gender === "f" ? "f" : "m";
+    var style = gender === "f" ? TTS_STYLE_F : TTS_STYLE_M;
+    var voices = TTS_VOICES[gender].slice();
+    if (opts.voiceName) voices.unshift(opts.voiceName);
+
+    var mi = 0, vi = 0;
+    function tryNext() {
+      if (mi >= TTS_MODELS.length) {
+        return Promise.reject(TransportError("tts all failed", 0, "gemini"));
+      }
+      var model = TTS_MODELS[mi];
+      var voice = voices[vi];
+      return geminiSpeakOnce(model, voice, clean, style, opts.signal).then(function (ok) {
+        if (!ok) throw TransportError("tts playback failed", 0, "gemini");
+        return true;
+      }).catch(function (err) {
+        if (err && err.name === "AbortError") throw err;
+        // لو المشكلة نت أو صلاحية، مش هتتحل بصوت تاني: نرجع لصوت الجهاز على طول
+        var st = err && err.status;
+        if (!st || st === 401 || st === 403 || st >= 500) throw err;
+        vi++;
+        if (vi >= voices.length) { vi = 0; mi++; }
+        return tryNext();
+      });
+    }
+    return tryNext();
+  }
+
+  // الكلام: Gemini لو فيه مفتاح، وإلا صوت الجهاز.
+  function speakAny(text, opts) {
+    opts = opts || {};
+    if (!keysFor("gemini")) {
+      lastTTS = "device";
+      return deviceSpeak(text, opts);
+    }
+    return geminiSpeak(text, opts).then(function (ok) {
+      lastTTS = "gemini";
+      return ok;
+    }).catch(function (err) {
+      if (err && err.name === "AbortError") return false;
+      lastTTS = "device";
+      return deviceSpeak(text, opts);
     });
   }
 
@@ -440,6 +649,26 @@
     });
   }
 
+  /* ---------------- تسجيل الدخول ---------------- */
+
+  function authCall(path, email, password) {
+    var base = Transport.backend();
+    if (!base) return Promise.reject(TransportError("no-backend", 0, "server"));
+    return fetch(base + path, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email: email, password: password })
+    }).then(function (res) {
+      return res.json().catch(function () { return {}; }).then(function (j) {
+        if (!res.ok) {
+          throw TransportError(j.error || ("HTTP " + res.status), res.status, "server");
+        }
+        session = j;
+        return j;
+      });
+    });
+  }
+
   /* ---------------- الواجهة الوحيدة ---------------- */
   var mode = "device";
 
@@ -448,23 +677,28 @@
     order: ORDER,
     setConfig: setConfig,
     get keys() { return config.keys; },
+    backend: function () {
+      var b = buildConfig().backend;
+      return (typeof b === "string" && b.trim()) ? b.trim().replace(/\/+$/, "") : "";
+    },
+    hasBackend: function () { return !!Transport.backend(); },
+    setSession: function (sess) { session = sess || null; },
+    getSession: function () { return session; },
+    auth: {
+      signup: function (email, password) {
+        return authCall("/api/auth/signup", email, password);
+      },
+      login: function (email, password) {
+        return authCall("/api/auth/login", email, password);
+      }
+    },
     setMode: function (m) {
       mode = (m === "server" || m === "mock") ? m : "device";
     },
     getMode: function () { return mode; },
-    hasKey: function () {
-      if (mode === "server") return !!(window.SadiqServer && window.SadiqServer.isSignedIn());
-      return availableIds(false).length > 0;
-    },
-    hasVision: function () {
-      if (mode === "server") return true;
-      return availableIds(true).length > 0;
-    },
-    hasVoiceKey: function () {
-      if (mode === "server") return !!(window.SadiqServer && window.SadiqServer.isSignedIn());
-      return !!keysFor("groq");
-    },
-    isServer: function () { return mode === "server"; },
+    hasKey: function () { return availableIds(false).length > 0; },
+    hasVision: function () { return availableIds(true).length > 0; },
+    hasVoiceKey: function () { return !!keysFor("groq"); },
     voices: function () { if (!voices.length) loadVoices(); return voices; },
     pickVoice: pickVoice,
 
@@ -480,19 +714,16 @@
     speak: function (text, opts) {
       return adapters[mode].speak(text, opts || {});
     },
-    /* ★ توليد صورة (السيرفر بس) ★ */
-    image: function (prompt) {
-      if (!adapters[mode].image) return Promise.reject(TransportError("image-unavailable", 0, mode));
-      return adapters[mode].image(prompt);
-    },
-    /* ★ بحث في النت (السيرفر بس) ★ */
-    search: function (query) {
-      if (!adapters[mode].search) return Promise.reject(TransportError("search-unavailable", 0, mode));
-      return adapters[mode].search(query);
-    },
     stopSpeaking: function () {
+      stopAudio();
       try { window.speechSynthesis && window.speechSynthesis.cancel(); } catch (e) {}
-      try { if (audioEl) { audioEl.pause(); audioEl = null; } } catch (e) {}
+    },
+    lastTTS: function () { return lastTTS; },
+    ttsStyle: function (gender) {
+      return gender === "f" ? TTS_STYLE_F : TTS_STYLE_M;
+    },
+    ttsVoiceName: function (gender) {
+      return (TTS_VOICES[gender === "f" ? "f" : "m"] || [""])[0];
     }
   };
 

@@ -199,19 +199,24 @@ input,textarea,select{font:inherit;color:inherit}
 
 .thumb{
   display:block;
-  max-width:230px;
-  border-radius:14px;
+  width:132px;
+  height:132px;
+  object-fit:cover;
+  border-radius:12px;
   margin-bottom:6px;
   border:1px solid var(--line);
+  cursor:zoom-in;
 }
 .pic{
   display:block;
-  width:100%;
-  max-width:250px;
-  border-radius:14px;
+  width:148px;
+  height:148px;
+  object-fit:cover;
+  border-radius:12px;
   margin-top:8px;
   border:1px solid var(--line);
   background:var(--surface);
+  cursor:zoom-in;
 }
 .pic-cap{font-size:11px;color:var(--muted-2);margin-top:4px;text-align:center}
 
@@ -654,49 +659,138 @@ input,textarea,select{font:inherit;color:inherit}
   *{animation:none !important;transition:none !important}
 }
 
-/* ============================================================
-   الحساب والسيرفر (وضع السيرفر)
-   ============================================================ */
+/* ---------------- اختيار الصوت ---------------- */
+.seg{
+  display:flex;
+  gap:6px;
+  background:rgba(0,0,0,.28);
+  border:1px solid var(--line);
+  border-radius:14px;
+  padding:4px;
+}
+.seg button{
+  flex:1;
+  padding:9px 10px;
+  border-radius:11px;
+  font-size:13.5px;
+  color:var(--muted);
+  transition:background .18s, color .18s;
+}
+.seg button.on{
+  background:linear-gradient(150deg, var(--amber-2), var(--amber));
+  color:#2a1804;
+  font-weight:700;
+}
 
-.seg {
-  display: flex;
-  gap: 6px;
-  background: rgba(255, 255, 255, .05);
-  border-radius: 14px;
-  padding: 4px;
-  margin: 14px 0 12px;
+/* ---------------- الصورة بحجمها الكبير ---------------- */
+.lightbox{
+  position:fixed;
+  inset:0;
+  z-index:120;
+  background:rgba(4,3,10,.94);
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  padding:16px;
+  animation:fadeIn .16s ease-out;
 }
-.seg button {
-  flex: 1;
-  border: 0;
-  background: transparent;
-  color: var(--muted, #9aa0b4);
-  font: inherit;
-  font-size: 14px;
-  padding: 9px 6px;
-  border-radius: 11px;
-  cursor: pointer;
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+.lightbox img{
+  max-width:100%;
+  max-height:100%;
+  border-radius:14px;
+  box-shadow:0 20px 60px rgba(0,0,0,.7);
+  object-fit:contain;
 }
-.seg button.on {
-  background: rgba(255, 255, 255, .12);
-  color: #fff;
+
+/* ---------------- كلمنا ---------------- */
+.card.support{
+  background:rgba(255,255,255,.025);
+  border-color:rgba(255,255,255,.06);
 }
-.sheet-card.auth {
-  text-align: center;
+.card.support h3{
+  color:var(--muted);
+  font-weight:600;
+  font-size:13px;
+  margin-bottom:8px;
 }
-.sheet-card.auth .field {
-  text-align: right;
+.support-link{
+  display:flex;
+  align-items:center;
+  gap:8px;
+  padding:8px 0;
+  font-size:13px;
+  color:var(--muted);
+  text-decoration:none;
+  border-top:1px solid rgba(255,255,255,.05);
 }
-.auth-error {
-  min-height: 18px;
-  color: #ff9c9c;
+.support-link:first-of-type{border-top:0}
+.support-link:active{color:var(--amber-2)}
+.support-link .s-label{
+  flex:0 0 auto;
+  font-size:12px;
+  color:var(--muted-2);
+  min-width:44px;
 }
-#authBackend {
-  direction: ltr;
-  font-size: 11px;
-  opacity: .55;
-  word-break: break-all;
+.support-link .s-value{
+  flex:1;
+  direction:ltr;
+  text-align:right;
+  font-size:13px;
+  color:var(--muted);
 }
-#accountEmail[readonly] {
-  opacity: .75;
+.bubble a{color:var(--amber-2);text-decoration:underline;word-break:break-all}
+.msg.user .bubble a{color:#3a2408}
+
+/* ---------------- تسجيل الدخول ---------------- */
+.screen.auth{
+  align-items:center;
+  justify-content:center;
+  padding:20px;
 }
+.auth-inner{
+  width:100%;
+  max-width:380px;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  gap:10px;
+  text-align:center;
+}
+.auth-avatar{
+  width:76px;height:76px;border-radius:50%;
+  box-shadow:0 0 0 2px rgba(243,173,84,.35), 0 12px 30px rgba(0,0,0,.55);
+}
+.auth-inner h2{margin:6px 0 0;font-size:21px}
+.auth-sub{margin:0;font-size:13.5px;color:var(--muted);line-height:1.7}
+.auth-inner form{
+  width:100%;
+  display:flex;
+  flex-direction:column;
+  gap:10px;
+  margin-top:12px;
+}
+.auth-inner input{
+  background:rgba(0,0,0,.3);
+  border:1px solid var(--line);
+  border-radius:14px;
+  padding:13px 14px;
+  font-size:15px;
+  outline:0;
+}
+.auth-inner input:focus{border-color:rgba(243,173,84,.5)}
+.auth-go{width:100%;padding:13px;border-radius:14px;border:0}
+.auth-toggle{
+  margin-top:4px;
+  font-size:13px;
+  color:var(--amber-2);
+  padding:8px;
+}
+.auth-msg{
+  min-height:18px;
+  margin:0;
+  font-size:12.5px;
+  color:var(--danger);
+  line-height:1.6;
+}
+.auth-foot{margin:10px 0 0;font-size:11.5px;color:var(--muted-2)}
