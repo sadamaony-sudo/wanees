@@ -16,7 +16,7 @@
 <link rel="apple-touch-icon" href="icons/apple-touch-icon-180.png">
 <script>try{if(localStorage.getItem("wanees_theme")==="light")document.documentElement.setAttribute("data-theme","light");}catch(e){}</script>
 <style>html{background:#0C0C18}html[data-theme="light"]{background:#FBF6EC}</style>
-<link rel="stylesheet" href="assets/styles.css?v=53">
+<link rel="stylesheet" href="assets/styles.css?v=54">
 </head>
 <body>
 
@@ -206,6 +206,10 @@
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 0 1-8 8H7l-3 2v-4.6A8 8 0 1 1 20 12z"/></svg>
     <p>لسه مفيش محادثات محفوظة.<br>أول ما تتكلم، المحادثة هتظهر هنا.</p>
   </div>
+  <button class="drawer-report" id="drawerMyCodeBtn" type="button">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16v10H4z"/><path d="M8 12h.01M12 12h.01M16 12h.01"/></svg>
+    <span>كودي ولينك الدعوة</span>
+  </button>
   <button class="drawer-report" id="strangerReportBtn" type="button">
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18"/><path d="M12 4h7l-2 4 2 4h-7"/></svg>
     <span>بلّغ عن حد</span>
@@ -217,6 +221,20 @@
 </aside>
 
 <!-- ============ نوافذ صغيرة ============ -->
+<section class="dlg hidden" id="myCodeDlg" aria-hidden="true">
+  <div class="dlg-card">
+    <h3>كودك الشخصي</h3>
+    <p class="dlg-text">أي حد يدخّل الكود ده هيتوصل بيك على طول لو انت فاتح التطبيق. الكود دايم ومش بيخلص.</p>
+    <div class="st-invite-code" id="myCodeDlgCode" dir="ltr">…</div>
+    <p class="dlg-text" id="myCodeDlgMsg"></p>
+    <div class="dlg-actions">
+      <button class="ghost-btn" id="myCodeDlgClose" type="button">قفل</button>
+      <button class="primary-btn" id="myCodeDlgShare" type="button">ابعت الكود</button>
+    </div>
+    <button class="st-code-link" id="myCodeDlgCopy" type="button">انسخ الكود</button>
+  </div>
+</section>
+
 <section class="dlg hidden" id="codeDlg" aria-hidden="true">
   <div class="dlg-card">
     <h3>عندك كود؟</h3>
@@ -273,6 +291,12 @@
     <span class="head-spacer"></span>
   </header>
   <div class="screen-body">
+
+    <div class="card" id="linkCard">
+      <h3 id="linkTitle">اربط حسابك</h3>
+      <p class="hint" id="linkHint"></p>
+      <button class="ghost-btn" id="linkGoogleBtn" type="button">اربط بحساب جوجل</button>
+    </div>
 
     <div class="card hidden" id="accountCard">
       <h3>حسابك</h3>
@@ -585,16 +609,16 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<script src="assets/config.js?v=53"></script>
-<script src="assets/data.js?v=53"></script>
-<script src="assets/providers.js?v=53"></script>
-<script src="assets/stickers.js?v=53"></script>
-<script src="assets/prompt.js?v=53"></script>
-<script src="assets/convo.js?v=53"></script>
-<script src="assets/live.js?v=53"></script>
-<script src="assets/livecall.js?v=53"></script>
-<script src="assets/stranger.js?v=53"></script>
-<script src="assets/app.js?v=53"></script>
+<script src="assets/config.js?v=54"></script>
+<script src="assets/data.js?v=54"></script>
+<script src="assets/providers.js?v=54"></script>
+<script src="assets/stickers.js?v=54"></script>
+<script src="assets/prompt.js?v=54"></script>
+<script src="assets/convo.js?v=54"></script>
+<script src="assets/live.js?v=54"></script>
+<script src="assets/livecall.js?v=54"></script>
+<script src="assets/stranger.js?v=54"></script>
+<script src="assets/app.js?v=54"></script>
 
 <!-- اختيار البلد -->
 <div class="country-sheet hidden" id="countrySheet" aria-hidden="true">
