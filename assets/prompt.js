@@ -260,6 +260,11 @@
       out.markers[k] = (out.markers[k] || []).concat([String(body || "").trim()]);
       return "";
     });
+    out.stickerId = "";
+    out.text = out.text.replace(/\[\[\s*sticker\s*:\s*([a-z_]+)\s*\]\]/gi, function (m, id) {
+      out.stickerId = String(id || "").toLowerCase();
+      return "";
+    });
     out.text = out.text.replace(STICKER_RE, function (m, emoji) {
       out.sticker = (emoji || "").trim();
       return "";

@@ -289,21 +289,34 @@ input,textarea,select{font:inherit;color:inherit}
   flex:0 0 auto;
   display:flex;
   align-items:flex-end;
-  gap:8px;
-  padding:10px 12px calc(10px + var(--safe-b));
+  gap:6px;
+  padding:10px 10px calc(10px + var(--safe-b));
   background:linear-gradient(0deg, rgba(9,7,20,.98), rgba(9,7,20,.86));
   backdrop-filter:blur(12px);
   border-top:1px solid var(--line-soft);
 }
 .input-wrap{
   flex:1 1 auto;
+  display:flex;
+  align-items:flex-end;
+  gap:2px;
   background:var(--surface);
   border:1px solid var(--line);
   border-radius:22px;
-  padding:4px 14px;
+  padding:4px 10px 4px 6px;
   transition:border-color .2s;
   min-width:0;
 }
+#input{flex:1 1 auto;min-width:0}
+.in-field-btn{
+  width:30px;height:30px;flex:0 0 30px;padding:0;margin-bottom:1px;
+  border:0;background:none;border-radius:50%;
+  display:grid;place-items:center;color:var(--muted);
+  transition:transform .12s,color .12s;
+}
+.in-field-btn:active{transform:scale(.9);color:var(--amber)}
+.in-field-btn svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+html[data-theme="light"] .in-field-btn{color:#8A7A66}
 .input-wrap:focus-within{border-color:rgba(243,173,84,.45)}
 #input{
   width:100%;
@@ -1505,3 +1518,50 @@ html[data-theme="light"] .cl-item span{color:#6B5D4C}
 .vip-line.muted{color:var(--muted-2);font-size:12px}
 html[data-theme="light"] .soon-tag,html[data-theme="light"] .vip-badge{background:rgba(224,162,74,.14);color:#A9651A;border-color:rgba(224,162,74,.35)}
 html[data-theme="light"] .vip-line.muted{color:#8A7A66}
+
+/* ---------------- الستيكرات ---------------- */
+.sticker-panel{
+  margin:0 12px 8px;
+  padding:10px;
+  border-radius:16px;
+  background:rgba(21,21,39,.96);
+  border:1px solid rgba(243,173,84,.18);
+  box-shadow:0 -6px 24px rgba(0,0,0,.35);
+}
+.sticker-grid{
+  display:grid;
+  grid-template-columns:repeat(4,1fr);
+  gap:8px;
+}
+.sticker-grid button{
+  padding:0;
+  border:0;
+  background:transparent;
+  border-radius:14px;
+  overflow:hidden;
+  line-height:0;
+  transition:transform .12s;
+}
+.sticker-grid button:active{transform:scale(.92)}
+.sticker-grid svg{width:100%;height:auto;display:block}
+
+.sticker-big{width:120px;height:120px;line-height:0}
+.sticker-big svg{width:120px;height:120px;display:block}
+.msg.sticker-only .bubble{
+  background:none!important;
+  border:0!important;
+  box-shadow:none!important;
+  padding:0!important;
+}
+html[data-theme="light"] .sticker-panel{background:#FFF9EF;border-color:rgba(224,162,74,.25)}
+
+/* خمس أدوات في الكومبوزر: بنصغّر الزراير شوية عشان خانة الكتابة تفضل مريحة */
+.composer .round-btn{width:35px;height:35px;flex:0 0 35px}
+.composer .round-btn svg{width:17px;height:17px}
+.composer .send-btn{width:41px;height:41px;flex:0 0 41px}
+.composer .send-btn svg{width:20px;height:20px}
+@media (max-width:360px){
+  .composer .round-btn{width:34px;height:34px;flex:0 0 34px}
+  .composer .send-btn{width:40px;height:40px;flex:0 0 40px}
+  .composer{gap:5px;padding-left:8px;padding-right:8px}
+}

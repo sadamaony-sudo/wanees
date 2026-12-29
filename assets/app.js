@@ -149,10 +149,11 @@
      ========================================================== */
 
   var APP_VERSION = "0.1.0";
-  var BUILD = 31;                    /* بيتزوّد مع كل زيب */
+  var BUILD = 32;                    /* بيتزوّد مع كل زيب */
 
   /* سجل التحديثات: الأحدث فوق. زوّد سطر واحد في الأول لكل تحديث. */
   var CHANGELOG = [
+    { v: "0.1.0", b: 32, line: "١٢ ستيكر لونيس تقدر تبعتهم من زرار جنب الإرسال، وهو كمان بيبعتلك ستيكرات." },
     { v: "0.1.0", b: 30, line: "صفحة «ونيس VIP» في الإعدادات — لسه قريبًا." },
     { v: "0.1.0", b: 28, line: "صفحة «عن التطبيق»، واختيار الصوت (راجل/ست) بقى بيتبع حسابك على أي جهاز." },
     { v: "0.1.0", b: 27, line: "صور نتايج البحث بقت تظهر تحت الرد، والصورة اللي مش بتفتح بتتشال لوحدها." },
@@ -485,8 +486,29 @@
     return out.slice(0, 3);
   }
 
+  var STICKER_ONLY = /^\s*\[\[\s*sticker\s*:\s*([a-z_]+)\s*\]\]\s*$/i;
+  var STICKER_ANY = /\[\[\s*sticker\s*:\s*([a-z_]+)\s*\]\]/gi;
+
+  function stickerSvg(id) {
+    var S = window.WaneesStickers;
+    if (!S || !S.has || !S.has(id)) return "";
+    return '<div class="sticker-big">' + S.svg(id) + "</div>";
+  }
+
   function bubbleInner(msg) {
     var html = "";
+    /* ستيكر: لو النص هو العلامة بس، بنرسم الستيكر من غير أي كلام */
+    var sText = msg.text || "";
+    var sOnly = STICKER_ONLY.exec(sText);
+    var sId = msg.stickerId || "";
+    if (sOnly) { sId = sOnly[1].toLowerCase(); sText = ""; }
+    else if (!sId && STICKER_ANY.test(sText)) {
+      var mAny = STICKER_ANY.exec(sText);
+      sId = mAny ? mAny[1].toLowerCase() : "";
+      STICKER_ANY.lastIndex = 0;
+    }
+    var sHtml = sId ? stickerSvg(sId) : "";
+
     if (msg.thumb) {
       html += '<img class="thumb" src="' + msg.thumb + '" alt="">';
     }
@@ -498,9 +520,12 @@
       html += '<div class="voice-bubble"><div class="bars">' + bars + '</div>' +
         '<span class="vlen">' + (msg.audioLen || "0:00") + '</span></div>';
       if (msg.text) html += '<div style="margin-top:6px">' + mdLite(msg.text) + "</div>";
-    } else if (msg.text) {
-      html += mdLite(msg.text);
+    } else if (sText) {
+      var sClean = sText.replace(STICKER_ANY, "").trim();
+      STICKER_ANY.lastIndex = 0;
+      if (sClean) html += mdLite(sClean);
     }
+    if (sHtml) html += sHtml;
     if (msg.sticker) {
       html += '<div class="sticker">' + escapeHtml(msg.sticker) + "</div>";
     }
@@ -548,7 +573,8 @@
 
   function renderMessage(msg) {
     var wrap = document.createElement("div");
-    wrap.className = "msg " + (msg.role === "user" ? "user" : "bot");
+    var onlySticker = STICKER_ONLY.test(msg.text || "") || (!!msg.stickerId && !(msg.text || "").trim());
+    wrap.className = "msg " + (msg.role === "user" ? "user" : "bot") + (onlySticker ? " sticker-only" : "");
     if (msg.id) wrap.setAttribute("data-id", msg.id);
     var b = document.createElement("div");
     b.className = "bubble";
@@ -916,6 +942,33 @@
     });
   }
 
+  /* ================= لوحة الستيكرات ================= */
+  function buildStickerGrid() {
+    var grid = $("stickerGrid");
+    if (!grid || grid.childNodes.length) return;
+    var S = window.WaneesStickers;
+    if (!S) return;
+    grid.innerHTML = S.IDS.map(function (id) {
+      return '<button type="button" data-sticker="' + id + '" aria-label="' + id + '">' + S.svg(id) + "</button>";
+    }).join("");
+  }
+
+  function toggleStickerPanel(force) {
+    var panel = $("stickerPanel");
+    if (!panel) return;
+    buildStickerGrid();
+    var show = typeof force === "boolean" ? force : panel.classList.contains("hidden");
+    panel.classList.toggle("hidden", !show);
+    if (show) scrollToEnd(true);
+  }
+
+  function sendSticker(id) {
+    var S = window.WaneesStickers;
+    if (!S || !S.has(id)) return;
+    toggleStickerPanel(false);
+    send("[[sticker:" + id + "]]", { kind: "sticker" });
+  }
+
   function send(text, opts) {
     opts = opts || {};
     var clean = (text || "").trim();
@@ -1157,7 +1210,7 @@
       return mk[k] && mk[k].length;
     });
     var imgs = normalizeImages((ctx && ctx.images) || []);
-    if (!text && !parsed.sticker && !hasMarker && !imgs.length) {
+    if (!text && !parsed.sticker && !parsed.stickerId && !hasMarker && !imgs.length) {
       text = "معلش، الرد اتقطع. جرّب تبعتها تاني 🙏";
     }
 
@@ -1171,6 +1224,7 @@
       text: text,
       ts: Date.now(),
       sticker: parsed.sticker || "",
+      stickerId: parsed.stickerId || "",
       chips: []
     };
     if (ctx && ctx.sources && ctx.sources.length) msg.sources = ctx.sources;
@@ -2412,6 +2466,11 @@
       });
     });
 
+    $("stickerBtn").addEventListener("click", function () { toggleStickerPanel(); });
+    $("stickerGrid").addEventListener("click", function (e) {
+      var b = e.target && e.target.closest ? e.target.closest("[data-sticker]") : null;
+      if (b) sendSticker(b.getAttribute("data-sticker"));
+    });
     $("vipBtn").addEventListener("click", openVip);
     $("vipClose").addEventListener("click", closeVip);
     $("aboutBtn").addEventListener("click", openAbout);
