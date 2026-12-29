@@ -150,10 +150,18 @@
         <span class="track"><span class="knob"></span></span>
         <span class="switch-label">يتكلم ردوده بصوت</span>
       </label>
+      <div class="field">
+        <span>صوت مين</span>
+        <div class="seg" id="voiceGender">
+          <button type="button" data-g="m" class="on">صوت راجل</button>
+          <button type="button" data-g="f">صوت ست</button>
+        </div>
+      </div>
       <label class="field">
-        <span>صوت الكلام</span>
+        <span>صوت الجهاز (احتياطي)</span>
         <select id="setVoice"><option value="">صوت الجهاز الافتراضي</option></select>
       </label>
+      <p class="hint" id="voiceNote"></p>
       <button class="ghost-btn" id="testVoice" type="button">جرّب الصوت</button>
     </div>
 
@@ -235,6 +243,10 @@
     </div>
   </div>
 </section>
+
+<div class="lightbox hidden" id="lightbox" aria-hidden="true">
+  <img id="lightboxImg" alt="">
+</div>
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
