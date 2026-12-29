@@ -370,6 +370,13 @@ html[data-theme="light"] .in-field-btn{color:#8A7A66}
   will-change:transform;
 }
 .screen.open{transform:none}
+/* شاشة مقفولة = مش موجودة خالص: مفيش أي جزء منها (ولا الأفاتار ولا الحلقات)
+   يقدر يبان فوق الشات أو فوق خانة الكتابة، ولا حتى لو الكيبورد صغّر الشاشة */
+.screen:not(.open){visibility:hidden;pointer-events:none}
+.screen:not(.open) .rings,
+.screen:not(.open) .live-avatar,
+.screen:not(.open) .call-avatar{display:none}
+.rings,.call-avatar,.live-avatar{pointer-events:none}
 .screen-head{
   display:flex;
   align-items:center;
