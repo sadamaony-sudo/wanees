@@ -16,7 +16,7 @@
 <link rel="apple-touch-icon" href="icons/apple-touch-icon-180.png">
 <script>try{if(localStorage.getItem("wanees_theme")==="light")document.documentElement.setAttribute("data-theme","light");}catch(e){}</script>
 <style>html{background:#0C0C18}html[data-theme="light"]{background:#FBF6EC}</style>
-<link rel="stylesheet" href="assets/styles.css?v=23">
+<link rel="stylesheet" href="assets/styles.css?v=24">
 </head>
 <body>
 
@@ -56,6 +56,14 @@
       <span></span><span></span><span></span>
     </div>
   </main>
+
+  <div class="nudge hidden" id="guestNudge">
+    <p>اربط حسابك بجوجل وتلاقي كلامك على أي جهاز.</p>
+    <div class="nudge-actions">
+      <button class="nudge-main" id="nudgeLink" type="button">اربط حسابي</button>
+      <button class="nudge-later" id="nudgeLater" type="button">بعدين</button>
+    </div>
+  </div>
 
   <form class="composer" id="composer" autocomplete="off">
     <button class="round-btn" id="attachBtn" type="button" aria-label="صورة">
@@ -273,6 +281,7 @@
       </svg>
       <span>الدخول بجوجل</span>
     </button>
+    <button class="guest-link" id="guestBtn" type="button">أو جرّب كضيف</button>
     <p class="auth-msg" id="authMsg"></p>
     <p class="auth-foot">لو في مشكلة كلمنا على <a href="https://wa.me/201227714260" target="_blank" rel="noopener">واتساب</a></p>
   </div>
@@ -296,11 +305,11 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<script src="assets/config.js?v=23"></script>
-<script src="assets/data.js?v=23"></script>
-<script src="assets/providers.js?v=23"></script>
-<script src="assets/prompt.js?v=23"></script>
-<script src="assets/convo.js?v=23"></script>
-<script src="assets/app.js?v=23"></script>
+<script src="assets/config.js?v=24"></script>
+<script src="assets/data.js?v=24"></script>
+<script src="assets/providers.js?v=24"></script>
+<script src="assets/prompt.js?v=24"></script>
+<script src="assets/convo.js?v=24"></script>
+<script src="assets/app.js?v=24"></script>
 </body>
 </html>
