@@ -808,13 +808,29 @@
      الكلام بصوت
      ========================================================== */
 
+  var voiceWarnAt = 0;
+
+  function voiceFallbackNote(err) {
+    var now = Date.now();
+    if (now - voiceWarnAt < 5 * 60 * 1000) return;
+    voiceWarnAt = now;
+    var st = err && err.status;
+    var code = String((err && (err.code || err.message)) || "");
+    if (st === 429 || code.indexOf("cap") >= 0 || code.indexOf("limit") >= 0) {
+      toast("حد الصوت النهاردة خلص، هكلمك بصوت الجهاز لحد بكرة.");
+    } else {
+      toast("الصوت مش شغال دلوقتي، هكلمك بصوت الجهاز.");
+    }
+  }
+
   function speak(text) {
     var clean = P.cleanForSpeech(text);
     if (!clean) return Promise.resolve(false);
     return T.speak(clean, {
       voiceURI: state.settings.voiceURI,
       rate: 0.95,
-      gender: state.settings.voiceGender === "f" ? "f" : "m"
+      gender: state.settings.voiceGender === "f" ? "f" : "m",
+      onFallback: voiceFallbackNote
     }).then(function (ok) {
       return ok !== false;
     }).catch(function () {

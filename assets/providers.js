@@ -416,6 +416,10 @@
         }).catch(function (err) {
           if (err && err.name === "AbortError") return false;
           lastTTS = "device";
+          /* بنقول له ليه صوته اتغيّر بدل ما نبدّله بصوت الجهاز في السر */
+          if (opts && opts.onFallback) {
+            try { opts.onFallback(err); } catch (e) {}
+          }
           return deviceSpeak(text, opts);
         });
       }
