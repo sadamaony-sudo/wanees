@@ -593,7 +593,7 @@ async function handleChat(request, env, cors) {
 
   const upstream = await fetch(geminiChatUrl(env), {
     method: "POST",
-    headers: { "Content-Type": "application/json", "x-goog-api-key": env.GEMINI_API_KEY },
+    headers: { "Content-Type": "application/json", "x-goog-api-key": env.GEMINI_API_KEY, "Authorization": "Bearer " + env.GEMINI_API_KEY },
     body: JSON.stringify(payload)
   });
 
