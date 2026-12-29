@@ -16,7 +16,7 @@
 <link rel="apple-touch-icon" href="icons/apple-touch-icon-180.png">
 <script>try{if(localStorage.getItem("wanees_theme")==="light")document.documentElement.setAttribute("data-theme","light");}catch(e){}</script>
 <style>html{background:#0C0C18}html[data-theme="light"]{background:#FBF6EC}</style>
-<link rel="stylesheet" href="assets/styles.css?v=59">
+<link rel="stylesheet" href="assets/styles.css?v=61">
 </head>
 <body>
 
@@ -73,6 +73,7 @@
     <div class="sticker-grid" id="stickerGrid"></div>
   </div>
 
+  <div class="quota-note hidden" id="quotaNote"></div>
   <form class="composer" id="composer" autocomplete="off">
     <button class="round-btn" id="attachBtn" type="button" aria-label="صورة">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6.5A2.5 2.5 0 0 1 6.5 4h11A2.5 2.5 0 0 1 20 6.5v11a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 17.5z"/><circle cx="9" cy="10" r="1.6"/><path d="m5 17 4.5-4.5 3 3L16 12l4 4"/></svg>
@@ -146,7 +147,6 @@
       <p class="st-invite-note">الشات مع ونيس شغال عادي من غير ربط. «غريب» بس محتاج حساب مربوط عشان نضمن إن اللي بتكلمه ناس حقيقية.</p>
       <div class="st-wait-actions">
         <button id="strangerLinkBtn" class="gold" type="button">اربط بحساب جوجل</button>
-        <button id="strangerLinkQueue" type="button">دور على غريب</button>
       </div>
     </div>
     <div class="stranger-wait hidden" id="strangerCodeInvalidPanel">
@@ -164,7 +164,15 @@
         <button id="strangerCodeUsedQueue" class="gold" type="button">دور على غريب</button>
       </div>
     </div>
-    <div class="stranger-wait hidden" id="strangerMissPanel">
+    <div class="stranger-wait hidden" id="strangerBannedPanel">
+    <p class="st-invite-title">الحساب موقوف</p>
+    <p class="st-invite-note" id="strangerBannedWhy">مخالفة قواعد «غريب».</p>
+    <p class="st-invite-note" id="strangerBannedUntil"></p>
+    <div class="st-wait-actions">
+      <button id="strangerBannedOk" class="gold" type="button">تمام</button>
+    </div>
+  </div>
+  <div class="stranger-wait hidden" id="strangerMissPanel">
       <p>صاحبك مش موجود دلوقتي. سيبه في الطابور؟</p>
       <div class="st-wait-actions">
         <button id="strangerMissWait" class="gold" type="button">استنى</button>
@@ -283,10 +291,25 @@
 </section>
 
 <section class="dlg hidden" id="reportDlg" aria-hidden="true">
-  <div class="dlg-card">
-    <h3>بلّغ عن حد</h3>
-    <p class="dlg-text">اكتب اللي حصل. البلاغ بيوصلنا لوحدنا، والطرف التاني مش بيعرف حاجة.</p>
-    <textarea id="reportText" class="report-text" maxlength="600" rows="4" dir="auto" placeholder="اكتب اللي حصل..."></textarea>
+  <div class="dlg-card report-card">
+    <h3>بلّغ عن اللي بتكلمه</h3>
+    <p class="dlg-text">البلاغ بيوصلنا لوحدنا، والطرف التاني مش بيعرف حاجة.</p>
+    <div class="rep-reasons" id="reportReasons">
+      <button type="button" class="rep-chip" data-reason="محتوى إباحي">محتوى إباحي</button>
+      <button type="button" class="rep-chip" data-reason="إساءة">إساءة</button>
+      <button type="button" class="rep-chip" data-reason="انتحال">انتحال</button>
+      <button type="button" class="rep-chip" data-reason="سبام">سبام</button>
+      <button type="button" class="rep-chip" data-reason="تاني">تاني</button>
+    </div>
+    <textarea id="reportText" class="report-text" maxlength="600" rows="3" dir="auto" placeholder="تفاصيل (اختياري)"></textarea>
+    <label class="rep-share" id="reportShareWrap">
+      <input type="checkbox" id="reportShare" checked>
+      <span class="rep-share-txt">
+        <b>شارك آخر ٢٠ رسالة من المحادثة</b>
+        <i>ده بيبعت كلام الطرف التاني من جهازك لفريق المراجعة. لو مش علمت، البلاغ هيتبعت من غير أي رسايل.</i>
+      </span>
+    </label>
+    <p class="rep-note hidden" id="reportNote"></p>
     <div class="dlg-actions">
       <button class="ghost-btn" id="reportCancel" type="button">إلغاء</button>
       <button class="ghost-btn danger" id="reportSend" type="button">ابعت البلاغ</button>
@@ -663,16 +686,16 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<script src="assets/config.js?v=59"></script>
-<script src="assets/data.js?v=59"></script>
-<script src="assets/providers.js?v=59"></script>
-<script src="assets/stickers.js?v=59"></script>
-<script src="assets/prompt.js?v=59"></script>
-<script src="assets/convo.js?v=59"></script>
-<script src="assets/live.js?v=59"></script>
-<script src="assets/livecall.js?v=59"></script>
-<script src="assets/stranger.js?v=59"></script>
-<script src="assets/app.js?v=59"></script>
+<script src="assets/config.js?v=61"></script>
+<script src="assets/data.js?v=61"></script>
+<script src="assets/providers.js?v=61"></script>
+<script src="assets/stickers.js?v=61"></script>
+<script src="assets/prompt.js?v=61"></script>
+<script src="assets/convo.js?v=61"></script>
+<script src="assets/live.js?v=61"></script>
+<script src="assets/livecall.js?v=61"></script>
+<script src="assets/stranger.js?v=61"></script>
+<script src="assets/app.js?v=61"></script>
 
 <!-- اختيار البلد -->
 <div class="country-sheet hidden" id="countrySheet" aria-hidden="true">
