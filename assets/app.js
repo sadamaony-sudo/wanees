@@ -777,8 +777,11 @@
       rec.recorder.onerror = function () {
         toast("حصلت مشكلة في التسجيل. جرّب تاني.");
       };
-      /* timeslice: بعض الأندرويد بيرجّع ملف فاضي لو سجلنا من غير تقطيع */
-      rec.recorder.start(1000);
+      /* timeslice: بعض الأندرويد بيرجّع ملف فاضي لو سجلنا من غير تقطيع.
+         وبنستنى شوية قبل ما نبدأ: أول ٢٠٠ مللي من المايك بتبقى ساكتة على الأندرويد. */
+      setTimeout(function () {
+        try { rec.recorder.start(1000); } catch (e) {}
+      }, 250);
 
       try {
         rec.audioCtx = new (window.AudioContext || window.webkitAudioContext)();
@@ -849,6 +852,12 @@
 
     var blob = null;
 
+    if (sendIt && len < 500) {
+      finish();
+      toast("دوس على المايك واتكلم شوية أطول، وبعدين ابعت.");
+      return Promise.resolve();
+    }
+
     /* لو المسجّل قفل لوحده (بيحصل على أندرويد) بنبعت اللي اتسجل بدل ما نعمل ولا حاجة */
     if (sendIt && rec.recorder && rec.recorder.state === "inactive" && rec.chunks.length) {
       var already = new Blob(rec.chunks, { type: rec.chunks[0].type || "audio/webm" });
@@ -876,21 +885,41 @@
     return Promise.resolve();
   }
 
+  function voiceErrorMessage(err) {
+    var st = err && err.status;
+    var code = String((err && (err.code || err.message)) || "");
+    if (st === 429 || code.indexOf("cap") >= 0 || code.indexOf("limit") >= 0) {
+      return "حد الرسايل الصوتية النهاردة خلص. جرّب بكرة أو اكتب اللي عايزه.";
+    }
+    if (st === 413) return "التسجيل طويل أوي. جرّب تسجل أقصر.";
+    if (st === 400 || code.indexOf("no_audio") >= 0) return "مش عارف أقرا التسجيل ده. جرّب تاني.";
+    if (st === 502 || st === 503 || st === 500) return "السيرفر مش قادر يسمع دلوقتي. جرّب بعد شوية.";
+    if (st === 401) return "خلص وقت الدخول. سجّل دخول تاني.";
+    if (!navigator.onLine) return "النت واقف عندك. رجّعه وجرّب تاني.";
+    return "في مشكلة في تحويل الصوت. جرّب تاني أو اكتب اللي عايزه.";
+  }
+
+  var MIN_VOICE_BYTES = 4000;
+
   function handleVoiceBlob(blob, len) {
     var fallback = (rec.transcript || "").trim();
-    if (!blob) {
-      if (fallback) return send(fallback, { kind: "voice", audioLen: fmtLen(len) });
-      toast("مفيش تسجيل، جرّب تاني");
+
+    if (!blob || blob.size < MIN_VOICE_BYTES) {
+      toast("التسجيل قصير جدًا. دوس على المايك واتكلم شوية أطول.");
       return Promise.resolve();
     }
+
     toast("بحوّل الصوت لكلام...");
-    return T.transcribe(blob).then(function (text) {
-      var t = (text || "").trim() || fallback;
-      if (!t) throw new Error("empty");
+    return T.transcribe(blob).then(function (res) {
+      var t = String((res && res.text) || "").trim() || fallback;
+      if (!t) {
+        toast("مش سمعت حاجة. قرّب من المايك واتكلم تاني.");
+        return;
+      }
       return send(t, { kind: "voice", audioLen: fmtLen(len) });
-    }).catch(function () {
+    }).catch(function (err) {
       if (fallback) return send(fallback, { kind: "voice", audioLen: fmtLen(len) });
-      toast("مش عارف أسمع التسجيل. اتكلم أقرب للمايك وجرّب تاني، أو اكتب اللي عايزه.");
+      toast(voiceErrorMessage(err));
     });
   }
 
@@ -995,7 +1024,9 @@
         }
         callHandleSegment(blob, len);
       };
-      try { seg.recorder.start(500); } catch (e) {}
+      setTimeout(function () {
+        try { seg.recorder.start(500); } catch (e) {}
+      }, 250);
 
       callState("بيسمعك... اتكلم عادي", "listening");
 
@@ -1092,15 +1123,26 @@
   }
 
   function callHandleSegment(blob, len) {
+    if (!blob || blob.size < MIN_VOICE_BYTES || len < 700) {
+      callState("بيسمعك... اتكلم عادي", "listening");
+      if (call.active && !call.muted) setTimeout(callStartSegment, 300);
+      return;
+    }
     callState("بيفهمك...", "thinking");
-    T.transcribe(blob).then(function (text) {
-      var t = (text || "").trim();
-      if (!t) throw new Error("empty");
+    T.transcribe(blob).then(function (res) {
+      var t = String((res && res.text) || "").trim();
+      if (!t) {
+        callLine("مش سمعتك، قرّب من المايك واتكلم تاني.", "them");
+        callState("بيسمعك... اتكلم عادي", "listening");
+        if (call.active && !call.muted) setTimeout(callStartSegment, 600);
+        return;
+      }
       callLine(t, "me");
       call.turns++;
-      respondInCall(t);
-    }).catch(function () {
-      callLine("معلش، مش سمعتك. جرّب تقولها تاني.", "them");
+      return respondInCall(t);
+    }).catch(function (err) {
+      window.__callErr = (err && err.message) || String(err);
+      callLine(voiceErrorMessage(err), "them");
       callState("بيسمعك... اتكلم عادي", "listening");
       if (call.active && !call.muted) setTimeout(callStartSegment, 600);
     });

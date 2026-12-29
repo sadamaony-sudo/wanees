@@ -238,7 +238,8 @@
         }).then(function (res) {
           if (!res.ok) throw TransportError("whisper HTTP " + res.status, res.status, "groq");
           return res.json().then(function (j) {
-            return (j.text || "").trim();
+            var t = String(j.text || "").trim();
+            return { text: t, empty: !t };
           });
         });
       },
@@ -325,14 +326,28 @@
           : btype.indexOf("mpeg") >= 0 ? "mp3"
           : "webm";
         fd.append("audio", blob, "voice-note." + ext);
+
+        var info = { url: base + "/api/voice", field: "audio", type: blob.type || "", size: blob.size };
+        window.__lastVoice = info;
+
         return fetch(base + "/api/voice", {
           method: "POST",
           headers: { Authorization: "Bearer " + session.token },
           body: fd,
           signal: opts && opts.signal
         }).then(function (res) {
-          if (!res.ok) throw TransportError("voice HTTP " + res.status, res.status, "server");
-          return res.json().then(function (j) { return (j.text || "").trim(); });
+          info.status = res.status;
+          return res.text().then(function (body) {
+            info.body = String(body || "").slice(0, 300);
+            var j = {};
+            try { j = JSON.parse(body) || {}; } catch (e) {}
+            if (!res.ok) {
+              var e2 = TransportError(j.error || ("voice HTTP " + res.status), res.status, "server");
+              e2.code = j.error || "";
+              throw e2;
+            }
+            return { text: String(j.text || "").trim(), empty: !!j.empty || !String(j.text || "").trim() };
+          });
         });
       },
       speak: function (text, opts) {
