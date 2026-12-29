@@ -158,6 +158,7 @@
     { v: "0.1.0", b: 35, line: "إرسال ستيكر مبقاش يقطع الرد، وصوت الجهاز بقى بديل هادي من غير تحذيرات متكررة." },
     { v: "0.1.0", b: 35, line: "المكالمة بتكمل في الخلفية مع مؤشر عائم بيوريك إنها شغالة والوقت بيمشي." },
     { v: "0.1.0", b: 35, line: "بياناتك بقت فيها البلد كمان (بقايمة فيها علم كل بلد)، وبتتعدّل من الإعدادات في أي وقت." },
+    { v: "0.1.0", b: 35, line: "زرار كتم للمايك في المكالمة، والكتم بيفضل شغال حتى لو صغّرت المكالمة." },
     { v: "0.1.0", b: 34, line: "الستيكرات بقت محفوظة مع التطبيق، فبتشتغل حتى من غير نت من أول مرة." },
     { v: "0.1.0", b: 33, line: "٢٤ ستيكر بشخصيتين: نونو مع الصوت النسائي وزغلول مع الراجل، وكل واحد بيرسم حسب اختيارك." },
     { v: "0.1.0", b: 33, line: "أول مرة تدخل بيسألك اسمك وسنك وذكر ولا أنثى، وبعدها ما بيسألش تاني." },
@@ -1876,7 +1877,7 @@
   }
 
   /* ================= المكالمة الحية (Live) ================= */
-  var liveTimerId = null, liveStartedAt = 0, liveOpen = false;
+  var liveTimerId = null, liveStartedAt = 0, liveOpen = false, liveMuted = false;
 
   function liveLine(text, role) {
     var box = $("liveTranscript");
@@ -1910,6 +1911,28 @@
     var pt = $("livePillTimer");
     if (pt) pt.textContent = t;
   }
+  /* كتم المايك: بنقفل التراك ونمنع أي فريم إنه يطلع للسيرفر */
+  function paintMute() {
+    var b = $("liveMute");
+    if (b) b.classList.toggle("muted", liveMuted);
+    var tag = $("liveMutedTag");
+    if (tag) tag.classList.toggle("hidden", !liveMuted);
+    var pm = $("livePillMute");
+    if (pm) pm.classList.toggle("hidden", !liveMuted);
+    var hint = $("liveHint");
+    if (hint) hint.textContent = liveMuted ? "المايك مكتوم — دوس على أيقونة المايك عشان تفتحه" : "الميك مفتوح على طول — اتكلم عادي";
+    if (liveMuted) {
+      Array.prototype.forEach.call(document.querySelectorAll("#liveLevel i"), function (b) { b.style.height = "6px"; });
+    }
+  }
+  function liveToggleMute() {
+    liveMuted = !liveMuted;
+    try { window.WaneesLiveAudio.setMuted(liveMuted); } catch (e) {}
+    paintMute();
+    if (liveMuted) liveSetState("المايك مكتوم");
+    else liveSetState("بسمعك...");
+  }
+
   /* تصغير المكالمة: الصوت بيفضل شغال والمكالمة مستمرة */
   function liveMinimize() {
     if (!liveOpen) return;
@@ -1939,6 +1962,8 @@
     var pill0 = $("livePill");
     if (pill0) { pill0.classList.add("hidden"); $("livePillTimer").textContent = "0:00"; }
     $("liveName").textContent = appName();
+    liveMuted = false;
+    paintMute();
     liveSetState("بيوصل...");
     liveTimerId = setInterval(liveTick, 1000);
     window.WaneesLive.start({
@@ -2836,6 +2861,7 @@
 
     $("liveEnd").addEventListener("click", endLive);
     $("liveMin").addEventListener("click", liveMinimize);
+    $("liveMute").addEventListener("click", liveToggleMute);
     $("livePill").addEventListener("click", liveRestore);
     els.callBtn.addEventListener("click", function () {
       /* المكالمة الحية لو الصوت شغال، وإلا نرجع للمكالمة القديمة */

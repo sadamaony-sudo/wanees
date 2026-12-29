@@ -30,6 +30,7 @@ window.WaneesLiveAudio = (function () {
   var playHead = 0, sources = [];
   var onChunk = null, onLevel = null;
   var started = false;
+  var muted = false;
 
   function bytesToB64(bytes) {
     var s = "", i, step = 0x8000;
@@ -83,6 +84,8 @@ window.WaneesLiveAudio = (function () {
         node = new AudioWorkletNode(inCtx, "pcm-tap");
         node.port.onmessage = function (ev) {
           var f32 = ev.data;
+          /* مكتوم = مفيش أي فريم بيطلع للسيرفر خالص */
+          if (muted) { if (onLevel) onLevel(0); return; }
           if (onLevel) {
             var sum = 0;
             for (var i = 0; i < f32.length; i++) sum += f32[i] * f32[i];
@@ -107,13 +110,23 @@ window.WaneesLiveAudio = (function () {
     });
   }
 
+  /* كتم/فتح المايك: بنقفل التراك نفسه مش بس بنخفّض الصوت */
+  function setMuted(on) {
+    muted = !!on;
+    try {
+      if (stream) stream.getAudioTracks().forEach(function (t) { t.enabled = !muted; });
+    } catch (e) {}
+    return muted;
+  }
+  function isMuted() { return muted; }
+
   function stopCapture() {
     try { if (node) node.port.onmessage = null; } catch (e) {}
     try { if (node) node.disconnect(); } catch (e) {}
     try { if (srcNode) srcNode.disconnect(); } catch (e) {}
     try { if (stream) stream.getTracks().forEach(function (t) { t.stop(); }); } catch (e) {}
     try { if (inCtx) inCtx.close(); } catch (e) {}
-    node = null; srcNode = null; stream = null; inCtx = null; started = false;
+    node = null; srcNode = null; stream = null; inCtx = null; started = false; muted = false;
   }
 
   /* ---------------- التشغيل ---------------- */
@@ -177,6 +190,8 @@ window.WaneesLiveAudio = (function () {
 
   return {
     startCapture: startCapture,
+    setMuted: setMuted,
+    isMuted: isMuted,
     stopCapture: stopCapture,
     play: play,
     flush: flush,
