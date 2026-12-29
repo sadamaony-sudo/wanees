@@ -14,6 +14,7 @@ window.WaneesStranger = (function () {
   var inviteCode = "";            /* كود الدعوة اللي جاي من لينك صاحبك */
   var switching = false;          /* بننقل السوكيت بنفسنا؟ مش انقطاع */
   var inRoom = false;             /* إحنا في سوكت الغرفة مش اللوبي */
+  var pingTimer = null, lastRequeue = 0;
   var seq = 0;
   /* كل جهاز ليه بادئة عشوائية: عشان id الرسالة مايتصادمش بين الطرفين
      (لو الاتنين بدأوا من m1، الرياكشن كان بيقع على رسالة غلط). */
@@ -446,10 +447,22 @@ window.WaneesStranger = (function () {
       }
       return;
     }
+    if (t === "ping") {
+      /* السيرفر بيسأل عن حياتنا — بنرد عشان lastSeen يتحدّث */
+      send({ type: "pong" });
+      return;
+    }
+    if (t === "pong") return;
+
     /* حالات الكود الدائم — الأسماء النهائية من السيرفر */
     if (t === "code_used") {
       inviteCode = "";
       if (ui.codeUsed) ui.codeUsed();
+      return;
+    }
+    if (t === "link_required") {
+      inviteCode = "";
+      if (ui.linkRequired) ui.linkRequired();
       return;
     }
     if (t === "code_invalid") {
@@ -575,6 +588,22 @@ window.WaneesStranger = (function () {
     return wsBase() + path + (path.indexOf("?") >= 0 ? "&" : "?") + "token=" + encodeURIComponent(sessionToken());
   }
 
+  /* ---------- نبضة الحياة ----------
+     السيرفر بيقفل أي سوكت لوبي عدّى ١٨٠ ثانية من غير فريم،
+     فبنسأل كل ٢٥ ثانية وبنرد على ping بتاعه. */
+  var PING_EVERY = 25000;
+  function startPing() {
+    stopPing();
+    pingTimer = setInterval(function () {
+      if (!running || inRoom) return;
+      send({ type: "ping" });
+    }, PING_EVERY);
+  }
+  function stopPing() {
+    clearInterval(pingTimer);
+    pingTimer = null;
+  }
+
   function openLobby() {
     detach();
     setConnected(false);
@@ -591,6 +620,8 @@ window.WaneesStranger = (function () {
     ws.onmessage = function (ev) { handle(ev.data); };
     ws.onopen = function () {
       switching = false;
+      if (!inRoom) startPing();
+      else stopPing();
       if (inRoom) {
         /* أول ما الغرفة تفتح: مفتاحنا بيتولد ويتبعت على طول.
            مش بنستنى peer_joined — ممكن السيرفر يبعته للطرف الجديد بس. */
@@ -610,6 +641,19 @@ window.WaneesStranger = (function () {
         fail("session-invalid", "الجلسة خلصت. سجّل دخول تاني.");
         return;
       }
+      if (ev && ev.code === 4000 && !inRoom) {
+        /* السيرفر قفل السوكت لأنه مسمعش مننا: بنرجع الطابور لوحدنا */
+        var now2 = Date.now();
+        if (now2 - lastRequeue < 3000) {      /* لو بيعيد بسرعة، منلفّش في حلقة */
+          setConnected(false);
+          if (ui.state) ui.state("offline");
+          return;
+        }
+        lastRequeue = now2;
+        if (ui.requeued) ui.requeued();
+        openLobby();
+        return;
+      }
       setConnected(false);
       if (ui.state) ui.state("offline");
     };
@@ -620,6 +664,7 @@ window.WaneesStranger = (function () {
   function moveTo(url) {
     if (!running || !url) return false;
     switching = true;
+    stopPing();                      /* الغرفة ليها سكونها المختلف */
     detach();
     openSocket(url);
     /* لو الغرفة نفسها مافتحتش، بنطلع برسالة بعد ٨ ثواني */
@@ -747,6 +792,7 @@ window.WaneesStranger = (function () {
     running = false;
     if (inRoom) send({ type: "bye" });      /* bye على الغرفة */
     inRoom = false;
+    stopPing();
     detach();
     clearTimeout(typingTimer);
     clearTimeout(peerTypingTimer);

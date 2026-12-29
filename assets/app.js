@@ -151,7 +151,7 @@
      ========================================================== */
 
   var APP_VERSION = "0.1.0";
-  var BUILD = 55;                    /* بيتزوّد مع كل زيب */
+  var BUILD = 56;                    /* بيتزوّد مع كل زيب */
 
   /* سجل التحديثات: الأحدث فوق. زوّد سطر واحد في الأول لكل تحديث. */
   var CHANGELOG = [
@@ -185,6 +185,7 @@
     { v: "0.1.0", b: 53, line: "«غريب»: فقاعات الرسايل بقت مظبوطة على الموبايل، والرياكشن بيقع على الرسالة اللي اتلمست بالظبط." },
     { v: "0.1.0", b: 54, line: "«كودي ولينك الدعوة» بقى في القائمة الجانبية، من غير ما تفتح «غريب»." },
     { v: "0.1.0", b: 55, line: "ربط الحساب بقى في الإعدادات، ولو جوجل رجّعت خطأ التطبيق بيقوله بالعربي بدل ما يفضل واقف." },
+    { v: "0.1.0", b: 56, line: "«غريب»: شلت الـ🙂 من جنب الرسايل — الرياكشن بقى بضغطة طويلة على الرسالة زي واتساب." },
     { v: "0.1.0", b: 34, line: "الستيكرات بقت محفوظة مع التطبيق، فبتشتغل حتى من غير نت من أول مرة." },
     { v: "0.1.0", b: 33, line: "٢٤ ستيكر بشخصيتين: نونو مع الصوت النسائي وزغلول مع الراجل، وكل واحد بيرسم حسب اختيارك." },
     { v: "0.1.0", b: 33, line: "أول مرة تدخل بيسألك اسمك وسنك وذكر ولا أنثى، وبعدها ما بيسألش تاني." },
@@ -515,8 +516,20 @@
         sessionStorage.removeItem(LINK_PENDING_KEY);
       } catch (e) {}
       if (wasLinking) {
+        /* الكود الشخصي بيتغيّر بعد الربط — بنمسح القديم ونجيب الجديد */
+        myCode = "";
         toast("تم الربط. بياناتك بقت معاك على أي جهاز 🤍");
-        setTimeout(function () { try { openSettings(); } catch (e) {} }, 600);
+        setTimeout(function () {
+          try { openSettings(); } catch (e) {}
+          try {
+            var d = $("myCodeDlg");
+            if (d && !d.classList.contains("hidden")) openMyCodeDlg();
+          } catch (e) {}
+          /* كان واقف على شاشة «اربط حسابك» في «غريب»؟ نفتحه لوحده */
+          try { if (strangerOpen) openStranger(); } catch (e) {}
+          /* كان مستني الربط عشان يدخل بكود؟ نكمّل لوحدنا */
+          try { resumeJoinIfAny(); } catch (e) {}
+        }, 600);
       } else {
         toast("أهلاً بيك 🤍");
       }
@@ -3217,6 +3230,7 @@
   var inviteJoin = false, inviteWaitSeen = false, codeFailed = false, joinAt = 0;
   var myCode = "", myCodeOpen = false;
   var resumeJoinCode = "";        /* كود مستني المستخدم يكمّل ملفه */
+  var requeueAt = 0;              /* آخر مرة السيرفر قفل الاتصال */
   var inviteEndAt = 0, inviteTick = null;
 
   /* عدّاد اللي بيدور دلوقتي: «فيه ١٢ واحد بيدور» */
@@ -3239,6 +3253,8 @@
   function strangerQueue(n) {
     if (!strangerOpen) return;
     if (inviteHost) return;                       /* الكود قدامه، مش محتاج العدّاد */
+    /* لسه قايلين له «الاتصال قطع»؟ نسيبها شوية قبل عدّاد الطابور */
+    if (requeueAt && Date.now() - requeueAt < 4000) { paintWaitMsg(); return; }
     if (inviteJoin) {
       if (inviteWaitSeen) {                       /* مستنيين صاحبنا يدخل */
         waitText = "مستنيين صاحبك يدخل...";
@@ -3360,12 +3376,17 @@
     var mc = $("strangerMyCodePanel");
     var cu = $("strangerCodeUsedPanel");
     var ci = $("strangerCodeInvalidPanel");
+    var lk = $("strangerLinkPanel");
     if (w) w.classList.toggle("hidden", kind !== "wait");
     if (iv) iv.classList.toggle("hidden", kind !== "invite");
     if (ms) ms.classList.toggle("hidden", kind !== "miss");
     if (mc) mc.classList.toggle("hidden", kind !== "mycode");
     if (cu) cu.classList.toggle("hidden", kind !== "used");
     if (ci) ci.classList.toggle("hidden", kind !== "invalid");
+    if (lk) lk.classList.toggle("hidden", kind !== "link");
+    /* «غريب تاني» مالوش لازمة وانت لسه مربطتش */
+    var nx = $("strangerNext");
+    if (nx) nx.classList.toggle("hidden", kind === "link");
   }
 
   function inviteExpired() {
@@ -3505,9 +3526,52 @@
     strangerState("waiting");
   }
 
+  /* ترتيب البوابات: link_required أهم من profile_incomplete أهم من code_used */
+  var gateRank = { none: 0, used: 1, profile: 2, link: 3 };
+  var currentGate = "none";
+
+  function gateSet(g) {
+    if (gateRank[g] <= gateRank[currentGate]) return false;
+    currentGate = g;
+    return true;
+  }
+
+  function gateReset() { currentGate = "none"; }
+
+  /* الكود عايز حساب مربوط الأول */
+  function strangerLinkRequired() {
+    if (!strangerOpen) return;
+    var code = inviteCode || pendingInviteCode || resumeJoinCode;
+    if (code) resumeJoinCode = code;
+    if (!gateSet("link")) return;
+    inviteClear();
+    inviteJoin = false;
+    inviteWaitSeen = false;
+    codeFailed = false;
+    hideWaitCode();
+    waitText = "";
+    strangerPanels("link");
+  }
+
+  function linkFromStranger() {
+    if (!googleClientId()) { toast("الربط بجوجل لسه مش متظبط. جرّب تاني بعد شوية."); return; }
+    startGoogleSignIn();
+  }
+
+  function linkQueue() {
+    gateReset();
+    resumeJoinCode = "";
+    inviteClear();
+    inviteJoin = false;
+    waitText = "";
+    strangerState("waiting");
+    try { window.WaneesStranger.cancelInvite(); } catch (e) {}
+  }
+
   /* الكود غلط أو منتهي أو مش موجود — السوكت بيفضل مفتوح ومش بيدخل الطابور */
   function strangerCodeInvalid() {
     if (!strangerOpen) return;
+    gateReset();
     inviteClear();
     inviteJoin = false;
     inviteWaitSeen = false;
@@ -3533,6 +3597,7 @@
   /* الكود اتنستخدم قبل كده */
   function strangerCodeUsed() {
     if (!strangerOpen) return;
+    if (!gateSet("used")) return;
     inviteClear();
     inviteJoin = false;
     inviteWaitSeen = false;
@@ -3577,6 +3642,7 @@
 
   /* السيرفر قال الملف ناقص (أو ملفنا المحلي ناقص) */
   function strangerNeedProfile() {
+    if (!gateSet("profile")) return;
     var code = inviteCode || pendingInviteCode || resumeJoinCode;
     if (code) resumeJoinCode = code;
     inviteClear();
@@ -3594,6 +3660,19 @@
     var code = resumeJoinCode;
     resumeJoinCode = "";
     setTimeout(function () { joinByCode(code); }, 400);
+  }
+
+  /* السيرفر قفل الاتصال (كود 4000): بنقول له وبنرجع الطابور */
+  function strangerRequeued() {
+    if (!strangerOpen) return;
+    inviteClear();
+    inviteJoin = false;
+    codeFailed = false;
+    hideWaitCode();
+    requeueAt = Date.now();
+    waitText = "الاتصال قطع. بندور تاني...";
+    strangerState("waiting");
+    paintWaitMsg();
   }
 
   /* التشفير ماجهزش في ٨ ثواني: رسالة واضحة بدل وقفة ساكتة */
@@ -3634,6 +3713,7 @@
       openProfileGateNow();
       return;
     }
+    gateReset();
     inviteClear();
     inviteJoin = true;
     inviteWaitSeen = false;
@@ -3720,14 +3800,14 @@
     if (msgId) wrap.setAttribute("data-id", msgId);
     var row = document.createElement("div");
     row.className = "st-row";
+    /* زرار + جنب رسالة الطرف التاني بس — بيفتح الرياكشنات */
     var btn = null;
-    /* الرياكشن على رسالة الطرف التاني بس */
     if (role !== "me") {
       btn = document.createElement("button");
       btn.type = "button";
       btn.className = "st-react-open";
       btn.setAttribute("aria-label", "رياكشن");
-      btn.textContent = "🙂";
+      btn.textContent = "+";
       row.appendChild(btn);
     }
     var reacts = document.createElement("div");
@@ -3862,6 +3942,7 @@
     var retry = $("strangerRetry");
     var connected = s === "connected";
     if (connected || s === "connecting") {
+      gateReset();
       waitText = "";
       myCodeOpen = false;
       inviteJoin = false;
@@ -3899,9 +3980,26 @@
     if (box) box.innerHTML = "";
     var inp = $("strangerInput");
     if (inp) inp.value = "";
+    paintSendState();
     strangerTyping(false);
     toggleStrangerStickers(false);
     closeEmojiBars();
+    var scr0 = $("strangerScreen");
+    scr0.classList.add("open");
+    scr0.setAttribute("aria-hidden", "false");
+    /* «غريب» للحسابات المربوطة بس — الضيف بنوريه شاشة الربط
+       ومنفتحش سوكت اللوبي أصلاً عشان مايترفضش من السيرفر */
+    if (isGuestSession(sess)) {
+      inviteClear();
+      inviteJoin = false;
+      waitText = "";
+      hideWaitCode();
+      strangerState("waiting");      /* يقفل خانة الكتابة */
+      gateSet("link");
+      strangerPanels("link");
+      return;
+    }
+    gateReset();
     if (!pendingInviteCode) {
       inviteClear();
       myCodeOpen = false;
@@ -3927,6 +4025,8 @@
       keyFail: strangerKeyFail,
       codeUsed: strangerCodeUsed,
       codeInvalid: strangerCodeInvalid,
+      requeued: strangerRequeued,
+      linkRequired: strangerLinkRequired,
       needProfile: strangerNeedProfile,
       queue: strangerQueue,
       reset: function () {
@@ -3986,6 +4086,13 @@
     try { window.WaneesStranger.retry(); } catch (e) {}
   }
 
+  /* زرار الإرسال بيبان خفيف وهو فاضي — زي واتساب */
+  function paintSendState() {
+    var inp = $("strangerInput"), b = $("strangerSend");
+    if (!inp || !b) return;
+    b.classList.toggle("dim", !String(inp.value || "").trim());
+  }
+
   function strangerSend() {
     togglePlusMenu(false);
     var inp = $("strangerInput");
@@ -3996,6 +4103,7 @@
     try { ok = window.WaneesStranger.say(text); } catch (e) { ok = false; }
     if (!ok) { toast("مفيش حد متوصل دلوقتي."); return; }
     inp.value = "";
+    paintSendState();
     toggleStrangerStickers(false);
     closeEmojiBars();
     try { inp.focus(); } catch (e) {}
@@ -4083,6 +4191,10 @@
     if (mdlg) mdlg.addEventListener("click", function (e) { if (e.target === mdlg) closeMyCodeDlg(); });
     var cuq = $("strangerCodeUsedQueue");
     if (cuq) cuq.addEventListener("click", codeUsedQueue);
+    var slb = $("strangerLinkBtn");
+    if (slb) slb.addEventListener("click", linkFromStranger);
+    var slq = $("strangerLinkQueue");
+    if (slq) slq.addEventListener("click", linkQueue);
     var ivr = $("strangerInvalidRetry");
     if (ivr) ivr.addEventListener("click", invalidRetry);
     var ivq = $("strangerInvalidQueue");
@@ -4106,9 +4218,44 @@
     var inp = $("strangerInput");
     if (inp) inp.addEventListener("input", function () {
       try { window.WaneesStranger.typing(); } catch (e) {}
+      paintSendState();
     });
     var chat = $("strangerChat");
+    /* ضغطة طويلة على رسالة الطرف التاني = شريط الرياكشن (زي واتساب) */
+    if (chat) {
+      var lpTimer = null, lpStart = null, lpItem = null, lpFired = false;
+      var lpCancel = function () { clearTimeout(lpTimer); lpStart = null; };
+      chat.addEventListener("pointerdown", function (e) {
+        var item = e.target.closest ? e.target.closest(".st-item.them") : null;
+        if (!item) return;
+        lpItem = item;
+        lpStart = { x: e.clientX, y: e.clientY };
+        clearTimeout(lpTimer);
+        lpTimer = setTimeout(function () {
+          if (!lpItem) return;
+          toggleEmojiBar(lpItem);
+          lpFired = true;               /* نمنع الـclick اللي بييجي بعد الضغطة الطويلة */
+          try { if (navigator.vibrate) navigator.vibrate(12); } catch (err) {}
+          lpItem = null;
+        }, 480);
+      });
+      chat.addEventListener("pointermove", function (e) {
+        if (!lpStart) return;
+        if (Math.abs(e.clientX - lpStart.x) > 10 || Math.abs(e.clientY - lpStart.y) > 10) { lpCancel(); lpItem = null; }
+      });
+      ["pointerup", "pointercancel", "pointerleave"].forEach(function (t) {
+        chat.addEventListener(t, lpCancel);
+      });
+      chat.addEventListener("contextmenu", function (e) {
+        var item = e.target.closest ? e.target.closest(".st-item.them") : null;
+        if (!item) return;
+        e.preventDefault();
+        toggleEmojiBar(item);
+        lpFired = true;
+      });
+    }
     if (chat) chat.addEventListener("click", function (e) {
+      if (lpFired) { lpFired = false; return; }   /* دي كانت ضغطة طويلة */
       var open = e.target.closest ? e.target.closest(".st-react-open") : null;
       if (open) { toggleEmojiBar(open.closest(".st-item")); return; }
       var em = e.target.closest ? e.target.closest(".st-emoji-bar button") : null;
