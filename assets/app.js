@@ -10,39 +10,15 @@
 
   var T = window.SadiqTransport;
   var P = window.SadiqPrompt;
+  var C = window.WaneesConvo;
 
   /* ==========================================================
      التخزين
      ========================================================== */
 
-  var DB_NAME = "wanees";
-  var DB_VER = 1;
-  var dbPromise = null;
-
-  function openDB() {
-    if (dbPromise) return dbPromise;
-    dbPromise = new Promise(function (resolve, reject) {
-      var req = indexedDB.open(DB_NAME, DB_VER);
-      req.onupgradeneeded = function () {
-        var db = req.result;
-        if (!db.objectStoreNames.contains("messages")) {
-          var m = db.createObjectStore("messages", { keyPath: "id", autoIncrement: true });
-          m.createIndex("ts", "ts");
-        }
-        if (!db.objectStoreNames.contains("memory")) {
-          var mem = db.createObjectStore("memory", { keyPath: "id", autoIncrement: true });
-          mem.createIndex("text", "text");
-        }
-        if (!db.objectStoreNames.contains("reminders")) {
-          db.createObjectStore("reminders", { keyPath: "id", autoIncrement: true });
-        }
-        if (!db.objectStoreNames.contains("kv")) db.createObjectStore("kv");
-      };
-      req.onsuccess = function () { resolve(req.result); };
-      req.onerror = function () { reject(req.error); };
-    });
-    return dbPromise;
-  }
+  /* قاعدة البيانات ومخزن المحادثات في assets/convo.js.
+     هنا بنستعمل نفس القاعدة للذاكرة والتذكير والإعدادات. */
+  function openDB() { return C.openDB(); }
 
   function tx(store, mode) {
     return openDB().then(function (db) {
@@ -124,12 +100,15 @@
       tts: true,
       voiceGender: "m",
       voiceURI: "",
+      lastConv: "",
       onboarded: false
     };
   }
 
   var state = {
     settings: defaultSettings(),
+    convId: "",
+    conversations: [],
     messages: [],
     memory: [],
     reminders: [],
@@ -164,6 +143,9 @@
      أدوات صغيرة
      ========================================================== */
 
+  var SUPPORT_MAIL = "sadamaony@gmail.com";
+  var SUPPORT_SUBJECT = "%D9%85%D8%B4%D9%83%D9%84%D8%A9%20%D9%81%D9%8A%20%D8%AA%D8%B7%D8%A8%D9%8A%D9%82%20Wanees";
+
   function escapeHtml(s) {
     return String(s == null ? "" : s)
       .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
@@ -180,7 +162,10 @@
     s = s.replace(/(^|[\s(])\*([^*\n]+)\*/g, "$1<i>$2</i>");
     s = s.replace(/^\s*[-•]\s+/gm, "• ");
     // لينكات قابلة للدوس: إيميل وروابط
-    s = s.replace(/([\w.+-]+@[\w-]+\.[\w.-]+)/g, '<a href="mailto:$1">$1</a>');
+    s = s.replace(/([\w.+-]+@[\w-]+\.[\w.-]+)/g, function (m, mail) {
+      var q = mail.toLowerCase() === SUPPORT_MAIL ? "?subject=" + SUPPORT_SUBJECT : "";
+      return '<a href="mailto:' + mail + q + '">' + mail + "</a>";
+    });
     s = s.replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" target="_blank" rel="noopener">$1</a>');
     return s;
   }
@@ -387,9 +372,13 @@
   function pushMessage(msg) {
     msg.ts = msg.ts || Date.now();
     state.messages.push(msg);
-    var row = { role: msg.role, text: msg.text || "", ts: msg.ts, kind: msg.kind || "text" };
-    return dbAdd("messages", row).then(function (id) {
-      msg.id = id;
+    if (!state.convId) return Promise.resolve(msg);
+    return C.append(state.convId, msg).then(function (row) {
+      if (row && row.id) msg.id = row.id;
+      return refreshConversationsLocal();
+    }).then(function () {
+      return msg;
+    }).catch(function () {
       return msg;
     });
   }
@@ -601,6 +590,7 @@
       messages: messages,
       maxTokens: maxTokensFor(),
       vision: !!opts.imageDataUrl,
+      conversationId: state.convId,
       signal: ctrl.signal,
       onDelta: onDelta
     }).then(function (raw) {
@@ -698,6 +688,10 @@
       voiceURI: state.settings.voiceURI,
       rate: 0.95,
       gender: state.settings.voiceGender || "m"
+    }).then(function (ok) {
+      return ok !== false;
+    }).catch(function () {
+      return false;
     });
   }
 
@@ -1048,6 +1042,420 @@
   }
 
   /* ==========================================================
+     المحادثات: الدرج اللي بيفتح من اليمين
+     ========================================================== */
+
+  var drawer = { open: false, menuFor: "", renameFor: "", deleteFor: "" };
+
+  /* المحادثات على السيرفر لو في حساب، وإلا على الجهاز */
+  function applyConvoAdapter() {
+    if (T.hasBackend()) {
+      C.setAdapter(C.serverAdapter({
+        base: function () { return T.backend(); },
+        token: function () {
+          var s = T.getSession();
+          return s && s.token ? s.token : "";
+        },
+        cache: C.local
+      }));
+    } else {
+      C.setAdapter(C.local);
+    }
+  }
+
+  /* بعد الدخول: نجيب محادثاته، ولو مفيش نبدأ واحدة فاضية */
+  function openLatestOrNew() {
+    return C.list({ limit: 30 }).then(function (res) {
+      state.conversations = keepCounted(res.rows);
+      convPage.cursor = res.cursor || "";
+      return state.conversations[0] || C.create("");
+    }).then(function (conv) {
+      state.convId = conv.id;
+      state.settings.lastConv = conv.id;
+      saveSettings();
+      return C.messages(conv.id);
+    }).then(function (rows) {
+      state.messages = rows || [];
+      renderAll();
+      refreshConversationsLocal();
+    });
+  }
+
+  function arNum(n) {
+    try { return new Intl.NumberFormat("ar-EG").format(n); } catch (e) { return String(n); }
+  }
+
+  function plural(n, one, two, many) {
+    if (n === 1) return one;
+    if (n === 2) return two;
+    if (n >= 3 && n <= 10) return many;
+    return one;
+  }
+
+  function sameDay(a, b) {
+    return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
+  }
+
+  function relTime(ts) {
+    var now = Date.now();
+    var t = ts || now;
+    var diff = Math.max(0, now - t);
+    var min = Math.floor(diff / 60000);
+    if (min < 1) return "دلوقتي";
+    if (min < 60) return "من " + arNum(min) + " " + plural(min, "دقيقة", "دقيقتين", "دقايق");
+
+    var hrs = Math.floor(min / 60);
+    if (hrs < 6) return "من " + arNum(hrs) + " " + plural(hrs, "ساعة", "ساعتين", "ساعات");
+
+    var d = new Date(t);
+    var n = new Date();
+    if (sameDay(d, n)) return "النهارده";
+
+    var y = new Date(n.getTime() - 86400000);
+    if (sameDay(d, y)) return "امبارح";
+
+    var days = Math.floor(diff / 86400000);
+    if (days < 7) return "من " + arNum(days) + " " + plural(days, "يوم", "يومين", "أيام");
+    if (days < 14) return "الأسبوع اللي فات";
+
+    try {
+      return new Intl.DateTimeFormat("ar-EG", {
+        day: "numeric", month: "long",
+        year: d.getFullYear() === n.getFullYear() ? undefined : "numeric"
+      }).format(d);
+    } catch (e) {
+      return "";
+    }
+  }
+
+  var convPage = { cursor: "", loading: false };
+
+  function keepCounted(rows) {
+    return (rows || []).filter(function (r) { return (r.count || 0) > 0; });
+  }
+
+  /* القايمة من المصدر (السيرفر لو داخل، وإلا الجهاز) */
+  function refreshConversations() {
+    return C.list({ limit: 30 }).then(function (res) {
+      state.conversations = keepCounted(res.rows);
+      convPage.cursor = res.cursor || "";
+      if (drawer.open) renderConversations();
+      return state.conversations;
+    }).catch(function () { return state.conversations; });
+  }
+
+  /* تحديث سريع من الكاش بعد كل رسالة، من غير نت */
+  function refreshConversationsLocal() {
+    return C.local.list().then(function (res) {
+      state.conversations = keepCounted(res.rows);
+      if (drawer.open) renderConversations();
+      return state.conversations;
+    }).catch(function () { return state.conversations; });
+  }
+
+  /* باقي المحادثات القديمة لما ينزل لتحت في الدرج */
+  function loadMoreConversations() {
+    if (!convPage.cursor || convPage.loading) return Promise.resolve();
+    convPage.loading = true;
+    return C.list({ limit: 30, cursor: convPage.cursor }).then(function (res) {
+      var have = {};
+      state.conversations.forEach(function (c) { have[c.id] = 1; });
+      (res.rows || []).forEach(function (r) {
+        if ((r.count || 0) > 0 && !have[r.id]) state.conversations.push(r);
+      });
+      convPage.cursor = res.cursor || "";
+      renderConversations();
+      convPage.loading = false;
+    }).catch(function () { convPage.loading = false; });
+  }
+
+  function renderConversations() {
+    var box = $("convList");
+    var empty = $("convEmpty");
+    var rows = state.conversations;
+
+    if (!rows.length) {
+      box.innerHTML = "";
+      box.classList.add("hidden");
+      empty.classList.remove("hidden");
+      return;
+    }
+    empty.classList.add("hidden");
+    box.classList.remove("hidden");
+    box.innerHTML = rows.map(function (r) {
+      var t = r.title || "محادثة";
+      var cur = r.id === state.convId ? " current" : "";
+      return '<div class="conv-row' + cur + '" data-id="' + escapeHtml(r.id) + '">' +
+        '<button class="conv-open" type="button">' +
+          '<span class="conv-title">' + escapeHtml(t) + "</span>" +
+          '<span class="conv-time">' + escapeHtml(relTime(r.updated_at)) + "</span>" +
+        "</button>" +
+        '<button class="conv-menu-btn" type="button" aria-label="خيارات المحادثة">' +
+          '<svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true">' +
+          '<circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg>' +
+        "</button>" +
+      "</div>";
+    }).join("");
+  }
+
+  function openDrawer() {
+    drawer.open = true;
+    renderConversations();
+    $("drawer").classList.add("open");
+    $("drawer").setAttribute("aria-hidden", "false");
+    $("drawerScrim").classList.add("open");
+    refreshConversations();
+  }
+
+  /* مزامنة المحادثات مع السيرفر لما يفتح الدرج أو يرجع للشبكة */
+  function syncConversations() {
+    if (!T.hasBackend() || !T.getSession()) return Promise.resolve();
+    return refreshConversations();
+  }
+
+  function closeDrawer() {
+    drawer.open = false;
+    $("drawer").classList.remove("open", "dragging");
+    $("drawer").setAttribute("aria-hidden", "true");
+    $("drawer").style.transform = "";
+    $("drawerScrim").classList.remove("open");
+    $("drawerScrim").style.opacity = "";
+    closeConvMenu();
+  }
+
+  function closeConvMenu() {
+    drawer.menuFor = "";
+    var menu = $("convMenu");
+    menu.classList.add("hidden");
+    Array.prototype.forEach.call(document.querySelectorAll(".conv-row.menu-open"), function (r) {
+      r.classList.remove("menu-open");
+    });
+  }
+
+  function openConvMenu(id, row) {
+    var menu = $("convMenu");
+    drawer.menuFor = id;
+    Array.prototype.forEach.call(document.querySelectorAll(".conv-row"), function (r) {
+      r.classList.remove("menu-open");
+    });
+    if (row) row.classList.add("menu-open");
+    menu.classList.remove("hidden");
+
+    var rect = row.getBoundingClientRect();
+    var mw = menu.offsetWidth || 170;
+    var mh = menu.offsetHeight || 92;
+    var top = Math.min(window.innerHeight - mh - 12, rect.bottom + 6);
+    var right = Math.max(10, Math.min(window.innerWidth - mw - 10, window.innerWidth - rect.right));
+    menu.style.top = Math.max(12, top) + "px";
+    menu.style.right = right + "px";
+  }
+
+  function openConversation(id) {
+    if (!id) return Promise.resolve();
+    closeDrawer();
+    if (id === state.convId) return Promise.resolve();
+    return C.messages(id).then(function (rows) {
+      state.convId = id;
+      state.messages = rows || [];
+      state.settings.lastConv = id;
+      saveSettings();
+      renderAll();
+      refreshConversationsLocal();
+    });
+  }
+
+  function newConversation() {
+    closeDrawer();
+    if (state.messages.length === 0 && state.convId) {
+      els.input.value = "";
+      autoGrow();
+      return Promise.resolve();
+    }
+    return C.create("").then(function (conv) {
+      state.convId = conv.id;
+      state.messages = [];
+      state.settings.lastConv = conv.id;
+      saveSettings();
+      els.input.value = "";
+      autoGrow();
+      renderAll();
+      refreshConversationsLocal();
+      return conv;
+    });
+  }
+
+  function openRename(id) {
+    var conv = state.conversations.filter(function (c) { return c.id === id; })[0];
+    drawer.renameFor = id;
+    $("renameInput").value = (conv && conv.title) || "";
+    $("renameDlg").classList.remove("hidden");
+    $("renameDlg").setAttribute("aria-hidden", "false");
+    setTimeout(function () {
+      var inp = $("renameInput");
+      try { inp.focus(); inp.select(); } catch (e) {}
+    }, 60);
+  }
+
+  function closeRename() {
+    drawer.renameFor = "";
+    $("renameDlg").classList.add("hidden");
+    $("renameDlg").setAttribute("aria-hidden", "true");
+  }
+
+  function saveRename() {
+    var id = drawer.renameFor;
+    var name = ($("renameInput").value || "").trim();
+    closeRename();
+    if (!id || !name) return;
+    C.rename(id, name).then(refreshConversationsLocal).catch(function () {});
+  }
+
+  function openDelete(id) {
+    drawer.deleteFor = id;
+    $("deleteDlg").classList.remove("hidden");
+    $("deleteDlg").setAttribute("aria-hidden", "false");
+  }
+
+  function closeDelete() {
+    drawer.deleteFor = "";
+    $("deleteDlg").classList.add("hidden");
+    $("deleteDlg").setAttribute("aria-hidden", "true");
+  }
+
+  function doDelete() {
+    var id = drawer.deleteFor;
+    closeDelete();
+    if (!id) return;
+    C.remove(id).then(function () {
+      if (id === state.convId) {
+        state.convId = "";
+        state.messages = [];
+        return C.create("").then(function (conv) {
+          state.convId = conv.id;
+          state.settings.lastConv = conv.id;
+          saveSettings();
+        });
+      }
+    }).then(function () {
+      renderAll();
+      return refreshConversationsLocal();
+    }).catch(function () {
+      toast("مش عارف أمسحها دلوقتي");
+    });
+  }
+
+  function bindDrawer() {
+    $("historyBtn").addEventListener("click", openDrawer);
+    $("drawerClose").addEventListener("click", closeDrawer);
+    $("drawerScrim").addEventListener("click", closeDrawer);
+    $("newChatBtn").addEventListener("click", newConversation);
+
+    var list = $("convList");
+
+    list.addEventListener("click", function (e) {
+      if (lp.fired) { lp.fired = false; return; }
+      var row = e.target.closest ? e.target.closest(".conv-row") : null;
+      if (!row) return;
+      var id = row.getAttribute("data-id");
+      if (e.target.closest(".conv-menu-btn")) { openConvMenu(id, row); return; }
+      if (e.target.closest(".conv-open")) openConversation(id);
+    });
+
+    /* ضغط مطوّل على المحادثة يفتح خياراتها */
+    var lp = { t: null, x: 0, y: 0, fired: false };
+
+    list.addEventListener("touchstart", function (e) {
+      var row = e.target.closest ? e.target.closest(".conv-row") : null;
+      if (!row || !e.touches || e.touches.length !== 1) return;
+      lp.x = e.touches[0].clientX;
+      lp.y = e.touches[0].clientY;
+      lp.fired = false;
+      clearTimeout(lp.t);
+      var id = row.getAttribute("data-id");
+      lp.t = setTimeout(function () {
+        lp.fired = true;
+        openConvMenu(id, row);
+      }, 520);
+    }, { passive: true });
+
+    list.addEventListener("touchmove", function (e) {
+      if (!lp.t || !e.touches || !e.touches.length) return;
+      var dx = Math.abs(e.touches[0].clientX - lp.x);
+      var dy = Math.abs(e.touches[0].clientY - lp.y);
+      if (dx > 12 || dy > 12) { clearTimeout(lp.t); lp.t = null; }
+    }, { passive: true });
+
+    list.addEventListener("touchend", function () { clearTimeout(lp.t); lp.t = null; }, { passive: true });
+
+    list.addEventListener("scroll", function () {
+      if (list.scrollTop + list.clientHeight > list.scrollHeight - 140) loadMoreConversations();
+    });
+
+    window.addEventListener("online", function () {
+      if (state.convId) refreshConversations();
+    });
+
+    $("convMenu").addEventListener("click", function (e) {
+      var b = e.target.closest ? e.target.closest("button[data-act]") : null;
+      if (!b) return;
+      var id = drawer.menuFor;
+      closeConvMenu();
+      if (!id) return;
+      if (b.getAttribute("data-act") === "rename") openRename(id);
+      else openDelete(id);
+    });
+
+    document.addEventListener("click", function (e) {
+      if (drawer.menuFor && !e.target.closest("#convMenu") && !e.target.closest(".conv-menu-btn")) closeConvMenu();
+    });
+
+    $("renameCancel").addEventListener("click", closeRename);
+    $("renameSave").addEventListener("click", saveRename);
+    $("renameInput").addEventListener("keydown", function (e) {
+      if (e.key === "Enter") { e.preventDefault(); saveRename(); }
+    });
+    $("deleteCancel").addEventListener("click", closeDelete);
+    $("deleteOk").addEventListener("click", doDelete);
+
+    /* سحب الدرج لبرّه يقفله */
+    var sw = { x: 0, y: 0, dx: 0, active: false, cancel: false };
+    var panel = $("drawer");
+
+    panel.addEventListener("touchstart", function (e) {
+      if (!drawer.open || !e.touches || e.touches.length !== 1) return;
+      sw.x = e.touches[0].clientX;
+      sw.y = e.touches[0].clientY;
+      sw.dx = 0;
+      sw.active = false;
+      sw.cancel = false;
+    }, { passive: true });
+
+    panel.addEventListener("touchmove", function (e) {
+      if (!drawer.open || !e.touches || !e.touches.length) return;
+      var dx = e.touches[0].clientX - sw.x;
+      var dy = e.touches[0].clientY - sw.y;
+      if (!sw.active) {
+        if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return;
+        if (Math.abs(dy) > Math.abs(dx) || dx < 0) { sw.cancel = true; return; }
+        sw.active = true;
+        panel.classList.add("dragging");
+      }
+      if (sw.cancel) return;
+      sw.dx = Math.max(0, dx);
+      panel.style.transform = "translateX(" + sw.dx + "px)";
+      $("drawerScrim").style.opacity = String(Math.max(0, 1 - sw.dx / 300));
+    }, { passive: true });
+
+    panel.addEventListener("touchend", function () {
+      panel.classList.remove("dragging");
+      if (sw.active && sw.dx > 90) { closeDrawer(); return; }
+      panel.style.transform = "";
+      $("drawerScrim").style.opacity = "";
+      sw.active = false;
+    });
+  }
+
+  /* ==========================================================
      الإعدادات: ربط العناصر
      ========================================================== */
 
@@ -1100,7 +1508,15 @@
     });
 
     $("testVoice").addEventListener("click", function () {
-      speak("أهلاً بيك، أنا Wanees. قولي إيه اللي في نفسك.");
+      var btn = this;
+      btn.disabled = true;
+      speak("أهلاً بيك، أنا Wanees. قولي إيه اللي في نفسك.").then(function (ok) {
+        btn.disabled = false;
+        if (!ok) toast("الصوت مش شغال دلوقتي. جرّب تاني بعد شوية.");
+      }).catch(function () {
+        btn.disabled = false;
+        toast("الصوت مش شغال دلوقتي. جرّب تاني بعد شوية.");
+      });
     });
 
     $("logoutBtn").addEventListener("click", logout);
@@ -1120,7 +1536,7 @@
     saveSession(null);
     state.messages = [];
     state.memory = [];
-    Promise.all([dbClear("messages"), dbClear("memory"), dbClear("reminders")]).then(function () {
+    Promise.all([resetConversations(), dbClear("memory"), dbClear("reminders")]).then(function () {
       applyTransportConfig();
       closeSettings();
       renderAll();
@@ -1205,6 +1621,12 @@
     });
 
     $("authForm").addEventListener("submit", doAuth);
+    $("forgotLink").addEventListener("click", openForgot);
+    $("forgotClose").addEventListener("click", closeForgot);
+    $("forgotEmail").addEventListener("input", forgotLinks);
+    $("forgotWa").addEventListener("click", function () {
+      requestReset(($("forgotEmail").value || "").trim());
+    });
     $("authToggle").addEventListener("click", function () {
       setAuthMode(authMode === "login" ? "signup" : "login");
     });
@@ -1233,6 +1655,50 @@
 
   var authMode = "signup";
 
+  /* مسار استعادة كلمة السر على السيرفر. لسه مفيش، ولو اتحط
+     هنا بناديه قبل ما نفتح واتساب، والباقي زي ما هو. */
+  var RESET_ENDPOINT = "";
+
+  function requestReset(email) {
+    if (!RESET_ENDPOINT || !T.hasBackend()) return Promise.resolve({ manual: true });
+    var base = String(T.backend() || "").replace(/\/+$/, "");
+    return fetch(base + RESET_ENDPOINT, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email: email })
+    }).then(function (r) {
+      return { manual: false, ok: r.ok };
+    }).catch(function () {
+      return { manual: true };
+    });
+  }
+
+  function forgotLinks() {
+    var email = ($("forgotEmail").value || "").trim();
+    var text = "عايز أغيّر كلمة السر لحسابي" + (email ? ": " + email : "");
+    $("forgotWa").setAttribute("href", "https://wa.me/201227714260?text=" + encodeURIComponent(text));
+    $("forgotMail").setAttribute("href",
+      "mailto:sadamaony@gmail.com?subject=" + encodeURIComponent("نسيت كلمة السر - Wanees") +
+      "&body=" + encodeURIComponent(text));
+  }
+
+  function openForgot() {
+    var email = ($("authEmail").value || "").trim();
+    $("forgotEmail").value = email;
+    forgotLinks();
+    setTimeout(function () {
+      var inp = $("forgotEmail");
+      try { inp.focus(); inp.select(); } catch (e) {}
+    }, 80);
+    $("forgotSheet").classList.remove("hidden");
+    $("forgotSheet").setAttribute("aria-hidden", "false");
+  }
+
+  function closeForgot() {
+    $("forgotSheet").classList.add("hidden");
+    $("forgotSheet").setAttribute("aria-hidden", "true");
+  }
+
   function showAuth(message) {
     authMode = "signup";
     setAuthMode("signup");
@@ -1257,6 +1723,7 @@
     $("authSubmit").textContent = login ? "ادخل" : "يلا نبدأ";
     $("authToggle").textContent = login ? "معنديش حساب · اعمل حساب جديد" : "عندي حساب بالفعل";
     $("authPass").setAttribute("autocomplete", login ? "current-password" : "new-password");
+    $("forgotLink").classList.toggle("hidden", !login);
     $("authMsg").textContent = "";
   }
 
@@ -1266,7 +1733,9 @@
     if (code.indexOf("weak_password") >= 0) return "كلمة السر ضعيفة: ٨ حروف على الأقل، ومتكونش رقم بسيط.";
     if (code.indexOf("missing_fields") >= 0) return "اكتب الإيميل وكلمة السر.";
     if (code.indexOf("exists") >= 0) return "الإيميل ده معمول بيه حساب قبل كده. ادخل بدل ما تعمل حساب.";
-    if (code.indexOf("invalid_credentials") >= 0 || code.indexOf("wrong") >= 0) return "الإيميل أو كلمة السر غلط.";
+    if (code.indexOf("invalid_credentials") >= 0 || code.indexOf("wrong") >= 0) {
+      return "الإيميل أو كلمة السر غلط. لو نسيتها، اضغط «نسيت كلمة السر؟».";
+    }
     if (code.indexOf("rate") >= 0 || code.indexOf("limit") >= 0) return "محاولات كتير. استنى شوية وجرب تاني.";
     if (code.indexOf("no-backend") >= 0) return "التطبيق مش متاح دلوقتي. كلمنا على sadamaony@gmail.com.";
     return "مش عارف أوصلك دلوقتي. اتأكد من النت وجرب تاني.";
@@ -1283,10 +1752,12 @@
     call(email, pass).then(function (sess) {
       saveSession(sess);
       applyTransportConfig();
+      applyConvoAdapter();
       hideAuth();
       state.settings.onboarded = true;
       saveSettings();
-      renderAll();
+      return openLatestOrNew();
+    }).then(function () {
       fillSettingsForm();
       toast("أهلاً بيك 🤍");
     }).catch(function (err) {
@@ -1299,10 +1770,29 @@
   function logout() {
     saveSession(null);
     applyTransportConfig();
+    applyConvoAdapter();
     closeSettings();
     state.messages = [];
     renderAll();
     showAuth("خرجت من حسابك.");
+    resetConversations().then(function () {
+      renderAll();
+      refreshConversations();
+    });
+  }
+
+  /* بنمسح كل المحادثات وبنبدأ واحدة فاضية */
+  function resetConversations() {
+    return C.clearAll().then(function () {
+      return C.create("");
+    }).then(function (conv) {
+      state.convId = conv.id;
+      state.messages = [];
+      state.settings.lastConv = conv.id;
+      state.conversations = [];
+      saveSettings();
+      return conv;
+    });
   }
 
   function hideWelcome() {
@@ -1347,39 +1837,56 @@
     setVH();
     bindUI();
     bindSettings();
+    bindDrawer();
 
-    Promise.all([kvGet("settings"), dbAll("messages"), dbAll("memory"), dbAll("reminders")])
+    Promise.all([kvGet("settings"), C.list(), dbAll("memory"), dbAll("reminders")])
       .then(function (res) {
         var saved = res[0];
         if (saved) state.settings = Object.assign(defaultSettings(), saved, {
           keys: Object.assign({}, defaultSettings().keys, saved.keys || {}),
           models: Object.assign({}, defaultSettings().models, saved.models || {})
         });
-        state.messages = res[1].sort(function (a, b) { return a.ts - b.ts; });
+
+        var convRes = res[1] || {};
+        var convs = convRes.rows || [];
+        convPage.cursor = convRes.cursor || "";
+        state.conversations = convs.filter(function (c) { return (c.count || 0) > 0; });
         state.memory = res[2].sort(function (a, b) { return a.id - b.id; });
         state.reminders = res[3] || [];
 
         if (T.hasBackend()) {
           var sess = loadSession();
-          if (sess) {
-            T.setSession(sess);
-          } else {
-            T.setSession(null);
-          }
+          T.setSession(sess || null);
         }
 
         applyTransportConfig();
-        renderAll();
-        renderMemory();
+        applyConvoAdapter();
 
-        if (T.hasBackend() && !T.getSession()) {
-          showAuth("");
-        } else if (!state.settings.onboarded) {
-          $("welcomeSheet").classList.remove("hidden");
-          $("welcomeSheet").setAttribute("aria-hidden", "false");
+        var pick = null;
+        if (state.settings.lastConv) {
+          pick = convs.filter(function (c) { return c.id === state.settings.lastConv; })[0] || null;
         }
-        handleUrlParams();
-        registerSW();
+        if (!pick && convs.length) pick = convs[0];
+
+        return (pick ? Promise.resolve(pick) : C.create("")).then(function (conv) {
+          state.convId = conv.id;
+          state.settings.lastConv = conv.id;
+          saveSettings();
+          return C.messages(conv.id);
+        }).then(function (rows) {
+          state.messages = rows || [];
+          renderAll();
+          renderMemory();
+
+          if (T.hasBackend() && !T.getSession()) {
+            showAuth("");
+          } else if (!T.hasBackend() && !state.settings.onboarded) {
+            $("welcomeSheet").classList.remove("hidden");
+            $("welcomeSheet").setAttribute("aria-hidden", "false");
+          }
+          handleUrlParams();
+          registerSW();
+        });
       });
   }
 
@@ -1412,6 +1919,13 @@
   window.__sadiq = {
     state: state,
     send: send,
+    openDrawer: openDrawer,
+    closeDrawer: closeDrawer,
+    newConversation: newConversation,
+    openConversation: openConversation,
+    refreshConversations: refreshConversations,
+    openLatestOrNew: openLatestOrNew,
+    relTime: relTime,
     openSettings: openSettings,
     startCall: startCall,
     endCall: endCall,

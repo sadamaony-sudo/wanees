@@ -276,7 +276,8 @@
           },
           body: JSON.stringify({
             messages: payload.messages,
-            maxTokens: payload.maxTokens || 0
+            maxTokens: payload.maxTokens || 0,
+            conversationId: payload.conversationId || ""
           }),
           signal: payload.signal
         }).then(function (res) {
@@ -341,7 +342,7 @@
           },
           body: JSON.stringify({
             text: clean,
-            gender: (opts && opts.gender) === "f" ? "f" : "m"
+            voice: (opts && opts.gender) === "f" ? "woman" : "man"
           }),
           signal: opts && opts.signal
         }).then(function (res) {
