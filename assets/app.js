@@ -230,78 +230,70 @@
     try { if (id) localStorage.setItem(DEVICE_KEY, id); } catch (e) {}
   }
 
-  /* ================= الدخول بجوجل ================= */
-  var gisPromise = null;
+  /* ================= الدخول بجوجل (تحويل كامل، من غير نافذة منبثقة) ================= */
+  var OAUTH_STATE_KEY = "wanees_oauth_state";
 
   function googleClientId() {
     return (window.WANEES_CONFIG && window.WANEES_CONFIG.googleClientId) || "";
   }
 
-  function loadGIS() {
-    if (window.google && window.google.accounts && window.google.accounts.id) return Promise.resolve();
-    if (gisPromise) return gisPromise;
-    gisPromise = new Promise(function (resolve, reject) {
-      var sc = document.createElement("script");
-      sc.src = "https://accounts.google.com/gsi/client";
-      sc.async = true;
-      sc.defer = true;
-      sc.onload = function () { resolve(); };
-      sc.onerror = function () { gisPromise = null; reject(new Error("gis-load")); };
-      document.head.appendChild(sc);
-    });
-    return gisPromise;
+  /* عنوان التطبيق من غير index.html ومن غير بارامترات — ده اللي بيتسجل
+     في جوجل كـredirect URI، ولازم يبقى ثابت */
+  function appUrl() {
+    var p = location.pathname.replace(/index\.html?$/i, "");
+    if (p.slice(-1) !== "/") p += "/";
+    return location.origin + p;
   }
 
-  /* زرار جوجل الرسمي. لو الـclient id مش متظبط بنقوله بصراحة */
-  function renderGoogleButton() {
-    var wrap = $("gbtnWrap");
-    if (!wrap) return;
-    var cid = googleClientId();
-    if (!cid) {
-      wrap.innerHTML = "";
+  /* رابط جوجل: بيرجّع التوكن في آخر العنوان (#id_token=...) عشان
+     الموقع ثابت ومش بيقبل POST */
+  function googleAuthUrl() {
+    var state = "s" + Math.random().toString(36).slice(2, 12);
+    try { sessionStorage.setItem(OAUTH_STATE_KEY, state); } catch (e) {}
+    var q = [
+      "client_id=" + encodeURIComponent(googleClientId()),
+      "redirect_uri=" + encodeURIComponent(appUrl()),
+      "response_type=id_token",
+      "scope=" + encodeURIComponent("openid email profile"),
+      "nonce=" + encodeURIComponent(state),
+      "state=" + encodeURIComponent(state),
+      "prompt=select_account"
+    ];
+    return "https://accounts.google.com/o/oauth2/v2/auth?" + q.join("&");
+  }
+
+  function startGoogleSignIn() {
+    if (!googleClientId()) {
       $("authMsg").textContent = "الدخول بجوجل لسه مش متظبط. جرّب تاني بعد شوية.";
       return;
     }
-    loadGIS().then(function () {
-      try {
-        google.accounts.id.initialize({
-          client_id: cid,
-          callback: onGoogleCredential,
-          auto_select: false,
-          cancel_on_tap_outside: true,
-          ux_mode: "popup",
-          locale: "ar"
-        });
-        if (gisSignedOut) {
-          try { google.accounts.id.disableAutoSelect(); } catch (e) {}
-        }
-        wrap.innerHTML = "";
-        var w = Math.min(380, Math.max(260, Math.round(wrap.getBoundingClientRect().width) || 340));
-        google.accounts.id.renderButton(wrap, {
-          type: "standard",
-          theme: "filled_blue",
-          size: "large",
-          text: "signin",
-          shape: "pill",
-          logo_alignment: "left",
-          width: w,
-          locale: "ar"
-        });
-      } catch (e) {
-        $("authMsg").textContent = "مش قادر أجهّز الدخول بجوجل. جرّب تاني.";
-      }
-    }).catch(function () {
-      $("authMsg").textContent = "مش قادر أوصل لجوجل دلوقتي. اتأكد من النت وجرّب تاني.";
-    });
+    location.href = googleAuthUrl();
   }
 
-  function onGoogleCredential(resp) {
-    var idToken = resp && resp.credential;
+  /* لما نرجع من جوجل: بنشيل التوكن من العنوان ونكمّل الدخول */
+  function handleOAuthHash() {
+    var h = location.hash || "";
+    if (h.indexOf("id_token=") < 0 && h.indexOf("error=") < 0) return false;
+    var q = new URLSearchParams(h.replace(/^#/, ""));
+    var idToken = q.get("id_token") || "";
+    var err = q.get("error") || "";
+    try { history.replaceState(null, "", location.pathname + location.search); } catch (e) {
+      location.hash = "";
+    }
     if (!idToken) {
-      $("authMsg").textContent = "الدخول مكمّلش. جرّب تاني.";
+      showAuth(err === "access_denied" ? "" : "الدخول مكتملش. جرّب تاني.");
+      return true;
+    }
+    completeGoogleSignIn(idToken);
+    return true;
+  }
+
+  function completeGoogleSignIn(idToken) {
+    if (!idToken) {
+      showAuth("الدخول مكتملش. جرّب تاني.");
       return;
     }
-    $("authMsg").textContent = "بندخّلك...";
+    showAuth("بندخّلك...");
     T.auth.google(idToken).then(function (sess) {
       saveSession(sess);
       applyTransportConfig();
@@ -314,17 +306,8 @@
       fillSettingsForm();
       toast("أهلاً بيك 🤍");
     }).catch(function (err) {
-      $("authMsg").textContent = authErrorMessage(err);
+      showAuth(authErrorMessage(err));
     });
-  }
-
-  var gisSignedOut = false;
-
-  function googleSignOut() {
-    gisSignedOut = true;
-    try {
-      if (window.google && google.accounts && google.accounts.id) google.accounts.id.disableAutoSelect();
-    } catch (e) {}
   }
 
   function loadSession() {
@@ -2203,6 +2186,7 @@
       });
     });
 
+    $("googleBtn").addEventListener("click", startGoogleSignIn);
     $("logoutBtn").addEventListener("click", logout);
     $("deleteAccountBtn").addEventListener("click", deleteAccount);
     $("feedbackSend").addEventListener("click", sendFeedback);
@@ -2312,7 +2296,8 @@
       closeSettings();
       renderAll();
       try { window.open(wa, "_blank"); } catch (e) {}
-      showAuth("كلمنا على واتساب وبنمسح الحساب على طول.");
+      showAuth("");
+      toast("كلمنا على واتساب وبنمسح الحساب.");
     });
   }
 
@@ -2446,7 +2431,6 @@
     $("authScreen").classList.add("open");
     $("authScreen").setAttribute("aria-hidden", "false");
     $("welcomeSheet").classList.add("hidden");
-    renderGoogleButton();
   }
 
   function hideAuth() {
@@ -2466,7 +2450,6 @@
 
   function logout() {
     saveSession(null);
-    googleSignOut();
     applyTransportConfig();
     applyConvoAdapter();
     closeSettings();
@@ -2597,6 +2580,12 @@
 
         applyTransportConfig();
         applyConvoAdapter();
+
+        /* رجعنا من جوجل؟ نكمّل الدخول على طول */
+        if (handleOAuthHash()) {
+          registerSW();
+          return;
+        }
 
         var pick = null;
         if (state.settings.lastConv) {
