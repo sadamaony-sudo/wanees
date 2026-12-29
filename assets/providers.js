@@ -222,6 +222,9 @@
         return tryProvider();
       },
 
+      image: function () {
+        return Promise.reject(TransportError("no-image", 0, "device"));
+      },
       transcribe: function (blob, opts) {
         var key = keysFor("groq");
         if (!key) return Promise.reject(TransportError("no-voice-key", 0, "groq"));

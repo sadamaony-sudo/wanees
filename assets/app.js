@@ -550,8 +550,9 @@
   /* هل بيطلب صورة؟ */
   function wantsImage(text) {
     var t = String(text || "");
-    var hasPic = /(صورة|صوره|رسمة|رسمه|ارسم|ارسمي)/.test(t);
-    var hasVerb = /(اعمل|اعملي|أعمل|أعملي|صمم|صممي|طلع|طلّع|وريني|عايز|محتاج|هات|اعملى)/.test(t);
+    var hasPic = /(صورة|صوره|رسمة|رسمه|ارسم|ارسمي|لوحة|بوستر)/.test(t);
+    /* بس «اعمل/ارسم/صمم». «هات صورة» أو «عايز صورة» بيفضلوا على مسار الشات والبحث. */
+    var hasVerb = /(اعمل|اعملي|أعمل|أعملي|اعملى|ارسم|ارسمي|أرسم|صمم|صممي|أصمم)/.test(t);
     return hasPic && hasVerb;
   }
 
@@ -601,8 +602,12 @@
       });
     }
 
-    var useSearch = needsSearch(clean) && !opts.imageDataUrl;
-    showTyping(true, useSearch ? "بيدوّر في النت..." : "");
+    /* البحث بيتبعت مع كل رسالة عادية، والسيرفر هو اللي بيقرر يدوّر ولا لأ */
+    var useSearch = !opts.imageDataUrl;
+    showTyping(true);
+    var searchLabelTimer = setTimeout(function () {
+      if (state.sending) showTyping(true, "بيدوّر في النت...");
+    }, 1000);
 
     var history = historyForModel(40);
     var messages = P.buildMessages({
@@ -657,10 +662,12 @@
       },
       onSearchError: function () { searchFailed = true; }
     }).then(function (raw) {
+      clearTimeout(searchLabelTimer);
       showTyping(false);
       if (streamNode) streamNode.remove();
       finalizeBotMessage(raw || "", { source: clean, sources: foundSources, searchFailed: searchFailed });
     }).catch(function (err) {
+      clearTimeout(searchLabelTimer);
       showTyping(false);
       if (streamNode) streamNode.remove();
       if (err && err.name === "AbortError") return;
@@ -724,7 +731,12 @@
     var parsed = P.parseReply(raw);
     var text = parsed.text;
 
-    if (!text && !parsed.sticker) {
+    /* «الرد اتقطع» تظهر بس لو مفيش أي محتوى خالص: لا كلام ولا ستيكر ولا صورة ولا أي ماركر */
+    var mk = parsed.markers || {};
+    var hasMarker = Object.keys(mk).some(function (k) {
+      return mk[k] && mk[k].length;
+    });
+    if (!text && !parsed.sticker && !hasMarker) {
       text = "معلش، الرد اتقطع. جرّب تبعتها تاني 🙏";
     }
 
