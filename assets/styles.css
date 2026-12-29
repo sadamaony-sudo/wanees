@@ -1845,6 +1845,24 @@ body.live-bar .screen{padding-top:calc(34px + env(safe-area-inset-top, 0px))}
 }
 .stranger-wait .st-invite-title{margin:0;font-size:16.5px;font-weight:800;color:var(--text)}
 .stranger-wait .st-invite-note{margin:0;font-size:12.5px;line-height:1.7;color:var(--muted);max-width:320px}
+.stranger-wait .st-invite-code{
+  font-family:ui-monospace,SFMono-Regular,Menlo,monospace;
+  font-size:30px;font-weight:800;letter-spacing:.16em;line-height:1.25;
+  color:var(--amber-2);padding:12px 18px;border-radius:14px;
+  background:rgba(243,173,84,.10);border:1px solid rgba(243,173,84,.34);
+}
+.stranger-wait .st-invite-timer{margin:0;font-size:13px;font-weight:700;color:var(--amber)}
+.stranger-wait .st-wait-code{
+  margin:0;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;
+  font-size:16px;font-weight:800;letter-spacing:.14em;color:var(--amber-2);
+}
+.stranger-wait .st-code-link{
+  background:none;border:0;padding:8px 6px;margin-top:2px;
+  font-size:13px;font-weight:700;color:var(--muted);
+  text-decoration:underline;text-underline-offset:3px;
+  box-shadow:none;
+}
+.stranger-wait .st-code-link:active{transform:none;color:var(--amber)}
 .st-invite-link{
   max-width:100%;padding:10px 13px;border-radius:12px;
   font-size:12.5px;line-height:1.55;word-break:break-all;

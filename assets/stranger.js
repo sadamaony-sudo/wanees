@@ -130,35 +130,56 @@ window.WaneesStranger = (function () {
   }
 
   /* ---------- الدعوة: لينك لصاحبك ----------
-     الكود بيتولد من السيرفر (POST /api/stranger/invite) وبعدها
+     الكود بيتولد من السيرفر على سوكت اللوبي ({"type":"invite"}) وبعدها
      اللي يفتح اللينك بيبعته في نفس اتصال «غريب» وهو اللي بيوصّل الاتنين. */
   var APP_LINK = "https://sadamaony-sudo.github.io/wanees/";
   function inviteLink(code) {
-    return APP_LINK + "?invite=" + encodeURIComponent(String(code || "").toUpperCase());
+    return APP_LINK + "?code=" + encodeURIComponent(String(code || "").toUpperCase());
   }
   function shareLink() { return APP_LINK; }
 
+  /* طلب كود دعوة: على سوكت اللوبي نفسه.
+     بنبعت {"type":"invite"} والسيرفر بيرد {"type":"invite",code,expiresIn} */
+  var inviteReq = null;
+
+  function whenSocketOpen() {
+    return new Promise(function (resolve, reject) {
+      var tries = 0;
+      (function tick() {
+        if (ws && ws.readyState === 1) { resolve(true); return; }
+        if (!running) { reject(new Error("stopped")); return; }
+        tries += 1;
+        if (tries > 40) { reject(new Error("offline")); return; }
+        setTimeout(tick, 100);
+      })();
+    });
+  }
+
   function requestInvite() {
-    var base = backend(), tok = sessionToken();
-    if (!base || !tok) return Promise.reject(new Error("no-session"));
-    return fetch(base + "/api/stranger/invite", {
-      method: "POST",
-      headers: { "Content-Type": "application/json", Authorization: "Bearer " + tok },
-      body: "{}"
-    }).then(function (res) {
-      if (res && res.status === 401) {
-        if (ui.fail) ui.fail("session-expired", "خلص وقت الدخول.");
-        throw new Error("session-expired");
-      }
-      return res.json().catch(function () { return {}; }).then(function (j) {
-        if (!res.ok) throw new Error((j && (j.error || j.code)) || ("HTTP " + res.status));
-        var inv = (j && j.invite) || {};
-        var code = String((j && (j.code || inv.code || j.id)) || "").trim().toUpperCase();
-        if (!code || code.length > 40) throw new Error("no-code");
-        var exp = Number((j && (j.expires_at || inv.expires_at)) || 0) || 0;
-        return { code: code, expiresAt: exp };
+    if (!running) return Promise.reject(new Error("not-running"));
+    if (!ws || ws.readyState !== 1) openLobby();
+    return whenSocketOpen().then(function () {
+      return new Promise(function (resolve, reject) {
+        inviteReq = { resolve: resolve, reject: reject };
+        inviteReq.timer = setTimeout(function () {
+          if (inviteReq) { inviteReq.reject(new Error("timeout")); inviteReq = null; }
+        }, 8000);
+        if (!send({ type: "invite" })) {
+          clearTimeout(inviteReq.timer);
+          inviteReq = null;
+          reject(new Error("offline"));
+        }
       });
     });
+  }
+
+  /* الدخول بكود: نفس سوكت اللوبي بباراميتر code */
+  function joinWithCode(code) {
+    var c = String(code || "").trim().toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 16);
+    if (!c) return false;
+    inviteCode = c;
+    openLobby();
+    return true;
   }
   /* الـid: "m/laugh" أو "laugh" (بياخد باك المستخدم) */
   function parseSticker(raw) {
@@ -260,6 +281,24 @@ window.WaneesStranger = (function () {
       }).catch(function () { /* فشل الفك: بنتجاهل الرسالة */ });
       return;
     }
+    if (t === "invite") {
+      /* السيرفر ولّد كود دعوة */
+      var ic = String(m.code || "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 16);
+      if (!ic) return;
+      var ttl = Number(m.expiresIn || m.expires_in || 600) || 600;
+      if (inviteReq) {
+        var rq = inviteReq;
+        inviteReq = null;
+        clearTimeout(rq.timer);
+        rq.resolve({ code: ic, expiresIn: ttl });
+      }
+      return;
+    }
+    if (t === "invite_waiting" || t === "invite_wait") {
+      /* اللي فتح لينك صاحبه: صاحبه مش أونلاين لسه — السوكت بيفضل مفتوح */
+      if (ui.inviteWaiting) ui.inviteWaiting(inviteCode);
+      return;
+    }
     if (t === "peer_joined") {
       peers = 2;
       if (m.peerCountry && ui.country) ui.country(m.peerCountry);
@@ -354,7 +393,7 @@ window.WaneesStranger = (function () {
      عشان السيرفر مايحطش اللي فاتح لينك صاحبه في الطابور العادي. */
   function lobbyUrl() {
     var u = wsBase() + "/api/stranger/ws?token=" + encodeURIComponent(sessionToken());
-    if (inviteCode) u += "&invite=" + encodeURIComponent(inviteCode);
+    if (inviteCode) u += "&code=" + encodeURIComponent(inviteCode);
     return u;
   }
 
@@ -385,8 +424,6 @@ window.WaneesStranger = (function () {
     ws.onmessage = function (ev) { handle(ev.data); };
     ws.onopen = function () {
       switching = false;
-      /* لينك دعوة؟ بنبعت الكود أول ما سوكت اللوبي يفتح */
-      if (inviteCode && !inRoom) send({ type: "invite", payload: { code: inviteCode } });
     };
     ws.onerror = function () {
       if (switching) return;
@@ -538,6 +575,7 @@ window.WaneesStranger = (function () {
     clearTimeout(peerTypingTimer);
     clearTimeout(flushTimer);
     outQ = [];
+    if (inviteReq) { clearTimeout(inviteReq.timer); inviteReq.reject(new Error("stopped")); inviteReq = null; }
     setConnected(false);
     inviteCode = "";
     ui = {};
@@ -557,6 +595,7 @@ window.WaneesStranger = (function () {
     inviteLink: inviteLink,
     shareLink: shareLink,
     cancelInvite: cancelInvite,
+    joinWithCode: joinWithCode,
     moveTo: moveTo,
     hasInvite: function () { return !!inviteCode; },
     isRunning: function () { return running; },

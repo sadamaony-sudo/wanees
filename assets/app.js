@@ -3111,7 +3111,8 @@
   var PENDING_INVITE_KEY = "wanees_pending_invite";
   var pendingInviteCode = "";
 
-  var inviteJoin = false;
+  var inviteJoin = false, inviteWaitSeen = false, codeFailed = false, joinAt = 0;
+  var inviteEndAt = 0, inviteTick = null;
 
   /* عدّاد اللي بيدور دلوقتي: «فيه ١٢ واحد بيدور» */
   function arDigits(n) {
@@ -3130,16 +3131,46 @@
   }
 
   /* السيرفر بيقول كام واحد في الطابور */
+  var codeCheckTimer = null;
+
   function strangerQueue(n) {
     if (!strangerOpen) return;
-    if (inviteJoin) { waitText = "بندور على صاحبك..."; return; }
-    if (inviteHost) return;                 /* شايف اللينك، مش محتاج العدّاد */
-    waitText = queueText(n);
-    var w = $("strangerWait");
-    if (w && !w.classList.contains("hidden")) {
-      var msg = $("strangerMsg");
-      if (msg) msg.textContent = waitText || "مفيش حد دلوقتي";
+    if (inviteHost) return;                       /* الكود قدامه، مش محتاج العدّاد */
+    if (inviteJoin) {
+      if (inviteWaitSeen) {                       /* مستنيين صاحبنا يدخل */
+        waitText = "مستنيين صاحبك يدخل...";
+        paintWaitMsg();
+        return;
+      }
+      /* دخلنا بكود ورجعنا الطابور العادي: يمكن الكود مش شغال.
+         بنستنى invite_waiting شوية قبل ما نقول له. */
+      clearTimeout(codeCheckTimer);
+      codeCheckTimer = setTimeout(function () {
+        if (!strangerOpen || !inviteJoin || inviteWaitSeen) return;
+        var S = window.WaneesStranger;
+        if (S && S.isConnected && S.isConnected()) return;
+        inviteJoin = false;
+        codeFailed = true;
+        hideWaitCode();
+        waitText = "الكود مش شغال. بندورلك على حد تاني.";
+        paintWaitMsg();
+      }, 1500);
+      waitText = "بندور على صاحبك...";
+      paintWaitMsg();
+      return;
     }
+    if (codeFailed) {
+      waitText = "الكود مش شغال. بندورلك على حد تاني.";
+      paintWaitMsg();
+      return;
+    }
+    waitText = queueText(n);
+    paintWaitMsg();
+  }
+
+  function hideWaitCode() {
+    var el = $("strangerWaitCode");
+    if (el) { el.classList.add("hidden"); el.textContent = ""; }
   }
 
   function inviteClear() {
@@ -3147,6 +3178,42 @@
     inviteHost = false;
     clearTimeout(inviteTimer);
     inviteTimer = null;
+    clearInterval(inviteTick);
+    inviteTick = null;
+    inviteEndAt = 0;
+  }
+
+  /* العد التنازلي لكود الدعوة */
+  function paintCountdown() {
+    var el = $("strangerInviteTimer");
+    if (!el) return;
+    var left = Math.max(0, inviteEndAt - Date.now());
+    var m = Math.floor(left / 60000);
+    var sec = Math.floor((left % 60000) / 1000);
+    el.textContent = "باقي " + arDigits(m) + ":" + (sec < 10 ? "٠" : "") + arDigits(sec);
+  }
+
+  function startCountdown(seconds) {
+    clearInterval(inviteTick);
+    inviteEndAt = Date.now() + Math.max(30, Number(seconds) || 600) * 1000;
+    paintCountdown();
+    inviteTick = setInterval(function () {
+      if (Date.now() >= inviteEndAt) {
+        clearInterval(inviteTick);
+        inviteTick = null;
+        inviteExpired();
+        return;
+      }
+      paintCountdown();
+    }, 500);
+  }
+
+  function paintWaitMsg() {
+    var w = $("strangerWait");
+    if (w && !w.classList.contains("hidden")) {
+      var msg = $("strangerMsg");
+      if (msg) msg.textContent = waitText || "مفيش حد دلوقتي";
+    }
   }
 
   /* اللينك اللي بيتنسخ أو بيتبعت */
@@ -3220,21 +3287,21 @@
     var sess = T.getSession && T.getSession();
     if (!sess || !sess.token) { showAuth(pendingAuthMsg || ""); return; }
     var btn = $("strangerInviteBtn");
-    if (btn) { btn.disabled = true; btn.textContent = "بنجهز اللينك..."; }
+    if (btn) { btn.disabled = true; btn.textContent = "بنجهز الكود..."; }
     var restore = function () { if (btn) { btn.disabled = false; btn.textContent = "اعزم صاحبك"; } };
     S.requestInvite().then(function (res) {
       inviteCode = res.code;
       inviteHost = true;
+      inviteJoin = false;
+      inviteWaitSeen = false;
+      codeFailed = false;
       waitText = "";
-      var link = S.inviteLink(res.code);
-      var el = $("strangerInviteLink");
-      if (el) el.textContent = link;
-      clearTimeout(inviteTimer);
-      var ttl = res.expiresAt && res.expiresAt > Date.now() ? res.expiresAt - Date.now() : 600000;
-      inviteTimer = setTimeout(inviteExpired, Math.max(60000, Math.min(ttl, 600000)));
+      var codeEl = $("strangerInviteCode");
+      if (codeEl) codeEl.textContent = res.code;
+      startCountdown(res.expiresIn || 600);
       strangerPanels("invite");
     }).catch(function () {
-      toast("مقدرناش نجهز اللينك دلوقتي. جرّب تاني.");
+      toast("مقدرناش نجهز كود دلوقتي. جرّب تاني.");
     }).then(restore);
   }
 
@@ -3250,7 +3317,73 @@
 
   function inviteCopy() {
     if (!inviteCode) return;
-    copyText(inviteUrl(), "اتنسخ اللينك.");
+    copyText(inviteCode, "اتنسخ الكود.");
+  }
+
+  /* اللي فتح لينك صاحبه: صاحبه مش أونلاين لسه */
+  function inviteWaiting(code) {
+    if (!strangerOpen) return;
+    clearTimeout(codeCheckTimer);
+    inviteJoin = true;
+    inviteWaitSeen = true;
+    codeFailed = false;
+    waitText = "مستنيين صاحبك يدخل...";
+    var el = $("strangerWaitCode");
+    var c = String(code || inviteCode || "").toUpperCase();
+    if (el) {
+      if (c) { el.textContent = c; el.classList.remove("hidden"); }
+      else { el.classList.add("hidden"); el.textContent = ""; }
+    }
+    strangerState("waiting");
+  }
+
+  /* الدخول بكود كتبه بإيده */
+  function joinByCode(raw) {
+    var S = window.WaneesStranger;
+    if (!S || !S.joinWithCode) { toast("القسم ده مش متاح دلوقتي."); return; }
+    var c = String(raw || "").trim().toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 16);
+    if (c.length < 6) { toast("الكود ناقص. اتأكد منه وجرب تاني."); return; }
+    var sess = T.getSession && T.getSession();
+    if (!sess || !sess.token) { showAuth(pendingAuthMsg || ""); return; }
+    inviteClear();
+    clearTimeout(codeCheckTimer);
+    inviteJoin = true;
+    inviteWaitSeen = false;
+    codeFailed = false;
+    joinAt = Date.now();
+    waitText = "بندور على صاحبك...";
+    hideWaitCode();
+    if (!strangerOpen) {
+      pendingInviteCode = c;
+      openPendingInvite();
+      return;
+    }
+    strangerState("waiting");
+    try { S.joinWithCode(c); } catch (e) {}
+  }
+
+  function openCodeDlg() {
+    var d = $("codeDlg");
+    if (!d) return;
+    var i = $("codeInput");
+    if (i) i.value = "";
+    d.classList.remove("hidden");
+    d.setAttribute("aria-hidden", "false");
+    setTimeout(function () { try { if (i) i.focus(); } catch (e) {} }, 120);
+  }
+
+  function closeCodeDlg() {
+    var d = $("codeDlg");
+    if (!d) return;
+    d.classList.add("hidden");
+    d.setAttribute("aria-hidden", "true");
+  }
+
+  function submitCode() {
+    var i = $("codeInput");
+    var v = i ? i.value : "";
+    closeCodeDlg();
+    joinByCode(v);
   }
 
   /* اللي فتح لينك وصاحبه مش أونلاين */
@@ -3425,7 +3558,15 @@
     var form = $("strangerForm");
     var retry = $("strangerRetry");
     var connected = s === "connected";
-    if (connected || s === "connecting") { waitText = ""; inviteJoin = false; }
+    if (connected || s === "connecting") {
+      clearTimeout(codeCheckTimer);
+      waitText = "";
+      inviteJoin = false;
+      inviteWaitSeen = false;
+      codeFailed = false;
+      hideWaitCode();
+      if (inviteHost) inviteClear();
+    }
     if (connected) strangerPanels("none");
     else if (s === "connecting") strangerPanels("wait");
     else strangerPanels(inviteHost ? "invite" : "wait");
@@ -3458,7 +3599,14 @@
     strangerTyping(false);
     toggleStrangerStickers(false);
     closeEmojiBars();
-    if (!pendingInviteCode) { inviteClear(); waitText = ""; }
+    if (!pendingInviteCode) {
+      inviteClear();
+      inviteJoin = false;
+      inviteWaitSeen = false;
+      codeFailed = false;
+      waitText = "";
+      hideWaitCode();
+    }
     strangerState("waiting");
     var scr = $("strangerScreen");
     scr.classList.add("open");
@@ -3470,6 +3618,7 @@
       typing: strangerTyping,
       state: strangerState,
       inviteMiss: inviteMiss,
+      inviteWaiting: inviteWaiting,
       inviteFail: inviteFail,
       queue: strangerQueue,
       reset: function () {
@@ -3601,6 +3750,22 @@
     if (mw) mw.addEventListener("click", missWait);
     var mq = $("strangerMissQueue");
     if (mq) mq.addEventListener("click", missQueue);
+    var hc = $("strangerHaveCode");
+    if (hc) hc.addEventListener("click", openCodeDlg);
+    var cc = $("codeCancel");
+    if (cc) cc.addEventListener("click", closeCodeDlg);
+    var cg = $("codeGo");
+    if (cg) cg.addEventListener("click", submitCode);
+    var ci = $("codeInput");
+    if (ci) {
+      ci.addEventListener("input", function () {
+        var v = String(ci.value || "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 8);
+        if (ci.value !== v) ci.value = v;
+      });
+      ci.addEventListener("keydown", function (e) {
+        if (e.key === "Enter") { e.preventDefault(); submitCode(); }
+      });
+    }
     var form = $("strangerForm");
     if (form) form.addEventListener("submit", function (e) { e.preventDefault(); strangerSend(); });
     var inp = $("strangerInput");
@@ -4297,10 +4462,11 @@
 
   function handleUrlParams() {
     var q = new URLSearchParams(location.search);
-    var inv = (q.get("invite") || "").trim();
+    var inv = (q.get("invite") || q.get("code") || "").trim();
     if (inv) {
       var code = inv.replace(/[^A-Za-z0-9_-]/g, "").slice(0, 40).toUpperCase();
       try { q.delete("invite"); } catch (e) {}
+      try { q.delete("code"); } catch (e) {}
       var qs = "";
       try { qs = q.toString(); } catch (e) { qs = ""; }
       try { history.replaceState(null, "", location.pathname + (qs ? "?" + qs : "") + location.hash); } catch (e) {}
@@ -4337,7 +4503,11 @@
     var sess = T.getSession && T.getSession();
     if (!sess || !sess.token) return;
     inviteJoin = true;
+    inviteWaitSeen = false;
+    codeFailed = false;
+    joinAt = Date.now();
     waitText = "بندور على صاحبك...";
+    hideWaitCode();
     openStranger();
     if (strangerOpen) {
       pendingInviteCode = "";
