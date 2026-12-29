@@ -16,7 +16,7 @@
 <link rel="apple-touch-icon" href="icons/apple-touch-icon-180.png">
 <script>try{if(localStorage.getItem("wanees_theme")==="light")document.documentElement.setAttribute("data-theme","light");}catch(e){}</script>
 <style>html{background:#0C0C18}html[data-theme="light"]{background:#FBF6EC}</style>
-<link rel="stylesheet" href="assets/styles.css?v=33">
+<link rel="stylesheet" href="assets/styles.css?v=34">
 </head>
 <body>
 
@@ -252,6 +252,29 @@
 </section>
 
 <!-- ============ شاشة المكالمة ============ -->
+<!-- ============ المكالمة الحية (Live) ============ -->
+<section class="screen live" id="liveScreen" aria-hidden="true">
+  <div class="live-top">
+    <div class="live-who">
+      <img src="icons/icon-192.png" alt="" class="live-avatar">
+      <div>
+        <p class="live-name" id="liveName">Wanees</p>
+        <p class="live-state" id="liveState">بيسمعك...</p>
+      </div>
+    </div>
+    <p class="live-timer" id="liveTimer">0:00</p>
+  </div>
+  <div class="live-transcript" id="liveTranscript"></div>
+  <div class="live-bottom">
+    <div class="live-level" id="liveLevel"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+    <button class="live-end" id="liveEnd" type="button" aria-label="إنهاء المكالمة">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 14c4-4 12-4 16 0l-2 3-4-2-2 2-2-2-4 2z"/></svg>
+      <span>إنهاء</span>
+    </button>
+    <p class="live-hint">الميك مفتوح على طول — اتكلم عادي</p>
+  </div>
+</section>
+
 <section class="call hidden" id="callScreen" aria-hidden="true">
   <div class="call-top">
     <p class="call-label">مكالمة مع <span id="callName">Wanees</span></p>
@@ -405,12 +428,14 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<script src="assets/config.js?v=33"></script>
-<script src="assets/data.js?v=33"></script>
-<script src="assets/providers.js?v=33"></script>
-<script src="assets/stickers.js?v=33"></script>
-<script src="assets/prompt.js?v=33"></script>
-<script src="assets/convo.js?v=33"></script>
-<script src="assets/app.js?v=33"></script>
+<script src="assets/config.js?v=34"></script>
+<script src="assets/data.js?v=34"></script>
+<script src="assets/providers.js?v=34"></script>
+<script src="assets/stickers.js?v=34"></script>
+<script src="assets/prompt.js?v=34"></script>
+<script src="assets/convo.js?v=34"></script>
+<script src="assets/live.js?v=34"></script>
+<script src="assets/livecall.js?v=34"></script>
+<script src="assets/app.js?v=34"></script>
 </body>
 </html>
