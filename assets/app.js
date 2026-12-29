@@ -151,7 +151,7 @@
      ========================================================== */
 
   var APP_VERSION = "0.1.0";
-  var BUILD = 40;                    /* بيتزوّد مع كل زيب */
+  var BUILD = 41;                    /* بيتزوّد مع كل زيب */
 
   /* سجل التحديثات: الأحدث فوق. زوّد سطر واحد في الأول لكل تحديث. */
   var CHANGELOG = [
@@ -172,6 +172,7 @@
     { v: "0.1.0", b: 39, line: "أسئلة الفنادق: ممنوع أي رقم سعر مش موجود في نتايج البحث." },
     { v: "0.1.0", b: 40, line: "ميك المكالمة بقى أضمن: لو الطريقة الأولى فشلت بيجرب التانية لوحده، ولو مفيش إذن بيقولك تعمل إيه." },
     { v: "0.1.0", b: 40, line: "مؤشر الانتظار بقى تلات نقط بس، من غير أي كلام تحته." },
+    { v: "0.1.0", b: 41, line: "قسم «غريب»: مكالمة فيديو مع حد مش عارفه، من غير أي بيانات عنه." },
     { v: "0.1.0", b: 34, line: "الستيكرات بقت محفوظة مع التطبيق، فبتشتغل حتى من غير نت من أول مرة." },
     { v: "0.1.0", b: 33, line: "٢٤ ستيكر بشخصيتين: نونو مع الصوت النسائي وزغلول مع الراجل، وكل واحد بيرسم حسب اختيارك." },
     { v: "0.1.0", b: 33, line: "أول مرة تدخل بيسألك اسمك وسنك وذكر ولا أنثى، وبعدها ما بيسألش تاني." },
@@ -3095,6 +3096,113 @@
     });
   }
 
+  /* ================= قسم «غريب» ================= */
+  var strangerOpen = false;
+
+  function strangerStatus(t) {
+    var el = $("strangerMsg");
+    if (el) el.textContent = t || "";
+  }
+
+  function openStranger() {
+    var S = window.WaneesStranger;
+    if (!S) { toast("القسم ده مش متاح دلوقتي."); return; }
+    var sess = T.getSession && T.getSession();
+    if (!sess || !sess.token) { showAuth(pendingAuthMsg || ""); return; }
+    if (!sessionAlive(sess)) { sessionLost(AUTH_EXPIRED_MSG); return; }
+    strangerOpen = true;
+    var scr = $("strangerScreen");
+    scr.classList.add("open");
+    scr.setAttribute("aria-hidden", "false");
+    strangerStatus("بدوّر على حد...");
+    S.start({
+      local: $("strangerLocal"),
+      remote: $("strangerRemote"),
+      status: strangerStatus,
+      fail: function (code) {
+        if (code === "session-expired" || code === "session-invalid") {
+          closeStranger();
+          sessionLost("خلص وقت الدخول. سجّل دخول تاني عشان ترجع للغريب.");
+        }
+      }
+    }).catch(function () {});
+  }
+
+  function closeStranger() {
+    if (!strangerOpen) return;
+    strangerOpen = false;
+    try { window.WaneesStranger.stop(); } catch (e) {}
+    var scr = $("strangerScreen");
+    if (scr) {
+      scr.classList.remove("open");
+      scr.setAttribute("aria-hidden", "true");
+    }
+  }
+
+  function strangerAnother() {
+    try { window.WaneesStranger.another(); } catch (e) {}
+    strangerStatus("بدوّر على حد...");
+  }
+
+  function openReport() {
+    closeDrawer();
+    var d = $("reportDlg");
+    if (!d) return;
+    $("reportText").value = "";
+    d.classList.remove("hidden");
+    d.setAttribute("aria-hidden", "false");
+  }
+  function closeReport() {
+    var d = $("reportDlg");
+    if (!d) return;
+    d.classList.add("hidden");
+    d.setAttribute("aria-hidden", "true");
+  }
+  function sendReport() {
+    var text = ($("reportText").value || "").trim();
+    if (!text) { toast("اكتب اللي حصل الأول."); return; }
+    var extra = "";
+    try {
+      if (window.WaneesStranger && window.WaneesStranger.isRunning()) {
+        extra = " [غريب: " + window.WaneesStranger.roomId() + " / " + window.WaneesStranger.myId() + "]";
+      }
+    } catch (e) {}
+    var btn = $("reportSend");
+    if (btn) btn.disabled = true;
+    function done(ok) {
+      if (btn) btn.disabled = false;
+      if (!ok) { toast("البلاغ ما وصلش. جرّب تاني."); return; }
+      closeReport();
+      toast("البلاغ وصل. شكرًا إنك قلتلنا 🤍");
+    }
+    if (!T.hasBackend() || !T.getSession()) { done(false); return; }
+    try {
+      T.feedback.send("بلاغ غريب: " + text + extra, APP_VERSION, 0)
+        .then(function () { done(true); })
+        .catch(function () { done(false); });
+    } catch (e) { done(false); }
+  }
+
+  function bindStranger() {
+    var b = $("strangerBtn");
+    if (b) b.addEventListener("click", openStranger);
+    var x = $("strangerExit");
+    if (x) x.addEventListener("click", closeStranger);
+    var n = $("strangerNext");
+    if (n) n.addEventListener("click", strangerAnother);
+    var r = $("strangerReportBtn");
+    if (r) r.addEventListener("click", openReport);
+    var rc = $("reportCancel");
+    if (rc) rc.addEventListener("click", closeReport);
+    var rs = $("reportSend");
+    if (rs) rs.addEventListener("click", sendReport);
+    /* قفل الصفحة أو الخروج منها: الكاميرا تتقفل */
+    window.addEventListener("pagehide", closeStranger);
+    document.addEventListener("visibilitychange", function () {
+      if (document.visibilityState === "hidden" && strangerOpen) closeStranger();
+    });
+  }
+
   function bindUI() {
     els.composer.addEventListener("submit", function (e) {
       e.preventDefault();
@@ -3563,6 +3671,7 @@
     applyTheme(currentTheme());
     bindTheme();
     bindUI();
+    bindStranger();
     bindProfileGate();
     bindSettings();
     bindDrawer();
