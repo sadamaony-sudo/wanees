@@ -16,7 +16,7 @@
 <link rel="apple-touch-icon" href="icons/apple-touch-icon-180.png">
 <script>try{if(localStorage.getItem("wanees_theme")==="light")document.documentElement.setAttribute("data-theme","light");}catch(e){}</script>
 <style>html{background:#0C0C18}html[data-theme="light"]{background:#FBF6EC}</style>
-<link rel="stylesheet" href="assets/styles.css?v=51">
+<link rel="stylesheet" href="assets/styles.css?v=52">
 </head>
 <body>
 
@@ -141,6 +141,14 @@
         <button id="strangerInviteCopy" type="button">انسخ الكود</button>
       </div>
     </div>
+    <div class="stranger-wait hidden" id="strangerCodeInvalidPanel">
+      <p class="st-invite-title">الكود مش شغال</p>
+      <p class="st-invite-note">يمكن يكون غلط أو خلص وقته. اتأكد منه تاني، أو دور على حد تاني عادي.</p>
+      <div class="st-wait-actions">
+        <button id="strangerInvalidRetry" class="gold" type="button">جرّب كود تاني</button>
+        <button id="strangerInvalidQueue" type="button">دور على غريب</button>
+      </div>
+    </div>
     <div class="stranger-wait hidden" id="strangerCodeUsedPanel">
       <p class="st-invite-title">انت استخدمت الكود ده قبل كده</p>
       <p class="st-invite-note">كل واحد بيقدر يستخدم كود صاحبه مرة واحدة بس. تقدر تدور على حد تاني عادي.</p>
@@ -160,9 +168,15 @@
   <div class="sticker-panel stranger-stickers hidden" id="strangerStickers">
     <div class="sticker-grid" id="strangerStickerGrid"></div>
   </div>
-  <form class="stranger-composer" id="strangerForm" autocomplete="off">
-    <button type="button" class="st-open" id="strangerStickerBtn" aria-label="ستيكر">
+  <div class="st-plus-menu hidden" id="strangerPlusMenu">
+    <button type="button" id="strangerPlusStickers">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5a8.5 8.5 0 1 0 0 17c.6 0 1.2-.1 1.8-.2l4.9-4.9c.1-.6.2-1.2.2-1.8A8.5 8.5 0 0 0 12 3.5z"/><path d="M8.6 9.6h.01M14.4 9.6h.01"/><path d="M9 13.6c.9.9 2.1 1.3 3.3 1.3"/></svg>
+      <span>ستيكرات</span>
+    </button>
+  </div>
+  <form class="stranger-composer" id="strangerForm" autocomplete="off">
+    <button type="button" class="st-open" id="strangerStickerBtn" aria-label="إضافة">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
     </button>
     <input id="strangerInput" type="text" maxlength="1200" placeholder="اكتب..." dir="auto" autocomplete="off">
     <button type="submit" id="strangerSend" aria-label="إرسال">
@@ -571,16 +585,16 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<script src="assets/config.js?v=51"></script>
-<script src="assets/data.js?v=51"></script>
-<script src="assets/providers.js?v=51"></script>
-<script src="assets/stickers.js?v=51"></script>
-<script src="assets/prompt.js?v=51"></script>
-<script src="assets/convo.js?v=51"></script>
-<script src="assets/live.js?v=51"></script>
-<script src="assets/livecall.js?v=51"></script>
-<script src="assets/stranger.js?v=51"></script>
-<script src="assets/app.js?v=51"></script>
+<script src="assets/config.js?v=52"></script>
+<script src="assets/data.js?v=52"></script>
+<script src="assets/providers.js?v=52"></script>
+<script src="assets/stickers.js?v=52"></script>
+<script src="assets/prompt.js?v=52"></script>
+<script src="assets/convo.js?v=52"></script>
+<script src="assets/live.js?v=52"></script>
+<script src="assets/livecall.js?v=52"></script>
+<script src="assets/stranger.js?v=52"></script>
+<script src="assets/app.js?v=52"></script>
 
 <!-- اختيار البلد -->
 <div class="country-sheet hidden" id="countrySheet" aria-hidden="true">
