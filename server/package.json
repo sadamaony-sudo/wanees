@@ -1,0 +1,21 @@
+{
+  "name": "wanees-server",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Wanees backend: accounts + Gemini proxy on Cloudflare Workers + D1",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "db:init:local": "wrangler d1 execute wanees --local --file schema.sql",
+    "db:init:remote": "wrangler d1 execute wanees --remote --file schema.sql",
+    "test": "node --test test/unit.test.mjs",
+    "test:e2e": "node test/e2e.mjs"
+  },
+  "devDependencies": {
+    "fake-indexeddb": "^6.2.9",
+    "jsdom": "^31.3.0",
+    "puppeteer-core": "^26.3.0",
+    "wrangler": "^4.0.0"
+  }
+}

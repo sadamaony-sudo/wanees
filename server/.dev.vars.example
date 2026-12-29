@@ -1,0 +1,7 @@
+# نسخة محلية من الأسرار للتجربة على جهازك بس.
+# انسخ الملف ده لـ .dev.vars واملا القيم. متعملهوش commit أبدًا.
+GEMINI_API_KEY=test-key
+JWT_SECRET=local-dev-secret-change-me
+SEARCH_API_KEY=test-search-key
+GROQ_API_KEY=test-groq-key
+PEPPER=local-pepper

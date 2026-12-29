@@ -1,0 +1,55 @@
+# ============================================================
+# Wanees server · Cloudflare Worker + D1
+# ------------------------------------------------------------
+# الأسرار مش هنا. بتتحط بأمر:
+#   wrangler secret put GEMINI_API_KEY
+# أو من الداشبورد: Worker → Settings → Variables and Secrets → Add → Secret
+# ============================================================
+
+name = "wanees-server"
+main = "src/worker.js"
+compatibility_date = "2026-12-01"
+
+# الرابط المجاني: wanees-server.<اسم-حسابك>.workers.dev
+workers_dev = true
+
+# ---------- الإعدادات العادية (تتعدل من الداشبورد كمان) ----------
+[vars]
+ALLOWED_ORIGIN = "https://sadamaony-sudo.github.io,http://localhost:8080,http://127.0.0.1:8080"
+APP_TZ = "Africa/Cairo"
+
+# الموديلات
+GEMINI_MODEL = "gemini-3.5-flash-lite"
+GEMINI_VISION_MODEL = "gemini-3.5-flash-lite"
+GEMINI_IMAGE_MODEL = "gemini-nano-banana-3"
+GEMINI_TTS_MODEL = "gemini-3.8-flash-lite-tts"
+TTS_VOICE = "Kore"
+TTS_ENABLED = "0"
+GROQ_STT_MODEL = "whisper-large-v3"
+
+# البحث في النت: tavily | serper | brave | off
+SEARCH_PROVIDER = "tavily"
+# auto = يبحث لو الرسالة محتاجة معلومة حديثة، always = كل رسالة، off = مفيش
+SEARCH_MODE = "auto"
+
+# سقوف الاستخدام (حماية التكلفة)
+CAP_CHAT_DAILY = "120"
+CAP_SEARCH_DAILY = "40"
+CAP_IMAGE_DAILY = "3"
+CAP_TTS_DAILY = "60"
+CAP_VOICE_DAILY = "60"
+CAP_GLOBAL_DAILY = "3000"
+MAX_USERS = "200"
+
+# تشفير الباسورد: ٢٥٠٠٠ لفة = آمنة على الخطة المجانية (حد الـ CPU ١٠ مللي).
+# لو رقّيت للخطة المدفوعة ارفعها لـ 210000.
+PBKDF2_ITERATIONS = "25000"
+JWT_TTL_DAYS = "30"
+
+# ---------- قاعدة البيانات ----------
+# بعد ما تعمل الداتابيز، الصق الـ database_id هنا
+# (wrangler d1 create wanees) أو من الداشبورد: D1 → wanees → Settings
+[[d1_databases]]
+binding = "DB"
+database_name = "wanees"
+database_id = "PASTE_D1_DATABASE_ID_HERE"
