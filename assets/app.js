@@ -924,95 +924,130 @@
     box.scrollTop = box.scrollHeight;
   }
 
-  function startCall() {
-    call.active = true;
-    call.demo = !!call.demo;
-    call.muted = false;
-    call.speaking = false;
-    call.turns = 0;
-    call.history = [];
-    call.startedAt = Date.now();
-    $("callTranscript").innerHTML = "";
-    $("callScreen").classList.remove("hidden");
-    $("callScreen").setAttribute("aria-hidden", "false");
-    $("muteBtn").classList.remove("on");
-    $("callTimer").textContent = "0:00";
-    clearInterval(call.timerId);
-    call.timerId = setInterval(function () {
-      $("callTimer").textContent = fmtLen(Date.now() - call.startedAt);
-    }, 500);
+  function callCanRecord() {
+    return !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder);
+  }
 
-    if (call.demo) {
-      callState("بيسمعك...", "listening");
-      return;
+  function pickMime() {
+    var list = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4"];
+    for (var i = 0; i < list.length; i++) {
+      try {
+        if (window.MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(list[i])) return list[i];
+      } catch (e) {}
     }
+    return "";
+  }
 
-    var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (!SR) {
+  /* مقطع صوت في المكالمة: بيسجل، ولما يسكت بيتوقف لوحده ويترفع للسيرفر */
+  var seg = { active: false, stream: null, recorder: null, chunks: [], ctx: null, timer: null, startedAt: 0, spoke: false, quietSince: 0 };
+
+  function segStopTracks() {
+    if (seg.timer) { clearInterval(seg.timer); seg.timer = null; }
+    if (seg.stream) {
+      try { seg.stream.getTracks().forEach(function (t) { t.stop(); }); } catch (e) {}
+      seg.stream = null;
+    }
+    if (seg.ctx) {
+      try { seg.ctx.close(); } catch (e) {}
+      seg.ctx = null;
+    }
+  }
+
+  function callStartSegment() {
+    if (!call.active || call.muted || call.speaking || seg.active) return;
+    if (!callCanRecord()) {
       callState("المتصفح ده مش بيدعم المايك. اكتب بدل الكلام.", "idle");
-      $("callNote").textContent = "المتصفح مش بيدعم التعرف على الصوت. استخدم Chrome على أندرويد، أو اكتب هنا.";
+      $("callNote").textContent = "المتصفح مش بيدعم التسجيل. اكتب في الخانة تحت وهرد عليك.";
       $("callTypeForm").classList.remove("hidden");
-      $("callTypeInput").focus();
+      try { $("callTypeInput").focus(); } catch (e) {}
       return;
     }
-    callState("بيسمعك...", "listening");
-    callLine("ألو، Wanees معاك. اتكلم براحتك 🤍", "them");
-    speak("ألو، Wanees معاك. اتكلم براحتك.").then(function () {
-      if (call.active) listenOnce();
+
+    navigator.mediaDevices.getUserMedia({ audio: true }).then(function (stream) {
+      if (!call.active) { stream.getTracks().forEach(function (t) { t.stop(); }); return; }
+      seg.stream = stream;
+      seg.chunks = [];
+      seg.spoke = false;
+      seg.quietSince = 0;
+      seg.startedAt = Date.now();
+      seg.active = true;
+
+      var mime = pickMime();
+      try {
+        seg.recorder = new MediaRecorder(stream, mime ? { mimeType: mime } : undefined);
+      } catch (e) {
+        seg.recorder = new MediaRecorder(stream);
+      }
+      seg.recorder.ondataavailable = function (e) {
+        if (e.data && e.data.size) seg.chunks.push(e.data);
+      };
+      seg.recorder.onstop = function () {
+        var blob = seg.chunks.length
+          ? new Blob(seg.chunks, { type: seg.chunks[0].type || "audio/webm" })
+          : null;
+        var spoke = seg.spoke;
+        var len = Date.now() - seg.startedAt;
+        segStopTracks();
+        if (!blob || !spoke) {
+          /* مفيش كلام: نفضل سامعين */
+          if (call.active && !call.muted && !call.speaking) setTimeout(callStartSegment, 250);
+          return;
+        }
+        callHandleSegment(blob, len);
+      };
+      try { seg.recorder.start(500); } catch (e) {}
+
+      callState("بيسمعك... اتكلم عادي", "listening");
+
+      try {
+        seg.ctx = new (window.AudioContext || window.webkitAudioContext)();
+        var src = seg.ctx.createMediaStreamSource(stream);
+        var an = seg.ctx.createAnalyser();
+        an.fftSize = 512;
+        src.connect(an);
+        var buf = new Uint8Array(an.frequencyBinCount);
+        seg.timer = setInterval(function () {
+          if (!seg.active) return;
+          an.getByteTimeDomainData(buf);
+          var sum = 0;
+          for (var i = 0; i < buf.length; i++) {
+            var v = (buf[i] - 128) / 128;
+            sum += v * v;
+          }
+          var rms = Math.sqrt(sum / buf.length);
+          var now = Date.now();
+          if (rms > 0.03) {
+            seg.spoke = true;
+            seg.quietSince = 0;
+          } else if (seg.spoke && !seg.quietSince) {
+            seg.quietSince = now;
+          }
+          if (seg.spoke && seg.quietSince && now - seg.quietSince > 1100) { callStopSegment(); return; }
+          if (now - seg.startedAt > 12000) { callStopSegment(); }
+        }, 120);
+      } catch (e) {}
+    }).catch(function (err) {
+      var n = (err && err.name) || "";
+      if (n === "NotAllowedError" || n === "SecurityError") {
+        callState("المايك مقفول", "idle");
+        $("callNote").textContent = "المايك مقفول. من إعدادات المتصفح اسمح للموقع بالمايك، أو اكتب في الخانة تحت.";
+      } else {
+        callState("مش قادر أفتح المايك", "idle");
+        $("callNote").textContent = "مش قادر أفتح المايك. اكتب في الخانة تحت وهرد عليك.";
+      }
+      $("callTypeForm").classList.remove("hidden");
     });
   }
 
-  function listenOnce() {
-    if (!call.active || call.muted || call.speaking) return;
-    var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (!SR) return;
-    try { call.recognition && call.recognition.abort(); } catch (e) {}
-    var r = new SR();
-    call.recognition = r;
-    r.lang = "ar-EG";
-    r.continuous = false;
-    r.interimResults = true;
-    r.maxAlternatives = 1;
-    var finalText = "";
-
-    r.onresult = function (ev) {
-      var interim = "";
-      for (var i = ev.resultIndex; i < ev.results.length; i++) {
-        var res = ev.results[i];
-        if (res.isFinal) finalText += res[0].transcript + " ";
-        else interim += res[0].transcript + " ";
-      }
-      if (interim) callState("سامعك: " + interim.trim(), "listening");
-    };
-    r.onerror = function (ev) {
-      if (ev.error === "not-allowed" || ev.error === "service-not-allowed") {
-        callState("محتاج إذن المايك", "idle");
-        toast("محتاج إذن المايك من المتصفح");
-      }
-    };
-    r.onend = function () {
-      if (!call.active) return;
-      var text = finalText.trim();
-      if (text) {
-        handleCallSpeech(text);
-      } else if (!call.muted && !call.speaking) {
-        clearTimeout(call.restartTimer);
-        call.restartTimer = setTimeout(listenOnce, 500);
-      }
-    };
-    try {
-      r.start();
-      callState("بيسمعك...", "listening");
-    } catch (e) {
-      clearTimeout(call.restartTimer);
-      call.restartTimer = setTimeout(listenOnce, 900);
+  function callStopSegment() {
+    if (!seg.active) return;
+    seg.active = false;
+    if (seg.timer) { clearInterval(seg.timer); seg.timer = null; }
+    if (seg.recorder && seg.recorder.state !== "inactive") {
+      try { seg.recorder.stop(); } catch (e) {}
+    } else {
+      segStopTracks();
     }
-  }
-
-  function handleCallSpeech(text) {
-    callLine(text, "me");
-    call.turns++;
-    respondInCall(text);
   }
 
   function respondInCall(text) {
@@ -1041,8 +1076,8 @@
         return speak(reply).then(function () {
           call.speaking = false;
           if (call.active && !call.muted) {
-            callState("بيسمعك...", "listening");
-            listenOnce();
+            callState("بيسمعك... اتكلم عادي", "listening");
+            callStartSegment();
           }
         });
       })
@@ -1051,9 +1086,49 @@
         var line = state.settings.mock ? "أنا معاك." : "معلش، النت قطع. جرّب تاني.";
         callLine(line, "them");
         speak(line).then(function () {
-          if (call.active && !call.muted) listenOnce();
+          if (call.active && !call.muted) callStartSegment();
         });
       });
+  }
+
+  function callHandleSegment(blob, len) {
+    callState("بيفهمك...", "thinking");
+    T.transcribe(blob).then(function (text) {
+      var t = (text || "").trim();
+      if (!t) throw new Error("empty");
+      callLine(t, "me");
+      call.turns++;
+      respondInCall(t);
+    }).catch(function () {
+      callLine("معلش، مش سمعتك. جرّب تقولها تاني.", "them");
+      callState("بيسمعك... اتكلم عادي", "listening");
+      if (call.active && !call.muted) setTimeout(callStartSegment, 600);
+    });
+  }
+
+  function startCall() {
+    call.active = true;
+    call.muted = false;
+    call.speaking = false;
+    call.turns = 0;
+    call.history = [];
+    call.startedAt = Date.now();
+    $("callTranscript").innerHTML = "";
+    $("callScreen").classList.remove("hidden");
+    $("callScreen").setAttribute("aria-hidden", "false");
+    $("muteBtn").classList.remove("on");
+    $("callTimer").textContent = "0:00";
+    $("callNote").textContent = "مكالمة صوتية بالدور: بيتكلم، وبعدين بيسيب المايك ليك، وبيقفل لما تسكت.";
+    clearInterval(call.timerId);
+    call.timerId = setInterval(function () {
+      $("callTimer").textContent = fmtLen(Date.now() - call.startedAt);
+    }, 500);
+
+    callState("بيسمعك...", "listening");
+    callLine("ألو، Wanees معاك. اتكلم براحتك 🤍", "them");
+    speak("ألو، Wanees معاك. اتكلم براحتك.").then(function () {
+      if (call.active && !call.muted) callStartSegment();
+    });
   }
 
   function endCall() {
@@ -1061,6 +1136,8 @@
     call.speaking = false;
     clearInterval(call.timerId);
     clearTimeout(call.restartTimer);
+    callStopSegment();
+    segStopTracks();
     try { call.recognition && call.recognition.abort(); } catch (e) {}
     T.stopSpeaking();
     $("callScreen").classList.add("hidden");
@@ -1617,10 +1694,12 @@
       call.muted = !call.muted;
       this.classList.toggle("on", call.muted);
       if (call.muted) {
-        try { call.recognition && call.recognition.abort(); } catch (e) {}
+        callStopSegment();
+        segStopTracks();
         callState("مكتوم", "idle");
       } else {
-        listenOnce();
+        callState("بيسمعك... اتكلم عادي", "listening");
+        callStartSegment();
       }
     });
     $("callTypeBtn").addEventListener("click", function () {
@@ -1632,7 +1711,9 @@
       var v = $("callTypeInput").value.trim();
       if (!v) return;
       $("callTypeInput").value = "";
-      handleCallSpeech(v);
+      call.turns++;
+      callLine(v, "me");
+      respondInCall(v);
     });
 
     $("authForm").addEventListener("submit", doAuth);
