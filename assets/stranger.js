@@ -14,6 +14,101 @@ window.WaneesStranger = (function () {
   var seq = 0;
   function nextId() { seq += 1; return "m" + seq; }
 
+  /* ---------- التشفير من الطرف للطرف ----------
+     ECDH P-256 → HKDF-SHA256 → AES-GCM 256.
+     السيرفر بيعدّي المفاتيح العامة والحروف المشفرة بس. */
+  var kp = null, aesKey = null, peerPub = "", keyReady = false;
+
+  function b64(buf) {
+    var bytes = new Uint8Array(buf), s2 = "", i, step = 0x8000;
+    for (i = 0; i < bytes.length; i += step) {
+      s2 += String.fromCharCode.apply(null, bytes.subarray(i, i + step));
+    }
+    return btoa(s2);
+  }
+  function unb64(str) {
+    var bin = atob(String(str || ""));
+    var out = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+    return out;
+  }
+  function subtle() { return window.crypto && window.crypto.subtle; }
+
+  function resetKeys() {
+    kp = null; aesKey = null; peerPub = ""; keyReady = false;
+    if (ui.keyReady) ui.keyReady(false);
+    paintState();
+  }
+
+  function sendPub() {
+    var c = subtle();
+    if (!c) return;
+    c.generateKey({ name: "ECDH", namedCurve: "P-256" }, false, ["deriveBits"])
+      .then(function (pair) {
+        kp = pair;
+        return c.exportKey("spki", pair.publicKey);
+      })
+      .then(function (spki) {
+        send({ type: "pub", payload: { k: b64(spki) } });
+      })
+      .catch(function () {});
+  }
+
+  function derive() {
+    var c = subtle();
+    if (!c || !kp || !kp.privateKey || !peerPub || keyReady) return;
+    var peerB64 = peerPub;
+    c.importKey("spki", unb64(peerB64), { name: "ECDH", namedCurve: "P-256" }, false, [])
+      .then(function (peerKey) {
+        return c.deriveBits({ name: "ECDH", public: peerKey }, kp.privateKey, 256);
+      })
+      .then(function (bits) {
+        return c.importKey("raw", bits, "HKDF", false, ["deriveKey"]);
+      })
+      .then(function (hkdf) {
+        return c.deriveKey(
+          { name: "HKDF", hash: "SHA-256", salt: new Uint8Array(0), info: new TextEncoder().encode("wanees-stranger-v1") },
+          hkdf,
+          { name: "AES-GCM", length: 256 },
+          false,
+          ["encrypt", "decrypt"]
+        );
+      })
+      .then(function (key) {
+        aesKey = key;
+        keyReady = true;
+        if (ui.keyReady) ui.keyReady(true);
+        paintState();
+      })
+      .catch(function () {});
+  }
+
+  function encryptObj(obj) {
+    var c = subtle();
+    if (!c || !aesKey) return Promise.reject(new Error("no-key"));
+    var iv = window.crypto.getRandomValues(new Uint8Array(12));
+    var data = new TextEncoder().encode(JSON.stringify(obj));
+    return c.encrypt({ name: "AES-GCM", iv: iv }, aesKey, data).then(function (ct) {
+      var all = new Uint8Array(iv.length + ct.byteLength);
+      all.set(iv, 0);
+      all.set(new Uint8Array(ct), iv.length);
+      return b64(all);
+    });
+  }
+
+  function decryptStr(b64c) {
+    var c = subtle();
+    if (!c || !aesKey) return Promise.reject(new Error("no-key"));
+    var all;
+    try { all = unb64(b64c); } catch (e) { return Promise.reject(new Error("bad-b64")); }
+    if (all.length < 13) return Promise.reject(new Error("short"));
+    var iv = all.subarray(0, 12);
+    var ct = all.subarray(12);
+    return c.decrypt({ name: "AES-GCM", iv: iv }, aesKey, ct).then(function (plain) {
+      return JSON.parse(new TextDecoder().decode(plain));
+    });
+  }
+
   function backend() {
     var b = (window.WANEES_CONFIG && window.WANEES_CONFIG.backend) || "";
     return String(b).replace(/\/+$/, "");
@@ -46,10 +141,16 @@ window.WaneesStranger = (function () {
     return { pack: pack || "", id: id };
   }
 
+  function paintState() {
+    if (!ui.state) return;
+    if (!connected) { ui.state("waiting"); return; }
+    ui.state(keyReady ? "connected" : "connecting");
+  }
+
   function setConnected(on) {
     if (connected === !!on) return;
     connected = !!on;
-    if (ui.state) ui.state(connected ? "connected" : "waiting");
+    paintState();
   }
 
   /* نص الرسالة جاي من أي شكل من السيرفر */
@@ -64,6 +165,10 @@ window.WaneesStranger = (function () {
   }
 
   function handle(raw) {
+    try { handleInner(raw); } catch (e) { /* أي فريم مش مفهوم بيتجاهل */ }
+  }
+
+  function handleInner(raw) {
     var m;
     try { m = JSON.parse(raw); } catch (e) { return; }
     if (!m || !m.type) return;
@@ -81,8 +186,34 @@ window.WaneesStranger = (function () {
       role = m.role === "caller" ? "caller" : "callee";
       peers = 1;
       setConnected(false);
+      resetKeys();                       /* مفتاح جديد من الأول */
       if (ui.country) ui.country(m.peerCountry || "");
       if (ui.reset) ui.reset();          /* شات جديد من الأول */
+      sendPub();
+      return;
+    }
+    if (t === "pub") {
+      var pk = String((m.payload && m.payload.k) || "");
+      if (!pk || pk.length > 2000) return;
+      peerPub = pk;
+      derive();
+      return;
+    }
+    if (t === "enc") {
+      var enc = String((m.payload && m.payload.c) || "");
+      if (!enc) return;
+      decryptStr(enc).then(function (obj) {
+        if (!obj || !obj.t) return;
+        var mid2 = String(obj.id || "").slice(0, 24) || nextId();
+        if (obj.t === "text" && obj.text && ui.add) { ui.add("them", String(obj.text).slice(0, 1200), mid2); }
+        else if (obj.t === "sticker" && obj.sticker && ui.sticker) {
+          var ps = parseSticker(obj.sticker);
+          if (ps) ui.sticker(ps.pack, ps.id, mid2, "them");
+        } else if (obj.t === "react" && obj.emoji && ui.react) {
+          ui.react(mid2, String(obj.emoji).slice(0, 8), "them");
+        }
+        if (ui.typing) ui.typing(false);
+      }).catch(function () { /* فشل الفك: بنتجاهل الرسالة */ });
       return;
     }
     if (t === "peer_joined") {
@@ -95,6 +226,7 @@ window.WaneesStranger = (function () {
     if (t === "peer_left") {
       peers = 1;
       setConnected(false);
+      resetKeys();
       if (ui.typing) ui.typing(false);
       if (ui.country) ui.country(null);
       /* السيرفر بيرجّعنا للطابور لوحده وبيبعت waiting — بنستنى */
@@ -182,11 +314,13 @@ window.WaneesStranger = (function () {
 
   /* إرسال رسالة كتابة */
   function say(text) {
-    var body = String(text || "").trim().slice(0, 800);
-    if (!body || !connected) return false;
+    var body = String(text || "").trim().slice(0, 1200);
+    if (!body || !connected || !keyReady) return false;
     var id = nextId();
-    if (!send({ type: "msg", payload: { text: body, id: id } })) return false;
-    if (ui.add) ui.add("me", body, id);
+    encryptObj({ t: "text", text: body, id: id }).then(function (cstr) {
+      if (!send({ type: "enc", payload: { c: cstr } })) return;
+      if (ui.add) ui.add("me", body, id);
+    }).catch(function () {});
     return true;
   }
 
@@ -194,9 +328,11 @@ window.WaneesStranger = (function () {
   function react(id, emoji) {
     var mid = String(id || "").slice(0, 24);
     var emo = String(emoji || "").slice(0, 8);
-    if (!mid || !emo || !connected) return false;
-    if (!send({ type: "react", payload: { id: mid, emoji: emo } })) return false;
-    if (ui.react) ui.react(mid, emo, "me");
+    if (!mid || !emo || !connected || !keyReady) return false;
+    encryptObj({ t: "react", id: mid, emoji: emo }).then(function (cstr) {
+      if (!send({ type: "enc", payload: { c: cstr } })) return;
+      if (ui.react) ui.react(mid, emo, "me");
+    }).catch(function () {});
     return true;
   }
 
@@ -208,8 +344,11 @@ window.WaneesStranger = (function () {
     if (!clean || !S || !S.has || !S.has(clean)) return false;
     if (!connected) return false;
     var mid = nextId();
-    if (!send({ type: "msg", payload: { sticker: p + "/" + clean, id: mid } })) return false;
-    if (ui.sticker) ui.sticker(p, clean, mid, "me");
+    if (!keyReady) return false;
+    encryptObj({ t: "sticker", sticker: p + "/" + clean, id: mid }).then(function (cstr) {
+      if (!send({ type: "enc", payload: { c: cstr } })) return;
+      if (ui.sticker) ui.sticker(p, clean, mid, "me");
+    }).catch(function () {});
     return true;
   }
 
@@ -259,6 +398,7 @@ window.WaneesStranger = (function () {
     stop: stop,
     isRunning: function () { return running; },
     isConnected: function () { return connected; },
+    isKeyReady: function () { return keyReady; },
     roomId: function () { return roomId; },
     myId: function () { return myId; }
   };

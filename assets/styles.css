@@ -1908,7 +1908,7 @@ html[data-theme="light"] .report-text{background:#FFF;border-color:#E7DCCB;color
   background:rgba(255,255,255,.03);border-bottom:1px solid var(--line-soft);
 }
 .st-country.hidden{display:none}
-.st-item{display:flex;flex-direction:column;max-width:86%;position:relative}
+.st-item{display:flex;flex-direction:column;max-width:86%;width:fit-content;position:relative}
 .st-item.me{align-self:flex-end}
 .st-item.them{align-self:flex-start}
 .st-row{display:flex;align-items:flex-end;gap:6px}

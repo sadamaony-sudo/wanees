@@ -151,7 +151,7 @@
      ========================================================== */
 
   var APP_VERSION = "0.1.0";
-  var BUILD = 44;                    /* بيتزوّد مع كل زيب */
+  var BUILD = 45;                    /* بيتزوّد مع كل زيب */
 
   /* سجل التحديثات: الأحدث فوق. زوّد سطر واحد في الأول لكل تحديث. */
   var CHANGELOG = [
@@ -176,6 +176,7 @@
     { v: "0.1.0", b: 42, line: "«غريب» بقى شات كتابة مع حد مش عارفه — من غير كاميرا ولا ميك." },
     { v: "0.1.0", b: 43, line: "«غريب» بقى على طابور السيرفر: لما اللي معاك يمشي بترجع تستنى لوحدك، ومن غير ما تدوس حاجة." },
     { v: "0.1.0", b: 44, line: "في «غريب»: بتشوف بلد اللي بتكلمه، وتقدر تحط رياكشن على أي رسالة." },
+    { v: "0.1.0", b: 45, line: "رسايل «غريب» بقت مشفرة من تليفونك لتليفونه — السيرفر بيعديها ومش قادر يقراها." },
     { v: "0.1.0", b: 34, line: "الستيكرات بقت محفوظة مع التطبيق، فبتشتغل حتى من غير نت من أول مرة." },
     { v: "0.1.0", b: 33, line: "٢٤ ستيكر بشخصيتين: نونو مع الصوت النسائي وزغلول مع الراجل، وكل واحد بيرسم حسب اختيارك." },
     { v: "0.1.0", b: 33, line: "أول مرة تدخل بيسألك اسمك وسنك وذكر ولا أنثى، وبعدها ما بيسألش تاني." },
@@ -3247,9 +3248,15 @@
     var wait = $("strangerWait");
     var msg = $("strangerMsg");
     var form = $("strangerForm");
+    var retry = $("strangerRetry");
     var connected = s === "connected";
     if (wait) wait.classList.toggle("hidden", connected);
-    if (msg) msg.textContent = s === "offline" ? "الاتصال قطع. جرّب تاني." : "مفيش حد دلوقتي";
+    if (msg) {
+      msg.textContent = s === "offline" ? "الاتصال قطع. جرّب تاني."
+        : s === "connecting" ? "بنجهز التشفير..."
+        : "مفيش حد دلوقتي";
+    }
+    if (retry) retry.classList.toggle("hidden", s === "connecting");
     if (form) form.classList.toggle("off", !connected);
     if (connected) {
       var i = $("strangerInput");
@@ -3601,8 +3608,24 @@
     return String.fromCodePoint(0x1F1E6 + c.charCodeAt(0) - 65) +
       String.fromCodePoint(0x1F1E6 + c.charCodeAt(1) - 65);
   }
+  /* اسم البلد بالعربي لأي كود ISO في العالم: بنسأل المتصفح الأول
+     (Intl.DisplayNames بيغطي الـ249 كود)، ولو مش متاح بنرجع للقايمة المحلية. */
+  var regionNames = null;
   function countryName(code) {
-    for (var i = 0; i < COUNTRIES.length; i++) if (COUNTRIES[i][0] === code) return COUNTRIES[i][1];
+    var c = String(code || "").toUpperCase();
+    if (!/^[A-Z]{2}$/.test(c)) return "";
+    try {
+      if (regionNames === null) {
+        regionNames = (typeof Intl !== "undefined" && Intl.DisplayNames)
+          ? new Intl.DisplayNames(["ar"], { type: "region" })
+          : false;
+      }
+      if (regionNames) {
+        var n = regionNames.of(c);
+        if (n && n !== c) return n;
+      }
+    } catch (e) {}
+    for (var i = 0; i < COUNTRIES.length; i++) if (COUNTRIES[i][0] === c) return COUNTRIES[i][1];
     return "";
   }
   var countryPick = "EG";
