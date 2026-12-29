@@ -1,5 +1,5 @@
 /* ============================================================
-   ونيس · التطبيق
+   Wanees · التطبيق
    ------------------------------------------------------------
    الشات + الذاكرة + الصوت + المكالمة + الإعدادات.
    كل نداء للموديل بيروح لـ SadiqTransport (assets/providers.js).
@@ -359,7 +359,7 @@
   function renderGreeting() {
     var wrap = document.createElement("div");
     wrap.className = "msg bot";
-    wrap.innerHTML = '<div class="bubble">أهلاً بيك 🤍 أنا ونيس. ' +
+    wrap.innerHTML = '<div class="bubble">أهلاً بيك 🤍 أنا Wanees. ' +
       'قولي إيه اللي في نفسك، وأنا سامعك.</div>';
     els.messages.appendChild(wrap);
   }
@@ -452,7 +452,7 @@
     if (delay <= 0 || delay > 6 * 3600 * 1000) return;
     setTimeout(function () {
       if (window.Notification && Notification.permission === "granted") {
-        try { new Notification("ونيس", { body: item.text, icon: "icons/icon-192.png" }); } catch (e) {}
+        try { new Notification("Wanees", { body: item.text, icon: "icons/icon-192.png" }); } catch (e) {}
       }
     }, delay);
   }
@@ -910,8 +910,8 @@
       return;
     }
     callState("بيسمعك...", "listening");
-    callLine("ألو، ونيس معاك. اتكلم براحتك 🤍", "them");
-    speak("ألو، ونيس معاك. اتكلم براحتك.").then(function () {
+    callLine("ألو، Wanees معاك. اتكلم براحتك 🤍", "them");
+    speak("ألو، Wanees معاك. اتكلم براحتك.").then(function () {
       if (call.active) listenOnce();
     });
   }
@@ -1111,7 +1111,7 @@
       if (!this.checked) T.stopSpeaking();
     });
     $("testVoice").addEventListener("click", function () {
-      speak("أهلاً بيك، أنا ونيس. قولي إيه اللي في نفسك.");
+      speak("أهلاً بيك، أنا Wanees. قولي إيه اللي في نفسك.");
     });
     $("clearMemory").addEventListener("click", function () {
       dbClear("memory").then(function () {
@@ -1296,7 +1296,7 @@
       startCall();
       if (q.get("demo") === "1") {
         $("callTranscript").innerHTML = "";
-        callLine("ألو، ونيس معاك. اتكلم براحتك 🤍", "them");
+        callLine("ألو، Wanees معاك. اتكلم براحتك 🤍", "them");
         callLine("أنا مش قادر أنام من كام يوم", "me");
         callLine("إيه اللي شاغل دماغك أكتر حاجة دلوقتي؟", "them");
         callState("بيسمعك...", "listening");
