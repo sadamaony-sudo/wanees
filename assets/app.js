@@ -151,7 +151,7 @@
      ========================================================== */
 
   var APP_VERSION = "0.1.0";
-  var BUILD = 53;                    /* بيتزوّد مع كل زيب */
+  var BUILD = 54;                    /* بيتزوّد مع كل زيب */
 
   /* سجل التحديثات: الأحدث فوق. زوّد سطر واحد في الأول لكل تحديث. */
   var CHANGELOG = [
@@ -183,6 +183,7 @@
     { v: "0.1.0", b: 50, line: "بقى ليك كود شخصي دايم في «غريب»: أي حد يدخّله يتوصل بيك على طول، والكود مش بيخلص." },
     { v: "0.1.0", b: 51, line: "«غريب»: كل واحد بيستخدم كود صاحبه مرة واحدة، ولازم تكون مكمّل ملفك قبل ما الكود يشتغل." },
     { v: "0.1.0", b: 53, line: "«غريب»: فقاعات الرسايل بقت مظبوطة على الموبايل، والرياكشن بيقع على الرسالة اللي اتلمست بالظبط." },
+    { v: "0.1.0", b: 54, line: "«كودي ولينك الدعوة» بقى في القائمة الجانبية، من غير ما تفتح «غريب»." },
     { v: "0.1.0", b: 34, line: "الستيكرات بقت محفوظة مع التطبيق، فبتشتغل حتى من غير نت من أول مرة." },
     { v: "0.1.0", b: 33, line: "٢٤ ستيكر بشخصيتين: نونو مع الصوت النسائي وزغلول مع الراجل، وكل واحد بيرسم حسب اختيارك." },
     { v: "0.1.0", b: 33, line: "أول مرة تدخل بيسألك اسمك وسنك وذكر ولا أنثى، وبعدها ما بيسألش تاني." },
@@ -305,6 +306,16 @@
     if (!sess || !sess.token) return false;
     var exp = sessionExpiry(sess);
     return !exp || exp > Date.now() + 5000;
+  }
+
+  /* ضيف ولا حساب مربوط؟ بنعتمد على علامة guest، ولو مش موجودة
+     بنشوف لو مفيش إيميل على الحساب (الضيف مالوش إيميل). */
+  function isGuestSession(sess) {
+    if (!sess) return false;
+    if (sess.guest) return true;
+    var u = sess.user || {};
+    if (u.guest) return true;
+    return !u.email;
   }
 
   function deviceId() {
@@ -2851,12 +2862,45 @@
     els.settingsScreen.setAttribute("aria-hidden", "true");
   }
 
+  /* بند «اربط حسابك» في الإعدادات */
+  function fillLinkCard(sess, isGuest, serverMode) {
+    var card = $("linkCard"), title = $("linkTitle"), hint = $("linkHint"), btn = $("linkGoogleBtn");
+    if (!card) return;
+    if (!serverMode || !sess) { card.classList.add("hidden"); return; }
+    card.classList.remove("hidden");
+    var email = (sess.user && sess.user.email) || "";
+    if (!isGuest) {
+      if (title) title.textContent = "حسابك مربوط";
+      if (hint) hint.textContent = email ? ("حسابك مربوط بـ " + email + ". بياناتك ومحادثاتك معاك على أي جهاز.") : "حسابك مربوط. بياناتك ومحادثاتك معاك على أي جهاز.";
+      if (btn) btn.classList.add("hidden");
+      return;
+    }
+    if (title) title.textContent = "اربط حسابك";
+    if (hint) hint.textContent = "انت داخل كضيف. اربط حسابك عشان بياناتك ومحادثاتك تفضل معاك حتى لو مسحت بيانات المتصفح أو غيّرت الموبايل.";
+    if (btn) {
+      btn.classList.remove("hidden");
+      if (!googleClientId()) {
+        btn.textContent = "الربط مش متاح دلوقتي";
+        btn.disabled = true;
+      } else {
+        btn.textContent = "اربط بحساب جوجل";
+        btn.disabled = false;
+      }
+    }
+  }
+
+  function linkAccount() {
+    if (!googleClientId()) { toast("الربط بجوجل لسه مش متظبط. جرّب تاني بعد شوية."); return; }
+    startGoogleSignIn();
+  }
+
   function fillSettingsForm() {
     var s = state.settings;
     var serverMode = T.hasBackend();
     var sess = T.getSession();
 
-    var isGuest = !!(sess && sess.guest);
+    var isGuest = isGuestSession(sess);
+    fillLinkCard(sess, isGuest, serverMode);
     $("accountCard").classList.toggle("hidden", !serverMode || !sess || isGuest);
     $("feedbackCard").classList.toggle("hidden", !serverMode || !sess);
     if (sess && sess.user && !isGuest) {
@@ -2921,6 +2965,8 @@
     });
 
     $("googleBtn").addEventListener("click", startGoogleSignIn);
+    var lg = $("linkGoogleBtn");
+    if (lg) lg.addEventListener("click", linkAccount);
     $("guestBtn").addEventListener("click", ensureGuest);
     $("nudgeLater").addEventListener("click", hideNudge);
     $("nudgeLink").addEventListener("click", function () {
@@ -3315,6 +3361,54 @@
   function inviteCopy() {
     if (!inviteCode) return;
     copyText(inviteCode, "اتنسخ الكود.");
+  }
+
+  /* «كودي ولينك الدعوة» من القائمة الجانبية — من غير ما «غريب» يبقى مفتوح */
+  function openMyCodeDlg() {
+    var d = $("myCodeDlg");
+    if (!d) return;
+    closeDrawer();
+    var codeEl = $("myCodeDlgCode");
+    var msgEl = $("myCodeDlgMsg");
+    if (msgEl) msgEl.textContent = "";
+    if (codeEl) codeEl.textContent = myCode || "…";
+    d.classList.remove("hidden");
+    d.setAttribute("aria-hidden", "false");
+    if (!profileComplete() && msgEl) {
+      msgEl.textContent = "كمّل ملفك الأول (الاسم والسن والجنس والبلد) عشان الكود يشتغل.";
+    }
+    if (myCode) return;
+    var S = window.WaneesStranger;
+    if (!S || !S.fetchMyCode) {
+      if (msgEl) msgEl.textContent = "مش قادرين نجيب الكود دلوقتي.";
+      return;
+    }
+    S.fetchMyCode().then(function (res) {
+      myCode = res.code;
+      if (codeEl) codeEl.textContent = myCode;
+    }).catch(function () {
+      if (codeEl) codeEl.textContent = "—";
+      if (msgEl) msgEl.textContent = "مش قادرين نجيب الكود دلوقتي. جرّب تاني بعد شوية.";
+    });
+  }
+
+  function closeMyCodeDlg() {
+    var d = $("myCodeDlg");
+    if (!d) return;
+    d.classList.add("hidden");
+    d.setAttribute("aria-hidden", "true");
+  }
+
+  function myCodeDlgCopy() {
+    if (!myCode) { toast("الكود لسه بييجي."); return; }
+    copyText(myCode, "اتنسخ الكود.");
+  }
+
+  function myCodeDlgShare() {
+    if (!myCode) { toast("الكود لسه بييجي."); return; }
+    var S = window.WaneesStranger;
+    var url = (S && S.inviteLink) ? S.inviteLink(myCode) : "";
+    shareOrCopy("تعالى نكلم بعض على ونيس:", url, "اتنسخ اللينك. ابعته لصاحبك.");
   }
 
   /* كودي الشخصي (دايم) */
@@ -3924,6 +4018,16 @@
     if (mcs) mcs.addEventListener("click", myCodeShare);
     var mck = $("strangerMyCodeBack");
     if (mck) mck.addEventListener("click", myCodeBack);
+    var dmc = $("drawerMyCodeBtn");
+    if (dmc) dmc.addEventListener("click", openMyCodeDlg);
+    var mdc = $("myCodeDlgClose");
+    if (mdc) mdc.addEventListener("click", closeMyCodeDlg);
+    var mdcp = $("myCodeDlgCopy");
+    if (mdcp) mdcp.addEventListener("click", myCodeDlgCopy);
+    var mds = $("myCodeDlgShare");
+    if (mds) mds.addEventListener("click", myCodeDlgShare);
+    var mdlg = $("myCodeDlg");
+    if (mdlg) mdlg.addEventListener("click", function (e) { if (e.target === mdlg) closeMyCodeDlg(); });
     var cuq = $("strangerCodeUsedQueue");
     if (cuq) cuq.addEventListener("click", codeUsedQueue);
     var ivr = $("strangerInvalidRetry");

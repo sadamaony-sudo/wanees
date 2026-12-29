@@ -247,6 +247,51 @@ window.WaneesStranger = (function () {
     });
   }
 
+  /* نفس الكود لكن من غير ما «غريب» يبقى مفتوح:
+     بنفتح سوكت لوبي مؤقت، نطلب mycode، ونقفله على طول. */
+  function fetchMyCode() {
+    if (running && ws && ws.readyState === 1) return requestMyCode();
+    var base = backend(), tok = sessionToken();
+    if (!base || !tok) return Promise.reject(new Error("no-session"));
+    return new Promise(function (resolve, reject) {
+      var tmp = null, done = false;
+      var timer = setTimeout(function () {
+        if (done) return;
+        done = true;
+        try { if (tmp) tmp.close(); } catch (e) {}
+        reject(new Error("timeout"));
+      }, 9000);
+      try {
+        tmp = new WebSocket(wsBase() + "/api/stranger/ws?token=" + encodeURIComponent(tok));
+      } catch (e) {
+        clearTimeout(timer);
+        reject(e);
+        return;
+      }
+      tmp.onopen = function () {
+        try { tmp.send(JSON.stringify({ type: "mycode" })); } catch (e) {}
+      };
+      tmp.onmessage = function (ev) {
+        var m;
+        try { m = JSON.parse(ev.data); } catch (e) { return; }
+        if (!m || m.type !== "mycode" || done) return;
+        var c = String(m.code || "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 16);
+        if (!c) return;
+        done = true;
+        clearTimeout(timer);
+        try { tmp.close(); } catch (e) {}
+        resolve({ code: c, permanent: !!m.permanent });
+      };
+      tmp.onerror = function () {
+        if (done) return;
+        done = true;
+        clearTimeout(timer);
+        try { if (tmp) tmp.close(); } catch (e) {}
+        reject(new Error("offline"));
+      };
+    });
+  }
+
   /* الدخول بكود: نفس سوكت اللوبي بباراميتر code */
   function joinWithCode(code) {
     var c = String(code || "").trim().toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 16);
@@ -726,6 +771,7 @@ window.WaneesStranger = (function () {
     stop: stop,
     requestInvite: requestInvite,
     requestMyCode: requestMyCode,
+    fetchMyCode: fetchMyCode,
     inviteLink: inviteLink,
     shareLink: shareLink,
     cancelInvite: cancelInvite,
