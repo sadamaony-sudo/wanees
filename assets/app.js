@@ -151,7 +151,7 @@
      ========================================================== */
 
   var APP_VERSION = "0.1.0";
-  var BUILD = 54;                    /* بيتزوّد مع كل زيب */
+  var BUILD = 55;                    /* بيتزوّد مع كل زيب */
 
   /* سجل التحديثات: الأحدث فوق. زوّد سطر واحد في الأول لكل تحديث. */
   var CHANGELOG = [
@@ -184,6 +184,7 @@
     { v: "0.1.0", b: 51, line: "«غريب»: كل واحد بيستخدم كود صاحبه مرة واحدة، ولازم تكون مكمّل ملفك قبل ما الكود يشتغل." },
     { v: "0.1.0", b: 53, line: "«غريب»: فقاعات الرسايل بقت مظبوطة على الموبايل، والرياكشن بيقع على الرسالة اللي اتلمست بالظبط." },
     { v: "0.1.0", b: 54, line: "«كودي ولينك الدعوة» بقى في القائمة الجانبية، من غير ما تفتح «غريب»." },
+    { v: "0.1.0", b: 55, line: "ربط الحساب بقى في الإعدادات، ولو جوجل رجّعت خطأ التطبيق بيقوله بالعربي بدل ما يفضل واقف." },
     { v: "0.1.0", b: 34, line: "الستيكرات بقت محفوظة مع التطبيق، فبتشتغل حتى من غير نت من أول مرة." },
     { v: "0.1.0", b: 33, line: "٢٤ ستيكر بشخصيتين: نونو مع الصوت النسائي وزغلول مع الراجل، وكل واحد بيرسم حسب اختيارك." },
     { v: "0.1.0", b: 33, line: "أول مرة تدخل بيسألك اسمك وسنك وذكر ولا أنثى، وبعدها ما بيسألش تاني." },
@@ -427,21 +428,62 @@
       $("authMsg").textContent = "الدخول بجوجل لسه مش متظبط. جرّب تاني بعد شوية.";
       return;
     }
+    try { sessionStorage.setItem(LINK_PENDING_KEY, "1"); } catch (e) {}
     location.href = googleAuthUrl();
   }
 
   /* لما نرجع من جوجل: بنشيل التوكن من العنوان ونكمّل الدخول */
+  var LINK_PENDING_KEY = "wanees_link_pending";
+
+  /* رسالة عربية واضحة لأخطاء جوجل بدل «حصل خطأ» */
+  function oauthErrorText(code) {
+    var e = String(code || "");
+    if (!e) return "الدخول مكتملش. جرّب تاني.";
+    if (e === "access_denied") return "انت لغيت الدخول. جرّب تاني لما تحب.";
+    if (e === "redirect_uri_mismatch") {
+      return "جوجل رفض ترجّعك للتطبيق: اللينك https://sadamaony-sudo.github.io/wanees/ لازم يتسجل كـAuthorized redirect URI في إعدادات جوجل. كلّم صاحب التطبيق.";
+    }
+    if (e === "invalid_client" || e === "unauthorized_client") {
+      return "إعدادات الدخول بجوجل مش مظبوطة (مفتاح التطبيق). كلّم صاحب التطبيق.";
+    }
+    if (e === "invalid_request" || e === "unsupported_response_type" || e === "invalid_scope") {
+      return "طلب الدخول بجوجل مش مظبوط. جرّب تاني بعد شوية.";
+    }
+    return "الدخول مكتملش (" + e + "). جرّب تاني.";
+  }
+
   function handleOAuthHash() {
     var h = location.hash || "";
-    if (h.indexOf("id_token=") < 0 && h.indexOf("error=") < 0) return false;
-    var q = new URLSearchParams(h.replace(/^#/, ""));
-    var idToken = q.get("id_token") || "";
-    var err = q.get("error") || "";
-    try { history.replaceState(null, "", location.pathname + location.search); } catch (e) {
-      location.hash = "";
+    var search = location.search || "";
+    var hasHash = h.indexOf("id_token=") >= 0 || h.indexOf("error=") >= 0;
+    var hasQueryErr = search.indexOf("error=") >= 0;
+    if (!hasHash && !hasQueryErr) {
+      /* رجع من جوجل من غير أي حاجة؟ بنقول له بدل ما يفضل مستني */
+      try {
+        if (sessionStorage.getItem(LINK_PENDING_KEY)) {
+          sessionStorage.removeItem(LINK_PENDING_KEY);
+          toast("الدخول بجوجل مكتملش. جرّب تاني.");
+        }
+      } catch (e) {}
+      return false;
+    }
+    var fromHash = new URLSearchParams(h.replace(/^#/, ""));
+    var fromQuery = new URLSearchParams(search);
+    var idToken = fromHash.get("id_token") || fromQuery.get("id_token") || "";
+    var err = fromHash.get("error") || fromQuery.get("error") || "";
+    try {
+      var rest = new URLSearchParams(search);
+      ["error", "error_description", "state", "id_token", "authuser", "prompt"].forEach(function (k) {
+        try { rest.delete(k); } catch (e) {}
+      });
+      var qs = rest.toString();
+      history.replaceState(null, "", location.pathname + (qs ? "?" + qs : ""));
+    } catch (e) {
+      try { location.hash = ""; } catch (e2) {}
     }
     if (!idToken) {
-      showAuth(err === "access_denied" ? "" : "الدخول مكتملش. جرّب تاني.");
+      showAuth(oauthErrorText(err));
+      try { sessionStorage.removeItem(LINK_PENDING_KEY); } catch (e) {}
       return true;
     }
     completeGoogleSignIn(idToken);
@@ -467,8 +509,19 @@
       fillSettingsForm();
       refreshConversations();
       maybeProfileGate();
-      toast("أهلاً بيك 🤍");
+      var wasLinking = false;
+      try {
+        wasLinking = !!sessionStorage.getItem(LINK_PENDING_KEY);
+        sessionStorage.removeItem(LINK_PENDING_KEY);
+      } catch (e) {}
+      if (wasLinking) {
+        toast("تم الربط. بياناتك بقت معاك على أي جهاز 🤍");
+        setTimeout(function () { try { openSettings(); } catch (e) {} }, 600);
+      } else {
+        toast("أهلاً بيك 🤍");
+      }
     }).catch(function (err) {
+      try { sessionStorage.removeItem(LINK_PENDING_KEY); } catch (e) {}
       showAuth(authErrorMessage(err));
     });
   }
