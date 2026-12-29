@@ -183,6 +183,20 @@
 
   /* ---------------- بناء الرسايل ---------------- */
 
+  var EMOJI_RE = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}\u{FE0F}\u{200D}]/u;
+
+  /* رسالة إيموجي بس: بنبعت الإيموجي زي ما هو، بس بنعلّمه إنه إيموجي
+     عشان الموديل ما يقراهوش كلمة ولا اسم */
+  function markEmoji(text) {
+    var t = String(text || "").trim();
+    if (!t || !EMOJI_RE.test(t)) return text;
+    var rest = t
+      .replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}\u{FE0F}\u{200D}]/gu, "")
+      .replace(/[\s\p{P}\p{S}]/gu, "");
+    if (rest) return text;          /* فيه كلام مع الإيموجي: نسيبه زي ما هو */
+    return "[إيموجي: " + t + "]";
+  }
+
   function buildMessages(opts) {
     var settings = opts.settings || {};
     var text = opts.text || "";
@@ -229,7 +243,7 @@
         ]
       });
     } else {
-      messages.push({ role: "user", content: text });
+      messages.push({ role: "user", content: markEmoji(text) });
     }
     return messages;
   }
@@ -275,6 +289,7 @@
     buildMessages: buildMessages,
     parseReply: parseReply,
     cleanForSpeech: cleanForSpeech,
+    markEmoji: markEmoji,
     headerLine: headerLine,
     refuseRepeat: (D.refuseRepeat || "لأ، ما ينفعش أقول كده 🙏")
   };
