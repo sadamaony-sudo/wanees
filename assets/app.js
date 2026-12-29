@@ -144,6 +144,7 @@
      أدوات صغيرة
      ========================================================== */
 
+  var APP_VERSION = "0.1";
   var SUPPORT_MAIL = "sadamaony@gmail.com";
   var SUPPORT_SUBJECT = "%D9%85%D8%B4%D9%83%D9%84%D8%A9%20%D9%81%D9%8A%20%D8%AA%D8%B7%D8%A8%D9%8A%D9%82%20Wanees";
 
@@ -219,6 +220,29 @@
   }
 
   var SESSION_KEY = "wanees_session";
+  var DEVICE_KEY = "wanees_device";
+
+  function deviceId() {
+    try { return localStorage.getItem(DEVICE_KEY) || ""; } catch (e) { return ""; }
+  }
+
+  function rememberDevice(id) {
+    try { if (id) localStorage.setItem(DEVICE_KEY, id); } catch (e) {}
+  }
+
+  /* أول ما يفتح: ضيف على طول، من غير أي شاشة تسجيل */
+  function ensureGuest() {
+    return T.auth.guest(deviceId()).then(function (sess) {
+      rememberDevice(sess && sess.device_id);
+      saveSession(sess);
+      applyTransportConfig();
+      applyConvoAdapter();
+      hideAuth();
+      return openLatestOrNew();
+    }).catch(function () {
+      showAuth("");
+    });
+  }
 
   function loadSession() {
     try {
@@ -580,6 +604,13 @@
     var clean = (text || "").trim();
     if (!clean && !opts.imageDataUrl) return Promise.resolve();
     if (state.sending) return Promise.resolve();
+
+    /* لو لسه بيجهز حساب الضيف، بنستناه بدل ما نبعت من غير جلسة */
+    if (T.hasBackend() && !T.getSession()) {
+      return ensureGuest().then(function () {
+        return send(text, opts);
+      });
+    }
 
     state.sending = true;
     els.sendBtn.disabled = true;
@@ -1883,10 +1914,14 @@
     var serverMode = T.hasBackend();
     var sess = T.getSession();
 
-    $("accountCard").classList.toggle("hidden", !serverMode || !sess);
-    if (sess && sess.user) {
+    var isGuest = !!(sess && sess.guest);
+    $("accountCard").classList.toggle("hidden", !serverMode || !sess || isGuest);
+    $("guestCard").classList.toggle("hidden", !isGuest);
+    $("feedbackCard").classList.toggle("hidden", !serverMode || !sess);
+    if (sess && sess.user && !isGuest) {
       $("accountEmail").textContent = sess.user.email || "";
     }
+    if (sess && !isGuest) loadFeedback();
 
     $("ttsToggle").checked = !!s.tts;
 
@@ -1927,9 +1962,54 @@
 
     $("logoutBtn").addEventListener("click", logout);
     $("deleteAccountBtn").addEventListener("click", deleteAccount);
+    $("guestSignupBtn").addEventListener("click", function () {
+      closeSettings();
+      showAuth("");
+    });
+    $("feedbackSend").addEventListener("click", sendFeedback);
 
     $("settingsClose").addEventListener("click", closeSettings);
     els.settingsBtn.addEventListener("click", openSettings);
+  }
+
+  function sendFeedback() {
+    var text = ($("feedbackText").value || "").trim();
+    if (text.length < 2) {
+      toast("اكتب كلمة الأول وبعدين ابعت.");
+      return;
+    }
+    var btn = $("feedbackSend");
+    btn.disabled = true;
+    T.feedback.send(text, APP_VERSION).then(function () {
+      $("feedbackText").value = "";
+      $("feedbackOk").classList.remove("hidden");
+      setTimeout(function () { $("feedbackOk").classList.add("hidden"); }, 6000);
+      loadFeedback();
+    }).catch(function () {
+      toast("مش عارف أبعت دلوقتي. جرّب تاني.");
+    }).then(function () {
+      btn.disabled = false;
+    });
+  }
+
+  /* قايمة الآراء بتظهر لصاحب الحساب بس، ولو السيرفر رفض بنخفيها */
+  function loadFeedback() {
+    return T.feedback.list().then(function (j) {
+      var items = (j && j.feedback) || [];
+      var box = $("feedbackList");
+      if (!items.length) {
+        box.classList.add("hidden");
+        return;
+      }
+      box.innerHTML = items.slice(0, 30).map(function (f) {
+        return '<div class="fb-item"><b>' + escapeHtml(f.email || "ضيف") + "</b>" +
+          "<div>" + escapeHtml(f.text || "") + "</div>" +
+          "<time>" + escapeHtml(relTime(f.created_at || 0)) + "</time></div>";
+      }).join("");
+      box.classList.remove("hidden");
+    }).catch(function () {
+      $("feedbackList").classList.add("hidden");
+    });
   }
 
   function deleteAccount() {
@@ -2342,7 +2422,7 @@
           renderMemory();
 
           if (T.hasBackend() && !T.getSession()) {
-            showAuth("");
+            ensureGuest();
           } else if (!T.hasBackend() && !state.settings.onboarded) {
             $("welcomeSheet").classList.remove("hidden");
             $("welcomeSheet").setAttribute("aria-hidden", "false");

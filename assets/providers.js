@@ -844,6 +844,54 @@
       },
       login: function (email, password) {
         return authCall("/api/auth/login", email, password);
+      },
+      /* ضيف: من غير إيميل ولا كلمة سر، وبنرجّع نفس الحساب لو بعتنا نفس device_id */
+      guest: function (deviceId) {
+        var base = Transport.backend();
+        if (!base) return Promise.reject(TransportError("no-backend", 0, "server"));
+        var body = deviceId ? { device_id: deviceId } : {};
+        return fetch(base + "/api/auth/guest", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body)
+        }).then(function (res) {
+          return res.json().catch(function () { return {}; }).then(function (j) {
+            if (!res.ok) throw TransportError(j.error || ("HTTP " + res.status), res.status, "server");
+            session = j;
+            return j;
+          });
+        });
+      }
+    },
+
+    /* رأي المستخدم */
+    feedback: {
+      send: function (text, version) {
+        var base = Transport.backend();
+        if (!base || !session || !session.token) return Promise.reject(TransportError("no-session", 401, "server"));
+        return fetch(base + "/api/feedback", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: "Bearer " + session.token
+          },
+          body: JSON.stringify({ text: String(text || "").slice(0, 1000), version: version || "" })
+        }).then(function (res) {
+          return res.json().catch(function () { return {}; }).then(function (j) {
+            if (!res.ok) throw TransportError(j.error || ("HTTP " + res.status), res.status, "server");
+            return j;
+          });
+        });
+      },
+      list: function () {
+        var base = Transport.backend();
+        if (!base || !session || !session.token) return Promise.reject(TransportError("no-session", 401, "server"));
+        return fetch(base + "/api/feedback", {
+          headers: { Authorization: "Bearer " + session.token }
+        }).then(function (res) {
+          if (!res.ok) throw TransportError("HTTP " + res.status, res.status, "server");
+          return res.json();
+        });
       }
     },
     setMode: function (m) {

@@ -1302,3 +1302,27 @@ html[data-theme="light"] .temp-banner button{color:#A9651A}
 }
 .chip.act:active{background:rgba(243,173,84,.22)}
 html[data-theme="light"] .chip.act{border-color:rgba(196,131,47,.45);color:#8A5A16}
+
+/* ---------------- رأي المستخدم ---------------- */
+#feedbackCard textarea{
+  width:100%;
+  background:rgba(0,0,0,.28);
+  border:1px solid var(--line);
+  border-radius:14px;
+  padding:11px 12px;
+  font:inherit;
+  font-size:14px;
+  color:var(--ivory);
+  outline:0;
+  resize:vertical;
+  min-height:70px;
+  margin-bottom:10px;
+}
+#feedbackCard textarea:focus{border-color:rgba(243,173,84,.5)}
+.feedback-ok{margin:8px 0 0;font-size:12.5px;color:var(--ok)}
+.feedback-list{margin-top:12px;border-top:1px solid var(--line-soft);padding-top:10px;display:flex;flex-direction:column;gap:8px}
+.fb-item{font-size:12.5px;color:var(--muted);line-height:1.6}
+.fb-item b{color:var(--ivory);font-weight:600;font-size:12px}
+.fb-item time{display:block;font-size:11px;color:var(--muted-2);margin-top:2px}
+html[data-theme="light"] #feedbackCard textarea{background:#FBF6EC;border-color:rgba(74,52,28,.16);color:#2A2118}
+html[data-theme="light"] .fb-item b{color:#2A2118}
