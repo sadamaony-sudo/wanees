@@ -1468,3 +1468,40 @@ html[data-theme="light"] .nudge-later{color:#8A7A66}
 html[data-theme="light"] .cl-item{border-right-color:rgba(224,162,74,.45)}
 html[data-theme="light"] .cl-item b{color:#A9651A}
 html[data-theme="light"] .cl-item span{color:#6B5D4C}
+
+/* ---------------- ونيس VIP ---------------- */
+.soon-tag{
+  font-style:normal;
+  font-size:10px;
+  padding:2px 7px;
+  margin-right:6px;
+  border-radius:999px;
+  background:rgba(243,173,84,.16);
+  color:var(--amber-2);
+  border:1px solid rgba(243,173,84,.3);
+  vertical-align:middle;
+}
+.vip-card{
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  text-align:center;
+  gap:8px;
+  padding-top:22px;
+  padding-bottom:22px;
+}
+.vip-badge{
+  font-size:11.5px;
+  font-weight:700;
+  padding:4px 12px;
+  border-radius:999px;
+  background:rgba(243,173,84,.16);
+  color:var(--amber-2);
+  border:1px solid rgba(243,173,84,.35);
+  letter-spacing:.2px;
+}
+.vip-title{margin:4px 0 2px;font-size:19px}
+.vip-line{margin:0;font-size:13px;line-height:1.9;color:var(--text)}
+.vip-line.muted{color:var(--muted-2);font-size:12px}
+html[data-theme="light"] .soon-tag,html[data-theme="light"] .vip-badge{background:rgba(224,162,74,.14);color:#A9651A;border-color:rgba(224,162,74,.35)}
+html[data-theme="light"] .vip-line.muted{color:#8A7A66}

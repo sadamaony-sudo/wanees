@@ -149,10 +149,11 @@
      ========================================================== */
 
   var APP_VERSION = "0.1.0";
-  var BUILD = 29;                    /* بيتزوّد مع كل زيب */
+  var BUILD = 30;                    /* بيتزوّد مع كل زيب */
 
   /* سجل التحديثات: الأحدث فوق. زوّد سطر واحد في الأول لكل تحديث. */
   var CHANGELOG = [
+    { v: "0.1.0", b: 30, line: "صفحة «ونيس VIP» في الإعدادات — لسه قريبًا." },
     { v: "0.1.0", b: 28, line: "صفحة «عن التطبيق»، واختيار الصوت (راجل/ست) بقى بيتبع حسابك على أي جهاز." },
     { v: "0.1.0", b: 27, line: "صور نتايج البحث بقت تظهر تحت الرد، والصورة اللي مش بتفتح بتتشال لوحدها." },
     { v: "0.1.0", b: 26, line: "الردود بقت تدوّر وتجيب أسماء وعناوين وتليفونات، وممنوع ترد بـ«مش هقدر أساعدك»." },
@@ -2294,6 +2295,17 @@
     }).join("");
   }
 
+  /* ================= ونيس VIP ================= */
+  function openVip() {
+    $("vipScreen").classList.add("open");
+    $("vipScreen").setAttribute("aria-hidden", "false");
+  }
+
+  function closeVip() {
+    $("vipScreen").classList.remove("open");
+    $("vipScreen").setAttribute("aria-hidden", "true");
+  }
+
   function openAbout() {
     renderAbout();
     $("aboutScreen").classList.add("open");
@@ -2400,6 +2412,8 @@
       });
     });
 
+    $("vipBtn").addEventListener("click", openVip);
+    $("vipClose").addEventListener("click", closeVip);
     $("aboutBtn").addEventListener("click", openAbout);
     $("aboutClose").addEventListener("click", closeAbout);
     $("settingsClose").addEventListener("click", closeSettings);
