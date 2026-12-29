@@ -223,6 +223,27 @@ window.WaneesStranger = (function () {
     });
   }
 
+  /* كودي الشخصي: {"type":"mycode"} → {"type":"mycode",code,permanent} */
+  var myCodeReq = null;
+
+  function requestMyCode() {
+    if (!running) return Promise.reject(new Error("not-running"));
+    if (!ws || ws.readyState !== 1) openLobby();
+    return whenSocketOpen().then(function () {
+      return new Promise(function (resolve, reject) {
+        myCodeReq = { resolve: resolve, reject: reject };
+        myCodeReq.timer = setTimeout(function () {
+          if (myCodeReq) { myCodeReq.reject(new Error("timeout")); myCodeReq = null; }
+        }, 8000);
+        if (!send({ type: "mycode" })) {
+          clearTimeout(myCodeReq.timer);
+          myCodeReq = null;
+          reject(new Error("offline"));
+        }
+      });
+    });
+  }
+
   /* الدخول بكود: نفس سوكت اللوبي بباراميتر code */
   function joinWithCode(code) {
     var c = String(code || "").trim().toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 16);
@@ -353,6 +374,17 @@ window.WaneesStranger = (function () {
       handleEnc(enc);
       return;
     }
+    if (t === "mycode") {
+      var mc = String(m.code || "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 16);
+      if (!mc) return;
+      if (myCodeReq) {
+        var mq = myCodeReq;
+        myCodeReq = null;
+        clearTimeout(mq.timer);
+        mq.resolve({ code: mc, permanent: !!m.permanent });
+      }
+      return;
+    }
     if (t === "invite") {
       /* السيرفر ولّد كود دعوة */
       var ic = String(m.code || "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 16);
@@ -366,7 +398,7 @@ window.WaneesStranger = (function () {
       }
       return;
     }
-    if (t === "invite_waiting" || t === "invite_wait") {
+    if (t === "owner_offline" || t === "invite_waiting" || t === "invite_wait") {
       /* اللي فتح لينك صاحبه: صاحبه مش أونلاين لسه — السوكت بيفضل مفتوح */
       if (ui.inviteWaiting) ui.inviteWaiting(inviteCode);
       return;
@@ -658,6 +690,7 @@ window.WaneesStranger = (function () {
     clearTimeout(flushTimer);
     outQ = [];
     if (inviteReq) { clearTimeout(inviteReq.timer); inviteReq.reject(new Error("stopped")); inviteReq = null; }
+    if (myCodeReq) { clearTimeout(myCodeReq.timer); myCodeReq.reject(new Error("stopped")); myCodeReq = null; }
     setConnected(false);
     inviteCode = "";
     ui = {};
@@ -674,6 +707,7 @@ window.WaneesStranger = (function () {
     retry: retry,
     stop: stop,
     requestInvite: requestInvite,
+    requestMyCode: requestMyCode,
     inviteLink: inviteLink,
     shareLink: shareLink,
     cancelInvite: cancelInvite,

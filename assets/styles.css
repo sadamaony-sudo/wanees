@@ -1856,6 +1856,7 @@ body.live-bar .screen{padding-top:calc(34px + env(safe-area-inset-top, 0px))}
   margin:0;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;
   font-size:16px;font-weight:800;letter-spacing:.14em;color:var(--amber-2);
 }
+.st-wait-links{display:flex;align-items:center;justify-content:center;gap:18px;flex-wrap:wrap}
 .stranger-wait .st-code-link{
   background:none;border:0;padding:8px 6px;margin-top:2px;
   font-size:13px;font-weight:700;color:var(--muted);

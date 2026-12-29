@@ -151,7 +151,7 @@
      ========================================================== */
 
   var APP_VERSION = "0.1.0";
-  var BUILD = 49;                    /* بيتزوّد مع كل زيب */
+  var BUILD = 50;                    /* بيتزوّد مع كل زيب */
 
   /* سجل التحديثات: الأحدث فوق. زوّد سطر واحد في الأول لكل تحديث. */
   var CHANGELOG = [
@@ -180,6 +180,7 @@
     { v: "0.1.0", b: 46, line: "«غريب» على الشاشات الكبيرة بقى عمود في النص، والرسايل بتلزق تحت، وزرار «غريب تاني» بقى أوضح." },
     { v: "0.1.0", b: 47, line: "في «غريب»: زرار «شارك» يبعت التطبيق لصحابك، وزرار «اعزم صاحبك» بيديك كود يدخل بيه صاحبك على طول من غير طابور." },
     { v: "0.1.0", b: 49, line: "«غريب» بقى يفتح الشات بسرعة أكتر: لو المفتاح اتأخر، بيتعاد تلقائيًا، ولو مفيش تشفير بيقولك بوضوح بدل ما تفضل واقف." },
+    { v: "0.1.0", b: 50, line: "بقى ليك كود شخصي دايم في «غريب»: أي حد يدخّله يتوصل بيك على طول، والكود مش بيخلص." },
     { v: "0.1.0", b: 34, line: "الستيكرات بقت محفوظة مع التطبيق، فبتشتغل حتى من غير نت من أول مرة." },
     { v: "0.1.0", b: 33, line: "٢٤ ستيكر بشخصيتين: نونو مع الصوت النسائي وزغلول مع الراجل، وكل واحد بيرسم حسب اختيارك." },
     { v: "0.1.0", b: 33, line: "أول مرة تدخل بيسألك اسمك وسنك وذكر ولا أنثى، وبعدها ما بيسألش تاني." },
@@ -3113,6 +3114,7 @@
   var pendingInviteCode = "";
 
   var inviteJoin = false, inviteWaitSeen = false, codeFailed = false, joinAt = 0;
+  var myCode = "", myCodeOpen = false;
   var inviteEndAt = 0, inviteTick = null;
 
   /* عدّاد اللي بيدور دلوقتي: «فيه ١٢ واحد بيدور» */
@@ -3268,9 +3270,11 @@
   /* لوحة الانتظار / الدعوة / «صاحبك مش موجود» */
   function strangerPanels(kind) {
     var w = $("strangerWait"), iv = $("strangerInvitePanel"), ms = $("strangerMissPanel");
+    var mc = $("strangerMyCodePanel");
     if (w) w.classList.toggle("hidden", kind !== "wait");
     if (iv) iv.classList.toggle("hidden", kind !== "invite");
     if (ms) ms.classList.toggle("hidden", kind !== "miss");
+    if (mc) mc.classList.toggle("hidden", kind !== "mycode");
   }
 
   function inviteExpired() {
@@ -3319,6 +3323,47 @@
   function inviteCopy() {
     if (!inviteCode) return;
     copyText(inviteCode, "اتنسخ الكود.");
+  }
+
+  /* كودي الشخصي (دايم) */
+  function strangerMyCode() {
+    var S = window.WaneesStranger;
+    if (!S || !S.requestMyCode) { toast("القسم ده مش متاح دلوقتي."); return; }
+    var sess = T.getSession && T.getSession();
+    if (!sess || !sess.token) { showAuth(pendingAuthMsg || ""); return; }
+    if (myCode) { showMyCode(); return; }
+    var btn = $("strangerMyCodeBtn");
+    if (btn) btn.disabled = true;
+    S.requestMyCode().then(function (res) {
+      myCode = res.code;
+      showMyCode();
+    }).catch(function () {
+      toast("مقدرناش نجيب الكود دلوقتي. جرّب تاني.");
+    }).then(function () { if (btn) btn.disabled = false; });
+  }
+
+  function showMyCode() {
+    var el = $("strangerMyCode");
+    if (el) el.textContent = myCode;
+    myCodeOpen = true;
+    strangerPanels("mycode");
+  }
+
+  function myCodeCopy() {
+    if (!myCode) return;
+    copyText(myCode, "اتنسخ الكود.");
+  }
+
+  function myCodeShare() {
+    if (!myCode) return;
+    var S = window.WaneesStranger;
+    var url = (S && S.inviteLink) ? S.inviteLink(myCode) : "";
+    shareOrCopy("تعالى نكلم بعض على ونيس:", url, "اتنسخ اللينك. ابعته لصاحبك.");
+  }
+
+  function myCodeBack() {
+    myCodeOpen = false;
+    strangerState("waiting");
   }
 
   /* التشفير ماجهزش في ٨ ثواني: رسالة واضحة بدل وقفة ساكتة */
@@ -3571,6 +3616,7 @@
     if (connected || s === "connecting") {
       clearTimeout(codeCheckTimer);
       waitText = "";
+      myCodeOpen = false;
       inviteJoin = false;
       inviteWaitSeen = false;
       codeFailed = false;
@@ -3579,7 +3625,7 @@
     }
     if (connected) strangerPanels("none");
     else if (s === "connecting") strangerPanels("wait");
-    else strangerPanels(inviteHost ? "invite" : "wait");
+    else strangerPanels(myCodeOpen ? "mycode" : inviteHost ? "invite" : "wait");
     if (msg) {
       msg.textContent = waitText || (s === "offline" ? "الاتصال قطع. جرّب تاني."
         : s === "connecting" ? "بنجهز التشفير..."
@@ -3611,6 +3657,7 @@
     closeEmojiBars();
     if (!pendingInviteCode) {
       inviteClear();
+      myCodeOpen = false;
       inviteJoin = false;
       inviteWaitSeen = false;
       codeFailed = false;
@@ -3653,6 +3700,7 @@
     if (!strangerOpen) return;
     strangerOpen = false;
     inviteClear();
+    myCodeOpen = false;
     inviteJoin = false;
     waitText = "";
     strangerPanels("wait");
@@ -3763,6 +3811,14 @@
     if (mq) mq.addEventListener("click", missQueue);
     var hc = $("strangerHaveCode");
     if (hc) hc.addEventListener("click", openCodeDlg);
+    var mcb = $("strangerMyCodeBtn");
+    if (mcb) mcb.addEventListener("click", strangerMyCode);
+    var mcc = $("strangerMyCodeCopy");
+    if (mcc) mcc.addEventListener("click", myCodeCopy);
+    var mcs = $("strangerMyCodeShare");
+    if (mcs) mcs.addEventListener("click", myCodeShare);
+    var mck = $("strangerMyCodeBack");
+    if (mck) mck.addEventListener("click", myCodeBack);
     var cc = $("codeCancel");
     if (cc) cc.addEventListener("click", closeCodeDlg);
     var cg = $("codeGo");
