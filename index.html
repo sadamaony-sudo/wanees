@@ -74,7 +74,29 @@
   </header>
   <div class="screen-body">
 
+    <div class="card" data-when="server">
+      <h3>الحساب</h3>
+      <p class="hint" id="accountState">مش داخل بأي حساب لسه.</p>
+      <label class="field">
+        <span>الإيميل</span>
+        <input type="text" id="accountEmail" dir="ltr" autocomplete="off" readonly>
+      </label>
+      <p class="hint" id="accountUsage"></p>
+      <button class="ghost-btn" id="accountSignOut" type="button">خروج من الحساب</button>
+    </div>
+
     <div class="card">
+      <h3>السيرفر</h3>
+      <p class="hint">لو عندك سيرفر شغال، حط رابطه هنا. ساعتها التطبيق بيسيب المفاتيح ويشتغل بالحساب.</p>
+      <label class="field">
+        <span>رابط السيرفر</span>
+        <input type="url" id="serverUrl" placeholder="https://wanees-server.اسمك.workers.dev" dir="ltr" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="ghost-btn" id="serverTest" type="button">جرّب الاتصال</button>
+      <p class="hint" id="serverState"></p>
+    </div>
+
+    <div class="card" data-when="device">
       <h3>المفاتيح</h3>
       <p class="hint">المفاتيح بتتخزن على الجهاز ده بس، ومش بتتبعت لأي مكان غير مزود الموديل نفسه.</p>
       <label class="field">
@@ -92,7 +114,7 @@
       <p class="hint" id="keyState"></p>
     </div>
 
-    <div class="card">
+    <div class="card" data-when="device">
       <h3>الموديل</h3>
       <label class="field">
         <span>موديل Gemini</span>
@@ -105,7 +127,7 @@
       <p class="hint">سيبها فاضية لو مش عارف، هتشتغل بالموديلات الافتراضية زي البوت.</p>
     </div>
 
-    <div class="card">
+    <div class="card" data-when="device">
       <h3>وضع التجربة</h3>
       <label class="switch">
         <input type="checkbox" id="mockToggle">
@@ -150,18 +172,15 @@
         <span class="track"><span class="knob"></span></span>
         <span class="switch-label">يتكلم ردوده بصوت</span>
       </label>
-      <div class="field">
-        <span>صوت مين</span>
-        <div class="seg" id="voiceGender">
-          <button type="button" data-g="m" class="on">صوت راجل</button>
-          <button type="button" data-g="f">صوت ست</button>
-        </div>
-      </div>
       <label class="field">
-        <span>صوت الجهاز (احتياطي)</span>
+        <span>صوت الكلام</span>
         <select id="setVoice"><option value="">صوت الجهاز الافتراضي</option></select>
       </label>
-      <p class="hint" id="voiceNote"></p>
+      <label class="switch" data-when="server">
+        <input type="checkbox" id="serverTtsToggle">
+        <span class="track"><span class="knob"></span></span>
+        <span class="switch-label">صوت السيرفر (أوضح، وبيتصرف من مفتاح السيرفر)</span>
+      </label>
       <button class="ghost-btn" id="testVoice" type="button">جرّب الصوت</button>
     </div>
 
@@ -244,13 +263,40 @@
   </div>
 </section>
 
-<div class="lightbox hidden" id="lightbox" aria-hidden="true">
-  <img id="lightboxImg" alt="">
-</div>
+<!-- ============ تسجيل الدخول ============ -->
+<section class="sheet hidden" id="authSheet" aria-hidden="true">
+  <div class="sheet-card auth">
+    <img src="icons/icon-192.png" alt="" class="welcome-avatar">
+    <h2 id="authTitle">ادخل على Wanees</h2>
+    <p class="hint">بحسابك، وكلامك معاك على أي جهاز. مفيش مفتاح ولا إعدادات.</p>
+    <div class="seg" id="authTabs">
+      <button type="button" class="on" data-mode="login">دخول</button>
+      <button type="button" data-mode="signup">حساب جديد</button>
+    </div>
+    <form id="authForm" autocomplete="on">
+      <label class="field">
+        <span>الإيميل</span>
+        <input type="email" id="authEmail" dir="ltr" autocomplete="email" required>
+      </label>
+      <label class="field">
+        <span>الباسورد</span>
+        <input type="password" id="authPassword" dir="ltr" autocomplete="current-password" minlength="8" required>
+      </label>
+      <p class="hint auth-error" id="authError"></p>
+      <div class="welcome-actions">
+        <button class="primary-btn" id="authSubmit" type="submit">دخول</button>
+        <button class="ghost-btn" id="authLater" type="button">بعدين</button>
+      </div>
+    </form>
+    <p class="hint" id="authBackend"></p>
+  </div>
+</section>
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script src="assets/data.js"></script>
+<script src="assets/config.js"></script>
+<script src="assets/server.js"></script>
 <script src="assets/providers.js"></script>
 <script src="assets/prompt.js"></script>
 <script src="assets/app.js"></script>
