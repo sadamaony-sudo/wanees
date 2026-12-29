@@ -1256,3 +1256,42 @@ html[data-theme="light"] .pic-save{color:#A9651A}
   white-space:nowrap;
 }
 html[data-theme="light"] .typing[data-label]::after{color:#6B5D4C}
+
+/* ---------------- الدردشة المؤقتة ---------------- */
+.new-chat.temp{
+  background:rgba(255,255,255,.05);
+  border:1px solid var(--line);
+  color:var(--muted);
+  font-weight:600;
+  margin-top:-4px;
+}
+.new-chat.temp svg{stroke-width:1.7}
+.new-chat.temp:active{background:rgba(255,255,255,.1)}
+
+.temp-banner{
+  display:flex;
+  align-items:center;
+  gap:8px;
+  padding:7px 14px;
+  font-size:12px;
+  color:var(--muted);
+  background:rgba(243,173,84,.08);
+  border-bottom:1px solid rgba(243,173,84,.16);
+  flex:0 0 auto;
+}
+.temp-banner svg{
+  width:15px;height:15px;flex:0 0 auto;
+  fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;
+  color:var(--amber);
+}
+.temp-banner span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.temp-banner button{
+  font-size:12px;
+  color:var(--amber-2);
+  padding:2px 4px;
+  flex:0 0 auto;
+}
+html[data-theme="light"] .new-chat.temp{background:#FBF6EC;border-color:rgba(74,52,28,.14);color:#6B5D4C}
+html[data-theme="light"] .temp-banner{background:rgba(217,138,34,.10);border-bottom-color:rgba(196,131,47,.2);color:#6B5D4C}
+html[data-theme="light"] .temp-banner svg{color:#C4832F}
+html[data-theme="light"] .temp-banner button{color:#A9651A}

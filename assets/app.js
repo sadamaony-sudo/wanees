@@ -108,6 +108,7 @@
   var state = {
     settings: defaultSettings(),
     convId: "",
+    temp: false,
     conversations: [],
     messages: [],
     memory: [],
@@ -1543,6 +1544,10 @@
   function openConversation(id) {
     if (!id) return Promise.resolve();
     closeDrawer();
+    if (state.temp) {
+      state.temp = false;
+      $("tempBanner").classList.add("hidden");
+    }
     if (id === state.convId) return Promise.resolve();
     return C.messages(id).then(function (rows) {
       state.convId = id;
@@ -1556,6 +1561,10 @@
 
   function newConversation() {
     closeDrawer();
+    if (state.temp) {
+      state.temp = false;
+      $("tempBanner").classList.add("hidden");
+    }
     if (state.messages.length === 0 && state.convId) {
       els.input.value = "";
       autoGrow();
@@ -1572,6 +1581,28 @@
       refreshConversationsLocal();
       return conv;
     });
+  }
+
+  /* الدردشة المؤقتة: في الذاكرة بس، مفيش أي تخزين ولا conversationId للسيرفر */
+  function startTempChat() {
+    closeDrawer();
+    state.temp = true;
+    state.convId = "";
+    state.messages = [];
+    els.input.value = "";
+    autoGrow();
+    $("tempBanner").classList.remove("hidden");
+    renderAll();
+  }
+
+  function leaveTempChat() {
+    if (!state.temp) return;
+    state.temp = false;
+    $("tempBanner").classList.add("hidden");
+    state.messages = [];
+    state.convId = "";
+    renderAll();
+    return openLatestOrNew().catch(function () {});
   }
 
   function openRename(id) {
@@ -1639,6 +1670,8 @@
     $("drawerClose").addEventListener("click", closeDrawer);
     $("drawerScrim").addEventListener("click", closeDrawer);
     $("newChatBtn").addEventListener("click", newConversation);
+    $("tempChatBtn").addEventListener("click", startTempChat);
+    $("tempLeave").addEventListener("click", leaveTempChat);
 
     var list = $("convList");
 
@@ -2165,6 +2198,8 @@
 
   function boot() {
     setVH();
+    state.temp = false;
+    $("tempBanner").classList.add("hidden");
     applyTheme(currentTheme());
     bindTheme();
     bindUI();
@@ -2254,6 +2289,8 @@
     openDrawer: openDrawer,
     closeDrawer: closeDrawer,
     newConversation: newConversation,
+    startTempChat: startTempChat,
+    leaveTempChat: leaveTempChat,
     openConversation: openConversation,
     refreshConversations: refreshConversations,
     openLatestOrNew: openLatestOrNew,

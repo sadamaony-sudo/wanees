@@ -552,6 +552,8 @@ window.WaneesConvo = (function () {
         return call("GET", "/api/conversations/" + encodeURIComponent(id) + "/messages?limit=500")
           .then(function (j) {
             var rows = (j.messages || []).map(mapMsg);
+            /* لو السيرفر رجّع صفر رسايل، منمسحش اللي على الجهاز */
+            if (!rows.length) return cache.messages(id);
             return cache.replaceMessages(id, rows);
           })
           .catch(function () { return cache.messages(id); });
