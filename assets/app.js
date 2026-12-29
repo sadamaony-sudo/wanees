@@ -151,7 +151,7 @@
      ========================================================== */
 
   var APP_VERSION = "0.1.0";
-  var BUILD = 56;                    /* بيتزوّد مع كل زيب */
+  var BUILD = 58;                    /* بيتزوّد مع كل زيب */
 
   /* سجل التحديثات: الأحدث فوق. زوّد سطر واحد في الأول لكل تحديث. */
   var CHANGELOG = [
@@ -185,7 +185,8 @@
     { v: "0.1.0", b: 53, line: "«غريب»: فقاعات الرسايل بقت مظبوطة على الموبايل، والرياكشن بيقع على الرسالة اللي اتلمست بالظبط." },
     { v: "0.1.0", b: 54, line: "«كودي ولينك الدعوة» بقى في القائمة الجانبية، من غير ما تفتح «غريب»." },
     { v: "0.1.0", b: 55, line: "ربط الحساب بقى في الإعدادات، ولو جوجل رجّعت خطأ التطبيق بيقوله بالعربي بدل ما يفضل واقف." },
-    { v: "0.1.0", b: 56, line: "«غريب»: شلت الـ🙂 من جنب الرسايل — الرياكشن بقى بضغطة طويلة على الرسالة زي واتساب." },
+    { v: "0.1.0", b: 56, line: "«غريب»: زرار + جنب رسالة الطرف التاني بيفتح الرياكشنات، و«غريب» بقى للحسابات المربوطة بس." },
+    { v: "0.1.0", b: 57, line: "ونيس VIP: باقة ١٠٠ جنيه في الشهر أو ٢٥٠ جنيه لـ٣ شهور، تحويل فودافون كاش والتفعيل يدوي." },
     { v: "0.1.0", b: 34, line: "الستيكرات بقت محفوظة مع التطبيق، فبتشتغل حتى من غير نت من أول مرة." },
     { v: "0.1.0", b: 33, line: "٢٤ ستيكر بشخصيتين: نونو مع الصوت النسائي وزغلول مع الراجل، وكل واحد بيرسم حسب اختيارك." },
     { v: "0.1.0", b: 33, line: "أول مرة تدخل بيسألك اسمك وسنك وذكر ولا أنثى، وبعدها ما بيسألش تاني." },
@@ -2893,7 +2894,72 @@
   }
 
   /* ================= ونيس VIP ================= */
+  var VIP_NUMBER = "201008189520";
+  var VIP_NUMBER_AR = "01008189520";
+  var VIP_PLANS = {
+    m: { name: "شهر", price: "١٠٠ جنيه", wa: "شهر — ١٠٠ جنيه" },
+    q: { name: "٣ شهور", price: "٢٥٠ جنيه", wa: "٣ شهور — ٢٥٠ جنيه" }
+  };
+  var vipPlan = "m";
+
+  function vipUntilMs() {
+    var sess = T.getSession && T.getSession();
+    if (!sess) return 0;
+    var v = sess.vip_until || (sess.user && sess.user.vip_until) || sess.vipUntil || 0;
+    if (!v) return 0;
+    if (typeof v === "number") return v > 1e12 ? v : v * 1000;
+    var t = Date.parse(String(v));
+    return isFinite(t) ? t : 0;
+  }
+
+  function vipDateText(ms) {
+    try {
+      return new Intl.DateTimeFormat("ar-EG", { day: "numeric", month: "long", year: "numeric" }).format(new Date(ms));
+    } catch (e) { return new Date(ms).toLocaleDateString(); }
+  }
+
+  function vipWaLink() {
+    var plan = VIP_PLANS[vipPlan] || VIP_PLANS.m;
+    var sess = T.getSession && T.getSession();
+    var email = (sess && sess.user && sess.user.email) || "";
+    var p = loadProfile() || {};
+    var name = (p && p.name) || (state.settings && state.settings.name) || "";
+    var lines = [
+      "عايز أشترك في ونيس VIP.",
+      "الباقة: " + plan.wa,
+      name ? ("الاسم: " + name) : "",
+      email ? ("الإيميل: " + email) : "الحساب: ضيف (هبعت صورة التحويل)",
+      "مرفق صورة التحويل على فودافون كاش."
+    ].filter(Boolean);
+    return "https://wa.me/" + VIP_NUMBER + "?text=" + encodeURIComponent(lines.join("\n"));
+  }
+
+  function paintVip() {
+    var until = vipUntilMs();
+    var active = until > Date.now();
+    var activeCard = $("vipActiveCard"), buyBox = $("vipBuyBox"), badge = $("vipBadge");
+    var note = $("vipFreeNote");
+    if (activeCard) activeCard.classList.toggle("hidden", !active);
+    if (buyBox) buyBox.classList.toggle("hidden", active);
+    if (badge) badge.textContent = active ? "شغال" : "VIP";
+    if (note) note.classList.toggle("hidden", active);
+    var line = $("vipActiveLine");
+    if (line && active) line.textContent = "اشتراكك شغال لحد " + vipDateText(until) + ".";
+    Array.prototype.forEach.call(document.querySelectorAll("#vipPlans .vip-plan"), function (b) {
+      b.classList.toggle("on", b.getAttribute("data-plan") === vipPlan);
+    });
+    var wa = $("vipWa");
+    if (wa) wa.setAttribute("href", vipWaLink());
+  }
+
+  function pickVipPlan(p) {
+    if (!VIP_PLANS[p]) return;
+    vipPlan = p;
+    paintVip();
+  }
+
   function openVip() {
+    paintVip();
     $("vipScreen").classList.add("open");
     $("vipScreen").setAttribute("aria-hidden", "false");
   }
@@ -3054,6 +3120,11 @@
       if (b) sendSticker(b.getAttribute("data-sticker"));
     });
     $("vipBtn").addEventListener("click", openVip);
+    var vp = $("vipPlans");
+    if (vp) vp.addEventListener("click", function (e) {
+      var b = e.target.closest ? e.target.closest(".vip-plan") : null;
+      if (b) pickVipPlan(b.getAttribute("data-plan"));
+    });
     $("vipClose").addEventListener("click", closeVip);
     $("aboutBtn").addEventListener("click", openAbout);
     $("aboutClose").addEventListener("click", closeAbout);
@@ -3147,7 +3218,7 @@
     var email = sess && sess.user ? sess.user.email : "";
     var ok = window.confirm("هنمسح كل حاجة على الجهاز. وعشان الحساب يتشال من عندنا، كلمنا على واتساب. نكمل؟");
     if (!ok) return;
-    var wa = "https://wa.me/201227714260?text=" +
+    var wa = "https://wa.me/201008189520?text=" +
       encodeURIComponent("عايز أمسح حسابي" + (email ? ": " + email : ""));
     saveSession(null);
     state.messages = [];
