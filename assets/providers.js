@@ -318,7 +318,13 @@
           return Promise.reject(TransportError("no-session", 401, "server"));
         }
         var fd = new FormData();
-        fd.append("audio", blob, "voice-note.webm");
+        var btype = (blob.type || "").toLowerCase();
+        var ext = btype.indexOf("mp4") >= 0 ? "m4a"
+          : btype.indexOf("wav") >= 0 ? "wav"
+          : btype.indexOf("ogg") >= 0 ? "ogg"
+          : btype.indexOf("mpeg") >= 0 ? "mp3"
+          : "webm";
+        fd.append("audio", blob, "voice-note." + ext);
         return fetch(base + "/api/voice", {
           method: "POST",
           headers: { Authorization: "Bearer " + session.token },
@@ -342,7 +348,7 @@
           },
           body: JSON.stringify({
             text: clean,
-            voice: (opts && opts.gender) === "f" ? "woman" : "man"
+            voice: "man"
           }),
           signal: opts && opts.signal
         }).then(function (res) {
@@ -479,22 +485,83 @@
     return new Blob([header, bytes], { type: "audio/wav" });
   }
 
+  /* عنصر صوت واحد بنعيد استخدامه لكل حاجة. إنشاء عنصر جديد كل مرة
+     هو اللي كان بيعمل تكسير على الموبايل (كل عنصر بيفتح جلسة صوت جديدة). */
+  var audioEl = null;
+  var currentAudio = null;
+  var audioUrl = null;
+  var playSeq = 0;
+
+  function getAudioEl() {
+    if (audioEl) return audioEl;
+    audioEl = document.createElement("audio");
+    audioEl.setAttribute("playsinline", "");
+    audioEl.preload = "auto";
+    audioEl.style.display = "none";
+    document.body.appendChild(audioEl);
+    return audioEl;
+  }
+
+  function releaseAudio() {
+    if (!audioEl) return;
+    try { audioEl.pause(); } catch (e) {}
+    try { audioEl.removeAttribute("src"); audioEl.load(); } catch (e) {}
+    if (audioUrl) {
+      try { URL.revokeObjectURL(audioUrl); } catch (e) {}
+      audioUrl = null;
+    }
+  }
+
   function playBlob(blob) {
+    var mySeq = ++playSeq;
     return new Promise(function (resolve) {
+      var el;
       try {
-        stopAudio();
-        var url = URL.createObjectURL(blob);
-        var a = new Audio(url);
-        currentAudio = a;
-        var done = function (ok) {
-          URL.revokeObjectURL(url);
-          if (currentAudio === a) currentAudio = null;
+        releaseAudio();
+        el = getAudioEl();
+        audioUrl = URL.createObjectURL(blob);
+        currentAudio = el;
+
+        var settled = false;
+        var timer = null;
+        function done(ok) {
+          if (settled) return;
+          settled = true;
+          if (timer) clearTimeout(timer);
+          el.onended = el.onerror = el.oncanplaythrough = null;
+          if (playSeq === mySeq) {
+            currentAudio = null;
+            if (audioUrl) {
+              try { URL.revokeObjectURL(audioUrl); } catch (e) {}
+              audioUrl = null;
+            }
+          }
           resolve(ok);
+        }
+
+        el.onended = function () { done(true); };
+        el.onerror = function () { done(false); };
+        el.oncanplaythrough = function () {
+          if (settled) return;
+          var p = el.play();
+          if (p && p.catch) p.catch(function () { done(false); });
         };
-        a.onended = function () { done(true); };
-        a.onerror = function () { done(false); };
-        var p = a.play();
-        if (p && p.catch) p.catch(function () { done(false); });
+
+        el.src = audioUrl;
+        el.load();
+
+        /* لو المتصفح مابلغش إنه جاهز، بنشغّل على أي حال */
+        timer = setTimeout(function () {
+          if (settled) return;
+          if (el.readyState >= 2) return;
+          var p = el.play();
+          if (p && p.catch) p.catch(function () { done(false); });
+        }, 1200);
+
+        if (el.readyState >= 3) {
+          var p2 = el.play();
+          if (p2 && p2.catch) p2.catch(function () { done(false); });
+        }
       } catch (e) {
         resolve(false);
       }
@@ -502,10 +569,9 @@
   }
 
   function stopAudio() {
-    if (currentAudio) {
-      try { currentAudio.pause(); } catch (e) {}
-      currentAudio = null;
-    }
+    playSeq++;
+    currentAudio = null;
+    releaseAudio();
   }
 
   function geminiSpeakOnce(model, voice, text, style, signal) {

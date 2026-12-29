@@ -687,7 +687,7 @@
     return T.speak(clean, {
       voiceURI: state.settings.voiceURI,
       rate: 0.95,
-      gender: state.settings.voiceGender || "m"
+      gender: "m"
     }).then(function (ok) {
       return ok !== false;
     }).catch(function () {
@@ -746,8 +746,13 @@
 
   function startRecording() {
     if (rec.active) return;
-    if (!navigator.mediaDevices || !window.MediaRecorder) {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.MediaRecorder) {
       toast("المتصفح ده مش بيدعم التسجيل");
+      return;
+    }
+    if (location.protocol !== "https:" && location.hostname !== "localhost" &&
+        location.hostname !== "127.0.0.1") {
+      toast("لازم تفتح التطبيق من لينك https عشان المايك يشتغل");
       return;
     }
     navigator.mediaDevices.getUserMedia({ audio: true }).then(function (stream) {
@@ -769,7 +774,11 @@
       rec.recorder.ondataavailable = function (e) {
         if (e.data && e.data.size) rec.chunks.push(e.data);
       };
-      rec.recorder.start();
+      rec.recorder.onerror = function () {
+        toast("حصلت مشكلة في التسجيل. جرّب تاني.");
+      };
+      /* timeslice: بعض الأندرويد بيرجّع ملف فاضي لو سجلنا من غير تقطيع */
+      rec.recorder.start(1000);
 
       try {
         rec.audioCtx = new (window.AudioContext || window.webkitAudioContext)();
@@ -804,8 +813,17 @@
       rec.timerId = setInterval(function () {
         $("recTimer").textContent = fmtLen(Date.now() - rec.startedAt);
       }, 200);
-    }).catch(function () {
-      toast("محتاج إذن المايك من المتصفح");
+    }).catch(function (err) {
+      var n = (err && err.name) || "";
+      if (n === "NotAllowedError" || n === "SecurityError") {
+        toast("المايك مقفول. من إعدادات المتصفح اسمح للموقع بالمايك، وبعدين جرّب تاني.");
+      } else if (n === "NotFoundError" || n === "OverconstrainedError") {
+        toast("مش لاقي مايك في الجهاز.");
+      } else if (n === "NotReadableError") {
+        toast("المايك مشغول بتطبيق تاني. اقفله وجرّب تاني.");
+      } else {
+        toast("محتاج إذن المايك من المتصفح");
+      }
     });
   }
 
@@ -830,10 +848,20 @@
     };
 
     var blob = null;
+
+    /* لو المسجّل قفل لوحده (بيحصل على أندرويد) بنبعت اللي اتسجل بدل ما نعمل ولا حاجة */
+    if (sendIt && rec.recorder && rec.recorder.state === "inactive" && rec.chunks.length) {
+      var already = new Blob(rec.chunks, { type: rec.chunks[0].type || "audio/webm" });
+      finish();
+      return handleVoiceBlob(already, len);
+    }
+
     if (sendIt && rec.recorder && rec.recorder.state !== "inactive") {
       var done = new Promise(function (resolve) {
         rec.recorder.onstop = function () {
-          resolve(rec.chunks.length ? new Blob(rec.chunks, { type: rec.chunks[0].type }) : null);
+          resolve(rec.chunks.length
+            ? new Blob(rec.chunks, { type: rec.chunks[0].type || "audio/webm" })
+            : null);
         };
       });
       rec.recorder.stop();
@@ -862,7 +890,7 @@
       return send(t, { kind: "voice", audioLen: fmtLen(len) });
     }).catch(function () {
       if (fallback) return send(fallback, { kind: "voice", audioLen: fmtLen(len) });
-      toast("مش عارف أسمع التسجيل. جرّب تاني أو اكتب اللي عايزه.");
+      toast("مش عارف أسمع التسجيل. اتكلم أقرب للمايك وجرّب تاني، أو اكتب اللي عايزه.");
     });
   }
 
@@ -1484,10 +1512,7 @@
 
     $("ttsToggle").checked = !!s.tts;
 
-    var gender = s.voiceGender === "f" ? "f" : "m";
-    Array.prototype.forEach.call(document.querySelectorAll("#voiceGender button"), function (b) {
-      b.classList.toggle("on", b.getAttribute("data-g") === gender);
-    });
+    /* صوت واحد بس: صوت الراجل */
   }
 
   function bindSettings() {
@@ -1495,16 +1520,6 @@
       state.settings.tts = this.checked;
       saveSettings();
       if (!this.checked) T.stopSpeaking();
-    });
-
-    Array.prototype.forEach.call(document.querySelectorAll("#voiceGender button"), function (b) {
-      b.addEventListener("click", function () {
-        state.settings.voiceGender = b.getAttribute("data-g") === "f" ? "f" : "m";
-        saveSettings();
-        fillSettingsForm();
-        T.stopSpeaking();
-        speak("أهلاً بيك، أنا Wanees. قولي إيه اللي في نفسك.");
-      });
     });
 
     $("testVoice").addEventListener("click", function () {
@@ -1802,6 +1817,32 @@
     $("welcomeSheet").setAttribute("aria-hidden", "true");
   }
 
+  var THEME_KEY = "wanees_theme";
+
+  function currentTheme() {
+    try { return localStorage.getItem(THEME_KEY) === "light" ? "light" : "dark"; }
+    catch (e) { return "dark"; }
+  }
+
+  function applyTheme(t) {
+    var theme = t === "light" ? "light" : "dark";
+    document.documentElement.setAttribute("data-theme", theme);
+    try { localStorage.setItem(THEME_KEY, theme); } catch (e) {}
+    var meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute("content", theme === "light" ? "#FBF6EC" : "#0C0C18");
+    Array.prototype.forEach.call(document.querySelectorAll("#themeSeg button"), function (b) {
+      b.classList.toggle("on", b.getAttribute("data-t") === theme);
+    });
+  }
+
+  function bindTheme() {
+    Array.prototype.forEach.call(document.querySelectorAll("#themeSeg button"), function (b) {
+      b.addEventListener("click", function () {
+        applyTheme(b.getAttribute("data-t"));
+      });
+    });
+  }
+
   function setVH() {
     var h = (window.visualViewport && window.visualViewport.height) || window.innerHeight;
     document.documentElement.style.setProperty("--vh", (h / 100) + "px");
@@ -1835,6 +1876,8 @@
 
   function boot() {
     setVH();
+    applyTheme(currentTheme());
+    bindTheme();
     bindUI();
     bindSettings();
     bindDrawer();
