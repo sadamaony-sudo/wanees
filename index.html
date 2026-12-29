@@ -168,6 +168,13 @@
       <button class="ghost-btn" id="appNameSave" type="button">احفظ الاسم</button>
     </div>
 
+    <div class="card" id="profileCard">
+      <h3>بياناتك</h3>
+      <p class="hint">الاسم والسن والبلد — ونيس بيتكلم بلهجة بلدك.</p>
+      <p class="prof-summary" id="profileSummary"></p>
+      <button class="ghost-btn" id="profileEditBtn" type="button">عدّل بياناتك</button>
+    </div>
+
     <div class="card" id="feedbackCard">
       <h3>قولنا رأيك</h3>
       <p class="hint">أي حاجة عاجبانك أو مضايقاك — كلمة واحدة تكفي.</p>
@@ -253,6 +260,13 @@
 
 <!-- ============ شاشة المكالمة ============ -->
 <!-- ============ المكالمة الحية (Live) ============ -->
+<button class="live-pill hidden" id="livePill" type="button">
+  <span class="live-dot"></span>
+  <span>مكالمة جارية</span>
+  <span class="live-pill-t" id="livePillTimer">0:00</span>
+  <span class="live-pill-mute hidden" id="livePillMute">مكتوم</span>
+</button>
+
 <section class="screen live" id="liveScreen" aria-hidden="true">
   <div class="live-top">
     <div class="live-who">
@@ -262,16 +276,25 @@
         <p class="live-state" id="liveState">بيسمعك...</p>
       </div>
     </div>
-    <p class="live-timer" id="liveTimer">0:00</p>
+    <div class="live-top-end">
+      <p class="live-timer" id="liveTimer">0:00</p>
+      <button class="live-min" id="liveMute" type="button" aria-label="كتم المايك">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/><path class="mute-slash" d="M4 4l16 16"/></svg>
+      </button>
+      <button class="live-min" id="liveMin" type="button" aria-label="تصغير المكالمة">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 10l6 6 6-6"/></svg>
+      </button>
+    </div>
   </div>
   <div class="live-transcript" id="liveTranscript"></div>
   <div class="live-bottom">
+    <p class="live-muted-tag hidden" id="liveMutedTag">مكتوم</p>
     <div class="live-level" id="liveLevel"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
     <button class="live-end" id="liveEnd" type="button" aria-label="إنهاء المكالمة">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 14c4-4 12-4 16 0l-2 3-4-2-2 2-2-2-4 2z"/></svg>
       <span>إنهاء</span>
     </button>
-    <p class="live-hint">الميك مفتوح على طول — اتكلم عادي</p>
+    <p class="live-hint" id="liveHint">الميك مفتوح على طول — اتكلم عادي</p>
   </div>
 </section>
 
@@ -330,6 +353,9 @@
 <!-- ============ أول مرة: عرفني بنفسك ============ -->
 <section class="screen profile" id="profileGate" aria-hidden="true">
   <div class="auth-inner">
+    <button class="icon-btn profile-back hidden" id="profileBack" type="button" aria-label="رجوع">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
+    </button>
     <img src="icons/icon-192.png" alt="" class="auth-avatar">
     <h2>قبل ما نبدأ</h2>
     <p class="auth-sub">عرفني بنفسك بسرعة، وبعدها نبدأ على طول.</p>
@@ -342,6 +368,14 @@
         <span>السن</span>
         <input id="profileAge" type="number" min="5" max="99" inputmode="numeric" placeholder="مثال: ٢٤">
       </label>
+      <div class="prof-field">
+        <span>البلد</span>
+        <button class="prof-country" id="profileCountryBtn" type="button">
+          <span class="pc-flag" id="profileCountryFlag">🇪🇬</span>
+          <span class="pc-name" id="profileCountryName">مصر</span>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 10l6 6 6-6"/></svg>
+        </button>
+      </div>
       <div class="prof-field">
         <span>ذكر ولا أنثى؟</span>
         <div class="prof-gender" id="profileGender">
@@ -437,5 +471,19 @@
 <script src="assets/live.js?v=35"></script>
 <script src="assets/livecall.js?v=35"></script>
 <script src="assets/app.js?v=35"></script>
+
+<!-- اختيار البلد -->
+<div class="country-sheet hidden" id="countrySheet" aria-hidden="true">
+  <div class="cs-inner">
+    <div class="cs-head">
+      <h3>اختار بلدك</h3>
+      <button class="icon-btn" id="countryClose" type="button" aria-label="قفل">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </div>
+    <input id="countrySearch" type="search" placeholder="دوّر على البلد..." autocomplete="off">
+    <div class="cs-list" id="countryList"></div>
+  </div>
+</div>
 </body>
 </html>
