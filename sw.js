@@ -6,7 +6,7 @@
      أكتر من ٤ ثواني بنعرض النسخة المحفوظة (فالتطبيق بيفتح أوفلاين عادي).
    - الأيقونات والصور والخطوط: من الكاش الأول (أسرع ومش بتتغير). */
 
-var CACHE = "wanees-v36";
+var CACHE = "wanees-v37";
 var NET_TIMEOUT = 4000;
 
 var SHELL = [
@@ -29,12 +29,17 @@ var SHELL = [
   "./icons/apple-touch-icon-180.png"
 ];
 
-/* الستيكرات: ملف لكل id في العيلتين */
+/* الستيكرات: ملف لكل id في العيلتين.
+   المسار فيه رقم النسخة (?v=N) زي اللي في التطبيق، عشان أي بيلد جديد
+   يجيب الصور الجديدة بدل ما يخدم القديمة من الكاش. */
+var VERSION = CACHE.replace(/^wanees-v/, "");
 var STICKER_IDS = ["laugh","laugh-hard","giggle","love","love-eyes","kiss","sad","cry",
   "angry","annoyed","shocked","confused","think","smug","side-eye","clap",
   "thumbs-up","no","ok","sleep","coffee","fire","facepalm","scared"];
 ["m","f"].forEach(function (p) {
-  STICKER_IDS.forEach(function (id) { SHELL.push("./assets/stickers/" + p + "/" + id + ".png"); });
+  STICKER_IDS.forEach(function (id) {
+    SHELL.push("./assets/stickers/" + p + "/" + id + ".png?v=" + VERSION);
+  });
 });
 
 self.addEventListener("install", function (e) {
