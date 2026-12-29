@@ -25,15 +25,61 @@ window.WaneesLive = (function () {
   function say(text, role) { if (ui.line) ui.line(String(text || ""), role || "them"); }
   function state(s) { if (ui.state) ui.state(s); }
 
-  function startMic() {
+  /* رسالة واضحة حسب سبب فشل الميك */
+  function micErrorText(err) {
+    var n = String((err && err.name) || "");
+    var msg = String((err && err.message) || "");
+    if (n === "NotAllowedError" || n === "SecurityError" || /denied|not allowed|permission/i.test(msg)) {
+      return "إذن الميكروفون مقفول. افتحه من إعدادات المتصفح للتطبيق ده وجرب تاني.";
+    }
+    if (n === "NotFoundError" || n === "DevicesNotFoundError") {
+      return "مفيش ميكروفون على الجهاز ده.";
+    }
+    if (n === "NotReadableError" || n === "TrackStartError") {
+      return "الميكروفون مشغول بتطبيق تاني. اقفله وجرب تاني.";
+    }
+    return "مش قادر أوصل للميكروفون.";
+  }
+
+  var micTries = 0, micFailed = false;
+
+  function startMic(useMethod) {
     var a = audio();
     if (!a || !a.startCapture) return;
+    if (useMethod) micTries++;
     a.startCapture({
+      method: useMethod || undefined,
       onChunk: function (b64) { send({ type: "audio", data: b64 }); },
-      onLevel: function (v) { if (ui.level) ui.level(v); }
-    }).catch(function () {
-      state("مش قادر أوصل للميكروفون");
-      say("الميكروفون مش متاح. تقدر تكتب وأنا أرد عليك صوت.", "sys");
+      onLevel: function (v) { if (ui.level) ui.level(v); },
+      /* مفيش أي فريم صوت في أول ثانيتين */
+      onStuck: function (used) {
+        if (micTries >= 2) {
+          micFailed = true;
+          state("الميك مش بيبعت صوت");
+          if (ui.hint) ui.hint("الميك مش بيبعت صوت — اتأكد من إذن الميكروفون");
+          say("الميك مش بيبعت صوت — اتأكد من إذن الميكروفون.", "sys");
+          return;
+        }
+        say("الميك مش بيبعت صوت. بجرب طريقة تانية...", "sys");
+        state("بجرب الميك تاني...");
+        try {
+          var next = a.switchMethod ? a.switchMethod() : null;
+          startMic(next && next.method ? next.method : "script");
+        } catch (e) {
+          micFailed = true;
+          state("الميك مش بيبعت صوت");
+          say("الميك مش بيبعت صوت — اتأكد من إذن الميكروفون.", "sys");
+        }
+      }
+    }).catch(function (err) {
+      micFailed = true;
+      var text = micErrorText(err);
+      state(/إذن/.test(text) ? "الميك مقفول" : "الميك مش شغال");
+      if (ui.hint) ui.hint("الميك مش شغال — راجع إذن الميكروفون");
+      say(text, "sys");
+      if (err && (err.name === "NotAllowedError" || err.name === "SecurityError")) {
+        say("من إعدادات المتصفح: الأذونات ← الميكروفون ← اسمح للتطبيق.", "sys");
+      }
     });
   }
 
@@ -41,7 +87,12 @@ window.WaneesLive = (function () {
     var m;
     try { m = JSON.parse(raw); } catch (e) { return; }
     if (!m || !m.type) return;
-    if (m.type === "ready") { ready = true; state("بتكلمك..."); return; }
+    if (m.type === "ready") {
+      ready = true;
+      /* لو الميك فشل، منكتبش «بتكلمك» فوق الرسالة اللي بتقول السبب */
+      if (!micFailed) state("بتكلمك...");
+      return;
+    }
     if (m.type === "audio") { if (m.data) audio().play(m.data); return; }
     if (m.type === "transcript") {
       if (m.text) say(m.text, m.role === "user" ? "me" : "them");
@@ -79,7 +130,7 @@ window.WaneesLive = (function () {
   function start(opts) {
     opts = opts || {};
     ui = opts;
-    ended = false; ready = false; opened = false; ending = false;
+    ended = false; ready = false; opened = false; ending = false; micTries = 0; micFailed = false;
     if (!opts.token) { state("مفيش جلسة"); return; }
     var url = socketUrl(opts.token);
     try { ws = new WebSocket(url); } catch (e) { state("مش قادر أفتح المكالمة"); if (ui.done) ui.done("open_failed"); return; }

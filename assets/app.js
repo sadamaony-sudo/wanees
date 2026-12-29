@@ -151,7 +151,7 @@
      ========================================================== */
 
   var APP_VERSION = "0.1.0";
-  var BUILD = 39;                    /* بيتزوّد مع كل زيب */
+  var BUILD = 40;                    /* بيتزوّد مع كل زيب */
 
   /* سجل التحديثات: الأحدث فوق. زوّد سطر واحد في الأول لكل تحديث. */
   var CHANGELOG = [
@@ -170,6 +170,8 @@
     { v: "0.1.0", b: 38, line: "مؤشر الكتابة بقى تلات نقط صغيرة، من غير أي صورة." },
     { v: "0.1.0", b: 39, line: "مفيش أي دايرة أو صورة بتطلع فوق خانة الكتابة، والشاشات المقفولة بتختفي تمامًا." },
     { v: "0.1.0", b: 39, line: "أسئلة الفنادق: ممنوع أي رقم سعر مش موجود في نتايج البحث." },
+    { v: "0.1.0", b: 40, line: "ميك المكالمة بقى أضمن: لو الطريقة الأولى فشلت بيجرب التانية لوحده، ولو مفيش إذن بيقولك تعمل إيه." },
+    { v: "0.1.0", b: 40, line: "مؤشر الانتظار بقى تلات نقط بس، من غير أي كلام تحته." },
     { v: "0.1.0", b: 34, line: "الستيكرات بقت محفوظة مع التطبيق، فبتشتغل حتى من غير نت من أول مرة." },
     { v: "0.1.0", b: 33, line: "٢٤ ستيكر بشخصيتين: نونو مع الصوت النسائي وزغلول مع الراجل، وكل واحد بيرسم حسب اختيارك." },
     { v: "0.1.0", b: 33, line: "أول مرة تدخل بيسألك اسمك وسنك وذكر ولا أنثى، وبعدها ما بيسألش تاني." },
@@ -859,7 +861,7 @@
 
   /* إعادة محاولة تحميل المحادثة */
   function retryChatLoad() {
-    showTyping(true, "بحاول تاني...");
+    showTyping(true);
     return C.list({ limit: 30 }).then(function (res) {
       state.conversations = keepCounted(res.rows);
       convPage.cursor = res.cursor || "";
@@ -886,14 +888,13 @@
     });
   }
 
-  function showTyping(on, label) {
-    /* مؤشر الكتابة = تلات نقط بس. أي صورة أو أفاتار جواه بتتشال */
+  /* مؤشر الانتظار = تلات نقط بس، من غير أي نص ولا صورة ولا أفاتار */
+  function showTyping(on) {
     try {
       var junk = els.typing.querySelectorAll("img, picture, svg, .avatar, .typing-avatar");
       for (var i = 0; i < junk.length; i++) junk[i].parentNode.removeChild(junk[i]);
+      els.typing.removeAttribute("data-label");
     } catch (e) {}
-    if (label) els.typing.setAttribute("data-label", label);
-    else els.typing.removeAttribute("data-label");
     els.typing.classList.toggle("hidden", !on);
     if (on) scrollToEnd(true);
   }
@@ -1173,7 +1174,7 @@
 
     /* سؤال مكاني وأول مرة: بنطلب الموقع، وبعدها بنكمّل عادي */
     if (state.location === undefined && needsLocation(clean)) {
-      showTyping(true, "بدوّر على مكانك...");
+      showTyping(true);
       return ensureLocation().then(function () {
         showTyping(false);
         return send(text, opts);
@@ -1254,7 +1255,7 @@
     var useSearch = !opts.imageDataUrl;
     showTyping(true);
     var searchLabelTimer = setTimeout(function () {
-      if (state.sending) showTyping(true, "بيدوّر في النت...");
+      if (state.sending) showTyping(true);
     }, 1000);
 
     var history = historyForModel(40);
@@ -1365,7 +1366,7 @@
   }
 
   function generateImage(prompt) {
-    showTyping(true, "برسم الصورة...");
+    showTyping(true);
     return T.image(prompt).then(function (res) {
       showTyping(false);
       return blobToDataUrl(res.blob).then(function (dataUrl) {
@@ -2199,6 +2200,8 @@
     if (pill0) { pill0.classList.add("hidden"); $("livePillTimer").textContent = "0:00"; }
     $("liveName").textContent = appName();
     liveMuted = false;
+    /* الميك مفتوح افتراضيًا مع كل مكالمة جديدة */
+    try { window.WaneesLiveAudio.setMuted(false); } catch (e) {}
     paintMute();
     liveSetState("بيوصل...");
     liveTimerId = setInterval(liveTick, 1000);
@@ -2223,6 +2226,7 @@
       line: liveLine,
       state: liveSetState,
       level: liveLevel,
+      hint: function (t) { var h = $("liveHint"); if (h) h.textContent = t; },
       done: function (reason) { closeLive(reason); },
       fail: function (reason) { liveFailed(reason); }
     });

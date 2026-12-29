@@ -56,58 +56,153 @@ window.WaneesLiveAudio = (function () {
     return out;
   }
 
-  /* ---------------- الالتقاط ---------------- */
+  /* ---------------- الالتقاط ----------------
+     طريقتين: AudioWorklet (الأساسية) وScriptProcessor (البديل).
+     لو الأولى فشلت أو ما بعتتش صوت، بنبدّل للتانية تلقائيًا. */
+
+  var method = "worklet";          /* worklet أو script */
+  var chunkCount = 0;
+  var stuckTimer = null;
+  var onStuck = null;
+  var triedMethods = {};
+
+  function makeCtx() {
+    var AC = window.AudioContext || window.webkitAudioContext;
+    try { return new AC({ sampleRate: IN_RATE }); }
+    catch (e) { return new AC(); }
+  }
+
+  /* إعادة عيّنة بسيطة: لو الجهاز مش بيدينا 16k بالظبط */
+  function downsample(f32, from, to) {
+    if (!from || from === to) return f32;
+    var ratio = from / to;
+    var n = Math.floor(f32.length / ratio);
+    if (n < 1) return new Float32Array(0);
+    var out = new Float32Array(n);
+    for (var i = 0; i < n; i++) {
+      var a = Math.floor(i * ratio), b = Math.min(f32.length, Math.floor((i + 1) * ratio));
+      var sum = 0, k = 0;
+      for (var j = a; j < b; j++) { sum += f32[j]; k++; }
+      out[i] = k ? sum / k : (f32[a] || 0);
+    }
+    return out;
+  }
+
+  function emit(raw) {
+    /* الفريم وصل فعلًا: بنعدّه حتى لو مكتوم (الكتم مش معناه إن الميك واقع) */
+    var f32 = downsample(raw, inCtx ? inCtx.sampleRate : IN_RATE, IN_RATE);
+    if (!f32.length) return;
+    chunkCount++;
+    if (muted) { if (onLevel) onLevel(0); return; }
+    if (onLevel) {
+      var sum = 0;
+      for (var i = 0; i < f32.length; i++) sum += f32[i] * f32[i];
+      onLevel(Math.sqrt(sum / f32.length));
+    }
+    if (onChunk) onChunk(bytesToB64(new Uint8Array(floatToPcm16(f32).buffer)), f32.length);
+  }
+
+  function armWatchdog() {
+    clearTimeout(stuckTimer);
+    chunkCount = 0;
+    stuckTimer = setTimeout(function () {
+      if (chunkCount > 0) return;
+      if (onStuck) onStuck(method);
+    }, 2000);
+  }
+
+  function connectWorklet() {
+    var url = URL.createObjectURL(new Blob([WORKLET], { type: "application/javascript" }));
+    var add = inCtx.audioWorklet && inCtx.audioWorklet.addModule
+      ? inCtx.audioWorklet.addModule(url)
+      : Promise.reject(new Error("no-worklet"));
+    /* لو الموديول اتعلّق، منستناش أكتر من ٣ ثواني */
+    var timeout = new Promise(function (_, rej) { setTimeout(function () { rej(new Error("worklet-timeout")); }, 3000); });
+    return Promise.race([add, timeout]).then(function () {
+      node = new AudioWorkletNode(inCtx, "pcm-tap");
+      node.port.onmessage = function (ev) { emit(ev.data); };
+      srcNode.connect(node);
+      var mute = inCtx.createGain();
+      mute.gain.value = 0;
+      node.connect(mute);
+      mute.connect(inCtx.destination);
+      return "worklet";
+    });
+  }
+
+  function connectScript() {
+    var size = 2048;   /* ~128 مللي عند 16k */
+    node = inCtx.createScriptProcessor(size, 1, 1);
+    node.onaudioprocess = function (e) {
+      if (!e || !e.inputBuffer) return;
+      emit(e.inputBuffer.getChannelData(0));
+    };
+    srcNode.connect(node);
+    var mute = inCtx.createGain();
+    mute.gain.value = 0;
+    node.connect(mute);
+    mute.connect(inCtx.destination);
+    return Promise.resolve("script");
+  }
+
   function startCapture(handlers) {
     handlers = handlers || {};
     onChunk = handlers.onChunk || null;
     onLevel = handlers.onLevel || null;
-    if (started) return Promise.resolve(true);
+    onStuck = handlers.onStuck || null;
+    if (handlers.method === "worklet" || handlers.method === "script") method = handlers.method;
+    if (started) return Promise.resolve(method);
 
-    return navigator.mediaDevices.getUserMedia({
+    function gum(constraints) {
+      return navigator.mediaDevices.getUserMedia(constraints);
+    }
+
+    return gum({
       audio: {
         echoCancellation: true,
         noiseSuppression: true,
         autoGainControl: true,
         channelCount: 1
       }
+    }).catch(function (err) {
+      /* بعض الأجهزة بترفض القيود دي: بنطلب ميك عادي */
+      if (err && (err.name === "OverconstrainedError" || err.name === "TypeError")) {
+        return gum({ audio: true });
+      }
+      throw err;
     }).then(function (st) {
       stream = st;
-      var AC = window.AudioContext || window.webkitAudioContext;
-      inCtx = new AC({ sampleRate: IN_RATE });
+      /* التراك مفتوح من الأول: الكتم بيحصل بس لما المستخدم يدوس */
+      try { st.getAudioTracks().forEach(function (t) { t.enabled = !muted; }); } catch (e) {}
+      inCtx = makeCtx();
+      /* كروم بيسيب الـcontext معلّق لحد إيماءة من المستخدم: بنفكّه */
+      try { if (inCtx.state === "suspended") inCtx.resume(); } catch (e) {}
       srcNode = inCtx.createMediaStreamSource(stream);
-      var url = URL.createObjectURL(new Blob([WORKLET], { type: "application/javascript" }));
-      var ready = inCtx.audioWorklet
-        ? inCtx.audioWorklet.addModule(url)
-        : Promise.reject(new Error("no-worklet"));
 
-      return ready.then(function () {
-        node = new AudioWorkletNode(inCtx, "pcm-tap");
-        node.port.onmessage = function (ev) {
-          var f32 = ev.data;
-          /* مكتوم = مفيش أي فريم بيطلع للسيرفر خالص */
-          if (muted) { if (onLevel) onLevel(0); return; }
-          if (onLevel) {
-            var sum = 0;
-            for (var i = 0; i < f32.length; i++) sum += f32[i] * f32[i];
-            onLevel(Math.sqrt(sum / f32.length));
-          }
-          if (!onChunk) return;
-          var pcm = floatToPcm16(f32);
-          onChunk(bytesToB64(new Uint8Array(pcm.buffer)), f32.length);
-        };
-        srcNode.connect(node);
-        /* لازم نوصّل node بمخرج عشان يشتغل في كروم */
-        var mute = inCtx.createGain();
-        mute.gain.value = 0;
-        node.connect(mute);
-        mute.connect(inCtx.destination);
-        started = true;
-        return true;
+      var first = method === "script" ? connectScript() : connectWorklet();
+      return first.catch(function () {
+        /* الأولى فشلت: بنجرب التانية على نفس الستريم */
+        try { if (node) { node.disconnect(); node = null; } } catch (e) {}
+        method = method === "worklet" ? "script" : "worklet";
+        return method === "script" ? connectScript() : connectWorklet();
       });
+    }).then(function (used) {
+      method = used || method;
+      started = true;
+      armWatchdog();
+      return method;
     }).catch(function (err) {
       stopCapture();
       throw err;
     });
+  }
+
+  /* بدّل الطريقة (بيتنادى لما مفيش صوت خالص) */
+  function switchMethod() {
+    var next = method === "worklet" ? "script" : "worklet";
+    stopCapture();
+    method = next;
+    return { method: next };
   }
 
   /* كتم/فتح المايك: بنقفل التراك نفسه مش بس بنخفّض الصوت */
@@ -121,7 +216,9 @@ window.WaneesLiveAudio = (function () {
   function isMuted() { return muted; }
 
   function stopCapture() {
-    try { if (node) node.port.onmessage = null; } catch (e) {}
+    clearTimeout(stuckTimer);
+    stuckTimer = null;
+    try { if (node) { node.port && (node.port.onmessage = null); node.onaudioprocess = null; } } catch (e) {}
     try { if (node) node.disconnect(); } catch (e) {}
     try { if (srcNode) srcNode.disconnect(); } catch (e) {}
     try { if (stream) stream.getTracks().forEach(function (t) { t.stop(); }); } catch (e) {}
@@ -190,6 +287,8 @@ window.WaneesLiveAudio = (function () {
 
   return {
     startCapture: startCapture,
+    switchMethod: switchMethod,
+    getMethod: function () { return method; },
     setMuted: setMuted,
     isMuted: isMuted,
     stopCapture: stopCapture,

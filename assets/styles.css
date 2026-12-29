@@ -1269,14 +1269,6 @@ html[data-theme="light"] .src{background:#FBF6EC;border-color:rgba(74,52,28,.12)
 html[data-theme="light"] .src-d{color:#8A7A66}
 html[data-theme="light"] .src-more{color:#A9651A;border-color:rgba(74,52,28,.2)}
 html[data-theme="light"] .pic-save{color:#A9651A}
-.typing[data-label]::after{
-  content:attr(data-label);
-  font-size:12.5px;
-  color:var(--muted);
-  margin-inline-start:8px;
-  white-space:nowrap;
-}
-html[data-theme="light"] .typing[data-label]::after{color:#6B5D4C}
 
 /* ---------------- الدردشة المؤقتة ---------------- */
 .new-chat.temp{
