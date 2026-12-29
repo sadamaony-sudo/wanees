@@ -77,77 +77,8 @@
     <div class="card hidden" id="accountCard">
       <h3>حسابك</h3>
       <p class="hint" id="accountEmail"></p>
-      <p class="hint" id="accountUsage"></p>
-      <button class="ghost-btn danger" id="logoutBtn" type="button">تسجيل الخروج</button>
-    </div>
-
-    <div class="card" id="keysCard">
-      <h3>المفاتيح</h3>
-      <p class="hint">المفاتيح بتتخزن على الجهاز ده بس، ومش بتتبعت لأي مكان غير مزود الموديل نفسه.</p>
-      <label class="field">
-        <span>Gemini</span>
-        <input type="password" id="keyGemini" placeholder="AIza..." dir="ltr" autocomplete="off" spellcheck="false">
-      </label>
-      <label class="field">
-        <span>Groq <em>(للصوت)</em></span>
-        <input type="password" id="keyGroq" placeholder="gsk_..." dir="ltr" autocomplete="off" spellcheck="false">
-      </label>
-      <label class="field">
-        <span>OpenRouter</span>
-        <input type="password" id="keyOpenrouter" placeholder="sk-or-..." dir="ltr" autocomplete="off" spellcheck="false">
-      </label>
-      <p class="hint" id="keyState"></p>
-    </div>
-
-    <div class="card">
-      <h3>الموديل</h3>
-      <label class="field">
-        <span>موديل Gemini</span>
-        <input type="text" id="modelGemini" placeholder="gemini-3.5-flash-lite" dir="ltr" autocomplete="off" spellcheck="false">
-      </label>
-      <label class="field">
-        <span>موديل Groq</span>
-        <input type="text" id="modelGroq" placeholder="qwen/qwen3.8-27b" dir="ltr" autocomplete="off" spellcheck="false">
-      </label>
-      <p class="hint">سيبها فاضية لو مش عارف، هتشتغل بالموديلات الافتراضية زي البوت.</p>
-    </div>
-
-    <div class="card">
-      <h3>وضع التجربة</h3>
-      <label class="switch">
-        <input type="checkbox" id="mockToggle">
-        <span class="track"><span class="knob"></span></span>
-        <span class="switch-label">ردود تجريبية من غير مفتاح</span>
-      </label>
-      <p class="hint">شغّله عشان تجرب الشكل والمكالمة من غير أي مفتاح. الردود بتبقى جاهزة مش من موديل.</p>
-    </div>
-
-    <div class="card">
-      <h3>الكلام</h3>
-      <label class="field">
-        <span>اسمك</span>
-        <input type="text" id="setName" placeholder="اسمك إيه؟" autocomplete="off">
-      </label>
-      <label class="field">
-        <span>تناديك إزاي</span>
-        <select id="setGender">
-          <option value="">مش محدد</option>
-          <option value="m">بصيغة المذكر</option>
-          <option value="f">بصيغة المؤنث</option>
-        </select>
-      </label>
-      <label class="field">
-        <span>طول الرد</span>
-        <select id="setLength">
-          <option value="short">قصير</option>
-          <option value="normal">عادي</option>
-          <option value="long">طويل</option>
-        </select>
-      </label>
-      <label class="field">
-        <span>مدينتك للطقس</span>
-        <input type="text" id="setCity" placeholder="الغردقة" autocomplete="off">
-      </label>
+      <button class="ghost-btn" id="logoutBtn" type="button">تسجيل الخروج</button>
+      <button class="ghost-btn danger" id="deleteAccountBtn" type="button">امسح حسابي</button>
     </div>
 
     <div class="card">
@@ -164,25 +95,7 @@
           <button type="button" data-g="f">صوت ست</button>
         </div>
       </div>
-      <label class="field">
-        <span>صوت الجهاز (احتياطي)</span>
-        <select id="setVoice"><option value="">صوت الجهاز الافتراضي</option></select>
-      </label>
-      <p class="hint" id="voiceNote"></p>
       <button class="ghost-btn" id="testVoice" type="button">جرّب الصوت</button>
-    </div>
-
-    <div class="card">
-      <h3>اللي فاكره عنك</h3>
-      <p class="hint">ده اللي بيتحط في البرومبت كل مرة. تقدر تشيل أي حاجة.</p>
-      <div id="memoryList" class="memory-list"></div>
-      <button class="ghost-btn danger" id="clearMemory" type="button">امسح كل الذاكرة</button>
-    </div>
-
-    <div class="card">
-      <h3>الشات</h3>
-      <button class="ghost-btn danger" id="clearChat" type="button">امسح كل الرسايل</button>
-      <p class="hint" id="storageLine"></p>
     </div>
 
     <div class="card support">
@@ -197,7 +110,6 @@
       </a>
     </div>
 
-    <p class="foot-note">Wanees · نسخة 0.1 · اللي يقعد معاك</p>
   </div>
 </section>
 
@@ -270,12 +182,10 @@
 <section class="sheet hidden" id="welcomeSheet" aria-hidden="true">
   <div class="sheet-card welcome">
     <img src="icons/icon-192.png" alt="" class="welcome-avatar">
-    <h2>أهلاً بيك 🤍</h2>
-    <p>أنا Wanees. اللي يقعد معاك، ومش بيحاسبك.</p>
-    <p class="hint">عشان أشتغل بجد محتاج مفتاح من عندك، بيتحفظ على جهازك بس. ولو حابب تجرب من غير مفتاح، شغّل وضع التجربة.</p>
+    <h2>Wanees</h2>
+    <p>التطبيق مش متاح دلوقتي. كلمنا وبنرجّعه لك في أقرب وقت.</p>
     <div class="welcome-actions">
-      <button class="primary-btn" id="welcomeKey" type="button">أحط المفتاح</button>
-      <button class="ghost-btn" id="welcomeMock" type="button">جرّب من غير مفتاح</button>
+      <a class="primary-btn" href="mailto:sadamaony@gmail.com">كلمنا</a>
     </div>
   </div>
 </section>
