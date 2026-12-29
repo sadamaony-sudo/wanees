@@ -16,7 +16,7 @@
 <link rel="apple-touch-icon" href="icons/apple-touch-icon-180.png">
 <script>try{if(localStorage.getItem("wanees_theme")==="light")document.documentElement.setAttribute("data-theme","light");}catch(e){}</script>
 <style>html{background:#0C0C18}html[data-theme="light"]{background:#FBF6EC}</style>
-<link rel="stylesheet" href="assets/styles.css?v=47">
+<link rel="stylesheet" href="assets/styles.css?v=48">
 </head>
 <body>
 
@@ -111,18 +111,21 @@
     <div class="stranger-chat" id="strangerChat"></div>
     <div class="stranger-wait" id="strangerWait">
       <p id="strangerMsg">مفيش حد دلوقتي</p>
+      <p class="st-wait-code hidden" id="strangerWaitCode" dir="ltr"></p>
       <div class="st-wait-actions">
         <button id="strangerRetry" type="button">جرّب تاني</button>
         <button id="strangerInviteBtn" class="gold" type="button">اعزم صاحبك</button>
       </div>
+      <button class="st-code-link" id="strangerHaveCode" type="button">عندك كود؟</button>
     </div>
     <div class="stranger-wait hidden" id="strangerInvitePanel">
-      <p class="st-invite-title">ابعت اللينك لصاحبك</p>
-      <p class="st-invite-note">أول ما يفتحه هتتوصلوا ببعض على طول. اللينك شغال ١٠ دقايق ولمرة واحدة.</p>
-      <div class="st-invite-link" id="strangerInviteLink" dir="ltr"></div>
+      <p class="st-invite-title">ابعت الكود ده لصاحبك</p>
+      <div class="st-invite-code" id="strangerInviteCode" dir="ltr">—</div>
+      <p class="st-invite-timer" id="strangerInviteTimer">—</p>
+      <p class="st-invite-note">يدخّله من «عندك كود؟» أو يفتح اللينك اللي هيجي مع الدعوة، وهتتوصلوا على طول.</p>
       <div class="st-wait-actions">
         <button id="strangerInviteShare" class="gold" type="button">ابعت الدعوة</button>
-        <button id="strangerInviteCopy" type="button">انسخ اللينك</button>
+        <button id="strangerInviteCopy" type="button">انسخ الكود</button>
       </div>
     </div>
     <div class="stranger-wait hidden" id="strangerMissPanel">
@@ -180,6 +183,18 @@
 </aside>
 
 <!-- ============ نوافذ صغيرة ============ -->
+<section class="dlg hidden" id="codeDlg" aria-hidden="true">
+  <div class="dlg-card">
+    <h3>عندك كود؟</h3>
+    <p class="dlg-text">اكتب الكود اللي صاحبك بعته لك.</p>
+    <input id="codeInput" type="text" maxlength="8" dir="ltr" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCD2345">
+    <div class="dlg-actions">
+      <button class="ghost-btn" id="codeCancel" type="button">إلغاء</button>
+      <button class="primary-btn" id="codeGo" type="button">يلا</button>
+    </div>
+  </div>
+</section>
+
 <section class="dlg hidden" id="renameDlg" aria-hidden="true">
   <div class="dlg-card">
     <h3>اسم المحادثة</h3>
@@ -536,16 +551,16 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<script src="assets/config.js?v=47"></script>
-<script src="assets/data.js?v=47"></script>
-<script src="assets/providers.js?v=47"></script>
-<script src="assets/stickers.js?v=47"></script>
-<script src="assets/prompt.js?v=47"></script>
-<script src="assets/convo.js?v=47"></script>
-<script src="assets/live.js?v=47"></script>
-<script src="assets/livecall.js?v=47"></script>
-<script src="assets/stranger.js?v=47"></script>
-<script src="assets/app.js?v=47"></script>
+<script src="assets/config.js?v=48"></script>
+<script src="assets/data.js?v=48"></script>
+<script src="assets/providers.js?v=48"></script>
+<script src="assets/stickers.js?v=48"></script>
+<script src="assets/prompt.js?v=48"></script>
+<script src="assets/convo.js?v=48"></script>
+<script src="assets/live.js?v=48"></script>
+<script src="assets/livecall.js?v=48"></script>
+<script src="assets/stranger.js?v=48"></script>
+<script src="assets/app.js?v=48"></script>
 
 <!-- اختيار البلد -->
 <div class="country-sheet hidden" id="countrySheet" aria-hidden="true">
