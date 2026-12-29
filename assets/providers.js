@@ -866,7 +866,7 @@
 
     /* رأي المستخدم */
     feedback: {
-      send: function (text, version) {
+      send: function (text, version, rating) {
         var base = Transport.backend();
         if (!base || !session || !session.token) return Promise.reject(TransportError("no-session", 401, "server"));
         return fetch(base + "/api/feedback", {
@@ -875,7 +875,11 @@
             "Content-Type": "application/json",
             Authorization: "Bearer " + session.token
           },
-          body: JSON.stringify({ text: String(text || "").slice(0, 1000), version: version || "" })
+          body: JSON.stringify({
+            text: String(text || "").slice(0, 1000),
+            version: version || "",
+            rating: rating || 0
+          })
         }).then(function (res) {
           return res.json().catch(function () { return {}; }).then(function (j) {
             if (!res.ok) throw TransportError(j.error || ("HTTP " + res.status), res.status, "server");
@@ -883,10 +887,10 @@
           });
         });
       },
-      list: function () {
+      list: function (full) {
         var base = Transport.backend();
         if (!base || !session || !session.token) return Promise.reject(TransportError("no-session", 401, "server"));
-        return fetch(base + "/api/feedback", {
+        return fetch(base + "/api/feedback" + (full ? "?full=1" : ""), {
           headers: { Authorization: "Bearer " + session.token }
         }).then(function (res) {
           if (!res.ok) throw TransportError("HTTP " + res.status, res.status, "server");

@@ -114,6 +114,7 @@
     memory: [],
     reminders: [],
     sending: false,
+    rating: 0,
     abort: null,
     streamingEl: null
   };
@@ -1921,7 +1922,7 @@
     if (sess && sess.user && !isGuest) {
       $("accountEmail").textContent = sess.user.email || "";
     }
-    if (sess && !isGuest) loadFeedback();
+    if (sess) loadFeedback();
 
     $("ttsToggle").checked = !!s.tts;
 
@@ -1967,9 +1968,21 @@
       showAuth("");
     });
     $("feedbackSend").addEventListener("click", sendFeedback);
+    Array.prototype.forEach.call(document.querySelectorAll("#stars button"), function (b) {
+      b.addEventListener("click", function () {
+        setRating(parseInt(b.getAttribute("data-s"), 10));
+      });
+    });
 
     $("settingsClose").addEventListener("click", closeSettings);
     els.settingsBtn.addEventListener("click", openSettings);
+  }
+
+  function setRating(v) {
+    state.rating = (state.rating === v) ? 0 : v;   /* نفس النجمة تاني = بتتشال */
+    Array.prototype.forEach.call(document.querySelectorAll("#stars button"), function (b) {
+      b.classList.toggle("on", parseInt(b.getAttribute("data-s"), 10) <= state.rating);
+    });
   }
 
   function sendFeedback() {
@@ -1980,8 +1993,11 @@
     }
     var btn = $("feedbackSend");
     btn.disabled = true;
-    T.feedback.send(text, APP_VERSION).then(function () {
+    T.feedback.send(text, APP_VERSION, state.rating).then(function () {
       $("feedbackText").value = "";
+      setRating(state.rating);   /* تصفير النجوم */
+      state.rating = 0;
+      setRating(0);
       $("feedbackOk").classList.remove("hidden");
       setTimeout(function () { $("feedbackOk").classList.add("hidden"); }, 6000);
       loadFeedback();
@@ -1992,21 +2008,52 @@
     });
   }
 
-  /* قايمة الآراء بتظهر لصاحب الحساب بس، ولو السيرفر رفض بنخفيها */
+  /* الآراء بتظهر للكل بالأسماء المستعارة، ولصاحب الحساب كمان بالإيميل الكامل */
+  function renderFeedback(items, withEmail) {
+    var box = $("feedbackList");
+    if (!items.length) {
+      box.classList.add("hidden");
+      box.innerHTML = "";
+      return;
+    }
+    box.innerHTML = items.slice(0, 50).map(function (f) {
+      var who = withEmail ? (f.email || f.name || "ضيف") : (f.name || "ضيف");
+      var r = parseInt(f.rating || 0, 10);
+      var stars = r > 0 ? '<div class="fb-stars">' + "★".repeat(r) + "☆".repeat(5 - r) + "</div>" : "";
+      return '<div class="fb-item"><b>' + escapeHtml(who) + "</b>" +
+        "<div>" + escapeHtml(f.text || "") + "</div>" +
+        stars +
+        "<time>" + escapeHtml(relTime(f.created_at || 0)) + "</time></div>";
+    }).join("");
+    box.classList.remove("hidden");
+    renderAverage(items);
+  }
+
+  /* متوسط التقييم فوق القايمة */
+  function renderAverage(items) {
+    var rated = items.filter(function (f) { return parseInt(f.rating || 0, 10) > 0; });
+    var el = $("feedbackAvg");
+    if (!rated.length) {
+      el.classList.add("hidden");
+      el.textContent = "";
+      return;
+    }
+    var sum = 0;
+    rated.forEach(function (f) { sum += parseInt(f.rating, 10); });
+    var avg = sum / rated.length;
+    var shown = (Math.round(avg * 10) / 10).toFixed(1);
+    el.textContent = arNum(shown).replace("٫", ".") + " من ٥ · " + arNum(rated.length) + " تقييم";
+    el.classList.remove("hidden");
+  }
+
   function loadFeedback() {
-    return T.feedback.list().then(function (j) {
-      var items = (j && j.feedback) || [];
-      var box = $("feedbackList");
-      if (!items.length) {
-        box.classList.add("hidden");
-        return;
+    return T.feedback.list(false).then(function (j) {
+      renderFeedback((j && j.feedback) || [], false);
+      if (j && j.owner_view) {
+        return T.feedback.list(true).then(function (f) {
+          renderFeedback((f && f.feedback) || [], true);
+        }).catch(function () {});
       }
-      box.innerHTML = items.slice(0, 30).map(function (f) {
-        return '<div class="fb-item"><b>' + escapeHtml(f.email || "ضيف") + "</b>" +
-          "<div>" + escapeHtml(f.text || "") + "</div>" +
-          "<time>" + escapeHtml(relTime(f.created_at || 0)) + "</time></div>";
-      }).join("");
-      box.classList.remove("hidden");
     }).catch(function () {
       $("feedbackList").classList.add("hidden");
     });
