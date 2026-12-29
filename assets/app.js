@@ -115,6 +115,8 @@
     reminders: [],
     sending: false,
     rating: 0,
+    appName: "Wanees",
+    awaitName: false,
     abort: null,
     streamingEl: null
   };
@@ -407,10 +409,103 @@
     scrollToEnd(false);
   }
 
+  /* ================= اسم التطبيق ================= */
+  var NAME_KEY = "wanees_app_name";
+
+  function appName() {
+    return state.appName || "Wanees";
+  }
+
+  function normalizeName(raw) {
+    var n = String(raw || "").trim();
+    n = n.replace(/^[«»"'“”\u2018\u2019\s]+/, "").replace(/[«»"'“”\u2018\u2019\s]+$/, "");
+    n = n.replace(/[.!؟?،,]+$/g, "").trim();
+    n = n.replace(/\s+/g, " ");
+    if (n.length > 30) n = n.slice(0, 30).trim();
+    return n;
+  }
+
+  function currentAppName() {
+    try { return normalizeName(localStorage.getItem(NAME_KEY) || "") || "Wanees"; }
+    catch (e) { return "Wanees"; }
+  }
+
+  /* بيحطّ الاسم في كل مكان ظاهر، ويحفظه على الجهاز وعلى الحساب */
+  function applyAppName(raw, announce) {
+    var name = normalizeName(raw);
+    if (!name) return false;
+    state.appName = name;
+    try { localStorage.setItem(NAME_KEY, name); } catch (e) {}
+
+    var brand = $("brandName");
+    if (brand) brand.textContent = name;
+    var cn = $("callName");
+    if (cn) cn.textContent = name;
+    var wn = $("welcomeName");
+    if (wn) wn.textContent = name;
+    var av = $("avatarBtn");
+    if (av) av.setAttribute("aria-label", "عن " + name);
+    document.title = name;
+    var apple = document.querySelector('meta[name="apple-mobile-web-app-title"]');
+    if (apple) apple.setAttribute("content", name);
+
+    var inp = $("appNameInput");
+    if (inp) inp.value = name;
+
+    if (T.hasBackend() && T.getSession()) {
+      try { T.profile.save(name).catch(function () {}); } catch (e) {}
+    }
+
+    if (announce) {
+      pushMessage({ role: "bot", text: "تمام 🤍 من دلوقتي اسمي " + name + ".", ts: Date.now(), chips: [] });
+      renderAll();
+    }
+    return true;
+  }
+
+  function askName() {
+    state.awaitName = true;
+    pushMessage({ role: "bot", text: "تحب أسميني إيه؟", ts: Date.now(), chips: [] });
+    renderAll();
+  }
+
+  /* بيعرف إن المستخدم عايز يغيّر الاسم، وبياخد الاسم لو موجود */
+  function renameIntent(text) {
+    var t = String(text || "").trim();
+    if (!t || t.length > 90) return null;
+    var n = t.replace(/[أإآٱ]/g, "ا").replace(/ى/g, "ي").replace(/[ًٌٍَُِّْـ]/g, "");
+    var low = n.toLowerCase();
+
+    var rest = null;
+    var m = low.match(/(?:غير|بدل|عدل|خلي|خليكي|خليه|اجعل|عايز اغير|هغير|اعدل)\s+(?:لي\s+)?(?:ال)?اسمك/);
+    if (m) rest = n.slice(m.index + m[0].length);
+    if (rest === null) {
+      var m2 = low.match(/اسمك\s+(?:الجديد|بقى|يبقى|يكون|هو)/);
+      if (m2) rest = n.slice(m2.index + m2[0].length);
+    }
+    if (rest === null) {
+      var m3 = low.match(/(?:change|set)\s+your\s+name(?:\s+to)?/);
+      if (m3) rest = n.slice(m3.index + m3[0].length);
+      if (rest === null) {
+        var m4 = low.match(/your\s+name\s+(?:is|should\s+be)/);
+        if (m4) rest = n.slice(m4.index + m4[0].length);
+      }
+    }
+    if (rest === null) return null;
+
+    rest = rest.replace(/^\s*(?:الي|الى|إلي|لـ|ل\s|بـ|ب\s|:|\-|\u2190|\u2192)+/i, "");
+    rest = rest.replace(/^\s*(?:بقى|يكون|يبقى|هو|الجديد|خلاص)\s+/, "");
+    rest = rest.split(/[.!؟?،,\n]/)[0];
+    var name = normalizeName(rest);
+    /* كلمة سؤال مش اسم */
+    if (/^(امتي|امتى|ليه|ازاي|ازاى|مين|ايه|إيه|فيه|فين|كام|هل|يعني|بقي|بقى)$/i.test(name)) name = "";
+    return { name: name || null };
+  }
+
   function renderGreeting() {
     var wrap = document.createElement("div");
     wrap.className = "msg bot";
-    wrap.innerHTML = '<div class="bubble">أهلاً بيك 🤍 أنا Wanees. ' +
+    wrap.innerHTML = '<div class="bubble">أهلاً بيك 🤍 أنا ' + escapeHtml(appName()) + '. ' +
       'قولي إيه اللي في نفسك، وأنا سامعك.</div>';
     els.messages.appendChild(wrap);
   }
@@ -509,7 +604,7 @@
     if (delay <= 0 || delay > 6 * 3600 * 1000) return;
     setTimeout(function () {
       if (window.Notification && Notification.permission === "granted") {
-        try { new Notification("Wanees", { body: item.text, icon: "icons/icon-192.png" }); } catch (e) {}
+        try { new Notification(appName(), { body: item.text, icon: "icons/icon-192.png" }); } catch (e) {}
       }
     }, delay);
   }
@@ -611,6 +706,29 @@
       return ensureGuest().then(function () {
         return send(text, opts);
       });
+    }
+
+    /* تغيير الاسم بيتم في التطبيق نفسه، مش بيتسأل السيرفر */
+    if (state.awaitName) {
+      state.awaitName = false;
+      pushMessage({ role: "user", text: clean, kind: opts.kind || "text", ts: Date.now() });
+      renderAll();
+      els.input.value = "";
+      autoGrow();
+      var got = normalizeName(clean);
+      if (!got) { askName(); return Promise.resolve(); }
+      applyAppName(got, true);
+      return Promise.resolve();
+    }
+    var ren = renameIntent(clean);
+    if (ren) {
+      pushMessage({ role: "user", text: clean, kind: opts.kind || "text", ts: Date.now() });
+      renderAll();
+      els.input.value = "";
+      autoGrow();
+      if (ren.name) applyAppName(ren.name, true);
+      else askName();
+      return Promise.resolve();
     }
 
     state.sending = true;
@@ -1426,8 +1544,8 @@
     }, 500);
 
     callState("بيسمعك...", "listening");
-    callLine("ألو، Wanees معاك. اتكلم براحتك 🤍", "them");
-    speak("ألو، Wanees معاك. اتكلم براحتك.").then(function () {
+    callLine("ألو، " + appName() + " معاك. اتكلم براحتك 🤍", "them");
+    speak("ألو، " + appName() + " معاك. اتكلم براحتك.").then(function () {
       if (call.active && !call.muted) callStartSegment();
     });
   }
@@ -1924,6 +2042,7 @@
     }
     if (sess) loadFeedback();
 
+    $("appNameInput").value = appName();
     $("ttsToggle").checked = !!s.tts;
 
     var g = s.voiceGender === "f" ? "f" : "m";
@@ -1933,6 +2052,20 @@
   }
 
   function bindSettings() {
+    $("appNameSave").addEventListener("click", function () {
+      var name = normalizeName($("appNameInput").value);
+      if (!name) {
+        $("appNameInput").value = appName();
+        toast("اكتب اسم الأول، وبعدين احفظ.");
+        return;
+      }
+      applyAppName(name, false);
+      toast("تمام، الاسم بقى " + name + ".");
+    });
+    $("appNameInput").addEventListener("keydown", function (e) {
+      if (e.key === "Enter") { e.preventDefault(); $("appNameSave").click(); }
+    });
+
     $("ttsToggle").addEventListener("change", function () {
       state.settings.tts = this.checked;
       saveSettings();
@@ -1945,14 +2078,14 @@
         saveSettings();
         fillSettingsForm();
         T.stopSpeaking();
-        speak("أهلاً بيك، أنا Wanees. قولي إيه اللي في نفسك.");
+        speak("أهلاً بيك، أنا " + appName() + ". قولي إيه اللي في نفسك.");
       });
     });
 
     $("testVoice").addEventListener("click", function () {
       var btn = this;
       btn.disabled = true;
-      speak("أهلاً بيك، أنا Wanees. قولي إيه اللي في نفسك.").then(function (ok) {
+      speak("أهلاً بيك، أنا " + appName() + ". قولي إيه اللي في نفسك.").then(function (ok) {
         btn.disabled = false;
         if (!ok) toast("الصوت مش شغال دلوقتي. جرّب تاني بعد شوية.");
       }).catch(function () {
@@ -2421,6 +2554,8 @@
 
   function boot() {
     setVH();
+    window.__waneesName = appName;
+    applyAppName(currentAppName(), false);
     state.temp = false;
     $("tempBanner").classList.add("hidden");
     applyTheme(currentTheme());
@@ -2447,6 +2582,12 @@
         if (T.hasBackend()) {
           var sess = loadSession();
           T.setSession(sess || null);
+          /* الاسم على الحساب بيغلب اللي على الجهاز */
+          try {
+            T.profile.get().then(function (remote) {
+              if (remote) applyAppName(remote, false);
+            }).catch(function () {});
+          } catch (e) {}
         }
 
         applyTransportConfig();
@@ -2492,7 +2633,7 @@
       startCall();
       if (q.get("demo") === "1") {
         $("callTranscript").innerHTML = "";
-        callLine("ألو، Wanees معاك. اتكلم براحتك 🤍", "them");
+        callLine("ألو، " + appName() + " معاك. اتكلم براحتك 🤍", "them");
         callLine("أنا مش قادر أنام من كام يوم", "me");
         callLine("إيه اللي شاغل دماغك أكتر حاجة دلوقتي؟", "them");
         callState("بيسمعك...", "listening");

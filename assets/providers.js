@@ -755,11 +755,12 @@
     var t = (text || "").trim();
     var low = t.toLowerCase();
     if (!t) return "قولي إيه اللي في نفسك، وأنا هنا 🤍";
+    var NAME = (window.__waneesName && window.__waneesName()) || "Wanees";
     if (/مين عملك|مين صممك|who made/.test(low)) {
-      return "اسمي Wanees، والمهندس صدام عوني هو اللي عمله 🤍";
+      return "اسمي " + NAME + "، والمهندس صدام عوني هو اللي عمله 🤍";
     }
     if (/انت مين|اسمك ايه|اسمك إيه/.test(t)) {
-      return "أنا Wanees. ناديني زي ما تحب، مفيش مشكلة 🤍";
+      return "أنا " + NAME + ". ناديني زي ما تحب، مفيش مشكلة 🤍";
     }
     if (/السلام عليكم|سلام عليكم|صلام عليكم/.test(t)) {
       return "وعليكم السلام، عامل إيه النهارده؟ 🙂";
@@ -895,6 +896,33 @@
         }).then(function (res) {
           if (!res.ok) throw TransportError("HTTP " + res.status, res.status, "server");
           return res.json();
+        });
+      }
+    },
+    profile: {
+      get: function () {
+        var base = Transport.backend();
+        if (!base || !session || !session.token) return Promise.resolve("");
+        return fetch(base + "/api/me", { headers: { Authorization: "Bearer " + session.token } })
+          .then(function (res) { return res.ok ? res.json() : null; })
+          .then(function (j) { return (j && j.user && j.user.app_name) || ""; })
+          .catch(function () { return ""; });
+      },
+      save: function (name) {
+        var base = Transport.backend();
+        if (!base || !session || !session.token) return Promise.reject(TransportError("no-session", 401, "server"));
+        return fetch(base + "/api/me", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: "Bearer " + session.token
+          },
+          body: JSON.stringify({ app_name: String(name || "").slice(0, 30) })
+        }).then(function (res) {
+          return res.json().catch(function () { return {}; }).then(function (j) {
+            if (!res.ok) throw TransportError(j.error || ("HTTP " + res.status), res.status, "server");
+            return j;
+          });
         });
       }
     },
