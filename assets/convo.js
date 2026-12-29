@@ -483,14 +483,18 @@ window.WaneesConvo = (function () {
             return cache.putConversations(rows).then(function () {
               /* اللي على الجهاز بس (اتعمل أوفلاين) بيفضل ظاهر */
               return cache.list().then(function (l) {
+                var byId = {};
+                (l.rows || []).forEach(function (r) { byId[r.id] = r; });
                 var seen = {};
-                rows.forEach(function (r) { seen[r.id] = 1; });
-                var extra = (l.rows || []).filter(function (r) {
-                  return !seen[r.id] && (r.count || 0) > 0;
+                var all = rows.map(function (r) {
+                  seen[r.id] = 1;
+                  /* عدد الرسايل من الكاش لو موجود، عشان القايمة متفضاش */
+                  return byId[r.id] || r;
                 });
-                var all = rows.concat(extra).sort(function (a, b) {
-                  return (b.updated_at || 0) - (a.updated_at || 0);
+                (l.rows || []).forEach(function (r) {
+                  if (!seen[r.id] && (r.count || 0) > 0) all.push(r);
                 });
+                all.sort(function (a, b) { return (b.updated_at || 0) - (a.updated_at || 0); });
                 return { rows: all, cursor: j.next_cursor || "" };
               });
             });

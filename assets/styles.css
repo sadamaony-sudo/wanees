@@ -42,6 +42,8 @@ body{
   -webkit-font-smoothing:antialiased;
 }
 button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+a{color:inherit;text-decoration:none}
+a:active{color:var(--amber-2)}
 input,textarea,select{font:inherit;color:inherit}
 .hidden{display:none !important}
 
@@ -726,6 +728,11 @@ input,textarea,select{font:inherit;color:inherit}
 }
 .support-link:first-of-type{border-top:0}
 .support-link:active{color:var(--amber-2)}
+.support-link .s-value{color:inherit}
+.auth-foot a{color:inherit}
+.auth-foot a:active{color:var(--amber-2)}
+.forgot-btn:active{color:#2a1804}
+.forgot-btn.ghost:active{color:var(--amber-2)}
 .support-link .s-label{
   flex:0 0 auto;
   font-size:12px;
