@@ -1,18 +1,16 @@
 /* ============================================================
-   Wanees · «غريب» — مكالمة فيديو مع حد مش عارفه
+   Wanees · «غريب» — شات كتابة بين اتنين مش عارفين بعض
    ------------------------------------------------------------
-   الاتصال:  wss://<backend>/api/room/<roomId>/ws?token=<جلسة المستخدم>
-   الميديا:  getUserMedia (صوت + فيديو) + RTCPeerConnection
-   الـiceServers بتيجي من GET /api/room/ice
-   مفيش أي بيانات عن الطرف التاني — السيرفر مش بيبعتها،
-   وإحنا مش بنضيف أي حاجة من عندنا.
+   الاتصال: wss://<backend>/api/room/<roomId>/ws?token=<جلسة المستخدم>
+   مفيش كاميرا ولا ميك ولا أي إذن في القسم ده.
+   مفيش أي بيانات عن الطرف التاني — السيرفر مش بيبعتها.
    ============================================================ */
 window.WaneesStranger = (function () {
   "use strict";
 
-  var ws = null, pc = null, stream = null;
-  var roomId = "", myId = "", role = "", peers = 0;
-  var running = false, iceServers = null, ui = {}, pendingIce = [];
+  var ws = null, roomId = "", myId = "", role = "", peers = 0;
+  var running = false, ui = {}, connected = false;
+  var typingTimer = null, lastTypingSent = 0, peerTypingTimer = null;
 
   function backend() {
     var b = (window.WANEES_CONFIG && window.WANEES_CONFIG.backend) || "";
@@ -25,281 +23,215 @@ window.WaneesStranger = (function () {
       return (s && s.token) || "";
     } catch (e) { return ""; }
   }
-  function newRoomId() {
-    var chars = "abcdefghijklmnopqrstuvwxyz0123456789";
-    var s = "r";
-    for (var i = 0; i < 12; i++) s += chars.charAt(Math.floor(Math.random() * chars.length));
-    return s;
-  }
-  function status(t) { if (ui.status) ui.status(t); }
-  function safePlay(el) {
-    try {
-      var p = el.play();
-      if (p && p.catch) p.catch(function () {});
-    } catch (e) {}
-  }
+
   function send(obj) {
     if (!ws || ws.readyState !== 1) return false;
     try { ws.send(JSON.stringify(obj)); return true; } catch (e) { return false; }
   }
-
-  /* ---------------- الميديا ---------------- */
-  function mediaLive() {
-    return !!(stream && stream.getVideoTracks().some(function (t) { return t.readyState === "live"; }));
-  }
-
-  function ensureMedia() {
-    if (mediaLive()) {
-      if (ui.local && ui.local.srcObject !== stream) {
-        ui.local.srcObject = stream;
-        safePlay(ui.local);
-      }
-      return Promise.resolve(stream);
+  /* الـid: "m/laugh" أو "laugh" (بياخد باك المستخدم) */
+  function parseSticker(raw) {
+    var v = String(raw || "").trim();
+    if (!v || v.length > 40) return null;
+    var pack = "", id = v;
+    var slash = v.indexOf("/");
+    if (slash >= 0) {
+      pack = v.slice(0, slash).toLowerCase();
+      id = v.slice(slash + 1);
     }
-    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-      return Promise.reject(new Error("no-media"));
-    }
-    return navigator.mediaDevices.getUserMedia({ video: { facingMode: "user" }, audio: true })
-      .then(function (st) {
-        stream = st;
-        if (ui.local) {
-          ui.local.srcObject = st;
-          ui.local.muted = true;
-          safePlay(ui.local);
-        }
-        return st;
-      });
+    if (pack && pack !== "m" && pack !== "f") return null;
+    var S = window.WaneesStickers;
+    if (!S || !S.has || !S.has(id)) return null;
+    return { pack: pack || "", id: id };
   }
 
-  function loadIce() {
-    if (iceServers) return Promise.resolve(iceServers);
-    return fetch(backend() + "/api/room/ice", {
-      headers: sessionToken() ? { Authorization: "Bearer " + sessionToken() } : {}
-    }).then(function (r) {
-      return r.ok ? r.json() : null;
-    }).then(function (j) {
-      var list = [];
-      if (Array.isArray(j)) list = j;
-      else if (j && Array.isArray(j.iceServers)) list = j.iceServers;
-      else if (j && Array.isArray(j.ice_servers)) list = j.ice_servers;
-      iceServers = list.length ? list : [{ urls: "stun:stun.l.google.com:19302" }];
-      return iceServers;
-    }).catch(function () {
-      iceServers = [{ urls: "stun:stun.l.google.com:19302" }];
-      return iceServers;
-    });
+  function setConnected(on) {
+    if (connected === !!on) return;
+    connected = !!on;
+    if (ui.state) ui.state(connected ? "connected" : "waiting");
   }
 
-  /* ---------------- الاتصال ---------------- */
-  function closePeer() {
-    pendingIce = [];
-    if (pc) {
-      try { pc.ontrack = null; pc.onicecandidate = null; pc.onconnectionstatechange = null; } catch (e) {}
-      try { pc.close(); } catch (e) {}
-      pc = null;
-    }
-    if (ui.remote) { try { ui.remote.srcObject = null; } catch (e) {} }
-  }
-
-  function makePC() {
-    if (pc) return pc;
-    var cfg = { iceServers: iceServers || [{ urls: "stun:stun.l.google.com:19302" }] };
-    pc = new RTCPeerConnection(cfg);
-    if (stream) {
-      stream.getTracks().forEach(function (t) { try { pc.addTrack(t, stream); } catch (e) {} });
-    }
-    pc.onicecandidate = function (e) {
-      if (e && e.candidate) send({ type: "ice", payload: { candidate: e.candidate } });
-    };
-    pc.ontrack = function (e) {
-      var s = (e.streams && e.streams[0]) || null;
-      if (ui.remote && s) {
-        ui.remote.srcObject = s;
-        safePlay(ui.remote);
-      }
-      status("");
-    };
-    pc.onconnectionstatechange = function () {
-      var st = pc ? pc.connectionState : "";
-      if (st === "failed") { status("الاتصال وقع. دوس «غريب تاني»."); }
-      if (st === "connected") { status(""); }
-    };
-    return pc;
-  }
-
-  function makeOffer() {
-    makePC();
-    return pc.createOffer().then(function (off) {
-      return pc.setLocalDescription(off).then(function () {
-        send({ type: "offer", payload: { sdp: off.sdp, type: off.type } });
-      });
-    }).catch(function () { status("مش قادر أبدأ المكالمة. جرّب «غريب تاني»."); });
-  }
-
-  function onSignal(m) {
-    if (!m || !m.payload) return;
+  /* نص الرسالة جاي من أي شكل من السيرفر */
+  function textOf(m) {
+    if (!m) return "";
+    if (typeof m.text === "string") return m.text;
     var p = m.payload || {};
-    if (m.type === "offer") {
-      makePC();
-      var desc = { type: "offer", sdp: p.sdp || (p.sdp && p.sdp.sdp) || "" };
-      if (!desc.sdp) return;
-      pc.setRemoteDescription(desc).then(function () {
-        return pc.createAnswer();
-      }).then(function (ans) {
-        return pc.setLocalDescription(ans).then(function () {
-          send({ type: "answer", payload: { sdp: ans.sdp, type: ans.type } });
-        });
-      }).catch(function () {});
-      return;
-    }
-    if (m.type === "answer") {
-      if (!pc) return;
-      var a = { type: "answer", sdp: p.sdp || "" };
-      if (!a.sdp) return;
-      pc.setRemoteDescription(a).catch(function () {});
-      return;
-    }
-    if (m.type === "ice") {
-      var cand = p.candidate || p;
-      if (!cand) return;
-      if (!pc) { pendingIce.push(cand); return; }
-      pc.addIceCandidate(cand).catch(function () {});
-    }
+    if (typeof p.text === "string") return p.text;
+    if (typeof p.message === "string") return p.message;
+    if (typeof m.message === "string") return m.message;
+    return "";
   }
 
   function handle(raw) {
     var m;
     try { m = JSON.parse(raw); } catch (e) { return; }
     if (!m || !m.type) return;
+    var t = String(m.type);
 
-    if (m.type === "joined") {
-      myId = m.id || "";
+    if (t === "waiting") {
+      /* في الطابور: مفيش حد لسه */
+      setConnected(false);
+      if (ui.typing) ui.typing(false);
+      return;
+    }
+    if (t === "matched") {
+      roomId = m.room || "";
       role = m.role === "caller" ? "caller" : "callee";
-      peers = m.peers || 1;
-      if (peers >= 2) {
-        status("بوصلك...");
-        if (role === "caller") makeOffer();
-      } else {
-        status("مفيش حد دلوقتي");
-      }
-      return;
-    }
-    if (m.type === "peer_joined") {
-      peers = 2;
-      status("بوصلك...");
-      if (role === "caller") makeOffer();
-      return;
-    }
-    if (m.type === "peer_left") {
       peers = 1;
-      closePeer();
-      status("مفيش حد دلوقتي");
+      setConnected(false);
+      if (ui.reset) ui.reset();          /* شات جديد من الأول */
       return;
     }
-    if (m.type === "offer" || m.type === "answer" || m.type === "ice") {
-      onSignal(m);
+    if (t === "peer_joined") {
+      peers = 2;
+      setConnected(true);
+      if (ui.sys) ui.sys("اتوصلتوا. خلوا بالكم من بعض.");
       return;
     }
-    if (m.type === "error") {
+    if (t === "peer_left") {
+      peers = 1;
+      setConnected(false);
+      if (ui.typing) ui.typing(false);
+      /* السيرفر بيرجّعنا للطابور لوحده وبيبعت waiting — بنستنى */
+      return;
+    }
+    if (t === "msg" || t === "message" || t === "chat" || t === "text") {
+      var pl = m.payload || {};
+      var st = pl.sticker || m.sticker || "";
+      if (st && ui.sticker) {
+        var parsed = parseSticker(st);
+        if (parsed) ui.sticker(parsed.pack, parsed.id);   /* مش معروف؟ بيتجاهل */
+      } else {
+        var body = textOf(m);
+        if (body && ui.add) ui.add("them", body);
+      }
+      if (ui.typing) ui.typing(false);
+      return;
+    }
+    if (t === "typing") {
+      if (ui.typing) ui.typing(true);
+      clearTimeout(peerTypingTimer);
+      peerTypingTimer = setTimeout(function () { if (ui.typing) ui.typing(false); }, 2500);
+      return;
+    }
+    if (t === "error") {
       var code = String(m.code || "");
-      var text = m.message || "";
       if (code === "session-expired") { fail("session-expired", "خلص وقت الدخول."); return; }
       if (code === "session-invalid") { fail("session-invalid", "الجلسة مش صالحة. سجّل دخول تاني."); return; }
       if (code === "account-disabled") { fail("account-disabled", "الحساب مقفول."); return; }
-      status(text || "في مشكلة في الاتصال.");
+      if (ui.sys) ui.sys(m.message || "في مشكلة في الاتصال.");
       return;
     }
   }
 
   function fail(code, text) {
-    status(text || "في مشكلة في الاتصال.");
+    if (ui.sys) ui.sys(text || "في مشكلة في الاتصال.");
     if (ui.fail) ui.fail(code, text);
   }
 
+  /* نقفل السوكيت القديم من غير ما أحداثه تزغرط على الشاشة */
+  function detach() {
+    if (!ws) return;
+    try { ws.onmessage = null; ws.onerror = null; ws.onclose = null; } catch (e) {}
+    try { ws.close(); } catch (e) {}
+    ws = null;
+  }
+
   function connect() {
-    closePeer();
-    roomId = newRoomId();
-    status("بدوّر على حد...");
-    var url = wsBase() + "/api/room/" + encodeURIComponent(roomId) + "/ws?token=" + encodeURIComponent(sessionToken());
-    try { ws = new WebSocket(url); } catch (e) { status("مش قادر أفتح الاتصال."); return; }
-    ws.onopen = function () {
-      if (ui.onOpen) ui.onOpen();
-    };
+    detach();
+    setConnected(false);
+    /* السيرفر هو اللي بيطابق: مفيش room من عندنا */
+    var url = wsBase() + "/api/stranger/ws?token=" + encodeURIComponent(sessionToken());
+    try { ws = new WebSocket(url); } catch (e) {
+      if (ui.state) ui.state("offline");
+      return;
+    }
     ws.onmessage = function (ev) { handle(ev.data); };
-    ws.onerror = function () { if (running) status("في مشكلة في الاتصال."); };
+    ws.onerror = function () { if (running && ui.state) ui.state("offline"); };
     ws.onclose = function (ev) {
       if (!running) return;
       if (ev && (ev.code === 4401 || ev.code === 4403)) {
         fail("session-invalid", "الجلسة خلصت. سجّل دخول تاني.");
         return;
       }
-      closePeer();
-      status("مفيش حد دلوقتي");
-      if (ui.onClosed) ui.onClosed();
+      setConnected(false);
+      if (ui.state) ui.state("offline");
     };
   }
 
   function start(opts) {
     ui = opts || {};
     running = true;
-    if (ui.local) { ui.local.muted = true; safePlay(ui.local); }
-    return ensureMedia().then(function () {
-      return loadIce();
-    }).then(function () {
-      if (!running) return;
-      connect();
-      return true;
-    }).catch(function (err) {
-      var name = String((err && err.name) || "");
-      var msg = "مش قادر أفتح الكاميرا والميك.";
-      if (name === "NotAllowedError" || name === "SecurityError") {
-        msg = "الكاميرا والميك مقفولين. افتح الإذن من إعدادات المتصفح للتطبيق ده.";
-      } else if (name === "NotFoundError") {
-        msg = "مفيش كاميرا على الجهاز ده.";
-      } else if (name === "NotReadableError") {
-        msg = "الكاميرا مشغولة بتطبيق تاني. اقفله وجرّب تاني.";
-      }
-      status(msg);
-      throw err;
-    });
+    setConnected(false);
+    connect();
+    return Promise.resolve(true);
   }
 
-  /* «غريب تاني»: نفس الكاميرا، غرفة جديدة */
+  /* إرسال رسالة كتابة */
+  function say(text) {
+    var body = String(text || "").trim().slice(0, 800);
+    if (!body || !connected) return false;
+    if (!send({ type: "msg", payload: { text: body } })) return false;
+    if (ui.add) ui.add("me", body);
+    return true;
+  }
+
+  /* ستيكر: نفس فريم الرسالة بحقل sticker */
+  function saySticker(id, pack) {
+    var p = pack === "f" ? "f" : "m";
+    var clean = String(id || "").trim();
+    var S = window.WaneesStickers;
+    if (!clean || !S || !S.has || !S.has(clean)) return false;
+    if (!connected) return false;
+    if (!send({ type: "msg", payload: { sticker: p + "/" + clean } })) return false;
+    if (ui.sticker) ui.sticker(p, clean);
+    return true;
+  }
+
+  /* «بيكتب...» — مش أكتر من مرة كل ثانيتين */
+  function typing() {
+    if (!connected) return;
+    var now = Date.now();
+    if (now - lastTypingSent < 2000) return;
+    lastTypingSent = now;
+    send({ type: "typing" });
+  }
+
+  /* «غريب تاني»: نقفل الحالي ونفتح غرفة جديدة */
   function another() {
-    if (!running) return Promise.resolve(false);
-    send({ type: "bye" });
-    try { if (ws) ws.close(); } catch (e) {}
-    ws = null;
-    closePeer();
-    status("بدوّر على حد...");
-    return ensureMedia().then(function () {
-      if (!running) return false;
-      connect();
-      return true;
-    }).catch(function () { return false; });
+    if (!running) return;
+    if (ui.typing) ui.typing(false);
+    setConnected(false);
+    if (!send({ type: "next" })) connect();   /* السوكيت مقفول؟ نفتح واحد جديد */
+  }
+
+  /* محاولة اتصال تانية بعد ما الاتصال يقفل */
+  function retry() {
+    if (!running) return;
+    setConnected(false);
+    if (!send({ type: "next" })) connect();
   }
 
   function stop() {
     running = false;
     send({ type: "bye" });
-    try { if (ws) ws.close(); } catch (e) {}
-    ws = null;
-    closePeer();
-    if (stream) {
-      try { stream.getTracks().forEach(function (t) { t.stop(); }); } catch (e) {}
-      stream = null;
-    }
-    if (ui.local) { try { ui.local.srcObject = null; } catch (e) {} }
-    if (ui.remote) { try { ui.remote.srcObject = null; } catch (e) {} }
+    detach();
+    clearTimeout(typingTimer);
+    clearTimeout(peerTypingTimer);
+    setConnected(false);
     ui = {};
     peers = 0; role = ""; myId = ""; roomId = "";
   }
 
   return {
     start: start,
+    say: say,
+    saySticker: saySticker,
+    typing: typing,
     another: another,
+    retry: retry,
     stop: stop,
     isRunning: function () { return running; },
+    isConnected: function () { return connected; },
     roomId: function () { return roomId; },
     myId: function () { return myId; }
   };

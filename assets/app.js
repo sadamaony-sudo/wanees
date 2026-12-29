@@ -151,7 +151,7 @@
      ========================================================== */
 
   var APP_VERSION = "0.1.0";
-  var BUILD = 41;                    /* بيتزوّد مع كل زيب */
+  var BUILD = 43;                    /* بيتزوّد مع كل زيب */
 
   /* سجل التحديثات: الأحدث فوق. زوّد سطر واحد في الأول لكل تحديث. */
   var CHANGELOG = [
@@ -173,6 +173,8 @@
     { v: "0.1.0", b: 40, line: "ميك المكالمة بقى أضمن: لو الطريقة الأولى فشلت بيجرب التانية لوحده، ولو مفيش إذن بيقولك تعمل إيه." },
     { v: "0.1.0", b: 40, line: "مؤشر الانتظار بقى تلات نقط بس، من غير أي كلام تحته." },
     { v: "0.1.0", b: 41, line: "قسم «غريب»: مكالمة فيديو مع حد مش عارفه، من غير أي بيانات عنه." },
+    { v: "0.1.0", b: 42, line: "«غريب» بقى شات كتابة مع حد مش عارفه — من غير كاميرا ولا ميك." },
+    { v: "0.1.0", b: 43, line: "«غريب» بقى على طابور السيرفر: لما اللي معاك يمشي بترجع تستنى لوحدك، ومن غير ما تدوس حاجة." },
     { v: "0.1.0", b: 34, line: "الستيكرات بقت محفوظة مع التطبيق، فبتشتغل حتى من غير نت من أول مرة." },
     { v: "0.1.0", b: 33, line: "٢٤ ستيكر بشخصيتين: نونو مع الصوت النسائي وزغلول مع الراجل، وكل واحد بيرسم حسب اختيارك." },
     { v: "0.1.0", b: 33, line: "أول مرة تدخل بيسألك اسمك وسنك وذكر ولا أنثى، وبعدها ما بيسألش تاني." },
@@ -3096,12 +3098,80 @@
     });
   }
 
-  /* ================= قسم «غريب» ================= */
+  /* ================= قسم «غريب» (شات كتابة) ================= */
   var strangerOpen = false;
 
-  function strangerStatus(t) {
-    var el = $("strangerMsg");
-    if (el) el.textContent = t || "";
+  function strangerSys(text) {
+    var box = $("strangerChat");
+    if (!box) return;
+    var d = document.createElement("div");
+    d.className = "st-line";
+    d.textContent = text;
+    box.appendChild(d);
+    box.scrollTop = box.scrollHeight;
+  }
+
+  function strangerAdd(role, text) {
+    var box = $("strangerChat");
+    if (!box) return;
+    var d = document.createElement("div");
+    d.className = "st-msg " + (role === "me" ? "me" : "them");
+    d.textContent = text;
+    box.appendChild(d);
+    box.scrollTop = box.scrollHeight;
+  }
+
+  /* ستيكر في شات «غريب» (نفس الـ48 ستيكر) */
+  function strangerSticker(pack, id) {
+    var box = $("strangerChat");
+    var S = window.WaneesStickers;
+    if (!box || !S || !S.has || !S.has(id)) return;
+    var d = document.createElement("div");
+    d.className = "st-msg sticker";
+    d.innerHTML = S.html(id, pack === "f" ? "f" : "m");
+    box.appendChild(d);
+    box.scrollTop = box.scrollHeight;
+  }
+
+  function buildStrangerStickers() {
+    var grid = $("strangerStickerGrid");
+    var S = window.WaneesStickers;
+    if (!grid || !S) return;
+    var pack = stickerPack();
+    if (grid.getAttribute("data-pack") === pack && grid.childNodes.length) return;
+    grid.setAttribute("data-pack", pack);
+    grid.innerHTML = S.IDS.map(function (id) {
+      return '<button type="button" data-sticker="' + id + '" aria-label="' + id + '">' + S.img(id, pack) + "</button>";
+    }).join("");
+  }
+
+  function toggleStrangerStickers(force) {
+    var p = $("strangerStickers");
+    if (!p) return;
+    var show = typeof force === "boolean" ? force : p.classList.contains("hidden");
+    if (show) buildStrangerStickers();
+    p.classList.toggle("hidden", !show);
+  }
+
+  function strangerTyping(on) {
+    var t = $("strangerTyping");
+    if (t) t.classList.toggle("hidden", !on);
+    var box = $("strangerChat");
+    if (on && box) box.scrollTop = box.scrollHeight;
+  }
+
+  function strangerState(s) {
+    var wait = $("strangerWait");
+    var msg = $("strangerMsg");
+    var form = $("strangerForm");
+    var connected = s === "connected";
+    if (wait) wait.classList.toggle("hidden", connected);
+    if (msg) msg.textContent = s === "offline" ? "الاتصال قطع. جرّب تاني." : "مفيش حد دلوقتي";
+    if (form) form.classList.toggle("off", !connected);
+    if (connected) {
+      var i = $("strangerInput");
+      if (i) setTimeout(function () { try { i.focus(); } catch (e) {} }, 120);
+    }
   }
 
   function openStranger() {
@@ -3111,26 +3181,40 @@
     if (!sess || !sess.token) { showAuth(pendingAuthMsg || ""); return; }
     if (!sessionAlive(sess)) { sessionLost(AUTH_EXPIRED_MSG); return; }
     strangerOpen = true;
+    var box = $("strangerChat");
+    if (box) box.innerHTML = "";
+    var inp = $("strangerInput");
+    if (inp) inp.value = "";
+    strangerTyping(false);
+    toggleStrangerStickers(false);
+    strangerState("waiting");
     var scr = $("strangerScreen");
     scr.classList.add("open");
     scr.setAttribute("aria-hidden", "false");
-    strangerStatus("بدوّر على حد...");
     S.start({
-      local: $("strangerLocal"),
-      remote: $("strangerRemote"),
-      status: strangerStatus,
+      sys: strangerSys,
+      add: strangerAdd,
+      typing: strangerTyping,
+      state: strangerState,
+      reset: function () {
+        var c = $("strangerChat");
+        if (c) c.innerHTML = "";
+        strangerTyping(false);
+      },
+      sticker: strangerSticker,
       fail: function (code) {
         if (code === "session-expired" || code === "session-invalid") {
           closeStranger();
           sessionLost("خلص وقت الدخول. سجّل دخول تاني عشان ترجع للغريب.");
         }
       }
-    }).catch(function () {});
+    });
   }
 
   function closeStranger() {
     if (!strangerOpen) return;
     strangerOpen = false;
+    toggleStrangerStickers(false);
     try { window.WaneesStranger.stop(); } catch (e) {}
     var scr = $("strangerScreen");
     if (scr) {
@@ -3140,8 +3224,34 @@
   }
 
   function strangerAnother() {
+    if (!window.WaneesStranger || !window.WaneesStranger.isRunning()) { openStranger(); return; }
+    var box = $("strangerChat");
+    if (box) box.innerHTML = "";
+    var inp = $("strangerInput");
+    if (inp) inp.value = "";
+    strangerTyping(false);
+    toggleStrangerStickers(false);
+    strangerState("waiting");
     try { window.WaneesStranger.another(); } catch (e) {}
-    strangerStatus("بدوّر على حد...");
+  }
+
+  function strangerRetry() {
+    if (!window.WaneesStranger || !window.WaneesStranger.isRunning()) { openStranger(); return; }
+    strangerState("waiting");
+    try { window.WaneesStranger.retry(); } catch (e) {}
+  }
+
+  function strangerSend() {
+    var inp = $("strangerInput");
+    if (!inp) return;
+    var text = (inp.value || "").trim();
+    if (!text) return;
+    var ok = false;
+    try { ok = window.WaneesStranger.say(text); } catch (e) { ok = false; }
+    if (!ok) { toast("مفيش حد متوصل دلوقتي."); return; }
+    inp.value = "";
+    toggleStrangerStickers(false);
+    try { inp.focus(); } catch (e) {}
   }
 
   function openReport() {
@@ -3190,17 +3300,33 @@
     if (x) x.addEventListener("click", closeStranger);
     var n = $("strangerNext");
     if (n) n.addEventListener("click", strangerAnother);
+    var rt = $("strangerRetry");
+    if (rt) rt.addEventListener("click", strangerRetry);
+    var form = $("strangerForm");
+    if (form) form.addEventListener("submit", function (e) { e.preventDefault(); strangerSend(); });
+    var inp = $("strangerInput");
+    if (inp) inp.addEventListener("input", function () {
+      try { window.WaneesStranger.typing(); } catch (e) {}
+    });
+    var stBtn = $("strangerStickerBtn");
+    if (stBtn) stBtn.addEventListener("click", function () { toggleStrangerStickers(); });
+    var stGrid = $("strangerStickerGrid");
+    if (stGrid) stGrid.addEventListener("click", function (e) {
+      var b = e.target.closest ? e.target.closest("button[data-sticker]") : null;
+      if (!b) return;
+      var id = b.getAttribute("data-sticker");
+      var ok = false;
+      try { ok = window.WaneesStranger.saySticker(id, stickerPack()); } catch (err) { ok = false; }
+      if (!ok) toast("مفيش حد متوصل دلوقتي.");
+      toggleStrangerStickers(false);
+    });
     var r = $("strangerReportBtn");
     if (r) r.addEventListener("click", openReport);
     var rc = $("reportCancel");
     if (rc) rc.addEventListener("click", closeReport);
     var rs = $("reportSend");
     if (rs) rs.addEventListener("click", sendReport);
-    /* قفل الصفحة أو الخروج منها: الكاميرا تتقفل */
     window.addEventListener("pagehide", closeStranger);
-    document.addEventListener("visibilitychange", function () {
-      if (document.visibilityState === "hidden" && strangerOpen) closeStranger();
-    });
   }
 
   function bindUI() {

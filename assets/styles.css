@@ -1796,7 +1796,7 @@ body.live-bar .screen{padding-top:calc(34px + env(safe-area-inset-top, 0px))}
   background:rgba(0,0,0,.28);color:#fff;
 }
 
-/* ---------------- غريب ---------------- */
+/* ---------------- غريب (شات كتابة) ---------------- */
 .stranger-btn{
   display:flex;align-items:center;gap:4px;
   padding:6px 8px;border-radius:11px;
@@ -1809,38 +1809,71 @@ body.live-bar .screen{padding-top:calc(34px + env(safe-area-inset-top, 0px))}
 .stranger-btn svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .stranger-btn:active{transform:scale(.96)}
 
-.screen.stranger{padding:0;background:#000}
-.stranger-stage{position:relative;flex:1 1 auto;background:#000;overflow:hidden;display:flex;align-items:center;justify-content:center}
-.stranger-remote{width:100%;height:100%;object-fit:cover;background:#000;display:block}
-.stranger-local{
-  position:absolute;inset-inline-end:12px;bottom:12px;
-  width:96px;height:128px;border-radius:14px;object-fit:cover;
-  background:#111;border:1px solid rgba(243,173,84,.45);
-  box-shadow:0 8px 22px rgba(0,0,0,.5);
-  z-index:2;
+.screen.stranger{padding:0;background:var(--indigo-1)}
+.stranger-head{
+  flex:0 0 auto;display:flex;align-items:center;gap:8px;
+  padding:calc(8px + env(safe-area-inset-top, 0px)) 12px 10px;
+  border-bottom:1px solid var(--line-soft);
+  background:rgba(12,12,24,.92);
 }
-.stranger-msg{
-  position:absolute;inset-inline:0;top:50%;transform:translateY(-50%);
-  margin:0;text-align:center;padding:0 24px;
-  font-size:15px;line-height:1.7;color:var(--ivory);opacity:.9;
-  text-shadow:0 2px 10px rgba(0,0,0,.6);
-  z-index:1;
+.stranger-head h2{margin:0;flex:1;text-align:center;font-size:16px;font-weight:700}
+.stranger-mini{
+  padding:8px 12px;border-radius:11px;font-size:13px;font-weight:700;
+  background:rgba(255,255,255,.06);border:1px solid var(--line);color:var(--text);
+  flex:0 0 auto;
 }
-.stranger-msg:empty{display:none}
-.stranger-bar{
-  flex:0 0 auto;display:flex;align-items:center;gap:10px;
-  padding:12px 14px calc(14px + var(--safe-b));
-  background:#0B0B14;
-  border-top:1px solid rgba(255,255,255,.06);
+.stranger-mini.next{background:rgba(243,173,84,.14);border-color:rgba(243,173,84,.3);color:var(--amber-2)}
+.stranger-mini:active{transform:scale(.96)}
+
+.stranger-body{position:relative;flex:1 1 auto;display:flex;flex-direction:column;min-height:0}
+.stranger-chat{
+  flex:1 1 auto;overflow-y:auto;-webkit-overflow-scrolling:touch;
+  padding:14px 12px 8px;display:flex;flex-direction:column;gap:8px;
 }
-.stranger-bar button{
-  flex:1 1 0;display:flex;align-items:center;justify-content:center;gap:7px;
-  padding:13px 10px;border-radius:14px;font-size:14px;font-weight:700;
+.st-line{align-self:center;max-width:88%;text-align:center;font-size:12px;line-height:1.6;color:var(--muted);
+  background:rgba(255,255,255,.04);border:1px solid var(--line-soft);border-radius:12px;padding:7px 11px}
+.st-msg{max-width:78%;padding:9px 13px;border-radius:16px;font-size:15px;line-height:1.65;word-break:break-word;white-space:pre-wrap}
+.st-msg.them{align-self:flex-start;background:var(--surface);border:1px solid var(--line-soft);border-end-start-radius:6px}
+.st-msg.me{align-self:flex-end;background:rgba(243,173,84,.18);border:1px solid rgba(243,173,84,.3);border-end-end-radius:6px}
+.stranger-wait{
+  position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;
+  padding:20px;text-align:center;background:var(--indigo-1);
 }
-.stranger-bar svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-.stranger-exit{background:#E5484D;color:#fff}
-.stranger-next{background:rgba(243,173,84,.16);color:var(--amber-2);border:1px solid rgba(243,173,84,.3)}
-.stranger-bar button:active{transform:scale(.97)}
+.stranger-wait p{margin:0;font-size:15px;color:var(--muted)}
+.stranger-wait button{
+  padding:11px 20px;border-radius:13px;font-size:14px;font-weight:700;
+  background:rgba(243,173,84,.16);border:1px solid rgba(243,173,84,.32);color:var(--amber-2);
+}
+.stranger-wait.hidden{display:none}
+.stranger-typing{
+  align-self:flex-start;display:flex;gap:5px;margin:0 12px 10px;padding:10px 14px;
+  border-radius:16px;border-end-start-radius:6px;
+  background:var(--surface);border:1px solid var(--line-soft);width:max-content;
+}
+.stranger-typing.hidden{display:none}
+.stranger-typing span{width:7px;height:7px;border-radius:50%;background:var(--amber);opacity:.4;animation:blink 1.3s infinite}
+.stranger-typing span:nth-child(2){animation-delay:.18s}
+.stranger-typing span:nth-child(3){animation-delay:.36s}
+
+.stranger-composer{
+  flex:0 0 auto;display:flex;align-items:center;gap:8px;
+  padding:10px 10px calc(10px + var(--safe-b));
+  background:linear-gradient(0deg, rgba(9,7,20,.98), rgba(9,7,20,.86));
+  border-top:1px solid var(--line-soft);
+}
+.stranger-composer input{
+  flex:1 1 auto;min-width:0;padding:11px 14px;border-radius:14px;
+  background:var(--surface);border:1px solid var(--line);color:var(--text);
+  font-family:inherit;font-size:15px;outline:none;
+}
+.stranger-composer input:focus{border-color:rgba(243,173,84,.45)}
+.stranger-composer button{
+  flex:0 0 auto;width:44px;height:44px;border-radius:50%;
+  display:flex;align-items:center;justify-content:center;
+  background:var(--amber);color:#1A1207;
+}
+.stranger-composer button svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.stranger-composer.off{opacity:.45;pointer-events:none}
 
 .drawer-report{
   margin:8px 12px 14px;padding:11px 12px;border-radius:12px;
@@ -1856,3 +1889,14 @@ body.live-bar .screen{padding-top:calc(34px + env(safe-area-inset-top, 0px))}
 }
 html[data-theme="light"] .stranger-btn{background:rgba(224,162,74,.16);border-color:rgba(224,162,74,.34);color:#8A5A16}
 html[data-theme="light"] .report-text{background:#FFF;border-color:#E7DCCB;color:#2A2118}
+
+/* ستيكرات «غريب» */
+.stranger-stickers{margin:0 8px 6px;max-height:250px;border-radius:14px}
+.stranger-composer .st-open{
+  flex:0 0 auto;width:40px;height:40px;border-radius:50%;
+  display:flex;align-items:center;justify-content:center;
+  background:rgba(255,255,255,.06);border:1px solid var(--line);color:var(--text);
+}
+.stranger-composer .st-open svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.st-msg.sticker{background:none!important;border:0!important;padding:0!important;max-width:140px}
+.st-msg.sticker .sticker-big{width:120px;height:120px}
