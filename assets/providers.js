@@ -50,6 +50,17 @@
 
   var session = null;   // { token, expires_at, user, caps, usage }
 
+  /* أي 401 من السيرفر معناه إن الجلسة خلصت. بنبلّغ التطبيق عشان يعرض
+     شاشة الدخول بجملة واضحة بدل ما يفشل النداء ويسكت. */
+  var authLostCb = null;
+  function notifyAuthLost() { if (authLostCb) { try { authLostCb(); } catch (e) {} } }
+  function srvFetch(url, opts) {
+    return fetch(url, opts).then(function (res) {
+      if (res && res.status === 401) { session = null; notifyAuthLost(); }
+      return res;
+    });
+  }
+
   var config = {
     keys: { gemini: "", groq: "", openrouter: "" },
     models: { gemini: "", groq: "", openrouter: "" },
@@ -274,7 +285,7 @@
         if (!session || !session.token) {
           return Promise.reject(TransportError("no-session", 401, "server"));
         }
-        return fetch(base + "/api/chat", {
+        return srvFetch(base + "/api/chat", {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
@@ -338,7 +349,7 @@
         }
         var clean = String(prompt || "").slice(0, 400).trim();
         if (!clean) return Promise.reject(TransportError("empty-prompt", 0, "server"));
-        return fetch(base + "/api/image", {
+        return srvFetch(base + "/api/image", {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
@@ -382,7 +393,7 @@
         var info = { url: base + "/api/voice", field: "audio", type: blob.type || "", size: blob.size };
         window.__lastVoice = info;
 
-        return fetch(base + "/api/voice", {
+        return srvFetch(base + "/api/voice", {
           method: "POST",
           headers: { Authorization: "Bearer " + session.token },
           body: fd,
@@ -407,7 +418,7 @@
         if (!base || !session || !session.token) return deviceSpeak(text, opts);
         var clean = String(text || "").slice(0, 900).trim();
         if (!clean) return Promise.resolve(false);
-        return fetch(base + "/api/tts", {
+        return srvFetch(base + "/api/tts", {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
@@ -849,6 +860,7 @@
     },
     hasBackend: function () { return !!Transport.backend(); },
     setSession: function (sess) { session = sess || null; },
+    onAuthLost: function (fn) { authLostCb = fn; },
     getSession: function () { return session; },
     auth: {
       /* جوجل بس: بنبعت الـid_token للسيرفر وهو اللي بيتأكد منه */
@@ -895,7 +907,7 @@
       send: function (text, version, rating) {
         var base = Transport.backend();
         if (!base || !session || !session.token) return Promise.reject(TransportError("no-session", 401, "server"));
-        return fetch(base + "/api/feedback", {
+        return srvFetch(base + "/api/feedback", {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
@@ -916,7 +928,7 @@
       list: function (full) {
         var base = Transport.backend();
         if (!base || !session || !session.token) return Promise.reject(TransportError("no-session", 401, "server"));
-        return fetch(base + "/api/feedback" + (full ? "?full=1" : ""), {
+        return srvFetch(base + "/api/feedback" + (full ? "?full=1" : ""), {
           headers: { Authorization: "Bearer " + session.token }
         }).then(function (res) {
           if (!res.ok) throw TransportError("HTTP " + res.status, res.status, "server");
@@ -929,7 +941,7 @@
       get: function () {
         var base = Transport.backend();
         if (!base || !session || !session.token) return Promise.resolve({ app_name: "", voice: "", name: "", age: 0, gender: "" });
-        return fetch(base + "/api/me", { headers: { Authorization: "Bearer " + session.token } })
+        return srvFetch(base + "/api/me", { headers: { Authorization: "Bearer " + session.token } })
           .then(function (res) { return res.ok ? res.json() : null; })
           .then(function (j) {
             var u = (j && j.user) || {};
@@ -953,7 +965,7 @@
         if (p && p.age) body.age = parseInt(p.age, 10) || 0;
         if (p && (p.gender === "male" || p.gender === "female")) body.gender = p.gender;
         if (p && p.country && /^[A-Za-z]{2}$/.test(p.country)) body.country = p.country.toUpperCase();
-        return fetch(base + "/api/me", {
+        return srvFetch(base + "/api/me", {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
@@ -971,7 +983,7 @@
         var base = Transport.backend();
         if (!base || !session || !session.token) return Promise.reject(TransportError("no-session", 401, "server"));
         var v = voice === "woman" ? "woman" : "man";
-        return fetch(base + "/api/me", {
+        return srvFetch(base + "/api/me", {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
@@ -988,7 +1000,7 @@
       save: function (name) {
         var base = Transport.backend();
         if (!base || !session || !session.token) return Promise.reject(TransportError("no-session", 401, "server"));
-        return fetch(base + "/api/me", {
+        return srvFetch(base + "/api/me", {
           method: "POST",
           headers: {
             "Content-Type": "application/json",

@@ -7,7 +7,7 @@
 window.WaneesLive = (function () {
   "use strict";
   var A = null;                      /* محرك الصوت (assets/live.js) */
-  var ws = null, ui = {}, ended = false, ready = false;
+  var ws = null, ui = {}, ended = false, ready = false, opened = false, ending = false;
 
   function audio() {
     if (!A) A = window.WaneesLiveAudio;
@@ -55,7 +55,20 @@ window.WaneesLive = (function () {
     }
     if (m.type === "turn_complete") { state("بسمعك..."); return; }
     if (m.type === "error") {
-      var msg = m.message || (m.code === "live_limit" ? "خلص وقت المكالمة." : "المكالمة مش متاحة دلوقتي.");
+      var code = String(m.code || "");
+      /* الجلسة خلصت في نص المكالمة: بنقفل ونقول السبب، مش بنسيبها تقع بصمت */
+      if (code.indexOf("session-expired") >= 0 || code === "bad_token" || code === "unauthorized") {
+        say("المكالمة وقفت لأن وقت الدخول خلص.", "sys");
+        failed("session-expired");
+        return;
+      }
+      /* حد المحاولات في الدقيقة أو ضغط على السيرفر: مفيش إعادة محاولة تلقائية */
+      if (code === "live_unavailable" || /quota|rate|busy|overload|unavailable|capacity/i.test(code)) {
+        say("المكالمة مش متاحة دلوقتي.", "sys");
+        failed("unavailable");
+        return;
+      }
+      var msg = m.message || (code === "live_limit" ? "خلص وقت المكالمة." : "المكالمة مش متاحة دلوقتي.");
       state(msg);
       say(msg, "sys");
       return;
@@ -66,25 +79,36 @@ window.WaneesLive = (function () {
   function start(opts) {
     opts = opts || {};
     ui = opts;
-    ended = false; ready = false;
+    ended = false; ready = false; opened = false; ending = false;
     if (!opts.token) { state("مفيش جلسة"); return; }
     var url = socketUrl(opts.token);
     try { ws = new WebSocket(url); } catch (e) { state("مش قادر أفتح المكالمة"); if (ui.done) ui.done("open_failed"); return; }
 
     ws.onopen = function () {
+      opened = true;
       send({ type: "start", voice: opts.voice === "woman" ? "woman" : "man" });
       startMic();
       if (ui.opened) ui.opened();
     };
     ws.onmessage = function (ev) { handle(ev.data); };
     ws.onerror = function () {
+      if (!opened) return;                  /* فشل الاتصال من الأول: بيتعامل في onclose */
       state("في مشكلة في الاتصال");
       say("الاتصال بالمكالمة اتقطع.", "sys");
     };
-    ws.onclose = function () { finish("client_closed"); };
+    ws.onclose = function (ev) {
+      if (ended) return;
+      if (ending) { finish("client_end"); return; }     /* المستخدم قفل بنفسه */
+      if (!opened) { failed("refused"); return; }      /* السوكيت ما فتحش أصلًا (401 أو نت) */
+      if (!ready) { failed("early"); return; }         /* فتح وبعدين وقع قبل ما يجهز */
+      /* قفل في نص الكلام من غير ما المستخدم يقفل: مفيش إعادة محاولة تلقائية،
+         عشان ما ناكلش حد المحاولات في الدقيقة وإحنا لسه بنتكلم */
+      failed("dropped");
+    };
   }
 
   function end() {
+    ending = true;
     if (ws && ws.readyState === 1) { send({ type: "end" }); }
     setTimeout(function () { finish("client_end"); }, 120);
   }
@@ -98,8 +122,19 @@ window.WaneesLive = (function () {
     if (ui.done) ui.done(reason || "closed");
   }
 
+  /* قفلة مش عادية: بنبلّغ التطبيق بالسبب عشان يكتبه للمستخدم */
+  function failed(reason) {
+    if (ended) return;
+    ended = true;
+    try { if (ws) ws.close(); } catch (e) {}
+    ws = null;
+    try { audio().stop(); } catch (e) {}
+    if (ui.fail) ui.fail(reason || "dropped");
+    else if (ui.done) ui.done(reason || "dropped");
+  }
+
   function isOpen() { return !!ws && ws.readyState === 1; }
   function isReady() { return ready; }
 
-  return { start: start, end: end, finish: finish, isOpen: isOpen, isReady: isReady };
+  return { start: start, end: end, finish: finish, failed: failed, isOpen: isOpen, isReady: isReady };
 })();

@@ -150,7 +150,7 @@
      ========================================================== */
 
   var APP_VERSION = "0.1.0";
-  var BUILD = 36;                    /* بيتزوّد مع كل زيب */
+  var BUILD = 37;                    /* بيتزوّد مع كل زيب */
 
   /* سجل التحديثات: الأحدث فوق. زوّد سطر واحد في الأول لكل تحديث. */
   var CHANGELOG = [
@@ -160,6 +160,10 @@
     { v: "0.1.0", b: 35, line: "بياناتك بقت فيها البلد كمان (بقايمة فيها علم كل بلد)، وبتتعدّل من الإعدادات في أي وقت." },
     { v: "0.1.0", b: 35, line: "زرار كتم للمايك في المكالمة، والكتم بيفضل شغال حتى لو صغّرت المكالمة." },
     { v: "0.1.0", b: 36, line: "الستيكرات النهائية بقت جاهزة: ٢٤ تعبير بشخصيتين، واحد ولد وواحدة بنت." },
+    { v: "0.1.0", b: 37, line: "لو الدخول خلص، التطبيق بيقولك صريح ويرجّعك تسجل تاني بدل ما يقفل لوحده." },
+    { v: "0.1.0", b: 37, line: "المكالمة لو قفلت قبل ما تجهز بتحاول تاني مرة واحدة بعد شوية، ولو السيرفر مزنوق بتقولك استنى." },
+    { v: "0.1.0", b: 37, line: "أسئلة الفنادق والإقامة والأسعار بقت من بحث حقيقي، ومن غير أي اختراع." },
+    { v: "0.1.0", b: 37, line: "الستيكرات بتتحدّث لوحدها مع كل نسخة جديدة." },
     { v: "0.1.0", b: 34, line: "الستيكرات بقت محفوظة مع التطبيق، فبتشتغل حتى من غير نت من أول مرة." },
     { v: "0.1.0", b: 33, line: "٢٤ ستيكر بشخصيتين: نونو مع الصوت النسائي وزغلول مع الراجل، وكل واحد بيرسم حسب اختيارك." },
     { v: "0.1.0", b: 33, line: "أول مرة تدخل بيسألك اسمك وسنك وذكر ولا أنثى، وبعدها ما بيسألش تاني." },
@@ -249,6 +253,40 @@
 
   var SESSION_KEY = "wanees_session";
   var DEVICE_KEY = "wanees_device";
+
+  /* وقت انتهاء الجلسة بالمللي ثانية، أو 0 لو مش معروف.
+     بنقراه من expires_at (رقم أو نص) ومن exp جوه التوكن نفسه،
+     لأن جلسات قديمة اتخزنت من غير expires_at خالص. */
+  function jwtExpMs(token) {
+    try {
+      var parts = String(token || "").split(".");
+      if (parts.length < 2) return 0;
+      var b = parts[1].replace(/-/g, "+").replace(/_/g, "/");
+      while (b.length % 4) b += "=";
+      var p = JSON.parse(atob(b));
+      return p && p.exp ? p.exp * 1000 : 0;
+    } catch (e) { return 0; }
+  }
+
+  function sessionExpiry(sess) {
+    if (!sess) return 0;
+    var e = sess.expires_at;
+    if (typeof e === "string") {
+      var parsed = Date.parse(e);
+      e = isNaN(parsed) ? 0 : parsed;
+    }
+    e = Number(e) || 0;
+    if (e && e < 1e12) e = e * 1000;              /* لو جاي بالثواني */
+    if (!e) e = jwtExpMs(sess.token);             /* ولا مفيش، نقرا التوكن */
+    return e;
+  }
+
+  /* الجلسة شغالة؟ بنسيب هامش ٥ ثواني عشان ما نفتحش حاجة بتقفل على طول */
+  function sessionAlive(sess) {
+    if (!sess || !sess.token) return false;
+    var exp = sessionExpiry(sess);
+    return !exp || exp > Date.now() + 5000;
+  }
 
   function deviceId() {
     try { return localStorage.getItem(DEVICE_KEY) || ""; } catch (e) { return ""; }
@@ -404,13 +442,20 @@
     });
   }
 
+  var sessionExpiredAtBoot = false;
+
   function loadSession() {
     try {
       var raw = localStorage.getItem(SESSION_KEY);
       if (!raw) return null;
       var s = JSON.parse(raw);
-      if (!s || !s.token) return null;
-      if (s.expires_at && s.expires_at < Date.now()) return null;
+      if (!s || !s.token) { localStorage.removeItem(SESSION_KEY); return null; }
+      if (!sessionAlive(s)) {
+        /* جلسة ميتة: بنمسحها فورًا بدل ما التطبيق يفتح على حساب ميت */
+        localStorage.removeItem(SESSION_KEY);
+        sessionExpiredAtBoot = true;
+        return null;
+      }
       return s;
     } catch (e) { return null; }
   }
@@ -1218,7 +1263,9 @@
       if (st === 429 || code.indexOf("cap") >= 0 || code.indexOf("limit") >= 0) {
         text = "حد الصور النهاردة خلص. جرّب بكرة.";
       } else if (st === 401) {
-        text = "خلص وقت الدخول. سجل دخول تاني.";
+        showTyping(false);
+        sessionLost("خلص وقت الدخول، فالصورة ما طلعتش. سجّل دخول تاني وأنا مستنيك.");
+        return;
       } else if (st === 502 || st === 503 || st === 500) {
         text = "مش قادر أطلع الصورة دلوقتي. جرّب تاني بعد شوية.";
       } else {
@@ -1289,7 +1336,7 @@
     var status = err && err.status;
     var code = (err && err.message) || "";
     if (code.indexOf("session-expired") >= 0 || (status === 401 && T.hasBackend())) {
-      showAuth("خلص وقت الدخول. ادخل تاني.");
+      sessionLost("خلص وقت الدخول، فالرسالة ما وصلتش. سجّل دخول تاني وأنا مستنيك.");
       return;
     }
     var msg;
@@ -1592,6 +1639,10 @@
       }
       return send(t, { kind: "voice", audioLen: fmtLen(len) });
     }).catch(function (err) {
+      if (err && err.status === 401 && T.hasBackend()) {
+        sessionLost("خلص وقت الدخول، فالتسجيل ما اتحوّلش. سجّل دخول تاني وأنا مستنيك.");
+        return;
+      }
       if (fallback) return send(fallback, { kind: "voice", audioLen: fmtLen(len) });
       toast(voiceErrorMessage(err));
     });
@@ -1871,14 +1922,60 @@
       return respondInCall(t);
     }).catch(function (err) {
       window.__callErr = (err && err.message) || String(err);
+      if (err && err.status === 401 && T.hasBackend()) {
+        endCall();
+        sessionLost("خلص وقت الدخول، فالمكالمة وقفت. سجّل دخول تاني وأنا مستنيك.");
+        return;
+      }
       callLine(voiceErrorMessage(err), "them");
       callState("بيسمعك... اتكلم عادي", "listening");
       if (call.active && !call.muted) setTimeout(callStartSegment, 600);
     });
   }
 
+  /* ================= تجديد صامت للجلسة =================
+     مكان جاهز: دالة واحدة بتنادي endpoint التجديد وبتحدّث التوكن في
+     التخزين وفي الذاكرة، من غير ما المستخدم يشوف حاجة.
+     المسار بيتغير من assets/config.js لو السيرفر قال غير كده. */
+  var RENEW_PATH = "/api/auth/refresh";
+  var renewPromise = null;
+
+  function renewSession() {
+    if (!T.hasBackend()) return Promise.resolve(null);
+    if (renewPromise) return renewPromise;
+    var sess = T.getSession();
+    if (!sess || !sess.token) return Promise.resolve(null);
+    var path = (window.WANEES_CONFIG && window.WANEES_CONFIG.renewPath) || RENEW_PATH;
+    renewPromise = fetch(T.backend() + path, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: "Bearer " + sess.token
+      },
+      body: "{}"
+    }).then(function (res) {
+      if (!res.ok) return null;              /* 401 أو 404: مفيش تجديد، بنسيب الجلسة زي ما هي */
+      return res.json().catch(function () { return null; });
+    }).then(function (j) {
+      if (!j || !j.token) return null;
+      var merged = Object.assign({}, sess, j);
+      if (!merged.expires_at && j.expires_at) merged.expires_at = j.expires_at;
+      saveSession(merged);
+      return merged;
+    }).catch(function () { return null; }).then(function (r) {
+      renewPromise = null;
+      return r;
+    });
+    return renewPromise;
+  }
+
   /* ================= المكالمة الحية (Live) ================= */
   var liveTimerId = null, liveStartedAt = 0, liveOpen = false, liveMuted = false;
+  /* المكالمة بتقفل قبل ما تجهز؟ بنحاول تاني بعد شوية، مرتين بالكتير،
+     عشان ما ناكلش حد المحاولات في الدقيقة على السيرفر */
+  var liveAttempts = 0, liveRetryTimer = null;
+  var LIVE_MAX_ATTEMPTS = 2;
+  var LIVE_RETRY_DELAY = 4000;
 
   function liveLine(text, role) {
     var box = $("liveTranscript");
@@ -1951,9 +2048,20 @@
     $("liveScreen").classList.add("open");
     $("liveScreen").setAttribute("aria-hidden", "false");
   }
+  /* ملاحظة صغيرة في الشات بعد ما المكالمة تقفل بسبب مش عادي */
+  function chatNote(text) {
+    pushMessage({ role: "bot", text: text, ts: Date.now(), chips: [] });
+    renderAll();
+    scrollToEnd(true);
+  }
+
   function openLive() {
     var sess = T.getSession && T.getSession();
-    if (!sess || !sess.token) { showAuth(""); return; }
+    if (!sess || !sess.token) { showAuth(pendingAuthMsg || ""); return; }
+    /* جلسة ميتة: منفتحش مكالمة أصلًا، نقول السبب ونرجّعه للدخول */
+    if (!sessionAlive(sess)) { sessionLost(AUTH_EXPIRED_MSG); return; }
+    liveAttempts = 0;
+    if (liveRetryTimer) { clearTimeout(liveRetryTimer); liveRetryTimer = null; }
     liveOpen = true;
     liveStartedAt = Date.now();
     $("liveScreen").classList.add("open");
@@ -1967,17 +2075,62 @@
     paintMute();
     liveSetState("بيوصل...");
     liveTimerId = setInterval(liveTick, 1000);
+    /* لو الجلسة قربت تخلص بنجددها في السكات قبل ما نفتح السوكيت.
+       لو التجديد مش متاح (لسه مش متظبط) بنكمل بالتوكن اللي معانا. */
+    var exp = sessionExpiry(sess);
+    if (exp && exp - Date.now() < 10 * 60 * 1000) {
+      renewSession().then(function () { beginLiveSocket(); });
+    } else {
+      beginLiveSocket();
+    }
+  }
+
+  function beginLiveSocket() {
+    if (!liveOpen) return;
+    liveAttempts++;
+    var sess = T.getSession && T.getSession();
+    if (!sess || !sess.token) { closeLive("session-expired"); return; }
     window.WaneesLive.start({
       token: sess.token,
       voice: voiceName(),
       line: liveLine,
       state: liveSetState,
       level: liveLevel,
-      done: function () { closeLive(); }
+      done: function (reason) { closeLive(reason); },
+      fail: function (reason) { liveFailed(reason); }
     });
   }
-  function closeLive() {
+
+  /* المكالمة قفلت من غير ما المستخدم يقفلها: بنقول ليه */
+  function liveFailed(reason) {
+    if (reason === "session-expired") { closeLive("session-expired"); return; }
+    if (reason === "unavailable") { closeLive("unavailable"); return; }
+    if (reason === "refused") {
+      var sess = T.getSession && T.getSession();
+      if (!sess || !sessionAlive(sess)) { closeLive("session-expired"); return; }
+    }
+    if (reason === "refused" || reason === "early") { liveRetry(); return; }
+    closeLive("dropped");
+  }
+
+  /* إعادة المحاولة بتباعد، وبحد أقصى محاولتين */
+  function liveRetry() {
+    if (!liveOpen) return;
+    if (liveAttempts >= LIVE_MAX_ATTEMPTS) { closeLive("gave-up"); return; }
+    liveSetState("بستنى لحظة وأحاول تاني...");
+    liveLine("الاتصال ما ثبتش. هحاول تاني بعد لحظة.", "sys");
+    if (liveRetryTimer) clearTimeout(liveRetryTimer);
+    liveRetryTimer = setTimeout(function () {
+      liveRetryTimer = null;
+      if (!liveOpen) return;
+      liveSetState("بيوصل...");
+      beginLiveSocket();
+    }, LIVE_RETRY_DELAY);
+  }
+  function closeLive(reason) {
     var wasMin = $("livePill") && !$("livePill").classList.contains("hidden");
+    var wasOpen = liveOpen;
+    if (liveRetryTimer) { clearTimeout(liveRetryTimer); liveRetryTimer = null; }
     liveOpen = false;
     if (liveTimerId) { clearInterval(liveTimerId); liveTimerId = null; }
     $("liveScreen").classList.remove("open");
@@ -1985,8 +2138,31 @@
     var pill = $("livePill");
     if (pill) pill.classList.add("hidden");
     document.body.classList.remove("live-bar");
-    if (wasMin) toast("المكالمة خلصت.");
     try { window.WaneesLiveAudio.stop(); } catch (e) {}
+
+    /* السبب بيتكتب في الترانسكريبت وفي الشات — مش بنقفل في نص الكلام من غير كلمة */
+    if (reason === "session-expired") {
+      liveLine("المكالمة وقفت لأن وقت الدخول خلص.", "sys");
+      chatNote("المكالمة وقفت لأن وقت الدخول خلص. سجّل دخول تاني وأنا راجع معاك.");
+      sessionLost("خلص وقت الدخول. المكالمة وقفت عشان كده. سجّل دخول تاني عشان نكمل.");
+      return;
+    }
+    if (reason === "unavailable" || reason === "gave-up") {
+      liveLine("المكالمة مش متاحة دلوقتي.", "sys");
+      chatNote("المكالمة مش متاحة دلوقتي. سيبها شوية وجرّب تاني بعد كام دقيقة.");
+      return;
+    }
+    if (reason === "no-open") {
+      liveLine("المكالمة ما فتحتش.", "sys");
+      chatNote("المكالمة ما فتحتش معايا. جرّب تفتحها تاني بعد لحظة.");
+      return;
+    }
+    if (reason === "dropped") {
+      liveLine("المكالمة قفلت.", "sys");
+      chatNote("المكالمة قفلت فجأة. جرّب تفتحها تاني بعد كام دقيقة.");
+      return;
+    }
+    if (wasMin && wasOpen) toast("المكالمة خلصت.");
   }
   function endLive() {
     try { window.WaneesLive.end(); } catch (e) { closeLive(); }
@@ -3087,6 +3263,20 @@
     el.textContent = bits.length ? bits.join(" · ") : "لسه مفيش بيانات.";
   }
 
+  var AUTH_EXPIRED_MSG = "خلص وقت الدخول. سجّل دخول تاني عشان نكمل من مكانا.";
+  var pendingAuthMsg = "";
+
+  /* الجلسة خلصت في أي وقت: بنمسحها، بنقفل أي مكالمة شغالة، وبنعرض
+     شاشة الدخول بجملة واضحة — مش رسالة عامة. */
+  function sessionLost(message) {
+    pendingAuthMsg = message || AUTH_EXPIRED_MSG;
+    try { localStorage.removeItem(SESSION_KEY); } catch (e) {}
+    saveSession(null);
+    try { applyTransportConfig(); applyConvoAdapter(); } catch (e) {}
+    if (liveOpen) { try { closeLive("session-expired"); } catch (e) {} }
+    showAuth(pendingAuthMsg);
+  }
+
   function showAuth(message) {
     $("authMsg").textContent = message || "";
     $("authScreen").classList.add("open");
@@ -3095,6 +3285,7 @@
   }
 
   function hideAuth() {
+    pendingAuthMsg = "";
     $("authScreen").classList.remove("open");
     $("authScreen").setAttribute("aria-hidden", "true");
   }
@@ -3233,6 +3424,15 @@
         if (T.hasBackend()) {
           var sess = loadSession();
           T.setSession(sess || null);
+          /* أي 401 من أي نداء = الجلسة خلصت */
+          try { T.onAuthLost(function () { sessionLost(); }); } catch (e) {}
+          /* لو الجلسة قربت تخلص، بنجددها في السكات من غير ما نزعج حد */
+          if (sess) {
+            var exp0 = sessionExpiry(sess);
+            if (exp0 && exp0 - Date.now() < 24 * 60 * 60 * 1000) {
+              setTimeout(function () { renewSession(); }, 1200);
+            }
+          }
           /* الاسم على الحساب بيغلب اللي على الجهاز */
           try {
             T.profile.get().then(function (remote) {
@@ -3279,8 +3479,9 @@
         if (!pick && convs.length) pick = convs[0];
 
         if (T.hasBackend() && !T.getSession()) {
-          /* مفيش دخول: مفيش محادثات ولا شات، شاشة جوجل بس */
-          showAuth("");
+          /* مفيش دخول: مفيش محادثات ولا شات، شاشة جوجل بس.
+             لو الجلسة كانت منتهية، بنقول السبب صريح. */
+          showAuth(pendingAuthMsg || (sessionExpiredAtBoot ? AUTH_EXPIRED_MSG : ""));
           registerSW();
           return;
         }
@@ -3345,6 +3546,7 @@
     refreshConversations: refreshConversations,
     openLatestOrNew: openLatestOrNew,
     relTime: relTime,
+    renewSession: renewSession,
     openSettings: openSettings,
     startCall: startCall,
     endCall: endCall,

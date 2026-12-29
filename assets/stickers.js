@@ -15,8 +15,19 @@ window.WaneesStickers = (function () {
 
   var BASE = "assets/stickers/";
 
+  /* رقم البيلد جوّه مسار الصورة (زي index.html بالظبط): كده أي نسخة جديدة
+     بتجبر الصور تتحدّث، ومش بنعتمد على المستخدم يقفل ويفتح التطبيق. */
+  var BUILD = (function () {
+    try {
+      var s = (document.currentScript && document.currentScript.src) || "";
+      var m = /[?&]v=(\d+)/.exec(s);
+      if (m) return m[1];
+    } catch (e) {}
+    return "37";
+  })();
+
   function packOf(p) { return p === "f" ? "f" : "m"; }
-  function src(id, pack) { return BASE + packOf(pack) + "/" + id + ".png"; }
+  function src(id, pack) { return BASE + packOf(pack) + "/" + id + ".png?v=" + BUILD; }
   function has(id) { return IDS.indexOf(id) >= 0; }
 
   /* ماركب الصورة: data-id و data-pack بيفتحوا الباب للأنيميشن في CSS */
@@ -34,5 +45,5 @@ window.WaneesStickers = (function () {
     return '<div class="sticker-big" data-id="' + id + '" data-pack="' + p + '">' + img(id, p) + "</div>";
   }
 
-  return { IDS: IDS, img: img, html: html, src: src, has: has };
+  return { IDS: IDS, img: img, html: html, src: src, has: has, BUILD: BUILD };
 })();
