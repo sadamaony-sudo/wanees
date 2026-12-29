@@ -117,6 +117,7 @@
     rating: 0,
     appName: "Wanees",
     awaitName: false,
+    location: undefined,
     abort: null,
     streamingEl: null
   };
@@ -758,6 +759,47 @@
       '<span class="src-d">' + escapeHtml(domainOf(u)) + "</span></a>";
   }
 
+  /* ================= الموقع ================= */
+  var PLACE_WORDS = /(مطعم|مطاعم|كافيه|كافيها?ت|قهوة|فطار|فطور|غدا|غداء|عشا|عشاء|أكل|اكل|سوبر ماركت|بقالة|صيدلية|مستشفى|عيادة|دكتور|بنزين|محطة|مغسلة|حلاق|كوافير|فندق|فنادق|شاليه|مول|سوق|جيم|نادي|حديقة|كورنيش|شاطئ|بحر)/;
+  var NEAR_WORDS = /(قريب مني|قريبة مني|جنبي|جنبى|حولي|حواليا|أقرب|اقرب|قريب من هنا|في المكان ده|مكاني)/;
+
+  function needsLocation(text) {
+    var t = String(text || "");
+    return NEAR_WORDS.test(t) || (PLACE_WORDS.test(t) && /(فين|فين|أحسن|احسن|أفضل|افضل|اقترح|رشح|عايز|عاوز|محتاج|ممكن|فيه|في)/.test(t));
+  }
+
+  /* بنسأل على الموقع أول مرة بس، وبعدين بنخزنه للجلسة كلها.
+     لو رفض، بنخزن null وبنبعت من غير موقع */
+  function ensureLocation() {
+    if (state.location !== undefined) return Promise.resolve(state.location);
+    if (!navigator.geolocation) { state.location = null; return Promise.resolve(null); }
+    return new Promise(function (resolve) {
+      var done = false;
+      function finish(v) {
+        if (done) return;
+        done = true;
+        state.location = v;
+        resolve(v);
+      }
+      var timer = setTimeout(function () { finish(null); }, 9000);
+      try {
+        navigator.geolocation.getCurrentPosition(function (pos) {
+          clearTimeout(timer);
+          var c = pos && pos.coords;
+          if (!c) return finish(null);
+          finish({ lat: Math.round(c.latitude * 100000) / 100000,
+                   lon: Math.round(c.longitude * 100000) / 100000 });
+        }, function () {
+          clearTimeout(timer);
+          finish(null);
+        }, { enableHighAccuracy: false, timeout: 8000, maximumAge: 300000 });
+      } catch (e) {
+        clearTimeout(timer);
+        finish(null);
+      }
+    });
+  }
+
   function send(text, opts) {
     opts = opts || {};
     var clean = (text || "").trim();
@@ -768,6 +810,15 @@
     if (T.hasBackend() && !T.getSession()) {
       showAuth("");
       return Promise.resolve();
+    }
+
+    /* سؤال مكاني وأول مرة: بنطلب الموقع، وبعدها بنكمّل عادي */
+    if (state.location === undefined && needsLocation(clean)) {
+      showTyping(true, "بدوّر على مكانك...");
+      return ensureLocation().then(function () {
+        showTyping(false);
+        return send(text, opts);
+      });
     }
 
     /* تغيير الاسم بيتم في التطبيق نفسه، مش بيتسأل السيرفر */
@@ -881,6 +932,7 @@
         vision: !!opts.imageDataUrl,
         conversationId: state.convId,
         search: useSearch,
+        location: state.location || null,
         signal: ctrl.signal,
         onDelta: onDelta,
         onSources: function (list) {

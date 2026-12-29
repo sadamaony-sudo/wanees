@@ -279,12 +279,18 @@
             "Content-Type": "application/json",
             Authorization: "Bearer " + session.token
           },
-          body: JSON.stringify({
-            messages: payload.messages,
-            maxTokens: payload.maxTokens || 0,
-            conversationId: payload.conversationId || "",
-            search: !!payload.search
-          }),
+          body: JSON.stringify((function () {
+            var b = {
+              messages: payload.messages,
+              maxTokens: payload.maxTokens || 0,
+              conversationId: payload.conversationId || "",
+              search: !!payload.search
+            };
+            if (payload.location && payload.location.lat != null) {
+              b.location = { lat: payload.location.lat, lon: payload.location.lon };
+            }
+            return b;
+          })()),
           signal: payload.signal
         }).then(function (res) {
           if (res.status === 401) {
