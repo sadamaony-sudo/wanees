@@ -16,7 +16,7 @@
 <link rel="apple-touch-icon" href="icons/apple-touch-icon-180.png">
 <script>try{if(localStorage.getItem("wanees_theme")==="light")document.documentElement.setAttribute("data-theme","light");}catch(e){}</script>
 <style>html{background:#0C0C18}html[data-theme="light"]{background:#FBF6EC}</style>
-<link rel="stylesheet" href="assets/styles.css?v=15">
+<link rel="stylesheet" href="assets/styles.css?v=16">
 </head>
 <body>
 
@@ -31,7 +31,7 @@
       <span class="presence" id="presence"></span>
     </button>
     <div class="who">
-      <h1>Wanees</h1>
+      <h1 id="brandName">Wanees</h1>
       <p id="statusLine">اللي يقعد معاك</p>
     </div>
     <div class="top-actions">
@@ -149,6 +149,16 @@
       <button class="ghost-btn" id="guestSignupBtn" type="button">اعمل حساب</button>
     </div>
 
+    <div class="card" id="nameCard">
+      <h3>اسم التطبيق</h3>
+      <p class="hint">سمّيني زي ما تحب — الاسم بيظهر فوق على الشاشة وعلى طول.</p>
+      <div class="field">
+        <span>الاسم</span>
+        <input id="appNameInput" type="text" maxlength="30" autocomplete="off" spellcheck="false" placeholder="Wanees">
+      </div>
+      <button class="ghost-btn" id="appNameSave" type="button">احفظ الاسم</button>
+    </div>
+
     <div class="card" id="feedbackCard">
       <h3>قولنا رأيك</h3>
       <p class="hint">أي حاجة عاجبانك أو مضايقاك — كلمة واحدة تكفي.</p>
@@ -230,7 +240,7 @@
 <!-- ============ شاشة المكالمة ============ -->
 <section class="call hidden" id="callScreen" aria-hidden="true">
   <div class="call-top">
-    <p class="call-label">مكالمة مع Wanees</p>
+    <p class="call-label">مكالمة مع <span id="callName">Wanees</span></p>
     <p class="call-timer" id="callTimer">0:00</p>
   </div>
   <div class="call-stage">
@@ -299,7 +309,7 @@
 <section class="sheet hidden" id="welcomeSheet" aria-hidden="true">
   <div class="sheet-card welcome">
     <img src="icons/icon-192.png" alt="" class="welcome-avatar">
-    <h2>Wanees</h2>
+    <h2 id="welcomeName">Wanees</h2>
     <p>التطبيق مش متاح دلوقتي. كلمنا وبنرجّعه لك في أقرب وقت.</p>
     <div class="welcome-actions">
       <a class="primary-btn" href="mailto:sadamaony@gmail.com">كلمنا</a>
@@ -313,11 +323,11 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<script src="assets/config.js?v=15"></script>
-<script src="assets/data.js?v=15"></script>
-<script src="assets/providers.js?v=15"></script>
-<script src="assets/prompt.js?v=15"></script>
-<script src="assets/convo.js?v=15"></script>
-<script src="assets/app.js?v=15"></script>
+<script src="assets/config.js?v=16"></script>
+<script src="assets/data.js?v=16"></script>
+<script src="assets/providers.js?v=16"></script>
+<script src="assets/prompt.js?v=16"></script>
+<script src="assets/convo.js?v=16"></script>
+<script src="assets/app.js?v=16"></script>
 </body>
 </html>
