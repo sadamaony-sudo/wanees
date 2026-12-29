@@ -11,6 +11,8 @@ window.WaneesStranger = (function () {
   var ws = null, roomId = "", myId = "", role = "", peers = 0;
   var running = false, ui = {}, connected = false;
   var typingTimer = null, lastTypingSent = 0, peerTypingTimer = null;
+  var seq = 0;
+  function nextId() { seq += 1; return "m" + seq; }
 
   function backend() {
     var b = (window.WANEES_CONFIG && window.WANEES_CONFIG.backend) || "";
@@ -71,6 +73,7 @@ window.WaneesStranger = (function () {
       /* في الطابور: مفيش حد لسه */
       setConnected(false);
       if (ui.typing) ui.typing(false);
+      if (ui.country) ui.country(null);
       return;
     }
     if (t === "matched") {
@@ -78,11 +81,13 @@ window.WaneesStranger = (function () {
       role = m.role === "caller" ? "caller" : "callee";
       peers = 1;
       setConnected(false);
+      if (ui.country) ui.country(m.peerCountry || "");
       if (ui.reset) ui.reset();          /* شات جديد من الأول */
       return;
     }
     if (t === "peer_joined") {
       peers = 2;
+      if (m.peerCountry && ui.country) ui.country(m.peerCountry);
       setConnected(true);
       if (ui.sys) ui.sys("اتوصلتوا. خلوا بالكم من بعض.");
       return;
@@ -91,20 +96,29 @@ window.WaneesStranger = (function () {
       peers = 1;
       setConnected(false);
       if (ui.typing) ui.typing(false);
+      if (ui.country) ui.country(null);
       /* السيرفر بيرجّعنا للطابور لوحده وبيبعت waiting — بنستنى */
       return;
     }
     if (t === "msg" || t === "message" || t === "chat" || t === "text") {
       var pl = m.payload || {};
+      var mid = String(pl.id || m.id || "").slice(0, 24) || nextId();
       var st = pl.sticker || m.sticker || "";
       if (st && ui.sticker) {
         var parsed = parseSticker(st);
-        if (parsed) ui.sticker(parsed.pack, parsed.id);   /* مش معروف؟ بيتجاهل */
+        if (parsed) ui.sticker(parsed.pack, parsed.id, mid, "them");   /* مش معروف؟ بيتجاهل */
       } else {
         var body = textOf(m);
-        if (body && ui.add) ui.add("them", body);
+        if (body && ui.add) ui.add("them", body, mid);
       }
       if (ui.typing) ui.typing(false);
+      return;
+    }
+    if (t === "react") {
+      var rp = m.payload || {};
+      var rid = String(rp.id || "").slice(0, 24);
+      var emo = String(rp.emoji || "").slice(0, 8);
+      if (rid && emo && ui.react) ui.react(rid, emo, "them");
       return;
     }
     if (t === "typing") {
@@ -170,8 +184,19 @@ window.WaneesStranger = (function () {
   function say(text) {
     var body = String(text || "").trim().slice(0, 800);
     if (!body || !connected) return false;
-    if (!send({ type: "msg", payload: { text: body } })) return false;
-    if (ui.add) ui.add("me", body);
+    var id = nextId();
+    if (!send({ type: "msg", payload: { text: body, id: id } })) return false;
+    if (ui.add) ui.add("me", body, id);
+    return true;
+  }
+
+  /* رياكشن على رسالة: واحد لكل طرف، ولو بعت تاني بيستبدل */
+  function react(id, emoji) {
+    var mid = String(id || "").slice(0, 24);
+    var emo = String(emoji || "").slice(0, 8);
+    if (!mid || !emo || !connected) return false;
+    if (!send({ type: "react", payload: { id: mid, emoji: emo } })) return false;
+    if (ui.react) ui.react(mid, emo, "me");
     return true;
   }
 
@@ -182,8 +207,9 @@ window.WaneesStranger = (function () {
     var S = window.WaneesStickers;
     if (!clean || !S || !S.has || !S.has(clean)) return false;
     if (!connected) return false;
-    if (!send({ type: "msg", payload: { sticker: p + "/" + clean } })) return false;
-    if (ui.sticker) ui.sticker(p, clean);
+    var mid = nextId();
+    if (!send({ type: "msg", payload: { sticker: p + "/" + clean, id: mid } })) return false;
+    if (ui.sticker) ui.sticker(p, clean, mid, "me");
     return true;
   }
 
@@ -226,6 +252,7 @@ window.WaneesStranger = (function () {
     start: start,
     say: say,
     saySticker: saySticker,
+    react: react,
     typing: typing,
     another: another,
     retry: retry,

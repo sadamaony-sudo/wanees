@@ -151,7 +151,7 @@
      ========================================================== */
 
   var APP_VERSION = "0.1.0";
-  var BUILD = 43;                    /* بيتزوّد مع كل زيب */
+  var BUILD = 44;                    /* بيتزوّد مع كل زيب */
 
   /* سجل التحديثات: الأحدث فوق. زوّد سطر واحد في الأول لكل تحديث. */
   var CHANGELOG = [
@@ -175,6 +175,7 @@
     { v: "0.1.0", b: 41, line: "قسم «غريب»: مكالمة فيديو مع حد مش عارفه، من غير أي بيانات عنه." },
     { v: "0.1.0", b: 42, line: "«غريب» بقى شات كتابة مع حد مش عارفه — من غير كاميرا ولا ميك." },
     { v: "0.1.0", b: 43, line: "«غريب» بقى على طابور السيرفر: لما اللي معاك يمشي بترجع تستنى لوحدك، ومن غير ما تدوس حاجة." },
+    { v: "0.1.0", b: 44, line: "في «غريب»: بتشوف بلد اللي بتكلمه، وتقدر تحط رياكشن على أي رسالة." },
     { v: "0.1.0", b: 34, line: "الستيكرات بقت محفوظة مع التطبيق، فبتشتغل حتى من غير نت من أول مرة." },
     { v: "0.1.0", b: 33, line: "٢٤ ستيكر بشخصيتين: نونو مع الصوت النسائي وزغلول مع الراجل، وكل واحد بيرسم حسب اختيارك." },
     { v: "0.1.0", b: 33, line: "أول مرة تدخل بيسألك اسمك وسنك وذكر ولا أنثى، وبعدها ما بيسألش تاني." },
@@ -3111,26 +3112,108 @@
     box.scrollTop = box.scrollHeight;
   }
 
-  function strangerAdd(role, text) {
+  var ST_EMOJI = ["❤️", "😂", "😮", "😢", "👍", "🔥"];
+
+  function strangerItem(role, msgId) {
     var box = $("strangerChat");
-    if (!box) return;
-    var d = document.createElement("div");
-    d.className = "st-msg " + (role === "me" ? "me" : "them");
-    d.textContent = text;
-    box.appendChild(d);
+    if (!box) return null;
+    var wrap = document.createElement("div");
+    wrap.className = "st-item " + (role === "me" ? "me" : "them");
+    if (msgId) wrap.setAttribute("data-id", msgId);
+    var row = document.createElement("div");
+    row.className = "st-row";
+    var btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "st-react-open";
+    btn.setAttribute("aria-label", "رياكشن");
+    btn.textContent = "🙂";
+    var reacts = document.createElement("div");
+    reacts.className = "st-reacts";
+    row.appendChild(btn);
+    wrap.appendChild(row);
+    wrap.appendChild(reacts);
+    box.appendChild(wrap);
     box.scrollTop = box.scrollHeight;
+    return { wrap: wrap, row: row, btn: btn, reacts: reacts };
+  }
+
+  function strangerAdd(role, text, msgId) {
+    var it = strangerItem(role, msgId);
+    if (!it) return;
+    var b = document.createElement("div");
+    b.className = "st-msg " + (role === "me" ? "me" : "them");
+    b.textContent = text;
+    it.row.insertBefore(b, it.btn);
+    var box = $("strangerChat");
+    if (box) box.scrollTop = box.scrollHeight;
+  }
+
+  /* رياكشن: واحد لكل طرف، ولو وصل تاني بيستبدل */
+  function strangerReact(msgId, emoji, from) {
+    if (!msgId) return;
+    var item = document.querySelector('#strangerChat .st-item[data-id="' + String(msgId).replace(/"/g, "") + '"]');
+    if (!item) return;
+    var box = item.querySelector(".st-reacts");
+    if (!box) return;
+    var side = from === "me" ? "me" : "them";
+    var pill = box.querySelector('.st-pill[data-from="' + side + '"]');
+    if (!pill) {
+      pill = document.createElement("span");
+      pill.className = "st-pill";
+      pill.setAttribute("data-from", side);
+      if (side === "me") box.insertBefore(pill, box.firstChild);
+      else box.appendChild(pill);
+    }
+    pill.textContent = String(emoji || "").slice(0, 8);
+  }
+
+  function closeEmojiBars() {
+    var bars = document.querySelectorAll("#strangerChat .st-emoji-bar");
+    for (var i = 0; i < bars.length; i++) bars[i].parentNode.removeChild(bars[i]);
+  }
+
+  function toggleEmojiBar(item) {
+    if (!item) return;
+    var had = item.querySelector(".st-emoji-bar");
+    closeEmojiBars();
+    if (had) return;
+    var bar = document.createElement("div");
+    bar.className = "st-emoji-bar";
+    bar.innerHTML = ST_EMOJI.map(function (e) {
+      return '<button type="button" data-emoji="' + e + '">' + e + "</button>";
+    }).join("");
+    item.appendChild(bar);
+  }
+
+  /* سطر البلد فوق الشات */
+  function strangerCountry(cc) {
+    var el = $("strangerCountry");
+    if (!el) return;
+    if (cc === null || cc === undefined) { el.classList.add("hidden"); el.textContent = ""; return; }
+    var code = String(cc || "").toUpperCase();
+    if (!/^[A-Z]{2}$/.test(code)) {
+      el.textContent = "بتتكلم مع حد غريب";
+      el.classList.remove("hidden");
+      return;
+    }
+    var flag = "";
+    try { flag = flagOf(code); } catch (e) { flag = ""; }
+    var name = "";
+    try { name = countryName(code) || ""; } catch (e) { name = ""; }
+    el.textContent = "بتتكلم مع حد من " + (flag ? flag + " " : "") + (name || code);
+    el.classList.remove("hidden");
   }
 
   /* ستيكر في شات «غريب» (نفس الـ48 ستيكر) */
-  function strangerSticker(pack, id) {
-    var box = $("strangerChat");
+  function strangerSticker(pack, id, msgId, role) {
     var S = window.WaneesStickers;
-    if (!box || !S || !S.has || !S.has(id)) return;
+    if (!S || !S.has || !S.has(id)) return;
+    var it = strangerItem(role === "me" ? "me" : "them", msgId);
+    if (!it) return;
     var d = document.createElement("div");
     d.className = "st-msg sticker";
     d.innerHTML = S.html(id, pack === "f" ? "f" : "m");
-    box.appendChild(d);
-    box.scrollTop = box.scrollHeight;
+    it.row.insertBefore(d, it.btn);
   }
 
   function buildStrangerStickers() {
@@ -3187,6 +3270,7 @@
     if (inp) inp.value = "";
     strangerTyping(false);
     toggleStrangerStickers(false);
+    closeEmojiBars();
     strangerState("waiting");
     var scr = $("strangerScreen");
     scr.classList.add("open");
@@ -3202,6 +3286,8 @@
         strangerTyping(false);
       },
       sticker: strangerSticker,
+      react: strangerReact,
+      country: strangerCountry,
       fail: function (code) {
         if (code === "session-expired" || code === "session-invalid") {
           closeStranger();
@@ -3215,6 +3301,7 @@
     if (!strangerOpen) return;
     strangerOpen = false;
     toggleStrangerStickers(false);
+    closeEmojiBars();
     try { window.WaneesStranger.stop(); } catch (e) {}
     var scr = $("strangerScreen");
     if (scr) {
@@ -3251,6 +3338,7 @@
     if (!ok) { toast("مفيش حد متوصل دلوقتي."); return; }
     inp.value = "";
     toggleStrangerStickers(false);
+    closeEmojiBars();
     try { inp.focus(); } catch (e) {}
   }
 
@@ -3308,6 +3396,21 @@
     if (inp) inp.addEventListener("input", function () {
       try { window.WaneesStranger.typing(); } catch (e) {}
     });
+    var chat = $("strangerChat");
+    if (chat) chat.addEventListener("click", function (e) {
+      var open = e.target.closest ? e.target.closest(".st-react-open") : null;
+      if (open) { toggleEmojiBar(open.closest(".st-item")); return; }
+      var em = e.target.closest ? e.target.closest(".st-emoji-bar button") : null;
+      if (em) {
+        var item = em.closest(".st-item");
+        var id = item && item.getAttribute("data-id");
+        var emoji = em.getAttribute("data-emoji");
+        if (id && emoji) { try { window.WaneesStranger.react(id, emoji); } catch (err) {} }
+        closeEmojiBars();
+        return;
+      }
+      closeEmojiBars();
+    });
     var stBtn = $("strangerStickerBtn");
     if (stBtn) stBtn.addEventListener("click", function () { toggleStrangerStickers(); });
     var stGrid = $("strangerStickerGrid");
@@ -3316,7 +3419,10 @@
       if (!b) return;
       var id = b.getAttribute("data-sticker");
       var ok = false;
-      try { ok = window.WaneesStranger.saySticker(id, stickerPack()); } catch (err) { ok = false; }
+      try {
+        var before = document.querySelectorAll("#strangerChat .st-item").length;
+        ok = window.WaneesStranger.saySticker(id, stickerPack());
+      } catch (err) { ok = false; }
       if (!ok) toast("مفيش حد متوصل دلوقتي.");
       toggleStrangerStickers(false);
     });
