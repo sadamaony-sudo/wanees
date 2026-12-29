@@ -1295,3 +1295,10 @@ html[data-theme="light"] .new-chat.temp{background:#FBF6EC;border-color:rgba(74,
 html[data-theme="light"] .temp-banner{background:rgba(217,138,34,.10);border-bottom-color:rgba(196,131,47,.2);color:#6B5D4C}
 html[data-theme="light"] .temp-banner svg{color:#C4832F}
 html[data-theme="light"] .temp-banner button{color:#A9651A}
+.chip.act{
+  border-color:rgba(243,173,84,.45);
+  color:var(--amber-2);
+  cursor:pointer;
+}
+.chip.act:active{background:rgba(243,173,84,.22)}
+html[data-theme="light"] .chip.act{border-color:rgba(196,131,47,.45);color:#8A5A16}

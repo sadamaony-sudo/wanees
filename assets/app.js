@@ -346,6 +346,10 @@
     }
     if (msg.chips && msg.chips.length) {
       html += '<div class="chips">' + msg.chips.map(function (c) {
+        if (c.act) {
+          return '<button type="button" class="chip act" data-act="' + escapeHtml(c.act) +
+            '" data-text="' + escapeHtml(c.data || "") + '">' + escapeHtml(c.label) + "</button>";
+        }
         return '<span class="chip' + (c.muted ? " muted" : "") + '">' + escapeHtml(c.label) + "</span>";
       }).join("") + "</div>";
     }
@@ -766,7 +770,7 @@
         node.querySelector(".bubble").innerHTML = bubbleInner(msg);
       }
       scrollToEnd(true);
-      if (state.settings.tts && text) speak(text);
+      if (state.settings.tts && text) speak(text, msg);
       return msg;
     });
   }
@@ -824,17 +828,42 @@
     }
   }
 
-  function speak(text) {
+  function offerDeviceVoice(msg, text) {
+    if (!msg) {
+      toast("الصوت مش شغال دلوقتي.");
+      return;
+    }
+    msg.chips = msg.chips || [];
+    var has = msg.chips.some(function (c) { return c.act === "device"; });
+    if (!has) {
+      msg.chips.push({
+        label: "الصوت مش شغال دلوقتي · اسمعها بصوت الجهاز",
+        act: "device",
+        data: text
+      });
+    }
+    msg._voiceText = text;
+    var node = els.messages.lastElementChild;
+    if (node && node.querySelector(".bubble")) {
+      node.querySelector(".bubble").innerHTML = bubbleInner(msg);
+    }
+  }
+
+  function speak(text, msg) {
     var clean = P.cleanForSpeech(text);
     if (!clean) return Promise.resolve(false);
     return T.speak(clean, {
       voiceURI: state.settings.voiceURI,
       rate: 0.95,
       gender: state.settings.voiceGender === "f" ? "f" : "m",
-      onFallback: voiceFallbackNote
+      onFallback: function (err) {
+        voiceFallbackNote(err);
+      }
     }).then(function (ok) {
+      if (ok === false) offerDeviceVoice(msg, clean);
       return ok !== false;
     }).catch(function () {
+      offerDeviceVoice(msg, clean);
       return false;
     });
   }
@@ -1226,8 +1255,21 @@
   }
 
   function respondInCall(text) {
+    try {
+      return respondInCallInner(text);
+    } catch (e) {
+      window.__callErr = (e && e.message) || String(e);
+      call.speaking = false;
+      callLine("حصلت مشكلة عندي. جرّب تاني.", "them");
+      if (call.active && !call.muted) setTimeout(callStartSegment, 600);
+      return Promise.resolve();
+    }
+  }
+
+  function respondInCallInner(text) {
     call.speaking = true;
     callState("بيفكر...", "thinking");
+    var t0 = Date.now();
     var history = historyForModel(20).concat(call.history);
     var messages = P.buildMessages({
       text: text,
@@ -1241,26 +1283,67 @@
       "الصوت اللي بيقرا كلامك راجل مصري في أواخر العشرينات، بيرد بهدوء ودفء " +
       "وبيتكلم ببطء كافي إن كل كلمة تتسمع.";
 
-    T.chat({ messages: messages, maxTokens: 220, mode: "call" })
-      .then(function (raw) {
-        var parsed = P.parseReply(raw);
-        var reply = P.cleanForSpeech(parsed.text) || "أنا معاك.";
-        callLine(reply, "them");
-        call.history.push({ role: "user", text: text }, { role: "assistant", text: reply });
-        callState("بيتكلم...", "speaking");
-        return speak(reply).then(function () {
-          call.speaking = false;
-          if (call.active && !call.muted) {
-            callState("بيسمعك... اتكلم عادي", "listening");
-            callStartSegment();
-          }
+    var acc = "";
+    var spokenAt = 0;
+    var chain = Promise.resolve();
+    var firstAudioAt = 0;
+
+    /* بنقطّع الرد جمل، وكل جملة تتقال أول ما تخلص — مش بنستنى الرد كله */
+    function pump(final) {
+      var pending = acc.slice(spokenAt);
+      if (!pending.trim()) return;
+      var cut = -1;
+      for (var i = pending.length - 1; i >= 0; i--) {
+        if (/[.!?؟\n]/.test(pending.charAt(i))) { cut = i; break; }
+      }
+      var take = "";
+      if (final) take = pending;
+      else if (cut >= 0 && pending.slice(0, cut + 1).trim().length >= 12) take = pending.slice(0, cut + 1);
+      if (!take.trim()) return;
+      spokenAt += take.length;
+      var chunk = take.trim();
+      if (!chunk) return;
+
+      callLine(chunk, "them");
+
+      chain = chain.then(function () {
+        var started = Date.now();
+        return speak(chunk).then(function (ok) {
+          if (!firstAudioAt && window.__playStart) firstAudioAt = window.__playStart;
+          else if (!firstAudioAt && ok) firstAudioAt = Date.now();
         });
+      }).catch(function () {});
+    }
+
+    return T.chat({
+      messages: messages,
+      maxTokens: 220,
+      mode: "call",
+      onDelta: function (d, full) {
+        acc = full || (acc + d);
+        pump(false);
+      }
+    })
+      .then(function (raw) {
+        if (!acc) acc = raw || "";
+        pump(true);
+        return chain;
+      })
+      .then(function () {
+        var fullText = P.cleanForSpeech(acc) || "أنا معاك.";
+        call.history.push({ role: "user", text: text }, { role: "assistant", text: fullText });
+        call.speaking = false;
+        window.__callFirstAudio = firstAudioAt ? (firstAudioAt - t0) : -1;
+        if (call.active && !call.muted) {
+          callState("بيسمعك... اتكلم عادي", "listening");
+          callStartSegment();
+        }
       })
       .catch(function () {
         call.speaking = false;
         var line = state.settings.mock ? "أنا معاك." : "معلش، النت قطع. جرّب تاني.";
         callLine(line, "them");
-        speak(line).then(function () {
+        return speak(line).then(function () {
           if (call.active && !call.muted) callStartSegment();
         });
       });
@@ -1908,6 +1991,19 @@
     });
 
     els.messages.addEventListener("click", function (e) {
+      var act = e.target.closest ? e.target.closest(".chip.act") : null;
+      if (act && act.getAttribute("data-act") === "device") {
+        var txt = P.cleanForSpeech(act.getAttribute("data-text") || "");
+        if (txt) {
+          act.disabled = true;
+          T.speakDevice(txt, { gender: state.settings.voiceGender === "f" ? "f" : "m" })
+            .then(function (ok) {
+              act.disabled = false;
+              if (!ok) toast("صوت الجهاز مش شغال على الجهاز ده.");
+            });
+        }
+        return;
+      }
       var more = e.target.closest ? e.target.closest(".src-more") : null;
       if (more) {
         var box = more.closest(".bubble");

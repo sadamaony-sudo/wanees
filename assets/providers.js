@@ -408,19 +408,42 @@
           }),
           signal: opts && opts.signal
         }).then(function (res) {
-          if (!res.ok) throw TransportError("tts HTTP " + res.status, res.status, "server");
+          var ct = String(res.headers.get("content-type") || "").toLowerCase();
+          if (!res.ok) {
+            var e1 = TransportError("tts HTTP " + res.status, res.status, "server");
+            e1.code = "tts-status";
+            throw e1;
+          }
+          /* مهم: لو السيرفر رجّع JSON (خطأ أو حد يومي) مش صوت، مش بنشغّله */
+          if (ct.indexOf("audio/") !== 0) {
+            var e2 = TransportError("tts-not-audio:" + ct, 502, "server");
+            e2.code = "tts-not-audio";
+            throw e2;
+          }
           return res.blob().then(function (b) {
+            if (!b || !b.size) {
+              var e3 = TransportError("tts-empty", 502, "server");
+              e3.code = "tts-empty";
+              throw e3;
+            }
             lastTTS = "server";
-            return playBlob(b);
+            return playBlob(b).then(function (ok) {
+              if (!ok) {
+                var e4 = TransportError("tts-playback", 502, "server");
+                e4.code = "tts-playback";
+                throw e4;
+              }
+              return true;
+            });
           });
         }).catch(function (err) {
           if (err && err.name === "AbortError") return false;
-          lastTTS = "device";
-          /* بنقول له ليه صوته اتغيّر بدل ما نبدّله بصوت الجهاز في السر */
+          lastTTS = "none";
+          /* مش بنبدّل صوته في السر: بنقول له، وهو اللي يختار */
           if (opts && opts.onFallback) {
             try { opts.onFallback(err); } catch (e) {}
           }
-          return deviceSpeak(text, opts);
+          return false;
         });
       }
     },
@@ -606,6 +629,7 @@
         el.onerror = function () { done(false); };
         el.oncanplaythrough = function () {
           if (settled) return;
+          window.__playStart = Date.now();
           var p = el.play();
           if (p && p.catch) p.catch(function () { done(false); });
         };
@@ -847,6 +871,9 @@
     /* ★ نقطة الدخول الوحيدة للكلام ★ */
     speak: function (text, opts) {
       return adapters[mode].speak(text, opts || {});
+    },
+    speakDevice: function (text, opts) {
+      return deviceSpeak(text, opts || {});
     },
     stopSpeaking: function () {
       stopAudio();
