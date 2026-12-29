@@ -151,7 +151,7 @@
      ========================================================== */
 
   var APP_VERSION = "0.1.0";
-  var BUILD = 51;                    /* بيتزوّد مع كل زيب */
+  var BUILD = 52;                    /* بيتزوّد مع كل زيب */
 
   /* سجل التحديثات: الأحدث فوق. زوّد سطر واحد في الأول لكل تحديث. */
   var CHANGELOG = [
@@ -3136,8 +3136,6 @@
   }
 
   /* السيرفر بيقول كام واحد في الطابور */
-  var codeCheckTimer = null;
-
   function strangerQueue(n) {
     if (!strangerOpen) return;
     if (inviteHost) return;                       /* الكود قدامه، مش محتاج العدّاد */
@@ -3147,19 +3145,6 @@
         paintWaitMsg();
         return;
       }
-      /* دخلنا بكود ورجعنا الطابور العادي: يمكن الكود مش شغال.
-         بنستنى invite_waiting شوية قبل ما نقول له. */
-      clearTimeout(codeCheckTimer);
-      codeCheckTimer = setTimeout(function () {
-        if (!strangerOpen || !inviteJoin || inviteWaitSeen) return;
-        var S = window.WaneesStranger;
-        if (S && S.isConnected && S.isConnected()) return;
-        inviteJoin = false;
-        codeFailed = true;
-        hideWaitCode();
-        waitText = "الكود مش شغال. بندورلك على حد تاني.";
-        paintWaitMsg();
-      }, 1500);
       waitText = "بندور على صاحبك...";
       paintWaitMsg();
       return;
@@ -3274,11 +3259,13 @@
     var w = $("strangerWait"), iv = $("strangerInvitePanel"), ms = $("strangerMissPanel");
     var mc = $("strangerMyCodePanel");
     var cu = $("strangerCodeUsedPanel");
+    var ci = $("strangerCodeInvalidPanel");
     if (w) w.classList.toggle("hidden", kind !== "wait");
     if (iv) iv.classList.toggle("hidden", kind !== "invite");
     if (ms) ms.classList.toggle("hidden", kind !== "miss");
     if (mc) mc.classList.toggle("hidden", kind !== "mycode");
     if (cu) cu.classList.toggle("hidden", kind !== "used");
+    if (ci) ci.classList.toggle("hidden", kind !== "invalid");
   }
 
   function inviteExpired() {
@@ -3370,6 +3357,31 @@
     strangerState("waiting");
   }
 
+  /* الكود غلط أو منتهي أو مش موجود — السوكت بيفضل مفتوح ومش بيدخل الطابور */
+  function strangerCodeInvalid() {
+    if (!strangerOpen) return;
+    inviteClear();
+    inviteJoin = false;
+    inviteWaitSeen = false;
+    codeFailed = true;
+    hideWaitCode();
+    waitText = "";
+    strangerPanels("invalid");
+  }
+
+  function invalidRetry() {
+    openCodeDlg();
+  }
+
+  function invalidQueue() {
+    codeFailed = false;
+    inviteClear();
+    inviteJoin = false;
+    waitText = "";
+    strangerState("waiting");
+    try { window.WaneesStranger.cancelInvite(); } catch (e) {}
+  }
+
   /* الكود اتنستخدم قبل كده */
   function strangerCodeUsed() {
     if (!strangerOpen) return;
@@ -3448,7 +3460,6 @@
   /* اللي فتح لينك صاحبه: صاحبه مش أونلاين لسه */
   function inviteWaiting(code) {
     if (!strangerOpen) return;
-    clearTimeout(codeCheckTimer);
     inviteJoin = true;
     inviteWaitSeen = true;
     codeFailed = false;
@@ -3476,7 +3487,6 @@
       return;
     }
     inviteClear();
-    clearTimeout(codeCheckTimer);
     inviteJoin = true;
     inviteWaitSeen = false;
     codeFailed = false;
@@ -3562,14 +3572,18 @@
     if (msgId) wrap.setAttribute("data-id", msgId);
     var row = document.createElement("div");
     row.className = "st-row";
-    var btn = document.createElement("button");
-    btn.type = "button";
-    btn.className = "st-react-open";
-    btn.setAttribute("aria-label", "رياكشن");
-    btn.textContent = "🙂";
+    var btn = null;
+    /* الرياكشن على رسالة الطرف التاني بس */
+    if (role !== "me") {
+      btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "st-react-open";
+      btn.setAttribute("aria-label", "رياكشن");
+      btn.textContent = "🙂";
+      row.appendChild(btn);
+    }
     var reacts = document.createElement("div");
     reacts.className = "st-reacts";
-    row.appendChild(btn);
     wrap.appendChild(row);
     wrap.appendChild(reacts);
     box.appendChild(wrap);
@@ -3583,7 +3597,7 @@
     var b = document.createElement("div");
     b.className = "st-msg " + (role === "me" ? "me" : "them");
     b.textContent = text;
-    it.row.insertBefore(b, it.btn);
+    it.row.insertBefore(b, it.btn || null);
     var box = $("strangerChat");
     if (box) box.scrollTop = box.scrollHeight;
   }
@@ -3591,7 +3605,10 @@
   /* رياكشن: واحد لكل طرف، ولو وصل تاني بيستبدل */
   function strangerReact(msgId, emoji, from) {
     if (!msgId) return;
-    var item = document.querySelector('#strangerChat .st-item[data-id="' + String(msgId).replace(/"/g, "") + '"]');
+    var safe = String(msgId).replace(/"/g, "");
+    /* الرياكشن بيروح على رسالة الطرف التاني بالظبط — مش على أي رسالة بنفس الرقم */
+    var item = document.querySelector('#strangerChat .st-item.them[data-id="' + safe + '"]')
+      || document.querySelector('#strangerChat .st-item[data-id="' + safe + '"]');
     if (!item) return;
     var box = item.querySelector(".st-reacts");
     if (!box) return;
@@ -3668,11 +3685,19 @@
     }).join("");
   }
 
+  function togglePlusMenu(force) {
+    var m = $("strangerPlusMenu");
+    if (!m) return;
+    var show = typeof force === "boolean" ? force : m.classList.contains("hidden");
+    m.classList.toggle("hidden", !show);
+    if (show) toggleStrangerStickers(false);
+  }
+
   function toggleStrangerStickers(force) {
     var p = $("strangerStickers");
     if (!p) return;
     var show = typeof force === "boolean" ? force : p.classList.contains("hidden");
-    if (show) buildStrangerStickers();
+    if (show) { buildStrangerStickers(); togglePlusMenu(false); }
     p.classList.toggle("hidden", !show);
   }
 
@@ -3689,7 +3714,6 @@
     var retry = $("strangerRetry");
     var connected = s === "connected";
     if (connected || s === "connecting") {
-      clearTimeout(codeCheckTimer);
       waitText = "";
       myCodeOpen = false;
       inviteJoin = false;
@@ -3754,6 +3778,7 @@
       inviteFail: inviteFail,
       keyFail: strangerKeyFail,
       codeUsed: strangerCodeUsed,
+      codeInvalid: strangerCodeInvalid,
       needProfile: strangerNeedProfile,
       queue: strangerQueue,
       reset: function () {
@@ -3776,6 +3801,7 @@
   function closeStranger() {
     if (!strangerOpen) return;
     strangerOpen = false;
+    togglePlusMenu(false);
     inviteClear();
     myCodeOpen = false;
     inviteJoin = false;
@@ -3813,6 +3839,7 @@
   }
 
   function strangerSend() {
+    togglePlusMenu(false);
     var inp = $("strangerInput");
     if (!inp) return;
     var text = (inp.value || "").trim();
@@ -3898,6 +3925,10 @@
     if (mck) mck.addEventListener("click", myCodeBack);
     var cuq = $("strangerCodeUsedQueue");
     if (cuq) cuq.addEventListener("click", codeUsedQueue);
+    var ivr = $("strangerInvalidRetry");
+    if (ivr) ivr.addEventListener("click", invalidRetry);
+    var ivq = $("strangerInvalidQueue");
+    if (ivq) ivq.addEventListener("click", invalidQueue);
     var cc = $("codeCancel");
     if (cc) cc.addEventListener("click", closeCodeDlg);
     var cg = $("codeGo");
@@ -3934,7 +3965,9 @@
       closeEmojiBars();
     });
     var stBtn = $("strangerStickerBtn");
-    if (stBtn) stBtn.addEventListener("click", function () { toggleStrangerStickers(); });
+    if (stBtn) stBtn.addEventListener("click", function () { togglePlusMenu(); });
+    var pSt = $("strangerPlusStickers");
+    if (pSt) pSt.addEventListener("click", function () { toggleStrangerStickers(true); });
     var stGrid = $("strangerStickerGrid");
     if (stGrid) stGrid.addEventListener("click", function (e) {
       var b = e.target.closest ? e.target.closest("button[data-sticker]") : null;

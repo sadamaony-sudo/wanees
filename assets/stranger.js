@@ -15,7 +15,10 @@ window.WaneesStranger = (function () {
   var switching = false;          /* بننقل السوكيت بنفسنا؟ مش انقطاع */
   var inRoom = false;             /* إحنا في سوكت الغرفة مش اللوبي */
   var seq = 0;
-  function nextId() { seq += 1; return "m" + seq; }
+  /* كل جهاز ليه بادئة عشوائية: عشان id الرسالة مايتصادمش بين الطرفين
+     (لو الاتنين بدأوا من m1، الرياكشن كان بيقع على رسالة غلط). */
+  var IDP = Math.random().toString(36).slice(2, 6);
+  function nextId() { seq += 1; return IDP + "-" + seq; }
 
   /* ---------- التشفير من الطرف للطرف ----------
      ECDH P-256 → HKDF-SHA256 → AES-GCM 256.
@@ -398,18 +401,22 @@ window.WaneesStranger = (function () {
       }
       return;
     }
-    /* حالات الكود الدائم — الأسماء النهائية بتوصل من وكيل السيرفر،
-       وبنقبل الأسماء المحتملة كلها عشان الربط يبقى سطر واحد بعدين. */
-    if (t === "code_used" || t === "already_used" || t === "code_used_before" || t === "code_taken") {
+    /* حالات الكود الدائم — الأسماء النهائية من السيرفر */
+    if (t === "code_used") {
       inviteCode = "";
       if (ui.codeUsed) ui.codeUsed();
       return;
     }
-    if (t === "profile_required" || t === "need_profile" || t === "profile_incomplete") {
+    if (t === "code_invalid") {
+      inviteCode = "";
+      if (ui.codeInvalid) ui.codeInvalid();
+      return;
+    }
+    if (t === "profile_incomplete") {
       if (ui.needProfile) ui.needProfile();
       return;
     }
-    if (t === "owner_offline" || t === "invite_waiting" || t === "invite_wait") {
+    if (t === "owner_offline") {
       /* اللي فتح لينك صاحبه: صاحبه مش أونلاين لسه — السوكت بيفضل مفتوح */
       if (ui.inviteWaiting) ui.inviteWaiting(inviteCode);
       return;

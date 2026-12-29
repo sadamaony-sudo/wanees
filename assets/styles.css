@@ -1943,6 +1943,19 @@ html[data-theme="light"] .report-text{background:#FFF;border-color:#E7DCCB;color
 
 /* ستيكرات «غريب» */
 .stranger-stickers{margin:0 8px 6px;max-height:250px;border-radius:14px}
+.st-plus-menu{
+  position:absolute;bottom:calc(62px + env(safe-area-inset-bottom, 0px));inset-inline-start:10px;
+  z-index:6;display:flex;flex-direction:column;gap:2px;min-width:150px;padding:6px;
+  border-radius:14px;background:var(--surface);border:1px solid var(--line);
+  box-shadow:0 12px 30px rgba(0,0,0,.45);
+}
+.st-plus-menu.hidden{display:none}
+.st-plus-menu button{
+  display:flex;align-items:center;gap:9px;width:100%;padding:10px 12px;border-radius:10px;
+  background:none;border:0;color:var(--text);font-size:14px;font-weight:700;text-align:start;
+}
+.st-plus-menu button:active{background:rgba(255,255,255,.08)}
+.st-plus-menu button svg{width:19px;height:19px;flex:0 0 auto;fill:none;stroke:var(--amber);stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 .stranger-composer .st-open{
   flex:0 0 auto;width:40px;height:40px;border-radius:50%;
   display:flex;align-items:center;justify-content:center;
