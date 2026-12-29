@@ -97,7 +97,7 @@
 
   /* ---------------- قراءة الستريم ---------------- */
 
-  function readSSE(res, onDelta, onSources) {
+  function readSSE(res, onDelta, onSources, onImages) {
     var reader = res.body.getReader();
     var dec = new TextDecoder();
     var buf = "";
@@ -111,6 +111,7 @@
       try {
         var j = JSON.parse(data);
         if (j && j.sources && onSources) onSources(j.sources);
+        if (j && j.images && onImages) onImages(j.images);
         var ch = j.choices && j.choices[0];
         var d = ch && ch.delta && ch.delta.content;
         if (typeof d === "string" && d) {
@@ -319,11 +320,12 @@
           }
           var ct = res.headers.get("content-type") || "";
           if (ct.indexOf("text/event-stream") >= 0 && res.body) {
-            return readSSE(res, payload.onDelta, payload.onSources);
+            return readSSE(res, payload.onDelta, payload.onSources, payload.onImages);
           }
           return res.json().then(function (j) {
             var t = j.text || j.reply ||
               (j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content) || "";
+            if (j && j.images && payload.onImages) payload.onImages(j.images);
             if (t && payload.onDelta) payload.onDelta(t, t);
             return t;
           });

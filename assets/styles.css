@@ -1415,3 +1415,28 @@ html[data-theme="light"] .guest-link{color:#6B5D4C}
 html[data-theme="light"] .nudge{background:rgba(224,162,74,.12);border-color:rgba(224,162,74,.3)}
 html[data-theme="light"] .nudge-main{background:#E0A24A;color:#2A2118}
 html[data-theme="light"] .nudge-later{color:#8A7A66}
+
+/* ---------------- صور نتايج البحث ---------------- */
+.imgs{
+  display:flex;
+  gap:6px;
+  margin-top:8px;
+  overflow-x:auto;
+  overflow-y:hidden;
+  -webkit-overflow-scrolling:touch;
+  scroll-snap-type:x proximity;
+  padding-bottom:2px;
+}
+.imgs::-webkit-scrollbar{display:none}
+.img-chip{
+  width:84px;
+  height:84px;
+  flex:0 0 84px;
+  object-fit:cover;
+  border-radius:12px;
+  background:rgba(255,255,255,.06);
+  border:1px solid rgba(255,255,255,.10);
+  scroll-snap-align:start;
+  cursor:zoom-in;
+}
+html[data-theme="light"] .img-chip{border-color:rgba(74,52,28,.12);background:#F1E9DA}

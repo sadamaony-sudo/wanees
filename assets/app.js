@@ -455,6 +455,20 @@
      رسم الرسايل
      ========================================================== */
 
+  /* صور نتايج البحث: بنقبل روابط أو {url}، وبنشيل المكرر وبنسيب ٣ بالكتير */
+  function normalizeImages(list) {
+    var out = [], seen = {};
+    (list || []).forEach(function (it) {
+      var u = typeof it === "string" ? it : (it && (it.url || it.image || it.src)) || "";
+      u = String(u || "").trim();
+      if (!/^https?:\/\//i.test(u)) return;
+      if (seen[u]) return;
+      seen[u] = 1;
+      out.push(u);
+    });
+    return out.slice(0, 3);
+  }
+
   function bubbleInner(msg) {
     var html = "";
     if (msg.thumb) {
@@ -495,6 +509,11 @@
       if (rest.length) {
         html += '<div class="sources src-rest hidden">' + rest.map(srcChip).join("") + "</div>";
       }
+    }
+    if (msg.images && msg.images.length) {
+      html += '<div class="imgs">' + msg.images.map(function (u) {
+        return '<img class="img-chip" src="' + escapeHtml(u) + '" alt="" loading="lazy">';
+      }).join("") + "</div>";
     }
     if (msg.imageUrl && msg.generated) {
       html += '<a class="pic-save" href="' + escapeHtml(msg.imageUrl) + '" download="wanees.png">حمّل الصورة</a>';
@@ -824,12 +843,18 @@
   }
 
   /* ================= الموقع ================= */
-  var PLACE_WORDS = /(مطعم|مطاعم|كافيه|كافيها?ت|قهوة|فطار|فطور|غدا|غداء|عشا|عشاء|أكل|اكل|سوبر ماركت|بقالة|صيدلية|مستشفى|عيادة|دكتور|بنزين|محطة|مغسلة|حلاق|كوافير|فندق|فنادق|شاليه|مول|سوق|جيم|نادي|حديقة|كورنيش|شاطئ|بحر)/;
-  var NEAR_WORDS = /(قريب مني|قريبة مني|جنبي|جنبى|حولي|حواليا|أقرب|اقرب|قريب من هنا|في المكان ده|مكاني)/;
+  var PLACE_WORDS = /(مطعم|مطاعم|كافيه|كافيها?ت|قهوة|فطار|فطور|غدا|غداء|عشا|عشاء|أكل|اكل|سوبر ماركت|سوبرماركت|بقالة|هايبر|صيدلية|أجزخانة|اجزخانة|مستشفى|عيادة|دكتور|بنزين|محطة|مغسلة|حلاق|كوافير|فندق|فنادق|شاليه|مول|سوق|جيم|جيمات|صالة رياضة|صالة جيم|نادي رياضي|حديقة|كورنيش|شاطئ|بحر|بنك|ATM|ماكينة صراف|مخبز|فرن|مكتبة|ورشة|سباك|كهربائي|نجار)/;
+  /* «قريب مني/جنبي/مكاني» كفاية لوحدها */
+  var NEAR_WORDS = /(قريب مني|قريبة مني|جنبي|جنبى|حولي|حواليا|مكاني|قريب من هنا|في المكان ده)/;
+  /* «قريب/أقرب» لوحدها بتحتاج اسم مكان معاها عشان ما نتعبش المستخدم على الفاضي */
+  var SOFT_NEAR = /(قريب|قريبة|أقرب|اقرب|جنب|حول)/;
+  var ASK_WORDS = /(فين|أحسن|احسن|أفضل|افضل|اقترح|رشح|عايز|عاوز|محتاج|ممكن|فيه|في)/;
 
   function needsLocation(text) {
     var t = String(text || "");
-    return NEAR_WORDS.test(t) || (PLACE_WORDS.test(t) && /(فين|فين|أحسن|احسن|أفضل|افضل|اقترح|رشح|عايز|عاوز|محتاج|ممكن|فيه|في)/.test(t));
+    if (NEAR_WORDS.test(t)) return true;
+    if (!PLACE_WORDS.test(t)) return false;
+    return ASK_WORDS.test(t) || SOFT_NEAR.test(t);
   }
 
   /* بنسأل على الموقع أول مرة بس، وبعدين بنخزنه للجلسة كلها.
@@ -979,6 +1004,7 @@
     }
 
     var foundSources = [];
+    var foundImages = [];
     var searchFailed = false;
 
     /* السيرفر بيقول "مشغول" (503/5xx)؟ بنحاول تاني مرة واحدة قبل ما نقول للمستخدم */
@@ -1001,6 +1027,9 @@
         onDelta: onDelta,
         onSources: function (list) {
           if (Array.isArray(list)) foundSources = foundSources.concat(list);
+        },
+        onImages: function (list) {
+          if (Array.isArray(list)) foundImages = foundImages.concat(list);
         },
         onSearchError: function () { searchFailed = true; }
       });
@@ -1027,7 +1056,9 @@
       clearTimeout(searchLabelTimer);
       showTyping(false);
       if (streamNode) streamNode.remove();
-      finalizeBotMessage(raw || "", { source: clean, sources: foundSources, searchFailed: searchFailed });
+      finalizeBotMessage(raw || "", {
+        source: clean, sources: foundSources, images: foundImages, searchFailed: searchFailed
+      });
     }).catch(function (err) {
       clearTimeout(searchLabelTimer);
       showTyping(false);
@@ -1098,7 +1129,8 @@
     var hasMarker = Object.keys(mk).some(function (k) {
       return mk[k] && mk[k].length;
     });
-    if (!text && !parsed.sticker && !hasMarker) {
+    var imgs = normalizeImages((ctx && ctx.images) || []);
+    if (!text && !parsed.sticker && !hasMarker && !imgs.length) {
       text = "معلش، الرد اتقطع. جرّب تبعتها تاني 🙏";
     }
 
@@ -1115,6 +1147,7 @@
       chips: []
     };
     if (ctx && ctx.sources && ctx.sources.length) msg.sources = ctx.sources;
+    if (imgs.length) msg.images = imgs;
     if (ctx && ctx.searchFailed) {
       msg.chips.push({ label: "مش عارف أوصل للنت دلوقتي", muted: true });
     }
@@ -2488,7 +2521,8 @@
         return;
       }
       var img = e.target;
-      if (img && img.tagName === "IMG" && (img.classList.contains("pic") || img.classList.contains("thumb"))) {
+      if (img && img.tagName === "IMG" &&
+          (img.classList.contains("pic") || img.classList.contains("thumb") || img.classList.contains("img-chip"))) {
         openLightbox(img.getAttribute("src"));
       }
     });
