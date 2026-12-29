@@ -6,7 +6,7 @@
      أكتر من ٤ ثواني بنعرض النسخة المحفوظة (فالتطبيق بيفتح أوفلاين عادي).
    - الأيقونات والصور والخطوط: من الكاش الأول (أسرع ومش بتتغير). */
 
-var CACHE = "wanees-v32";
+var CACHE = "wanees-v33";
 var NET_TIMEOUT = 4000;
 
 var SHELL = [
@@ -20,6 +20,7 @@ var SHELL = [
   "./assets/prompt.js",
   "./assets/convo.js",
   "./assets/app.js",
+  "./assets/stickers.js",
   "./icons/icon-192.png",
   "./icons/icon-512.png",
   "./icons/maskable-512x512.png",

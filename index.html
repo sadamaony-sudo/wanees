@@ -16,7 +16,7 @@
 <link rel="apple-touch-icon" href="icons/apple-touch-icon-180.png">
 <script>try{if(localStorage.getItem("wanees_theme")==="light")document.documentElement.setAttribute("data-theme","light");}catch(e){}</script>
 <style>html{background:#0C0C18}html[data-theme="light"]{background:#FBF6EC}</style>
-<link rel="stylesheet" href="assets/styles.css?v=32">
+<link rel="stylesheet" href="assets/styles.css?v=33">
 </head>
 <body>
 
@@ -304,6 +304,35 @@
   </div>
 </section>
 
+<!-- ============ أول مرة: عرفني بنفسك ============ -->
+<section class="screen profile" id="profileGate" aria-hidden="true">
+  <div class="auth-inner">
+    <img src="icons/icon-192.png" alt="" class="auth-avatar">
+    <h2>قبل ما نبدأ</h2>
+    <p class="auth-sub">عرفني بنفسك بسرعة، وبعدها نبدأ على طول.</p>
+    <div class="prof-form">
+      <label class="prof-field">
+        <span>الاسم</span>
+        <input id="profileName" type="text" maxlength="30" placeholder="اسمك" autocomplete="name">
+      </label>
+      <label class="prof-field">
+        <span>السن</span>
+        <input id="profileAge" type="number" min="5" max="99" inputmode="numeric" placeholder="مثال: ٢٤">
+      </label>
+      <div class="prof-field">
+        <span>ذكر ولا أنثى؟</span>
+        <div class="prof-gender" id="profileGender">
+          <button type="button" data-g="male">ذكر</button>
+          <button type="button" data-g="female">أنثى</button>
+        </div>
+      </div>
+    </div>
+    <button class="prof-go" id="profileSave" type="button">يلا نبدأ</button>
+    <button class="guest-link" id="profileSkip" type="button">تخطي</button>
+    <p class="auth-msg" id="profileMsg"></p>
+  </div>
+</section>
+
 <!-- ============ ونيس VIP ============ -->
 <section class="screen" id="vipScreen" aria-hidden="true">
   <header class="screen-head">
@@ -376,12 +405,12 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<script src="assets/config.js?v=32"></script>
-<script src="assets/data.js?v=32"></script>
-<script src="assets/providers.js?v=32"></script>
-<script src="assets/stickers.js?v=32"></script>
-<script src="assets/prompt.js?v=32"></script>
-<script src="assets/convo.js?v=32"></script>
-<script src="assets/app.js?v=32"></script>
+<script src="assets/config.js?v=33"></script>
+<script src="assets/data.js?v=33"></script>
+<script src="assets/providers.js?v=33"></script>
+<script src="assets/stickers.js?v=33"></script>
+<script src="assets/prompt.js?v=33"></script>
+<script src="assets/convo.js?v=33"></script>
+<script src="assets/app.js?v=33"></script>
 </body>
 </html>
