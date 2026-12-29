@@ -16,7 +16,7 @@
 <link rel="apple-touch-icon" href="icons/apple-touch-icon-180.png">
 <script>try{if(localStorage.getItem("wanees_theme")==="light")document.documentElement.setAttribute("data-theme","light");}catch(e){}</script>
 <style>html{background:#0C0C18}html[data-theme="light"]{background:#FBF6EC}</style>
-<link rel="stylesheet" href="assets/styles.css?v=40">
+<link rel="stylesheet" href="assets/styles.css?v=41">
 </head>
 <body>
 
@@ -25,6 +25,10 @@
   <header class="topbar">
     <button class="icon-btn" id="historyBtn" type="button" aria-label="المحادثات">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h11M4 17h16"/></svg>
+    </button>
+    <button class="stranger-btn" id="strangerBtn" type="button" aria-label="غريب">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16.5 20v-1.6a3.4 3.4 0 0 0-3.4-3.4H6.9A3.4 3.4 0 0 0 3.5 18.4V20"/><circle cx="10" cy="8" r="3.4"/><path d="M20.5 20v-1.6a3.4 3.4 0 0 0-2.6-3.3"/><path d="M15.4 4.7a3.4 3.4 0 0 1 0 6.6"/></svg>
+      <span>غريب</span>
     </button>
     <button class="avatar" id="avatarBtn" type="button" aria-label="عن Wanees">
       <img src="icons/icon-192.png" alt="">
@@ -90,6 +94,24 @@
 </div>
 
 <!-- ============ المحادثات ============ -->
+<section class="screen stranger" id="strangerScreen" aria-hidden="true">
+  <div class="stranger-stage">
+    <video id="strangerRemote" class="stranger-remote" autoplay playsinline></video>
+    <p class="stranger-msg" id="strangerMsg">بدوّر على حد...</p>
+    <video id="strangerLocal" class="stranger-local" autoplay playsinline muted></video>
+  </div>
+  <div class="stranger-bar">
+    <button class="stranger-exit" id="strangerExit" type="button">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      <span>إنهاء</span>
+    </button>
+    <button class="stranger-next" id="strangerNext" type="button">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 12a8.5 8.5 0 1 1-3.1-6.6"/><path d="M20.5 4v4.4h-4.4"/></svg>
+      <span>غريب تاني</span>
+    </button>
+  </div>
+</section>
+
 <div class="scrim" id="drawerScrim" aria-hidden="true"></div>
 <aside class="drawer" id="drawer" aria-hidden="true" aria-label="المحادثات">
   <div class="drawer-head">
@@ -111,6 +133,10 @@
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 0 1-8 8H7l-3 2v-4.6A8 8 0 1 1 20 12z"/></svg>
     <p>لسه مفيش محادثات محفوظة.<br>أول ما تتكلم، المحادثة هتظهر هنا.</p>
   </div>
+  <button class="drawer-report" id="strangerReportBtn" type="button">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18"/><path d="M12 4h7l-2 4 2 4h-7"/></svg>
+    <span>بلّغ عن حد</span>
+  </button>
   <div class="conv-menu hidden" id="convMenu" role="menu">
     <button type="button" data-act="rename">غيّر الاسم</button>
     <button type="button" data-act="delete" class="danger">امسح المحادثة</button>
@@ -125,6 +151,18 @@
     <div class="dlg-actions">
       <button class="ghost-btn" id="renameCancel" type="button">إلغاء</button>
       <button class="primary-btn" id="renameSave" type="button">احفظ</button>
+    </div>
+  </div>
+</section>
+
+<section class="dlg hidden" id="reportDlg" aria-hidden="true">
+  <div class="dlg-card">
+    <h3>بلّغ عن حد</h3>
+    <p class="dlg-text">اكتب اللي حصل. البلاغ بيوصلنا لوحدنا، والطرف التاني مش بيعرف حاجة.</p>
+    <textarea id="reportText" class="report-text" maxlength="600" rows="4" dir="auto" placeholder="اكتب اللي حصل..."></textarea>
+    <div class="dlg-actions">
+      <button class="ghost-btn" id="reportCancel" type="button">إلغاء</button>
+      <button class="ghost-btn danger" id="reportSend" type="button">ابعت البلاغ</button>
     </div>
   </div>
 </section>
@@ -462,15 +500,16 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<script src="assets/config.js?v=40"></script>
-<script src="assets/data.js?v=40"></script>
-<script src="assets/providers.js?v=40"></script>
-<script src="assets/stickers.js?v=40"></script>
-<script src="assets/prompt.js?v=40"></script>
-<script src="assets/convo.js?v=40"></script>
-<script src="assets/live.js?v=40"></script>
-<script src="assets/livecall.js?v=40"></script>
-<script src="assets/app.js?v=40"></script>
+<script src="assets/config.js?v=41"></script>
+<script src="assets/data.js?v=41"></script>
+<script src="assets/providers.js?v=41"></script>
+<script src="assets/stickers.js?v=41"></script>
+<script src="assets/prompt.js?v=41"></script>
+<script src="assets/convo.js?v=41"></script>
+<script src="assets/live.js?v=41"></script>
+<script src="assets/livecall.js?v=41"></script>
+<script src="assets/stranger.js?v=41"></script>
+<script src="assets/app.js?v=41"></script>
 
 <!-- اختيار البلد -->
 <div class="country-sheet hidden" id="countrySheet" aria-hidden="true">
