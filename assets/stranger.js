@@ -21,6 +21,9 @@ window.WaneesStranger = (function () {
      ECDH P-256 → HKDF-SHA256 → AES-GCM 256.
      السيرفر بيعدّي المفاتيح العامة والحروف المشفرة بس. */
   var kp = null, aesKey = null, peerPub = "", keyReady = false;
+  var pubB64 = "";                 /* مفتاحنا العام للجولة الحالية (بيتبعت تاني زي ما هو) */
+  var pubRetry = null, pubTries = 0, keyFailTimer = null, pubReplied = false;
+  var pendingEnc = [];             /* فريمات enc وصلت قبل ما المفتاح يجهز */
 
   function b64(buf) {
     var bytes = new Uint8Array(buf), s2 = "", i, step = 0x8000;
@@ -39,22 +42,66 @@ window.WaneesStranger = (function () {
 
   function resetKeys() {
     kp = null; aesKey = null; peerPub = ""; keyReady = false;
+    pubB64 = "";
+    pubReplied = false;
+    clearInterval(pubRetry); pubRetry = null; pubTries = 0;
+    clearTimeout(keyFailTimer); keyFailTimer = null;
+    pendingEnc = [];
     if (ui.keyReady) ui.keyReady(false);
     paintState();
   }
 
-  function sendPub() {
+  /* مفتاح واحد بس لكل جولة: لو بعتنا pub تاني بنبعت نفس المفتاح،
+     عشان الطرف التاني مايبنيش مفتاح على مفتاح اتغير في النص. */
+  function ensureKeyPair() {
+    if (kp) return Promise.resolve(pubB64);
     var c = subtle();
-    if (!c) return;
-    c.generateKey({ name: "ECDH", namedCurve: "P-256" }, false, ["deriveBits"])
+    if (!c) return Promise.reject(new Error("no-crypto"));
+    return c.generateKey({ name: "ECDH", namedCurve: "P-256" }, false, ["deriveBits"])
       .then(function (pair) {
         kp = pair;
         return c.exportKey("spki", pair.publicKey);
       })
       .then(function (spki) {
-        send({ type: "pub", payload: { k: b64(spki) } });
-      })
-      .catch(function () {});
+        pubB64 = b64(spki);
+        return pubB64;
+      });
+  }
+
+  function sendPub() {
+    ensureKeyPair().then(function (k) {
+      if (!k) return;
+      send({ type: "pub", payload: { k: k } });
+    }).catch(function () {});
+  }
+
+  /* لو مفتاح الطرف التاني مجاش: نعيد نبعت مفتاحنا كل ٣ ثواني (٤ مرات) */
+  function startPubRetry() {
+    clearInterval(pubRetry);
+    pubTries = 0;
+    pubRetry = setInterval(function () {
+      if (!running || !inRoom || keyReady) {
+        clearInterval(pubRetry);
+        pubRetry = null;
+        return;
+      }
+      pubTries += 1;
+      if (pubTries > 4) {
+        clearInterval(pubRetry);
+        pubRetry = null;
+        return;
+      }
+      sendPub();
+    }, 3000);
+  }
+
+  /* ٨ ثواني من غير تشفير = رسالة واضحة بدل وقفة ساكتة */
+  function startKeyFailTimer() {
+    clearTimeout(keyFailTimer);
+    keyFailTimer = setTimeout(function () {
+      if (!running || keyReady || !inRoom) return;
+      if (ui.keyFail) ui.keyFail();
+    }, 8000);
   }
 
   function derive() {
@@ -80,8 +127,11 @@ window.WaneesStranger = (function () {
       .then(function (key) {
         aesKey = key;
         keyReady = true;
+        clearInterval(pubRetry); pubRetry = null;
+        clearTimeout(keyFailTimer); keyFailTimer = null;
         if (ui.keyReady) ui.keyReady(true);
         paintState();
+        flushPendingEnc();
       })
       .catch(function () {});
   }
@@ -199,8 +249,10 @@ window.WaneesStranger = (function () {
 
   function paintState() {
     if (!ui.state) return;
+    /* المفتاح جاهز = الطرف التاني موجود فعلاً، حتى لو peer_joined ماجاش */
+    if (keyReady) { ui.state("connected"); return; }
     if (!connected) { ui.state(inRoom ? "connecting" : "waiting"); return; }
-    ui.state(keyReady ? "connected" : "connecting");
+    ui.state("connecting");
   }
 
   function setConnected(on) {
@@ -218,6 +270,29 @@ window.WaneesStranger = (function () {
     if (typeof p.message === "string") return p.message;
     if (typeof m.message === "string") return m.message;
     return "";
+  }
+
+  function handleEnc(enc) {
+    decryptStr(enc).then(function (obj) {
+      if (!obj || !obj.t) return;
+      if (obj.t === "batch" && obj.items && obj.items.length) {
+        /* أكتر من حاجة في فريم واحد: بنعرضهم بالترتيب */
+        for (var i = 0; i < obj.items.length && i < 20; i++) {
+          var it = obj.items[i];
+          if (it && it.t) renderOp({ t: it.t, text: it.text, sticker: it.sticker, emoji: it.emoji, id: it.id || nextId() }, "them");
+        }
+      } else {
+        renderOp({ t: obj.t, text: obj.text, sticker: obj.sticker, emoji: obj.emoji, id: obj.id || nextId() }, "them");
+      }
+      if (ui.typing) ui.typing(false);
+    }).catch(function () { /* فشل الفك: بنتجاهل الرسالة */ });
+  }
+
+  /* أول ما المفتاح يجهز: بنفك اللي كان مستني بالترتيب */
+  function flushPendingEnc() {
+    var items = pendingEnc;
+    pendingEnc = [];
+    for (var i = 0; i < items.length; i++) handleEnc(items[i]);
   }
 
   function handle(raw) {
@@ -260,25 +335,22 @@ window.WaneesStranger = (function () {
       var pk = String((m.payload && m.payload.k) || "");
       if (!pk || pk.length > 2000) return;
       peerPub = pk;
+      /* أول مفتاح نستقبله في الجولة: بنبعت مفتاحنا مرة واحدة كرد.
+         لو مفتاحنا الأول كان ضاع (الطرف التاني مكانش في الغرفة لسه)،
+         ده اللي بيضمن إنه يوصله. مرة واحدة بس عشان مفيش لفّة لا نهائية. */
+      if (!pubReplied) { pubReplied = true; sendPub(); }
       derive();
       return;
     }
     if (t === "enc") {
       var enc = String((m.payload && m.payload.c) || "");
       if (!enc) return;
-      decryptStr(enc).then(function (obj) {
-        if (!obj || !obj.t) return;
-        if (obj.t === "batch" && obj.items && obj.items.length) {
-          /* أكتر من حاجة في فريم واحد: بنعرضهم بالترتيب */
-          for (var i = 0; i < obj.items.length && i < 20; i++) {
-            var it = obj.items[i];
-            if (it && it.t) renderOp({ t: it.t, text: it.text, sticker: it.sticker, emoji: it.emoji, id: it.id || nextId() }, "them");
-          }
-        } else {
-          renderOp({ t: obj.t, text: obj.text, sticker: obj.sticker, emoji: obj.emoji, id: obj.id || nextId() }, "them");
-        }
-        if (ui.typing) ui.typing(false);
-      }).catch(function () { /* فشل الفك: بنتجاهل الرسالة */ });
+      if (!keyReady || !aesKey) {
+        /* الرسالة سبقت المفتاح: بنحتفظ بيها ونفكها أول ما المفتاح يجهز */
+        if (pendingEnc.length < 40) pendingEnc.push(enc);
+        return;
+      }
+      handleEnc(enc);
       return;
     }
     if (t === "invite") {
@@ -303,7 +375,7 @@ window.WaneesStranger = (function () {
       peers = 2;
       if (m.peerCountry && ui.country) ui.country(m.peerCountry);
       setConnected(true);
-      if (!keyReady) sendPub();          /* تبادل المفاتيح جوه الغرفة */
+      if (!keyReady) sendPub();          /* تبادل المفاتيح جوه الغرفة (نفس المفتاح لو اتبعت قبل كده) */
       if (ui.sys) ui.sys("اتوصلتوا. خلوا بالكم من بعض.");
       return;
     }
@@ -424,13 +496,21 @@ window.WaneesStranger = (function () {
     ws.onmessage = function (ev) { handle(ev.data); };
     ws.onopen = function () {
       switching = false;
+      if (inRoom) {
+        /* أول ما الغرفة تفتح: مفتاحنا بيتولد ويتبعت على طول.
+           مش بنستنى peer_joined — ممكن السيرفر يبعته للطرف الجديد بس. */
+        sendPub();
+        startPubRetry();
+        startKeyFailTimer();
+      }
     };
     ws.onerror = function () {
-      if (switching) return;
+      switching = false;
       if (running && ui.state) ui.state("offline");
     };
     ws.onclose = function (ev) {
-      if (!running || switching) return;
+      switching = false;
+      if (!running) return;
       if (ev && (ev.code === 4401 || ev.code === 4403)) {
         fail("session-invalid", "الجلسة خلصت. سجّل دخول تاني.");
         return;
@@ -447,6 +527,8 @@ window.WaneesStranger = (function () {
     switching = true;
     detach();
     openSocket(url);
+    /* لو الغرفة نفسها مافتحتش، بنطلع برسالة بعد ٨ ثواني */
+    startKeyFailTimer();
     return true;
   }
 
@@ -487,7 +569,7 @@ window.WaneesStranger = (function () {
     var items = outQ;
     outQ = [];
     if (!items.length) return;
-    if (!connected || !keyReady) return;      /* مش متوصلين: زي الأول، مفيش إرسال */
+    if (!keyReady) return;                    /* مفيش مفتاح: زي الأول، مفيش إرسال */
     var body = items.length === 1 ? items[0] : { t: "batch", items: items };
     encryptObj(body).then(function (cstr) {
       if (!send({ type: "enc", payload: { c: cstr } })) return;
@@ -504,7 +586,7 @@ window.WaneesStranger = (function () {
   /* إرسال رسالة كتابة */
   function say(text) {
     var body = String(text || "").trim().slice(0, 1200);
-    if (!body || !connected || !keyReady) return false;
+    if (!body || !keyReady) return false;
     queueOp({ t: "text", text: body, id: nextId() });
     typingStop();
     return true;
@@ -514,7 +596,7 @@ window.WaneesStranger = (function () {
   function react(id, emoji) {
     var mid = String(id || "").slice(0, 24);
     var emo = String(emoji || "").slice(0, 8);
-    if (!mid || !emo || !connected || !keyReady) return false;
+    if (!mid || !emo || !keyReady) return false;
     queueOp({ t: "react", id: mid, emoji: emo });
     return true;
   }
@@ -525,7 +607,7 @@ window.WaneesStranger = (function () {
     var clean = String(id || "").trim();
     var S = window.WaneesStickers;
     if (!clean || !S || !S.has || !S.has(clean)) return false;
-    if (!connected || !keyReady) return false;
+    if (!keyReady) return false;
     queueOp({ t: "sticker", sticker: p + "/" + clean, id: nextId() });
     typingStop();
     return true;
@@ -534,7 +616,7 @@ window.WaneesStranger = (function () {
   /* «بيكتب...» — إشارة واحدة كل ٤ ثواني بالكتير (كل إشارة بتتحسب في كوتة السيرفر) */
   var TYPING_EVERY = 4000;
   function typing() {
-    if (!connected) return;
+    if (!keyReady) return;
     var now = Date.now();
     if (now - lastTypingSent < TYPING_EVERY) return;
     lastTypingSent = now;
@@ -543,7 +625,7 @@ window.WaneesStranger = (function () {
 
   /* وقف يكتب: إشارة واحدة بس أول ما الرسالة تتبعت */
   function typingStop() {
-    if (!connected) return;
+    if (!keyReady) return;
     lastTypingSent = 0;
     send({ type: "typing", payload: { on: false } });
   }
