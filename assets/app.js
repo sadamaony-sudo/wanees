@@ -151,7 +151,7 @@
      ========================================================== */
 
   var APP_VERSION = "0.1.0";
-  var BUILD = 46;                    /* بيتزوّد مع كل زيب */
+  var BUILD = 47;                    /* بيتزوّد مع كل زيب */
 
   /* سجل التحديثات: الأحدث فوق. زوّد سطر واحد في الأول لكل تحديث. */
   var CHANGELOG = [
@@ -178,6 +178,7 @@
     { v: "0.1.0", b: 44, line: "في «غريب»: بتشوف بلد اللي بتكلمه، وتقدر تحط رياكشن على أي رسالة." },
     { v: "0.1.0", b: 45, line: "رسايل «غريب» بقت مشفرة من تليفونك لتليفونه — السيرفر بيعديها ومش قادر يقراها." },
     { v: "0.1.0", b: 46, line: "«غريب» على الشاشات الكبيرة بقى عمود في النص، والرسايل بتلزق تحت، وزرار «غريب تاني» بقى أوضح." },
+    { v: "0.1.0", b: 47, line: "في «غريب»: زرار «شارك» يبعت التطبيق لصحابك، وزرار «اعزم صاحبك» بيديك لينك يدخل بيه صاحبك على طول من غير طابور." },
     { v: "0.1.0", b: 34, line: "الستيكرات بقت محفوظة مع التطبيق، فبتشتغل حتى من غير نت من أول مرة." },
     { v: "0.1.0", b: 33, line: "٢٤ ستيكر بشخصيتين: نونو مع الصوت النسائي وزغلول مع الراجل، وكل واحد بيرسم حسب اختيارك." },
     { v: "0.1.0", b: 33, line: "أول مرة تدخل بيسألك اسمك وسنك وذكر ولا أنثى، وبعدها ما بيسألش تاني." },
@@ -359,6 +360,7 @@
       fillSettingsForm();
       maybeNudgeGuest();
       maybeProfileGate();
+      openPendingInvite();
     }).catch(function (err) {
       showAuth(authErrorMessage(err));
     }).then(function () {
@@ -3104,6 +3106,179 @@
   /* ================= قسم «غريب» (شات كتابة) ================= */
   var strangerOpen = false;
 
+  /* الدعوة: كود بيطلع من السيرفر، ولينك بيتبعت لصاحبك */
+  var inviteCode = "", inviteHost = false, inviteTimer = null, waitText = "";
+  var PENDING_INVITE_KEY = "wanees_pending_invite";
+  var pendingInviteCode = "";
+
+  var inviteJoin = false;
+
+  /* عدّاد اللي بيدور دلوقتي: «فيه ١٢ واحد بيدور» */
+  function arDigits(n) {
+    var map = ["٠", "١", "٢", "٣", "٤", "٥", "٦", "٧", "٨", "٩"];
+    return String(n).replace(/[0-9]/g, function (d) { return map[+d]; });
+  }
+
+  function queueText(n) {
+    var q = Number(n);
+    if (!isFinite(q) || q <= 0) return "";
+    q = Math.round(q);
+    if (q === 1) return "فيه واحد بيدور دلوقتي";
+    if (q === 2) return "فيه اتنين بيدوروا دلوقتي";
+    if (q <= 10) return "فيه " + arDigits(q) + " بيدوروا دلوقتي";
+    return "فيه " + arDigits(q) + " واحد بيدوروا دلوقتي";
+  }
+
+  /* السيرفر بيقول كام واحد في الطابور */
+  function strangerQueue(n) {
+    if (!strangerOpen) return;
+    if (inviteJoin) { waitText = "بندور على صاحبك..."; return; }
+    if (inviteHost) return;                 /* شايف اللينك، مش محتاج العدّاد */
+    waitText = queueText(n);
+    var w = $("strangerWait");
+    if (w && !w.classList.contains("hidden")) {
+      var msg = $("strangerMsg");
+      if (msg) msg.textContent = waitText || "مفيش حد دلوقتي";
+    }
+  }
+
+  function inviteClear() {
+    inviteCode = "";
+    inviteHost = false;
+    clearTimeout(inviteTimer);
+    inviteTimer = null;
+  }
+
+  /* اللينك اللي بيتنسخ أو بيتبعت */
+  function appLink() {
+    var S = window.WaneesStranger;
+    return (S && S.shareLink) ? S.shareLink() : "https://sadamaony-sudo.github.io/wanees/";
+  }
+
+  function copyText(str, okMsg) {
+    var done = function () { toast(okMsg || "اتنسخ."); };
+    var legacy = function () {
+      try {
+        var ta = document.createElement("textarea");
+        ta.value = str;
+        ta.setAttribute("readonly", "");
+        ta.style.position = "fixed";
+        ta.style.top = "-1000px";
+        ta.style.opacity = "0";
+        document.body.appendChild(ta);
+        ta.select();
+        try { ta.setSelectionRange(0, str.length); } catch (e) {}
+        document.execCommand("copy");
+        document.body.removeChild(ta);
+        done();
+      } catch (e) {
+        toast("مقدرناش ننسخ. علّم على اللينك وانسخه بإيدك.");
+      }
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(str).then(done).catch(legacy);
+      return;
+    }
+    legacy();
+  }
+
+  function shareOrCopy(text, url, okMsg) {
+    if (navigator.share) {
+      try {
+        navigator.share({ title: "ونيس", text: text, url: url }).catch(function () {});
+        return;
+      } catch (e) {}
+    }
+    copyText(text + " " + url, okMsg);
+  }
+
+  /* زرار «شارك» في هيدر «غريب» */
+  function shareApp() {
+    shareOrCopy("جرّب ونيس — بتكلم ناس غريبة من كل الدنيا. اللينك:", appLink(), "اتنسخ اللينك.");
+  }
+
+  /* لوحة الانتظار / الدعوة / «صاحبك مش موجود» */
+  function strangerPanels(kind) {
+    var w = $("strangerWait"), iv = $("strangerInvitePanel"), ms = $("strangerMissPanel");
+    if (w) w.classList.toggle("hidden", kind !== "wait");
+    if (iv) iv.classList.toggle("hidden", kind !== "invite");
+    if (ms) ms.classList.toggle("hidden", kind !== "miss");
+  }
+
+  function inviteExpired() {
+    if (!inviteHost) return;
+    var S = window.WaneesStranger;
+    if (S && S.isConnected && S.isConnected()) return;
+    inviteClear();
+    waitText = "اللينك خلص. اعمل دعوة جديدة.";
+    strangerPanels("wait");
+  }
+
+  function strangerInvite() {
+    var S = window.WaneesStranger;
+    if (!S || !S.requestInvite) { toast("القسم ده مش متاح دلوقتي."); return; }
+    var sess = T.getSession && T.getSession();
+    if (!sess || !sess.token) { showAuth(pendingAuthMsg || ""); return; }
+    var btn = $("strangerInviteBtn");
+    if (btn) { btn.disabled = true; btn.textContent = "بنجهز اللينك..."; }
+    var restore = function () { if (btn) { btn.disabled = false; btn.textContent = "اعزم صاحبك"; } };
+    S.requestInvite().then(function (res) {
+      inviteCode = res.code;
+      inviteHost = true;
+      waitText = "";
+      var link = S.inviteLink(res.code);
+      var el = $("strangerInviteLink");
+      if (el) el.textContent = link;
+      clearTimeout(inviteTimer);
+      var ttl = res.expiresAt && res.expiresAt > Date.now() ? res.expiresAt - Date.now() : 600000;
+      inviteTimer = setTimeout(inviteExpired, Math.max(60000, Math.min(ttl, 600000)));
+      strangerPanels("invite");
+    }).catch(function () {
+      toast("مقدرناش نجهز اللينك دلوقتي. جرّب تاني.");
+    }).then(restore);
+  }
+
+  function inviteUrl() {
+    var S = window.WaneesStranger;
+    return (S && S.inviteLink) ? S.inviteLink(inviteCode) : "";
+  }
+
+  function inviteShare() {
+    if (!inviteCode) return;
+    shareOrCopy("تعالى نكلم بعض على ونيس:", inviteUrl(), "اتنسخ اللينك. ابعته لصاحبك.");
+  }
+
+  function inviteCopy() {
+    if (!inviteCode) return;
+    copyText(inviteUrl(), "اتنسخ اللينك.");
+  }
+
+  /* اللي فتح لينك وصاحبه مش أونلاين */
+  function inviteMiss() {
+    if (!strangerOpen) return;
+    inviteJoin = false;
+    strangerPanels("miss");
+  }
+
+  function inviteFail(text) {
+    if (!strangerOpen) return;
+    inviteClear();
+    waitText = text || "اللينك مش صالح.";
+    strangerPanels("wait");
+  }
+
+  function missWait() {
+    waitText = "مستنيين صاحبك...";
+    strangerState("waiting");
+  }
+
+  function missQueue() {
+    inviteClear();
+    waitText = "";
+    strangerState("waiting");
+    try { window.WaneesStranger.cancelInvite(); } catch (e) {}
+  }
+
   function strangerSys(text) {
     var box = $("strangerChat");
     if (!box) return;
@@ -3246,18 +3421,22 @@
   }
 
   function strangerState(s) {
-    var wait = $("strangerWait");
     var msg = $("strangerMsg");
     var form = $("strangerForm");
     var retry = $("strangerRetry");
     var connected = s === "connected";
-    if (wait) wait.classList.toggle("hidden", connected);
+    if (connected || s === "connecting") { waitText = ""; inviteJoin = false; }
+    if (connected) strangerPanels("none");
+    else if (s === "connecting") strangerPanels("wait");
+    else strangerPanels(inviteHost ? "invite" : "wait");
     if (msg) {
-      msg.textContent = s === "offline" ? "الاتصال قطع. جرّب تاني."
+      msg.textContent = waitText || (s === "offline" ? "الاتصال قطع. جرّب تاني."
         : s === "connecting" ? "بنجهز التشفير..."
-        : "مفيش حد دلوقتي";
+        : "مفيش حد دلوقتي");
     }
     if (retry) retry.classList.toggle("hidden", s === "connecting");
+    var invBtn = $("strangerInviteBtn");
+    if (invBtn) invBtn.classList.toggle("hidden", s === "connecting");
     if (form) form.classList.toggle("off", !connected);
     if (connected) {
       var i = $("strangerInput");
@@ -3279,15 +3458,20 @@
     strangerTyping(false);
     toggleStrangerStickers(false);
     closeEmojiBars();
+    if (!pendingInviteCode) { inviteClear(); waitText = ""; }
     strangerState("waiting");
     var scr = $("strangerScreen");
     scr.classList.add("open");
     scr.setAttribute("aria-hidden", "false");
     S.start({
+      invite: pendingInviteCode || "",
       sys: strangerSys,
       add: strangerAdd,
       typing: strangerTyping,
       state: strangerState,
+      inviteMiss: inviteMiss,
+      inviteFail: inviteFail,
+      queue: strangerQueue,
       reset: function () {
         var c = $("strangerChat");
         if (c) c.innerHTML = "";
@@ -3308,6 +3492,10 @@
   function closeStranger() {
     if (!strangerOpen) return;
     strangerOpen = false;
+    inviteClear();
+    inviteJoin = false;
+    waitText = "";
+    strangerPanels("wait");
     toggleStrangerStickers(false);
     closeEmojiBars();
     try { window.WaneesStranger.stop(); } catch (e) {}
@@ -3326,6 +3514,9 @@
     if (inp) inp.value = "";
     strangerTyping(false);
     toggleStrangerStickers(false);
+    inviteClear();                 /* اختار غريب تاني: الدعوة بتتلغي */
+    inviteJoin = false;
+    waitText = "";
     strangerState("waiting");
     try { window.WaneesStranger.another(); } catch (e) {}
   }
@@ -3398,6 +3589,18 @@
     if (n) n.addEventListener("click", strangerAnother);
     var rt = $("strangerRetry");
     if (rt) rt.addEventListener("click", strangerRetry);
+    var sh = $("strangerShare");
+    if (sh) sh.addEventListener("click", shareApp);
+    var ib = $("strangerInviteBtn");
+    if (ib) ib.addEventListener("click", strangerInvite);
+    var ish = $("strangerInviteShare");
+    if (ish) ish.addEventListener("click", inviteShare);
+    var icp = $("strangerInviteCopy");
+    if (icp) icp.addEventListener("click", inviteCopy);
+    var mw = $("strangerMissWait");
+    if (mw) mw.addEventListener("click", missWait);
+    var mq = $("strangerMissQueue");
+    if (mq) mq.addEventListener("click", missQueue);
     var form = $("strangerForm");
     if (form) form.addEventListener("submit", function (e) { e.preventDefault(); strangerSend(); });
     var inp = $("strangerInput");
@@ -4094,6 +4297,18 @@
 
   function handleUrlParams() {
     var q = new URLSearchParams(location.search);
+    var inv = (q.get("invite") || "").trim();
+    if (inv) {
+      var code = inv.replace(/[^A-Za-z0-9_-]/g, "").slice(0, 40).toUpperCase();
+      try { q.delete("invite"); } catch (e) {}
+      var qs = "";
+      try { qs = q.toString(); } catch (e) { qs = ""; }
+      try { history.replaceState(null, "", location.pathname + (qs ? "?" + qs : "") + location.hash); } catch (e) {}
+      if (code) {
+        pendingInviteCode = code;
+        try { sessionStorage.setItem(PENDING_INVITE_KEY, code); } catch (e) {}
+      }
+    }
     if (q.get("screen") === "settings") openSettings();
     if (q.get("screen") === "call") {
       if (q.get("demo") === "1" && !state.settings.mock) {
@@ -4109,6 +4324,24 @@
         callLine("إيه اللي شاغل دماغك أكتر حاجة دلوقتي؟", "them");
         callState("بيسمعك...", "listening");
       }
+    }
+    openPendingInvite();
+  }
+
+  /* فتح لينك دعوة: بنروح على «غريب» على طول والكود بيتاخد مع الاتصال */
+  function openPendingInvite() {
+    if (!pendingInviteCode) {
+      try { var s = sessionStorage.getItem(PENDING_INVITE_KEY); if (s) pendingInviteCode = s; } catch (e) {}
+    }
+    if (!pendingInviteCode || strangerOpen) return;
+    var sess = T.getSession && T.getSession();
+    if (!sess || !sess.token) return;
+    inviteJoin = true;
+    waitText = "بندور على صاحبك...";
+    openStranger();
+    if (strangerOpen) {
+      pendingInviteCode = "";
+      try { sessionStorage.removeItem(PENDING_INVITE_KEY); } catch (e) {}
     }
   }
 
