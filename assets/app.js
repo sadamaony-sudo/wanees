@@ -150,10 +150,11 @@
      ========================================================== */
 
   var APP_VERSION = "0.1.0";
-  var BUILD = 33;                    /* بيتزوّد مع كل زيب */
+  var BUILD = 34;                    /* بيتزوّد مع كل زيب */
 
   /* سجل التحديثات: الأحدث فوق. زوّد سطر واحد في الأول لكل تحديث. */
   var CHANGELOG = [
+    { v: "0.1.0", b: 34, line: "الستيكرات بقت محفوظة مع التطبيق، فبتشتغل حتى من غير نت من أول مرة." },
     { v: "0.1.0", b: 33, line: "٢٤ ستيكر بشخصيتين: نونو مع الصوت النسائي وزغلول مع الراجل، وكل واحد بيرسم حسب اختيارك." },
     { v: "0.1.0", b: 33, line: "أول مرة تدخل بيسألك اسمك وسنك وذكر ولا أنثى، وبعدها ما بيسألش تاني." },
     { v: "0.1.0", b: 32, line: "١٢ ستيكر لونيس تقدر تبعتهم من زرار جنب الإرسال، وهو كمان بيبعتلك ستيكرات." },
@@ -1861,6 +1862,69 @@
     });
   }
 
+  /* ================= المكالمة الحية (Live) ================= */
+  var liveTimerId = null, liveStartedAt = 0, liveOpen = false;
+
+  function liveLine(text, role) {
+    var box = $("liveTranscript");
+    if (!box) return;
+    var d = document.createElement("div");
+    d.className = "live-line " + (role === "me" ? "me" : role === "sys" ? "sys" : "them");
+    d.textContent = text;
+    box.appendChild(d);
+    box.scrollTop = box.scrollHeight;
+  }
+  function liveSetState(t) {
+    var el = $("liveState");
+    if (el) el.textContent = t;
+  }
+  function liveLevel(v) {
+    var bars = document.querySelectorAll("#liveLevel i");
+    var n = Math.max(0, Math.min(1, (v || 0) * 6));
+    for (var i = 0; i < bars.length; i++) {
+      var h = 6 + Math.round(20 * n * (0.45 + 0.55 * ((i % 3) / 2)));
+      bars[i].style.height = h + "px";
+    }
+  }
+  function liveTick() {
+    var el = $("liveTimer");
+    if (!el) return;
+    var s = Math.floor((Date.now() - liveStartedAt) / 1000);
+    el.textContent = Math.floor(s / 60) + ":" + ("0" + (s % 60)).slice(-2);
+  }
+  function openLive() {
+    var sess = T.getSession && T.getSession();
+    if (!sess || !sess.token) { showAuth(""); return; }
+    liveOpen = true;
+    liveStartedAt = Date.now();
+    $("liveScreen").classList.add("open");
+    $("liveScreen").setAttribute("aria-hidden", "false");
+    $("liveTranscript").innerHTML = "";
+    $("liveTimer").textContent = "0:00";
+    $("liveName").textContent = appName();
+    liveSetState("بيوصل...");
+    liveTimerId = setInterval(liveTick, 1000);
+    window.WaneesLive.start({
+      token: sess.token,
+      voice: voiceName(),
+      line: liveLine,
+      state: liveSetState,
+      level: liveLevel,
+      done: function () { closeLive(); }
+    });
+  }
+  function closeLive() {
+    liveOpen = false;
+    if (liveTimerId) { clearInterval(liveTimerId); liveTimerId = null; }
+    $("liveScreen").classList.remove("open");
+    $("liveScreen").setAttribute("aria-hidden", "true");
+    try { window.WaneesLiveAudio.stop(); } catch (e) {}
+  }
+  function endLive() {
+    try { window.WaneesLive.end(); } catch (e) { closeLive(); }
+    setTimeout(closeLive, 400);
+  }
+
   function startCall() {
     call.active = true;
     call.muted = false;
@@ -2704,7 +2768,12 @@
     $("recCancel").addEventListener("click", function () { stopRecording(false); });
     $("recSend").addEventListener("click", function () { stopRecording(true); });
 
-    els.callBtn.addEventListener("click", startCall);
+    $("liveEnd").addEventListener("click", endLive);
+    els.callBtn.addEventListener("click", function () {
+      /* المكالمة الحية لو الصوت شغال، وإلا نرجع للمكالمة القديمة */
+      if (window.WaneesLive && window.WaneesLiveAudio) openLive();
+      else startCall();
+    });
     $("endCallBtn").addEventListener("click", endCall);
     $("muteBtn").addEventListener("click", function () {
       call.muted = !call.muted;
