@@ -938,7 +938,8 @@
               voice: u.voice === "woman" ? "woman" : (u.voice === "man" ? "man" : ""),
               name: u.name || "",
               age: parseInt(u.age, 10) || 0,
-              gender: (u.gender === "male" || u.gender === "female") ? u.gender : ""
+              gender: (u.gender === "male" || u.gender === "female") ? u.gender : "",
+              country: /^[A-Za-z]{2}$/.test(String(u.country || "")) ? String(u.country).toUpperCase() : ""
             };
           })
           .catch(function () { return { app_name: "", voice: "", name: "", age: 0, gender: "" }; });
@@ -951,6 +952,7 @@
         if (p && p.name) body.name = String(p.name).slice(0, 30);
         if (p && p.age) body.age = parseInt(p.age, 10) || 0;
         if (p && (p.gender === "male" || p.gender === "female")) body.gender = p.gender;
+        if (p && p.country && /^[A-Za-z]{2}$/.test(p.country)) body.country = p.country.toUpperCase();
         return fetch(base + "/api/me", {
           method: "POST",
           headers: {

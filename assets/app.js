@@ -156,6 +156,8 @@
   var CHANGELOG = [
     { v: "0.1.0", b: 35, line: "الستيكرات بقت صور جاهزة بملفات، وكل ستيكر ليه أنيميشن صغير بيظهر معاه." },
     { v: "0.1.0", b: 35, line: "إرسال ستيكر مبقاش يقطع الرد، وصوت الجهاز بقى بديل هادي من غير تحذيرات متكررة." },
+    { v: "0.1.0", b: 35, line: "المكالمة بتكمل في الخلفية مع مؤشر عائم بيوريك إنها شغالة والوقت بيمشي." },
+    { v: "0.1.0", b: 35, line: "بياناتك بقت فيها البلد كمان (بقايمة فيها علم كل بلد)، وبتتعدّل من الإعدادات في أي وقت." },
     { v: "0.1.0", b: 34, line: "الستيكرات بقت محفوظة مع التطبيق، فبتشتغل حتى من غير نت من أول مرة." },
     { v: "0.1.0", b: 33, line: "٢٤ ستيكر بشخصيتين: نونو مع الصوت النسائي وزغلول مع الراجل، وكل واحد بيرسم حسب اختيارك." },
     { v: "0.1.0", b: 33, line: "أول مرة تدخل بيسألك اسمك وسنك وذكر ولا أنثى، وبعدها ما بيسألش تاني." },
@@ -1897,11 +1899,33 @@
       bars[i].style.height = h + "px";
     }
   }
-  function liveTick() {
-    var el = $("liveTimer");
-    if (!el) return;
+  function liveClock() {
     var s = Math.floor((Date.now() - liveStartedAt) / 1000);
-    el.textContent = Math.floor(s / 60) + ":" + ("0" + (s % 60)).slice(-2);
+    return Math.floor(s / 60) + ":" + ("0" + (s % 60)).slice(-2);
+  }
+  function liveTick() {
+    var t = liveClock();
+    var el = $("liveTimer");
+    if (el) el.textContent = t;
+    var pt = $("livePillTimer");
+    if (pt) pt.textContent = t;
+  }
+  /* تصغير المكالمة: الصوت بيفضل شغال والمكالمة مستمرة */
+  function liveMinimize() {
+    if (!liveOpen) return;
+    $("liveScreen").classList.remove("open");
+    $("liveScreen").setAttribute("aria-hidden", "true");
+    var pill = $("livePill");
+    if (pill) pill.classList.remove("hidden");
+    document.body.classList.add("live-bar");
+  }
+  function liveRestore() {
+    if (!liveOpen) return;
+    var pill = $("livePill");
+    if (pill) pill.classList.add("hidden");
+    document.body.classList.remove("live-bar");
+    $("liveScreen").classList.add("open");
+    $("liveScreen").setAttribute("aria-hidden", "false");
   }
   function openLive() {
     var sess = T.getSession && T.getSession();
@@ -1912,6 +1936,8 @@
     $("liveScreen").setAttribute("aria-hidden", "false");
     $("liveTranscript").innerHTML = "";
     $("liveTimer").textContent = "0:00";
+    var pill0 = $("livePill");
+    if (pill0) { pill0.classList.add("hidden"); $("livePillTimer").textContent = "0:00"; }
     $("liveName").textContent = appName();
     liveSetState("بيوصل...");
     liveTimerId = setInterval(liveTick, 1000);
@@ -1925,10 +1951,15 @@
     });
   }
   function closeLive() {
+    var wasMin = $("livePill") && !$("livePill").classList.contains("hidden");
     liveOpen = false;
     if (liveTimerId) { clearInterval(liveTimerId); liveTimerId = null; }
     $("liveScreen").classList.remove("open");
     $("liveScreen").setAttribute("aria-hidden", "true");
+    var pill = $("livePill");
+    if (pill) pill.classList.add("hidden");
+    document.body.classList.remove("live-bar");
+    if (wasMin) toast("المكالمة خلصت.");
     try { window.WaneesLiveAudio.stop(); } catch (e) {}
   }
   function endLive() {
@@ -2459,6 +2490,7 @@
   }
 
   function openSettings() {
+    fillProfileSummary();
     fillSettingsForm();
     els.settingsScreen.classList.add("open");
     els.settingsScreen.setAttribute("aria-hidden", "false");
@@ -2689,7 +2721,30 @@
         });
       });
     });
-    $("profileSave").addEventListener("click", submitProfile);
+    $("profileSave").addEventListener("click", function () {
+      if ($("profileGate").classList.contains("editing")) {
+        submitProfile();
+        closeProfileEdit();
+      } else {
+        submitProfile();
+      }
+    });
+    $("profileCountryBtn").addEventListener("click", openCountrySheet);
+    $("countryClose").addEventListener("click", closeCountrySheet);
+    $("countrySheet").addEventListener("click", function (e) {
+      if (e.target === $("countrySheet")) closeCountrySheet();
+    });
+    $("countrySearch").addEventListener("input", function () { buildCountryList(this.value); });
+    $("countryList").addEventListener("click", function (e) {
+      var row = e.target.closest ? e.target.closest(".cs-row") : null;
+      if (!row) return;
+      countryPick = row.getAttribute("data-c");
+      paintCountry();
+      buildCountryList($("countrySearch").value);
+      closeCountrySheet();
+    });
+    $("profileEditBtn").addEventListener("click", openProfileEdit);
+    $("profileBack").addEventListener("click", closeProfileEdit);
     $("profileSkip").addEventListener("click", function () {
       closeProfileWith({ skipped: true, at: Date.now() });
     });
@@ -2780,6 +2835,8 @@
     $("recSend").addEventListener("click", function () { stopRecording(true); });
 
     $("liveEnd").addEventListener("click", endLive);
+    $("liveMin").addEventListener("click", liveMinimize);
+    $("livePill").addEventListener("click", liveRestore);
     els.callBtn.addEventListener("click", function () {
       /* المكالمة الحية لو الصوت شغال، وإلا نرجع للمكالمة القديمة */
       if (window.WaneesLive && window.WaneesLiveAudio) openLive();
@@ -2835,6 +2892,70 @@
     $("lightboxImg").removeAttribute("src");
   }
 
+  /* ================= البلد (لهجة الكلام) ================= */
+  var COUNTRIES = [
+    ["EG", "مصر"], ["SA", "السعودية"], ["AE", "الإمارات"], ["KW", "الكويت"], ["QA", "قطر"],
+    ["BH", "البحرين"], ["OM", "عمان"], ["JO", "الأردن"], ["LB", "لبنان"], ["SY", "سوريا"],
+    ["IQ", "العراق"], ["PS", "فلسطين"], ["YE", "اليمن"], ["SD", "السودان"], ["LY", "ليبيا"],
+    ["TN", "تونس"], ["DZ", "الجزائر"], ["MA", "المغرب"], ["MR", "موريتانيا"], ["SO", "الصومال"],
+    ["DJ", "جيبوتي"], ["KM", "جزر القمر"], ["TR", "تركيا"], ["IR", "إيران"], ["PK", "باكستان"],
+    ["IN", "الهند"], ["BD", "بنغلاديش"], ["ID", "إندونيسيا"], ["MY", "ماليزيا"], ["PH", "الفلبين"],
+    ["NG", "نيجيريا"], ["KE", "كينيا"], ["ET", "إثيوبيا"], ["GH", "غانا"], ["ZA", "جنوب أفريقيا"],
+    ["SN", "السنغال"], ["CI", "ساحل العاج"], ["CM", "الكاميرون"], ["TZ", "تنزانيا"], ["UG", "أوغندا"],
+    ["GB", "بريطانيا"], ["IE", "أيرلندا"], ["FR", "فرنسا"], ["DE", "ألمانيا"], ["IT", "إيطاليا"],
+    ["ES", "إسبانيا"], ["PT", "البرتغال"], ["NL", "هولندا"], ["BE", "بلجيكا"], ["CH", "سويسرا"],
+    ["AT", "النمسا"], ["SE", "السويد"], ["NO", "النرويج"], ["DK", "الدنمارك"], ["FI", "فنلندا"],
+    ["PL", "بولندا"], ["RO", "رومانيا"], ["GR", "اليونان"], ["RU", "روسيا"], ["UA", "أوكرانيا"],
+    ["US", "أمريكا"], ["CA", "كندا"], ["MX", "المكسيك"], ["BR", "البرازيل"], ["AR", "الأرجنتين"],
+    ["CL", "تشيلي"], ["CO", "كولومبيا"], ["AU", "أستراليا"], ["NZ", "نيوزيلندا"], ["JP", "اليابان"],
+    ["CN", "الصين"], ["KR", "كوريا الجنوبية"], ["SG", "سنغافورة"], ["TH", "تايلاند"], ["VN", "فيتنام"]
+  ];
+  function flagOf(code) {
+    var c = String(code || "").toUpperCase();
+    if (c.length !== 2) return "🌍";
+    return String.fromCodePoint(0x1F1E6 + c.charCodeAt(0) - 65) +
+      String.fromCodePoint(0x1F1E6 + c.charCodeAt(1) - 65);
+  }
+  function countryName(code) {
+    for (var i = 0; i < COUNTRIES.length; i++) if (COUNTRIES[i][0] === code) return COUNTRIES[i][1];
+    return "";
+  }
+  var countryPick = "EG";
+
+  function paintCountry() {
+    var f = $("profileCountryFlag"), n = $("profileCountryName");
+    if (f) f.textContent = flagOf(countryPick);
+    if (n) n.textContent = countryName(countryPick) || "اختار بلدك";
+  }
+  function buildCountryList(filter) {
+    var box = $("countryList");
+    if (!box) return;
+    var q = String(filter || "").trim().toLowerCase();
+    box.innerHTML = COUNTRIES.filter(function (c) {
+      return !q || c[1].indexOf(q) >= 0 || c[0].toLowerCase().indexOf(q) === 0;
+    }).map(function (c) {
+      return '<button type="button" class="cs-row' + (c[0] === countryPick ? " on" : "") +
+        '" data-c="' + c[0] + '"><span class="cs-flag">' + flagOf(c[0]) + '</span>' +
+        '<span>' + c[1] + '</span><span class="cs-code">' + c[0] + "</span></button>";
+    }).join("");
+  }
+  function openCountrySheet() {
+    var sh = $("countrySheet");
+    if (!sh) return;
+    buildCountryList("");
+    var s = $("countrySearch");
+    if (s) s.value = "";
+    sh.classList.remove("hidden");
+    sh.setAttribute("aria-hidden", "false");
+    setTimeout(function () { try { if (s) s.focus(); } catch (e) {} }, 200);
+  }
+  function closeCountrySheet() {
+    var sh = $("countrySheet");
+    if (!sh) return;
+    sh.classList.add("hidden");
+    sh.setAttribute("aria-hidden", "true");
+  }
+
   /* ================= أول مرة: الاسم والسن والنوع ================= */
   var PROFILE_KEY = "wanees_profile";
 
@@ -2854,6 +2975,8 @@
     var g = $("profileGate");
     if (!g) return;
     if (loadProfile()) return;                 /* اتسأل خلاص — مش هنسأل تاني */
+    countryPick = "EG";
+    paintCountry();
     var n = $("profileName");
     if (n) {
       var cur = currentAppName();
@@ -2871,6 +2994,7 @@
     saveProfileLocal(data);
     hideProfileGate();
     if (data && data.name) applyAppName(data.name, false);
+    fillProfileSummary();
     if (data && data.gender && !state.settings.voiceSet) {
       state.settings.voiceGender = data.gender === "female" ? "f" : "m";
       saveSettings();
@@ -2889,8 +3013,51 @@
     var age = parseInt($("profileAge") ? $("profileAge").value : "", 10) || 0;
     if (age && (age < 5 || age > 99)) age = 0;
     var gender = profileGenderValue();
-    if (!name && !age && !gender) { closeProfileWith({ skipped: true, at: Date.now() }); return; }
-    closeProfileWith({ name: name, age: age, gender: gender, at: Date.now() });
+    if (!name && !age && !gender && !countryPick) { closeProfileWith({ skipped: true, at: Date.now() }); return; }
+    closeProfileWith({ name: name, age: age, gender: gender, country: countryPick, at: Date.now() });
+  }
+
+  /* تعديل البيانات بعد كده من الإعدادات */
+  function openProfileEdit() {
+    var p = loadProfile() || {};
+    countryPick = p.country || "EG";
+    paintCountry();
+    if ($("profileName")) $("profileName").value = p.name || currentAppName() || "";
+    if ($("profileAge")) $("profileAge").value = p.age ? String(p.age) : "";
+    Array.prototype.forEach.call(document.querySelectorAll("#profileGender button"), function (b) {
+      b.classList.toggle("on", b.getAttribute("data-g") === (p.gender || ""));
+    });
+    var g = $("profileGate");
+    g.classList.add("editing");
+    g.classList.add("open");
+    g.setAttribute("aria-hidden", "false");
+    var skip = $("profileSkip");
+    if (skip) skip.classList.add("hidden");
+    var back = $("profileBack");
+    if (back) back.classList.remove("hidden");
+  }
+  function closeProfileEdit() {
+    var g = $("profileGate");
+    if (!g) return;
+    g.classList.remove("editing");
+    g.classList.remove("open");
+    g.setAttribute("aria-hidden", "true");
+    var skip = $("profileSkip");
+    if (skip) skip.classList.remove("hidden");
+    var back = $("profileBack");
+    if (back) back.classList.add("hidden");
+  }
+  function fillProfileSummary() {
+    var el = $("profileSummary");
+    if (!el) return;
+    var p = loadProfile();
+    if (!p) { el.textContent = "لسه مفيش بيانات."; return; }
+    var bits = [];
+    if (p.name) bits.push(p.name);
+    if (p.age) bits.push(p.age + " سنة");
+    if (p.gender) bits.push(p.gender === "female" ? "أنثى" : "ذكر");
+    if (p.country) bits.push(flagOf(p.country) + " " + (countryName(p.country) || p.country));
+    el.textContent = bits.length ? bits.join(" · ") : "لسه مفيش بيانات.";
   }
 
   function showAuth(message) {
@@ -3055,6 +3222,7 @@
                     name: remote.name || "",
                     age: remote.age || 0,
                     gender: remote.gender || "",
+                    country: remote.country || "",
                     at: Date.now()
                   });
                   if (remote.name) applyAppName(remote.name, false);
