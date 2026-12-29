@@ -122,6 +122,7 @@
       models: { gemini: "", groq: "", openrouter: "" },
       mock: false,
       tts: true,
+      voiceGender: "m",
       voiceURI: "",
       onboarded: false
     };
@@ -672,7 +673,11 @@
   function speak(text) {
     var clean = P.cleanForSpeech(text);
     if (!clean) return Promise.resolve(false);
-    return T.speak(clean, { voiceURI: state.settings.voiceURI, rate: 0.95 });
+    return T.speak(clean, {
+      voiceURI: state.settings.voiceURI,
+      rate: 0.95,
+      gender: state.settings.voiceGender || "m"
+    });
   }
 
   /* ==========================================================
@@ -981,7 +986,9 @@
       history: history
     });
     messages[0].content += "\n\nده كلام في مكالمة صوتية: رد قصير جدًا، سطر أو اتنين، " +
-      "بكلام يتقال بالصوت من غير رموز ولا ماركداون ولا قوايم.";
+      "بكلام يتقال بالصوت من غير رموز ولا ماركداون ولا قوايم. " +
+      "الصوت اللي بيقرا كلامك راجل مصري في أواخر العشرينات، بيرد بهدوء ودفء " +
+      "وبيتكلم ببطء كافي إن كل كلمة تتسمع.";
 
     T.chat({ messages: messages, maxTokens: 220, mode: "call" })
       .then(function (raw) {
@@ -1052,6 +1059,19 @@
     $("setCity").value = s.city || "";
     $("ttsToggle").checked = !!s.tts;
 
+    var gender = s.voiceGender === "f" ? "f" : "m";
+    Array.prototype.forEach.call(document.querySelectorAll("#voiceGender button"), function (b) {
+      b.classList.toggle("on", b.getAttribute("data-g") === gender);
+    });
+    var note = $("voiceNote");
+    if (note) {
+      note.textContent = T.hasKey()
+        ? "مع مفتاح Gemini الردود بتتقرا بصوت Gemini: " +
+          (gender === "f" ? "صوت ست" : "صوت راجل") +
+          " (" + T.ttsVoiceName(gender) + "). من غير مفتاح أو لو النت قطع، بيتكلم بصوت الجهاز."
+        : "من غير مفتاح، الكلام بيطلع بصوت الجهاز العربي. حط مفتاح Gemini عشان تسمع صوت ونيس الحقيقي.";
+    }
+
     var sel = $("setVoice");
     sel.innerHTML = '<option value="">صوت الجهاز الافتراضي</option>';
     T.voices().forEach(function (v) {
@@ -1109,6 +1129,15 @@
       state.settings.tts = this.checked;
       saveSettings();
       if (!this.checked) T.stopSpeaking();
+    });
+    Array.prototype.forEach.call(document.querySelectorAll("#voiceGender button"), function (b) {
+      b.addEventListener("click", function () {
+        state.settings.voiceGender = b.getAttribute("data-g") === "f" ? "f" : "m";
+        saveSettings();
+        fillSettingsForm();
+        T.stopSpeaking();
+        speak("أهلاً بيك، أنا Wanees. قولي إيه اللي في نفسك.");
+      });
     });
     $("testVoice").addEventListener("click", function () {
       speak("أهلاً بيك، أنا Wanees. قولي إيه اللي في نفسك.");
@@ -1171,6 +1200,14 @@
       }).catch(function () { toast("مش عارف أقرا الصورة دي"); });
     });
 
+    els.messages.addEventListener("click", function (e) {
+      var img = e.target;
+      if (img && img.tagName === "IMG" && (img.classList.contains("pic") || img.classList.contains("thumb"))) {
+        openLightbox(img.getAttribute("src"));
+      }
+    });
+    $("lightbox").addEventListener("click", closeLightbox);
+
     els.micBtn.addEventListener("click", startRecording);
     $("recCancel").addEventListener("click", function () { stopRecording(false); });
     $("recSend").addEventListener("click", function () { stopRecording(true); });
@@ -1216,6 +1253,19 @@
       window.visualViewport.addEventListener("resize", setVH);
       window.visualViewport.addEventListener("scroll", setVH);
     }
+  }
+
+  function openLightbox(src) {
+    if (!src) return;
+    $("lightboxImg").setAttribute("src", src);
+    $("lightbox").classList.remove("hidden");
+    $("lightbox").setAttribute("aria-hidden", "false");
+  }
+
+  function closeLightbox() {
+    $("lightbox").classList.add("hidden");
+    $("lightbox").setAttribute("aria-hidden", "true");
+    $("lightboxImg").removeAttribute("src");
   }
 
   function hideWelcome() {

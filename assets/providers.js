@@ -237,7 +237,7 @@
       },
 
       speak: function (text, opts) {
-        return deviceSpeak(text, opts);
+        return speakAny(text, opts);
       }
     },
 
@@ -290,7 +290,7 @@
           .then(function (j) { return (j.text || "").trim(); });
       },
       speak: function (text, opts) {
-        return deviceSpeak(text, opts);
+        return speakAny(text, opts);
       }
     },
 
@@ -361,6 +361,174 @@
       u.onend = function () { resolve(true); };
       u.onerror = function () { resolve(false); };
       window.speechSynthesis.speak(u);
+    });
+  }
+
+
+  /* ---------------- كلام Gemini (نفس صوت الفيديوهات) ---------------- */
+
+  // نفس تعليمات الستايل اللي بتستخدمها في فيديوهات يوتيوب، حرفيًا.
+  var TTS_STYLE_M =
+    "A confident Egyptian man in his late twenties teaching something practical " +
+    "straight to camera: clear, natural Cairo colloquial, warm and energetic but " +
+    "never rushed, every word fully pronounced, short beats between sentences. " +
+    "Not a narrator, not a commercial announcer.";
+  // نفس التعليمات للصوت النسائي، مع كلمة woman بدل man عشان الصوت ميتكسفش.
+  var TTS_STYLE_F = TTS_STYLE_M
+    .replace("Egyptian man", "Egyptian woman")
+    .replace("his late twenties", "her late twenties");
+
+  var TTS_MODELS = ["gemini-3.8-flash-tts", "gemini-3.8-flash-lite-tts"];
+  var TTS_VOICES = {
+    m: ["Orus", "Alnilam", "Iapetus"],
+    f: ["Sulafat", "Leda", "Aoede"]
+  };
+
+  var currentAudio = null;
+  var lastTTS = "";
+
+  function geminiTTSBase() {
+    var p = provider("gemini");
+    var base = ((p && p.base) || "https://generativelanguage.googleapis.com/v1beta/openai")
+      .replace(/\/+$/, "");
+    return base.replace(/\/openai$/, "");
+  }
+
+  function b64ToBytes(b64) {
+    var bin = window.atob(b64 || "");
+    var out = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+    return out;
+  }
+
+  function pcmToWav(bytes, rate) {
+    var header = new ArrayBuffer(44);
+    var v = new DataView(header);
+    function str(off, s) { for (var i = 0; i < s.length; i++) v.setUint8(off + i, s.charCodeAt(i)); }
+    var len = bytes.length;
+    str(0, "RIFF"); v.setUint32(4, 36 + len, true); str(8, "WAVE");
+    str(12, "fmt "); v.setUint32(16, 16, true); v.setUint16(20, 1, true);
+    v.setUint16(22, 1, true); v.setUint32(24, rate, true);
+    v.setUint32(28, rate * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true);
+    str(36, "data"); v.setUint32(40, len, true);
+    return new Blob([header, bytes], { type: "audio/wav" });
+  }
+
+  function playBlob(blob) {
+    return new Promise(function (resolve) {
+      try {
+        stopAudio();
+        var url = URL.createObjectURL(blob);
+        var a = new Audio(url);
+        currentAudio = a;
+        var done = function (ok) {
+          URL.revokeObjectURL(url);
+          if (currentAudio === a) currentAudio = null;
+          resolve(ok);
+        };
+        a.onended = function () { done(true); };
+        a.onerror = function () { done(false); };
+        var p = a.play();
+        if (p && p.catch) p.catch(function () { done(false); });
+      } catch (e) {
+        resolve(false);
+      }
+    });
+  }
+
+  function stopAudio() {
+    if (currentAudio) {
+      try { currentAudio.pause(); } catch (e) {}
+      currentAudio = null;
+    }
+  }
+
+  function geminiSpeakOnce(model, voice, text, style, signal) {
+    var body = {
+      contents: [{
+        role: "user",
+        parts: [{ text: text, speechMetadata: { style: style } }]
+      }],
+      generationConfig: {
+        responseModalities: ["AUDIO"],
+        speechConfig: {
+          voiceConfig: { prebuiltVoiceConfig: { voiceName: voice } }
+        }
+      }
+    };
+    return fetch(geminiTTSBase() + "/models/" + model + ":generateContent", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "x-goog-api-key": keysFor("gemini")
+      },
+      body: JSON.stringify(body),
+      signal: signal
+    }).then(function (res) {
+      if (!res.ok) throw TransportError("tts HTTP " + res.status, res.status, "gemini");
+      return res.json();
+    }).then(function (j) {
+      var cand = j.candidates && j.candidates[0];
+      var part = cand && cand.content && cand.content.parts && cand.content.parts[0];
+      var inline = part && (part.inlineData || part.inline_data);
+      var data = inline && inline.data;
+      if (!data) throw TransportError("tts no audio", 0, "gemini");
+      var bytes = b64ToBytes(data);
+      var isWav = bytes.length > 4 && bytes[0] === 0x52 && bytes[1] === 0x49 &&
+        bytes[2] === 0x46 && bytes[3] === 0x46;
+      return playBlob(isWav ? new Blob([bytes], { type: "audio/wav" }) : pcmToWav(bytes, 24000));
+    });
+  }
+
+  function geminiSpeak(text, opts) {
+    opts = opts || {};
+    if (!keysFor("gemini")) {
+      return Promise.reject(TransportError("no-gemini-key", 0, "gemini"));
+    }
+    var clean = String(text || "").slice(0, 600).trim();
+    if (!clean) return Promise.resolve(false);
+    var gender = opts.gender === "f" ? "f" : "m";
+    var style = gender === "f" ? TTS_STYLE_F : TTS_STYLE_M;
+    var voices = TTS_VOICES[gender].slice();
+    if (opts.voiceName) voices.unshift(opts.voiceName);
+
+    var mi = 0, vi = 0;
+    function tryNext() {
+      if (mi >= TTS_MODELS.length) {
+        return Promise.reject(TransportError("tts all failed", 0, "gemini"));
+      }
+      var model = TTS_MODELS[mi];
+      var voice = voices[vi];
+      return geminiSpeakOnce(model, voice, clean, style, opts.signal).then(function (ok) {
+        if (!ok) throw TransportError("tts playback failed", 0, "gemini");
+        return true;
+      }).catch(function (err) {
+        if (err && err.name === "AbortError") throw err;
+        // لو المشكلة نت أو صلاحية، مش هتتحل بصوت تاني: نرجع لصوت الجهاز على طول
+        var st = err && err.status;
+        if (!st || st === 401 || st === 403 || st >= 500) throw err;
+        vi++;
+        if (vi >= voices.length) { vi = 0; mi++; }
+        return tryNext();
+      });
+    }
+    return tryNext();
+  }
+
+  // الكلام: Gemini لو فيه مفتاح، وإلا صوت الجهاز.
+  function speakAny(text, opts) {
+    opts = opts || {};
+    if (!keysFor("gemini")) {
+      lastTTS = "device";
+      return deviceSpeak(text, opts);
+    }
+    return geminiSpeak(text, opts).then(function (ok) {
+      lastTTS = "gemini";
+      return ok;
+    }).catch(function (err) {
+      if (err && err.name === "AbortError") return false;
+      lastTTS = "device";
+      return deviceSpeak(text, opts);
     });
   }
 
@@ -448,7 +616,15 @@
       return adapters[mode].speak(text, opts || {});
     },
     stopSpeaking: function () {
+      stopAudio();
       try { window.speechSynthesis && window.speechSynthesis.cancel(); } catch (e) {}
+    },
+    lastTTS: function () { return lastTTS; },
+    ttsStyle: function (gender) {
+      return gender === "f" ? TTS_STYLE_F : TTS_STYLE_M;
+    },
+    ttsVoiceName: function (gender) {
+      return (TTS_VOICES[gender === "f" ? "f" : "m"] || [""])[0];
     }
   };
 
