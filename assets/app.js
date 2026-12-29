@@ -2496,6 +2496,19 @@
       }).catch(function () { toast("مش عارف أقرا الصورة دي"); });
     });
 
+    /* صورة مش راضية تتحمّل؟ بتتشال في هدوء، ولو مفيش صورة حقيقية الصف بيختفي */
+    els.messages.addEventListener("error", function (e) {
+      var img = e.target;
+      if (!img || !img.classList || !img.classList.contains("img-chip")) return;
+      var row = img.parentNode;
+      try { img.remove(); } catch (err) {}
+      if (row && row.classList && row.classList.contains("imgs")) {
+        if (!row.querySelector("img")) {
+          row.classList.add("hidden");
+          row.style.display = "none";
+        }
+      }
+    }, true);
     els.messages.addEventListener("click", function (e) {
       var act = e.target.closest ? e.target.closest(".chip.act") : null;
       if (act && act.getAttribute("data-act") === "device") {

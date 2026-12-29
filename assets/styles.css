@@ -1434,9 +1434,9 @@ html[data-theme="light"] .nudge-later{color:#8A7A66}
   flex:0 0 84px;
   object-fit:cover;
   border-radius:12px;
-  background:rgba(255,255,255,.06);
-  border:1px solid rgba(255,255,255,.10);
+  background:transparent;      /* مفيش مربع لون مكان الصورة */
+  border:0;
   scroll-snap-align:start;
   cursor:zoom-in;
 }
-html[data-theme="light"] .img-chip{border-color:rgba(74,52,28,.12);background:#F1E9DA}
+.img-chip[hidden]{display:none}
