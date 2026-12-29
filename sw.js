@@ -1,7 +1,7 @@
 /* ونيس · service worker
    بيخلي التطبيق يفتح من غير نت، وبيحدّث نفسه في الخلفية. */
 
-var CACHE = "sadiq-v1";
+var CACHE = "sadiq-v2";
 var SHELL = [
   "./",
   "./index.html",
