@@ -327,6 +327,22 @@
         '<div><div class="wcity">' + escapeHtml(msg.weather.city) + "</div>" +
         '<div class="wmeta">' + escapeHtml(msg.weather.desc) + " · رطوبة " + msg.weather.humidity + "%</div></div></div>";
     }
+    if (msg.sources && msg.sources.length) {
+      var shown = msg.sources.slice(0, 3);
+      var rest = msg.sources.slice(3);
+      html += '<div class="sources">' + shown.map(srcChip).join("");
+      if (rest.length) {
+        html += '<button class="src-more" type="button" data-more="+' + arNum(rest.length) +
+          ' مصادر">+' + arNum(rest.length) + " مصادر</button>";
+      }
+      html += "</div>";
+      if (rest.length) {
+        html += '<div class="sources src-rest hidden">' + rest.map(srcChip).join("") + "</div>";
+      }
+    }
+    if (msg.imageUrl && msg.generated) {
+      html += '<a class="pic-save" href="' + escapeHtml(msg.imageUrl) + '" download="wanees.png">حمّل الصورة</a>';
+    }
     if (msg.chips && msg.chips.length) {
       html += '<div class="chips">' + msg.chips.map(function (c) {
         return '<span class="chip' + (c.muted ? " muted" : "") + '">' + escapeHtml(c.label) + "</span>";
@@ -383,7 +399,9 @@
     });
   }
 
-  function showTyping(on) {
+  function showTyping(on, label) {
+    if (label) els.typing.setAttribute("data-label", label);
+    else els.typing.removeAttribute("data-label");
     els.typing.classList.toggle("hidden", !on);
     if (on) scrollToEnd(true);
   }
@@ -522,6 +540,35 @@
     return t || 320;
   }
 
+  /* هل السؤال محتاج بحث في النت؟ */
+  function needsSearch(text) {
+    var t = String(text || "");
+    if (t.length < 3) return false;
+    return /(سعر|بكام|أسعار|الدولار|اليورو|الجنيه|نتيجة|مباراة|أخبار|الطقس|الجو|إمتى|امتى|متى|فين|مين|كام|آخر|النهاردة|دلوقتي|ترتيب|إحصائ)/.test(t);
+  }
+
+  /* هل بيطلب صورة؟ */
+  function wantsImage(text) {
+    var t = String(text || "");
+    var hasPic = /(صورة|صوره|رسمة|رسمه|ارسم|ارسمي)/.test(t);
+    var hasVerb = /(اعمل|اعملي|أعمل|أعملي|صمم|صممي|طلع|طلّع|وريني|عايز|محتاج|هات|اعملى)/.test(t);
+    return hasPic && hasVerb;
+  }
+
+  function domainOf(url) {
+    try { return new URL(url).hostname.replace(/^www\./, ""); } catch (e) { return ""; }
+  }
+
+  function srcChip(src) {
+    var u = String((src && src.url) || "");
+    if (!/^https?:/i.test(u)) return "";
+    var title = String((src && src.title) || domainOf(u) || u);
+    if (title.length > 70) title = title.slice(0, 68) + "…";
+    return '<a class="src" href="' + escapeHtml(u) + '" target="_blank" rel="noopener">' +
+      '<span class="src-t">' + escapeHtml(title) + "</span>" +
+      '<span class="src-d">' + escapeHtml(domainOf(u)) + "</span></a>";
+  }
+
   function send(text, opts) {
     opts = opts || {};
     var clean = (text || "").trim();
@@ -547,7 +594,15 @@
     addFact(clean);
     maybeLearnName(clean);
 
-    showTyping(true);
+    if (wantsImage(clean) && !opts.imageDataUrl) {
+      return generateImage(clean).then(function () {
+        state.sending = false;
+        els.sendBtn.disabled = false;
+      });
+    }
+
+    var useSearch = needsSearch(clean) && !opts.imageDataUrl;
+    showTyping(true, useSearch ? "بيدوّر في النت..." : "");
 
     var history = historyForModel(40);
     var messages = P.buildMessages({
@@ -586,17 +641,25 @@
       scrollToEnd(true);
     }
 
+    var foundSources = [];
+    var searchFailed = false;
+
     return T.chat({
       messages: messages,
       maxTokens: maxTokensFor(),
       vision: !!opts.imageDataUrl,
       conversationId: state.convId,
+      search: useSearch,
       signal: ctrl.signal,
-      onDelta: onDelta
+      onDelta: onDelta,
+      onSources: function (list) {
+        if (Array.isArray(list)) foundSources = foundSources.concat(list);
+      },
+      onSearchError: function () { searchFailed = true; }
     }).then(function (raw) {
       showTyping(false);
       if (streamNode) streamNode.remove();
-      finalizeBotMessage(raw || "", { source: clean });
+      finalizeBotMessage(raw || "", { source: clean, sources: foundSources, searchFailed: searchFailed });
     }).catch(function (err) {
       showTyping(false);
       if (streamNode) streamNode.remove();
@@ -606,6 +669,54 @@
       state.sending = false;
       state.abort = null;
       els.sendBtn.disabled = false;
+    });
+  }
+
+  function generateImage(prompt) {
+    showTyping(true, "برسم الصورة...");
+    return T.image(prompt).then(function (res) {
+      showTyping(false);
+      return blobToDataUrl(res.blob).then(function (dataUrl) {
+        var msg = {
+          role: "bot",
+          text: "",
+          ts: Date.now(),
+          imageUrl: dataUrl,
+          imageCap: res.prompt || "",
+          generated: true,
+          chips: []
+        };
+        pushMessage(msg);
+        renderAll();
+        scrollToEnd(true);
+        return msg;
+      });
+    }).catch(function (err) {
+      showTyping(false);
+      var st = err && err.status;
+      var code = String((err && err.code) || "");
+      var text;
+      if (st === 429 || code.indexOf("cap") >= 0 || code.indexOf("limit") >= 0) {
+        text = "حد الصور النهاردة خلص. جرّب بكرة.";
+      } else if (st === 401) {
+        text = "خلص وقت الدخول. سجل دخول تاني.";
+      } else if (st === 502 || st === 503 || st === 500) {
+        text = "مش قادر أطلع الصورة دلوقتي. جرّب تاني بعد شوية.";
+      } else {
+        text = "مش عارف أعمل الصورة دي. جرّب توصفها بطريقة تانية.";
+      }
+      pushMessage({ role: "bot", text: text, ts: Date.now(), chips: [] });
+      renderAll();
+      scrollToEnd(true);
+    });
+  }
+
+  function blobToDataUrl(blob) {
+    return new Promise(function (resolve, reject) {
+      var fr = new FileReader();
+      fr.onload = function () { resolve(fr.result); };
+      fr.onerror = function () { reject(fr.error); };
+      fr.readAsDataURL(blob);
     });
   }
 
@@ -629,6 +740,10 @@
       sticker: parsed.sticker || "",
       chips: []
     };
+    if (ctx && ctx.sources && ctx.sources.length) msg.sources = ctx.sources;
+    if (ctx && ctx.searchFailed) {
+      msg.chips.push({ label: "مش عارف أوصل للنت دلوقتي", muted: true });
+    }
     pushMessage(msg);
     renderAll();
 
@@ -687,7 +802,7 @@
     return T.speak(clean, {
       voiceURI: state.settings.voiceURI,
       rate: 0.95,
-      gender: "m"
+      gender: state.settings.voiceGender === "f" ? "f" : "m"
     }).then(function (ok) {
       return ok !== false;
     }).catch(function () {
@@ -1631,7 +1746,10 @@
 
     $("ttsToggle").checked = !!s.tts;
 
-    /* صوت واحد بس: صوت الراجل */
+    var g = s.voiceGender === "f" ? "f" : "m";
+    Array.prototype.forEach.call(document.querySelectorAll("#voiceGender button"), function (b) {
+      b.classList.toggle("on", b.getAttribute("data-g") === g);
+    });
   }
 
   function bindSettings() {
@@ -1639,6 +1757,16 @@
       state.settings.tts = this.checked;
       saveSettings();
       if (!this.checked) T.stopSpeaking();
+    });
+
+    Array.prototype.forEach.call(document.querySelectorAll("#voiceGender button"), function (b) {
+      b.addEventListener("click", function () {
+        state.settings.voiceGender = b.getAttribute("data-g") === "f" ? "f" : "m";
+        saveSettings();
+        fillSettingsForm();
+        T.stopSpeaking();
+        speak("أهلاً بيك، أنا Wanees. قولي إيه اللي في نفسك.");
+      });
     });
 
     $("testVoice").addEventListener("click", function () {
@@ -1719,6 +1847,16 @@
     });
 
     els.messages.addEventListener("click", function (e) {
+      var more = e.target.closest ? e.target.closest(".src-more") : null;
+      if (more) {
+        var box = more.closest(".bubble");
+        var rest = box ? box.querySelector(".src-rest") : null;
+        if (rest) {
+          rest.classList.toggle("hidden");
+          more.textContent = rest.classList.contains("hidden") ? more.getAttribute("data-more") : "أقل";
+        }
+        return;
+      }
       var img = e.target;
       if (img && img.tagName === "IMG" && (img.classList.contains("pic") || img.classList.contains("thumb"))) {
         openLightbox(img.getAttribute("src"));

@@ -97,7 +97,7 @@
 
   /* ---------------- قراءة الستريم ---------------- */
 
-  function readSSE(res, onDelta) {
+  function readSSE(res, onDelta, onSources) {
     var reader = res.body.getReader();
     var dec = new TextDecoder();
     var buf = "";
@@ -110,6 +110,7 @@
       if (data === "[DONE]") return true;
       try {
         var j = JSON.parse(data);
+        if (j && j.sources && onSources) onSources(j.sources);
         var ch = j.choices && j.choices[0];
         var d = ch && ch.delta && ch.delta.content;
         if (typeof d === "string" && d) {
@@ -278,7 +279,8 @@
           body: JSON.stringify({
             messages: payload.messages,
             maxTokens: payload.maxTokens || 0,
-            conversationId: payload.conversationId || ""
+            conversationId: payload.conversationId || "",
+            search: !!payload.search
           }),
           signal: payload.signal
         }).then(function (res) {
@@ -293,6 +295,8 @@
               throw TransportError(code || ("HTTP " + res.status), res.status, "server");
             });
           }
+          var searchErr = res.headers.get("x-search-error") || "";
+          if (searchErr && payload.onSearchError) payload.onSearchError(searchErr);
           var cap = parseInt(res.headers.get("x-chat-cap") || "0", 10);
           var used = parseInt(res.headers.get("x-chat-used") || "0", 10);
           if (cap && session) {
@@ -303,13 +307,47 @@
           }
           var ct = res.headers.get("content-type") || "";
           if (ct.indexOf("text/event-stream") >= 0 && res.body) {
-            return readSSE(res, payload.onDelta);
+            return readSSE(res, payload.onDelta, payload.onSources);
           }
           return res.json().then(function (j) {
             var t = j.text || j.reply ||
               (j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content) || "";
             if (t && payload.onDelta) payload.onDelta(t, t);
             return t;
+          });
+        });
+      },
+      image: function (prompt, opts) {
+        var base = Transport.backend();
+        if (!base || !session || !session.token) {
+          return Promise.reject(TransportError("no-session", 401, "server"));
+        }
+        var clean = String(prompt || "").slice(0, 400).trim();
+        if (!clean) return Promise.reject(TransportError("empty-prompt", 0, "server"));
+        return fetch(base + "/api/image", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: "Bearer " + session.token
+          },
+          body: JSON.stringify({ prompt: clean }),
+          signal: opts && opts.signal
+        }).then(function (res) {
+          if (!res.ok) {
+            return res.text().then(function (t) {
+              var code = "";
+              try { code = (JSON.parse(t) || {}).error || ""; } catch (e) {}
+              var err = TransportError(code || ("image HTTP " + res.status), res.status, "server");
+              err.code = code;
+              throw err;
+            });
+          }
+          var used = "";
+          try { used = decodeURIComponent(res.headers.get("x-image-prompt") || ""); } catch (e) {
+            used = res.headers.get("x-image-prompt") || "";
+          }
+          return res.blob().then(function (b) {
+            return { blob: b, prompt: used };
           });
         });
       },
@@ -363,7 +401,7 @@
           },
           body: JSON.stringify({
             text: clean,
-            voice: "man"
+            voice: (opts && opts.gender) === "f" ? "woman" : "man"
           }),
           signal: opts && opts.signal
         }).then(function (res) {
@@ -397,7 +435,10 @@
         return mockStream(reply, payload.onDelta, payload.signal);
       },
       transcribe: function () {
-        return Promise.resolve("");
+        return Promise.resolve({ text: "", empty: true });
+      },
+      image: function () {
+        return Promise.reject(TransportError("no-image", 0, "device"));
       },
       speak: function (text, opts) {
         return deviceSpeak(text, opts);
@@ -791,6 +832,10 @@
     /* ★ نقطة الدخول الوحيدة للصوت ★ */
     transcribe: function (blob, opts) {
       return adapters[mode].transcribe(blob, opts || {});
+    },
+    /* ★ توليد الصور ★ */
+    image: function (prompt, opts) {
+      return adapters[mode].image(prompt, opts || {});
     },
     /* ★ نقطة الدخول الوحيدة للكلام ★ */
     speak: function (text, opts) {
