@@ -840,21 +840,15 @@
     setSession: function (sess) { session = sess || null; },
     getSession: function () { return session; },
     auth: {
-      signup: function (email, password) {
-        return authCall("/api/auth/signup", email, password);
-      },
-      login: function (email, password) {
-        return authCall("/api/auth/login", email, password);
-      },
-      /* ضيف: من غير إيميل ولا كلمة سر، وبنرجّع نفس الحساب لو بعتنا نفس device_id */
-      guest: function (deviceId) {
+      /* جوجل بس: بنبعت الـid_token للسيرفر وهو اللي بيتأكد منه */
+      google: function (idToken) {
         var base = Transport.backend();
         if (!base) return Promise.reject(TransportError("no-backend", 0, "server"));
-        var body = deviceId ? { device_id: deviceId } : {};
-        return fetch(base + "/api/auth/guest", {
+        if (!idToken) return Promise.reject(TransportError("missing_token", 400, "server"));
+        return fetch(base + "/api/auth/google", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(body)
+          body: JSON.stringify({ id_token: idToken })
         }).then(function (res) {
           return res.json().catch(function () { return {}; }).then(function (j) {
             if (!res.ok) throw TransportError(j.error || ("HTTP " + res.status), res.status, "server");

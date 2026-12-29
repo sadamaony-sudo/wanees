@@ -230,18 +230,101 @@
     try { if (id) localStorage.setItem(DEVICE_KEY, id); } catch (e) {}
   }
 
-  /* أول ما يفتح: ضيف على طول، من غير أي شاشة تسجيل */
-  function ensureGuest() {
-    return T.auth.guest(deviceId()).then(function (sess) {
-      rememberDevice(sess && sess.device_id);
+  /* ================= الدخول بجوجل ================= */
+  var gisPromise = null;
+
+  function googleClientId() {
+    return (window.WANEES_CONFIG && window.WANEES_CONFIG.googleClientId) || "";
+  }
+
+  function loadGIS() {
+    if (window.google && window.google.accounts && window.google.accounts.id) return Promise.resolve();
+    if (gisPromise) return gisPromise;
+    gisPromise = new Promise(function (resolve, reject) {
+      var sc = document.createElement("script");
+      sc.src = "https://accounts.google.com/gsi/client";
+      sc.async = true;
+      sc.defer = true;
+      sc.onload = function () { resolve(); };
+      sc.onerror = function () { gisPromise = null; reject(new Error("gis-load")); };
+      document.head.appendChild(sc);
+    });
+    return gisPromise;
+  }
+
+  /* زرار جوجل الرسمي. لو الـclient id مش متظبط بنقوله بصراحة */
+  function renderGoogleButton() {
+    var wrap = $("gbtnWrap");
+    if (!wrap) return;
+    var cid = googleClientId();
+    if (!cid) {
+      wrap.innerHTML = "";
+      $("authMsg").textContent = "الدخول بجوجل لسه مش متظبط. جرّب تاني بعد شوية.";
+      return;
+    }
+    loadGIS().then(function () {
+      try {
+        google.accounts.id.initialize({
+          client_id: cid,
+          callback: onGoogleCredential,
+          auto_select: false,
+          cancel_on_tap_outside: true,
+          ux_mode: "popup",
+          locale: "ar"
+        });
+        if (gisSignedOut) {
+          try { google.accounts.id.disableAutoSelect(); } catch (e) {}
+        }
+        wrap.innerHTML = "";
+        var w = Math.min(380, Math.max(260, Math.round(wrap.getBoundingClientRect().width) || 340));
+        google.accounts.id.renderButton(wrap, {
+          type: "standard",
+          theme: "filled_blue",
+          size: "large",
+          text: "signin",
+          shape: "pill",
+          logo_alignment: "left",
+          width: w,
+          locale: "ar"
+        });
+      } catch (e) {
+        $("authMsg").textContent = "مش قادر أجهّز الدخول بجوجل. جرّب تاني.";
+      }
+    }).catch(function () {
+      $("authMsg").textContent = "مش قادر أوصل لجوجل دلوقتي. اتأكد من النت وجرّب تاني.";
+    });
+  }
+
+  function onGoogleCredential(resp) {
+    var idToken = resp && resp.credential;
+    if (!idToken) {
+      $("authMsg").textContent = "الدخول مكمّلش. جرّب تاني.";
+      return;
+    }
+    $("authMsg").textContent = "بندخّلك...";
+    T.auth.google(idToken).then(function (sess) {
       saveSession(sess);
       applyTransportConfig();
       applyConvoAdapter();
       hideAuth();
+      state.settings.onboarded = true;
+      saveSettings();
       return openLatestOrNew();
-    }).catch(function () {
-      showAuth("");
+    }).then(function () {
+      fillSettingsForm();
+      toast("أهلاً بيك 🤍");
+    }).catch(function (err) {
+      $("authMsg").textContent = authErrorMessage(err);
     });
+  }
+
+  var gisSignedOut = false;
+
+  function googleSignOut() {
+    gisSignedOut = true;
+    try {
+      if (window.google && google.accounts && google.accounts.id) google.accounts.id.disableAutoSelect();
+    } catch (e) {}
   }
 
   function loadSession() {
@@ -698,11 +781,10 @@
     if (!clean && !opts.imageDataUrl) return Promise.resolve();
     if (state.sending) return Promise.resolve();
 
-    /* لو لسه بيجهز حساب الضيف، بنستناه بدل ما نبعت من غير جلسة */
+    /* مفيش جلسة = مفيش شات. بنرجّعه لشاشة جوجل */
     if (T.hasBackend() && !T.getSession()) {
-      return ensureGuest().then(function () {
-        return send(text, opts);
-      });
+      showAuth("");
+      return Promise.resolve();
     }
 
     /* تغيير الاسم بيتم في التطبيق نفسه، مش بيتسأل السيرفر */
@@ -2063,7 +2145,6 @@
 
     var isGuest = !!(sess && sess.guest);
     $("accountCard").classList.toggle("hidden", !serverMode || !sess || isGuest);
-    $("guestCard").classList.toggle("hidden", !isGuest);
     $("feedbackCard").classList.toggle("hidden", !serverMode || !sess);
     if (sess && sess.user && !isGuest) {
       $("accountEmail").textContent = sess.user.email || "";
@@ -2124,10 +2205,6 @@
 
     $("logoutBtn").addEventListener("click", logout);
     $("deleteAccountBtn").addEventListener("click", deleteAccount);
-    $("guestSignupBtn").addEventListener("click", function () {
-      closeSettings();
-      showAuth("");
-    });
     $("feedbackSend").addEventListener("click", sendFeedback);
     Array.prototype.forEach.call(document.querySelectorAll("#stars button"), function (b) {
       b.addEventListener("click", function () {
@@ -2341,16 +2418,6 @@
       respondInCall(v);
     });
 
-    $("authForm").addEventListener("submit", doAuth);
-    $("forgotLink").addEventListener("click", openForgot);
-    $("forgotClose").addEventListener("click", closeForgot);
-    $("forgotEmail").addEventListener("input", forgotLinks);
-    $("forgotWa").addEventListener("click", function () {
-      requestReset(($("forgotEmail").value || "").trim());
-    });
-    $("authToggle").addEventListener("click", function () {
-      setAuthMode(authMode === "login" ? "signup" : "login");
-    });
     $("logoutBtn").addEventListener("click", logout);
 
 
@@ -2374,56 +2441,12 @@
     $("lightboxImg").removeAttribute("src");
   }
 
-  var authMode = "signup";
-
-  /* مسار استعادة كلمة السر على السيرفر. لسه مفيش، ولو اتحط
-     هنا بناديه قبل ما نفتح واتساب، والباقي زي ما هو. */
-  var RESET_ENDPOINT = "";
-
-  function requestReset(email) {
-    if (!RESET_ENDPOINT || !T.hasBackend()) return Promise.resolve({ manual: true });
-    var base = String(T.backend() || "").replace(/\/+$/, "");
-    return fetch(base + RESET_ENDPOINT, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email: email })
-    }).then(function (r) {
-      return { manual: false, ok: r.ok };
-    }).catch(function () {
-      return { manual: true };
-    });
-  }
-
-  function forgotLinks() {
-    var email = ($("forgotEmail").value || "").trim();
-    var text = "عايز أغيّر كلمة السر لحسابي" + (email ? ": " + email : "");
-    $("forgotWa").setAttribute("href", "https://wa.me/201227714260?text=" + encodeURIComponent(text));
-  }
-
-  function openForgot() {
-    var email = ($("authEmail").value || "").trim();
-    $("forgotEmail").value = email;
-    forgotLinks();
-    setTimeout(function () {
-      var inp = $("forgotEmail");
-      try { inp.focus(); inp.select(); } catch (e) {}
-    }, 80);
-    $("forgotSheet").classList.remove("hidden");
-    $("forgotSheet").setAttribute("aria-hidden", "false");
-  }
-
-  function closeForgot() {
-    $("forgotSheet").classList.add("hidden");
-    $("forgotSheet").setAttribute("aria-hidden", "true");
-  }
-
   function showAuth(message) {
-    authMode = "signup";
-    setAuthMode("signup");
     $("authMsg").textContent = message || "";
     $("authScreen").classList.add("open");
     $("authScreen").setAttribute("aria-hidden", "false");
     $("welcomeSheet").classList.add("hidden");
+    renderGoogleButton();
   }
 
   function hideAuth() {
@@ -2431,62 +2454,19 @@
     $("authScreen").setAttribute("aria-hidden", "true");
   }
 
-  function setAuthMode(mode) {
-    authMode = mode;
-    var login = mode === "login";
-    $("authTitle").textContent = login ? "أهلاً بيك تاني" : "أهلاً بيك";
-    $("authSub").textContent = login
-      ? "ادخل بإيميلك وكلمة السر."
-      : "سجّل بإيميلك عشان تبدأ. مفيش رسوم.";
-    $("authSubmit").textContent = login ? "ادخل" : "يلا نبدأ";
-    $("authToggle").textContent = login ? "معنديش حساب · اعمل حساب جديد" : "عندي حساب بالفعل";
-    $("authPass").setAttribute("autocomplete", login ? "current-password" : "new-password");
-    $("forgotLink").classList.toggle("hidden", !login);
-    $("authMsg").textContent = "";
-  }
-
   function authErrorMessage(err) {
-    var code = (err && err.message) || "";
-    if (code.indexOf("bad_email") >= 0) return "الإيميل مش مظبوط.";
-    if (code.indexOf("weak_password") >= 0) return "كلمة السر ضعيفة: ٨ حروف على الأقل، ومتكونش رقم بسيط.";
-    if (code.indexOf("missing_fields") >= 0) return "اكتب الإيميل وكلمة السر.";
-    if (code.indexOf("exists") >= 0) return "الإيميل ده معمول بيه حساب قبل كده. ادخل بدل ما تعمل حساب.";
-    if (code.indexOf("invalid_credentials") >= 0 || code.indexOf("wrong") >= 0) {
-      return "الإيميل أو كلمة السر غلط. لو نسيتها، اضغط «نسيت كلمة السر؟».";
-    }
-    if (code.indexOf("rate") >= 0 || code.indexOf("limit") >= 0) return "محاولات كتير. استنى شوية وجرب تاني.";
+    var code = String((err && err.message) || "").toLowerCase();
+    var st = err && err.status;
+    if (code.indexOf("bad_token") >= 0 || st === 401) return "جوجل مرجّعش حساب صالح. جرّب تدخل تاني.";
     if (code.indexOf("no-backend") >= 0) return "التطبيق مش متاح دلوقتي. جرّب تاني بعد شوية.";
-    return "مش عارف أوصلك دلوقتي. اتأكد من النت وجرب تاني.";
-  }
-
-  function doAuth(e) {
-    if (e) e.preventDefault();
-    var email = ($("authEmail").value || "").trim();
-    var pass = $("authPass").value || "";
-    if (!email || !pass) { $("authMsg").textContent = "اكتب الإيميل وكلمة السر."; return; }
-    $("authSubmit").disabled = true;
-    $("authMsg").textContent = "بنجهز حسابك...";
-    var call = authMode === "login" ? T.auth.login : T.auth.signup;
-    call(email, pass).then(function (sess) {
-      saveSession(sess);
-      applyTransportConfig();
-      applyConvoAdapter();
-      hideAuth();
-      state.settings.onboarded = true;
-      saveSettings();
-      return openLatestOrNew();
-    }).then(function () {
-      fillSettingsForm();
-      toast("أهلاً بيك 🤍");
-    }).catch(function (err) {
-      $("authMsg").textContent = authErrorMessage(err);
-    }).then(function () {
-      $("authSubmit").disabled = false;
-    });
+    if (st >= 500) return "السيرفر مشغول دلوقتي. جرّب تاني بعد لحظات.";
+    if (!navigator.onLine) return "النت واقف عندك. رجّعه وجرّب تاني.";
+    return "الدخول مكمّلش. جرّب تاني.";
   }
 
   function logout() {
     saveSession(null);
+    googleSignOut();
     applyTransportConfig();
     applyConvoAdapter();
     closeSettings();
@@ -2624,6 +2604,13 @@
         }
         if (!pick && convs.length) pick = convs[0];
 
+        if (T.hasBackend() && !T.getSession()) {
+          /* مفيش دخول: مفيش محادثات ولا شات، شاشة جوجل بس */
+          showAuth("");
+          registerSW();
+          return;
+        }
+
         return (pick ? Promise.resolve(pick) : C.create("")).then(function (conv) {
           state.convId = conv.id;
           state.settings.lastConv = conv.id;
@@ -2634,9 +2621,7 @@
           renderAll();
           renderMemory();
 
-          if (T.hasBackend() && !T.getSession()) {
-            ensureGuest();
-          } else if (!T.hasBackend() && !state.settings.onboarded) {
+          if (!T.hasBackend() && !state.settings.onboarded) {
             $("welcomeSheet").classList.remove("hidden");
             $("welcomeSheet").setAttribute("aria-hidden", "false");
           }

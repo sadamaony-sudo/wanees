@@ -10,5 +10,7 @@
    غيّر السطر ده وبس، ومفيش أي حاجة تانية محتاجة تتغير.
    ============================================================ */
 window.WANEES_CONFIG = {
-  backend: "https://wanees-server.sadamaony.workers.dev"
+  backend: "https://wanees-server.sadamaony.workers.dev",
+  /* Google OAuth Web Client ID (مش سر، عادي يبقى هنا) */
+  googleClientId: "999333663034-f35k45uuo891q00tb5r07llfad2b7qic.apps.googleusercontent.com"
 };

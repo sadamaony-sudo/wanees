@@ -1343,3 +1343,15 @@ html[data-theme="light"] .stars button{color:rgba(74,52,28,.25)}
 html[data-theme="light"] .stars button.on{color:#E0A24A}
 html[data-theme="light"] .fb-avg{color:#A9651A}
 html[data-theme="light"] .fb-stars{color:#C4832F}
+
+/* ---------------- زرار جوجل ---------------- */
+.gbtn-wrap{
+  width:100%;
+  min-height:46px;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  margin:18px 0 6px;
+}
+.gbtn-wrap > div{width:100%!important;display:flex;justify-content:center}
+html[data-theme="light"] .gbtn-wrap iframe{color-scheme:light}
