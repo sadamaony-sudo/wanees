@@ -1,15 +1,14 @@
 /* Wanees · service worker
    بيخلي التطبيق يفتح من غير نت، وبيحدّث نفسه في الخلفية. */
 
-var CACHE = "sadiq-v5";
+var CACHE = "wanees-v4";
 var SHELL = [
   "./",
   "./index.html",
   "./manifest.webmanifest",
   "./assets/styles.css",
-  "./assets/data.js",
   "./assets/config.js",
-  "./assets/server.js",
+  "./assets/data.js",
   "./assets/providers.js",
   "./assets/prompt.js",
   "./assets/app.js",

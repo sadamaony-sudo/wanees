@@ -74,29 +74,14 @@
   </header>
   <div class="screen-body">
 
-    <div class="card" data-when="server">
-      <h3>الحساب</h3>
-      <p class="hint" id="accountState">مش داخل بأي حساب لسه.</p>
-      <label class="field">
-        <span>الإيميل</span>
-        <input type="text" id="accountEmail" dir="ltr" autocomplete="off" readonly>
-      </label>
+    <div class="card hidden" id="accountCard">
+      <h3>حسابك</h3>
+      <p class="hint" id="accountEmail"></p>
       <p class="hint" id="accountUsage"></p>
-      <button class="ghost-btn" id="accountSignOut" type="button">خروج من الحساب</button>
+      <button class="ghost-btn danger" id="logoutBtn" type="button">تسجيل الخروج</button>
     </div>
 
-    <div class="card">
-      <h3>السيرفر</h3>
-      <p class="hint">لو عندك سيرفر شغال، حط رابطه هنا. ساعتها التطبيق بيسيب المفاتيح ويشتغل بالحساب.</p>
-      <label class="field">
-        <span>رابط السيرفر</span>
-        <input type="url" id="serverUrl" placeholder="https://wanees-server.اسمك.workers.dev" dir="ltr" autocomplete="off" spellcheck="false">
-      </label>
-      <button class="ghost-btn" id="serverTest" type="button">جرّب الاتصال</button>
-      <p class="hint" id="serverState"></p>
-    </div>
-
-    <div class="card" data-when="device">
+    <div class="card" id="keysCard">
       <h3>المفاتيح</h3>
       <p class="hint">المفاتيح بتتخزن على الجهاز ده بس، ومش بتتبعت لأي مكان غير مزود الموديل نفسه.</p>
       <label class="field">
@@ -114,7 +99,7 @@
       <p class="hint" id="keyState"></p>
     </div>
 
-    <div class="card" data-when="device">
+    <div class="card">
       <h3>الموديل</h3>
       <label class="field">
         <span>موديل Gemini</span>
@@ -127,7 +112,7 @@
       <p class="hint">سيبها فاضية لو مش عارف، هتشتغل بالموديلات الافتراضية زي البوت.</p>
     </div>
 
-    <div class="card" data-when="device">
+    <div class="card">
       <h3>وضع التجربة</h3>
       <label class="switch">
         <input type="checkbox" id="mockToggle">
@@ -172,15 +157,18 @@
         <span class="track"><span class="knob"></span></span>
         <span class="switch-label">يتكلم ردوده بصوت</span>
       </label>
+      <div class="field">
+        <span>صوت مين</span>
+        <div class="seg" id="voiceGender">
+          <button type="button" data-g="m" class="on">صوت راجل</button>
+          <button type="button" data-g="f">صوت ست</button>
+        </div>
+      </div>
       <label class="field">
-        <span>صوت الكلام</span>
+        <span>صوت الجهاز (احتياطي)</span>
         <select id="setVoice"><option value="">صوت الجهاز الافتراضي</option></select>
       </label>
-      <label class="switch" data-when="server">
-        <input type="checkbox" id="serverTtsToggle">
-        <span class="track"><span class="knob"></span></span>
-        <span class="switch-label">صوت السيرفر (أوضح، وبيتصرف من مفتاح السيرفر)</span>
-      </label>
+      <p class="hint" id="voiceNote"></p>
       <button class="ghost-btn" id="testVoice" type="button">جرّب الصوت</button>
     </div>
 
@@ -195,6 +183,18 @@
       <h3>الشات</h3>
       <button class="ghost-btn danger" id="clearChat" type="button">امسح كل الرسايل</button>
       <p class="hint" id="storageLine"></p>
+    </div>
+
+    <div class="card support">
+      <h3>لو في مشكلة كلمنا</h3>
+      <a class="support-link" href="mailto:sadamaony@gmail.com">
+        <span class="s-label">إيميل</span>
+        <span class="s-value">sadamaony@gmail.com</span>
+      </a>
+      <a class="support-link" href="https://wa.me/201227714260" target="_blank" rel="noopener">
+        <span class="s-label">واتساب</span>
+        <span class="s-value">01227714260</span>
+      </a>
     </div>
 
     <p class="foot-note">Wanees · نسخة 0.1 · اللي يقعد معاك</p>
@@ -249,6 +249,23 @@
   <p class="call-note" id="callNote">مكالمة صوتية بالدور: بيسمعك، يرد بالصوت، وبعدين يسمعك تاني.</p>
 </section>
 
+<!-- ============ تسجيل الدخول ============ -->
+<section class="screen auth" id="authScreen" aria-hidden="true">
+  <div class="auth-inner">
+    <img src="icons/icon-192.png" alt="" class="auth-avatar">
+    <h2 id="authTitle">أهلاً بيك</h2>
+    <p class="auth-sub" id="authSub">سجّل بإيميلك عشان تبدأ. مفيش رسوم.</p>
+    <form id="authForm" autocomplete="on">
+      <input id="authEmail" type="email" placeholder="الإيميل" dir="ltr" autocomplete="email" required>
+      <input id="authPass" type="password" placeholder="كلمة السر" dir="ltr" autocomplete="current-password" required>
+      <button class="primary-btn auth-go" id="authSubmit" type="submit">يلا نبدأ</button>
+    </form>
+    <button class="auth-toggle" id="authToggle" type="button">عندي حساب بالفعل</button>
+    <p class="auth-msg" id="authMsg"></p>
+    <p class="auth-foot">لو في مشكلة: sadamaony@gmail.com</p>
+  </div>
+</section>
+
 <!-- ============ الترحيب ============ -->
 <section class="sheet hidden" id="welcomeSheet" aria-hidden="true">
   <div class="sheet-card welcome">
@@ -263,40 +280,14 @@
   </div>
 </section>
 
-<!-- ============ تسجيل الدخول ============ -->
-<section class="sheet hidden" id="authSheet" aria-hidden="true">
-  <div class="sheet-card auth">
-    <img src="icons/icon-192.png" alt="" class="welcome-avatar">
-    <h2 id="authTitle">ادخل على Wanees</h2>
-    <p class="hint">بحسابك، وكلامك معاك على أي جهاز. مفيش مفتاح ولا إعدادات.</p>
-    <div class="seg" id="authTabs">
-      <button type="button" class="on" data-mode="login">دخول</button>
-      <button type="button" data-mode="signup">حساب جديد</button>
-    </div>
-    <form id="authForm" autocomplete="on">
-      <label class="field">
-        <span>الإيميل</span>
-        <input type="email" id="authEmail" dir="ltr" autocomplete="email" required>
-      </label>
-      <label class="field">
-        <span>الباسورد</span>
-        <input type="password" id="authPassword" dir="ltr" autocomplete="current-password" minlength="8" required>
-      </label>
-      <p class="hint auth-error" id="authError"></p>
-      <div class="welcome-actions">
-        <button class="primary-btn" id="authSubmit" type="submit">دخول</button>
-        <button class="ghost-btn" id="authLater" type="button">بعدين</button>
-      </div>
-    </form>
-    <p class="hint" id="authBackend"></p>
-  </div>
-</section>
+<div class="lightbox hidden" id="lightbox" aria-hidden="true">
+  <img id="lightboxImg" alt="">
+</div>
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<script src="assets/data.js"></script>
 <script src="assets/config.js"></script>
-<script src="assets/server.js"></script>
+<script src="assets/data.js"></script>
 <script src="assets/providers.js"></script>
 <script src="assets/prompt.js"></script>
 <script src="assets/app.js"></script>
