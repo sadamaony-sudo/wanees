@@ -148,8 +148,6 @@
      ========================================================== */
 
   var APP_VERSION = "0.1";
-  var SUPPORT_MAIL = "sadamaony@gmail.com";
-  var SUPPORT_SUBJECT = "%D9%85%D8%B4%D9%83%D9%84%D8%A9%20%D9%81%D9%8A%20%D8%AA%D8%B7%D8%A8%D9%8A%D9%82%20Wanees";
 
   function escapeHtml(s) {
     return String(s == null ? "" : s)
@@ -168,8 +166,7 @@
     s = s.replace(/^\s*[-•]\s+/gm, "• ");
     // لينكات قابلة للدوس: إيميل وروابط
     s = s.replace(/([\w.+-]+@[\w-]+\.[\w.-]+)/g, function (m, mail) {
-      var q = mail.toLowerCase() === SUPPORT_MAIL ? "?subject=" + SUPPORT_SUBJECT : "";
-      return '<a href="mailto:' + mail + q + '">' + mail + "</a>";
+      return '<a href="mailto:' + mail + '">' + mail + "</a>";
     });
     s = s.replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" target="_blank" rel="noopener">$1</a>');
     return s;
@@ -804,19 +801,48 @@
     var foundSources = [];
     var searchFailed = false;
 
-    return T.chat({
-      messages: messages,
-      maxTokens: maxTokensFor(),
-      vision: !!opts.imageDataUrl,
-      conversationId: state.convId,
-      search: useSearch,
-      signal: ctrl.signal,
-      onDelta: onDelta,
-      onSources: function (list) {
-        if (Array.isArray(list)) foundSources = foundSources.concat(list);
-      },
-      onSearchError: function () { searchFailed = true; }
-    }).then(function (raw) {
+    /* السيرفر بيقول "مشغول" (503/5xx)؟ بنحاول تاني مرة واحدة قبل ما نقول للمستخدم */
+    function busyError(err) {
+      var st = err && err.status;
+      if (st >= 500 && st < 600) return true;
+      var c = String((err && err.message) || "").toLowerCase();
+      return /high demand|overloaded|unavailable|503|502/.test(c);
+    }
+
+    function ask() {
+      return T.chat({
+        messages: messages,
+        maxTokens: maxTokensFor(),
+        vision: !!opts.imageDataUrl,
+        conversationId: state.convId,
+        search: useSearch,
+        signal: ctrl.signal,
+        onDelta: onDelta,
+        onSources: function (list) {
+          if (Array.isArray(list)) foundSources = foundSources.concat(list);
+        },
+        onSearchError: function () { searchFailed = true; }
+      });
+    }
+
+    var tries = 0;
+
+    function askWithRetry() {
+      tries++;
+      return ask().catch(function (err) {
+        if (err && err.name === "AbortError") throw err;
+        if (tries === 1 && busyError(err)) {
+          if (streamNode) { streamNode.remove(); streamNode = null; streamBubble = null; started = false; }
+          foundSources = [];
+          searchFailed = false;
+          showTyping(true);
+          return new Promise(function (res) { setTimeout(res, 900); }).then(askWithRetry);
+        }
+        throw err;
+      });
+    }
+
+    return askWithRetry().then(function (raw) {
       clearTimeout(searchLabelTimer);
       showTyping(false);
       if (streamNode) streamNode.remove();
@@ -935,12 +961,14 @@
     var msg;
     if (status === 429 || code.indexOf("quota") >= 0 || code.indexOf("limit") >= 0) {
       msg = "خلص حدك النهارده. بكرة يرجع تاني 🤍";
+    } else if (status >= 500 && status < 600) {
+      msg = "السيرفر مشغول دلوقتي. جرّب تاني بعد لحظات 🙏";
     } else if (!navigator.onLine) {
       msg = "النت واقف عندك. رجّعه وجرّب تاني 🙏";
     } else {
       msg = "في مشكلة في الاتصال. جرّب تاني بعد شوية 🙏";
     }
-    msg += "\n\nلو المشكلة كملت: sadamaony@gmail.com";
+    msg += "\n\nلو المشكلة كملت، قولنا من الإعدادات.";
     var botMsg = { role: "bot", text: msg, ts: Date.now(), chips: [] };
     pushMessage(botMsg);
     renderAll();
@@ -2195,10 +2223,10 @@
   function deleteAccount() {
     var sess = T.getSession();
     var email = sess && sess.user ? sess.user.email : "";
-    var ok = window.confirm("هنمسح كل حاجة على الجهاز. وعشان الحساب يتشال من عندنا، ابعتلنا من نفس الإيميل. نكمل؟");
+    var ok = window.confirm("هنمسح كل حاجة على الجهاز. وعشان الحساب يتشال من عندنا، كلمنا على واتساب. نكمل؟");
     if (!ok) return;
-    var mail = "mailto:sadamaony@gmail.com?subject=" + encodeURIComponent("امسح حسابي") +
-      "&body=" + encodeURIComponent("الإيميل: " + email + "\nعايز أمسح حسابي.");
+    var wa = "https://wa.me/201227714260?text=" +
+      encodeURIComponent("عايز أمسح حسابي" + (email ? ": " + email : ""));
     saveSession(null);
     state.messages = [];
     state.memory = [];
@@ -2206,8 +2234,8 @@
       applyTransportConfig();
       closeSettings();
       renderAll();
-      try { window.location.href = mail; } catch (e) {}
-      showAuth("ابعتلنا من الإيميل اللي فتحناه لك، وبنمسح الحساب.");
+      try { window.open(wa, "_blank"); } catch (e) {}
+      showAuth("كلمنا على واتساب وبنمسح الحساب على طول.");
     });
   }
 
@@ -2370,9 +2398,6 @@
     var email = ($("forgotEmail").value || "").trim();
     var text = "عايز أغيّر كلمة السر لحسابي" + (email ? ": " + email : "");
     $("forgotWa").setAttribute("href", "https://wa.me/201227714260?text=" + encodeURIComponent(text));
-    $("forgotMail").setAttribute("href",
-      "mailto:sadamaony@gmail.com?subject=" + encodeURIComponent("نسيت كلمة السر - Wanees") +
-      "&body=" + encodeURIComponent(text));
   }
 
   function openForgot() {
@@ -2430,7 +2455,7 @@
       return "الإيميل أو كلمة السر غلط. لو نسيتها، اضغط «نسيت كلمة السر؟».";
     }
     if (code.indexOf("rate") >= 0 || code.indexOf("limit") >= 0) return "محاولات كتير. استنى شوية وجرب تاني.";
-    if (code.indexOf("no-backend") >= 0) return "التطبيق مش متاح دلوقتي. كلمنا على sadamaony@gmail.com.";
+    if (code.indexOf("no-backend") >= 0) return "التطبيق مش متاح دلوقتي. جرّب تاني بعد شوية.";
     return "مش عارف أوصلك دلوقتي. اتأكد من النت وجرب تاني.";
   }
 
