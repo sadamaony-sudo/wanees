@@ -16,7 +16,7 @@
 <link rel="apple-touch-icon" href="icons/apple-touch-icon-180.png">
 <script>try{if(localStorage.getItem("wanees_theme")==="light")document.documentElement.setAttribute("data-theme","light");}catch(e){}</script>
 <style>html{background:#0C0C18}html[data-theme="light"]{background:#FBF6EC}</style>
-<link rel="stylesheet" href="assets/styles.css?v=13">
+<link rel="stylesheet" href="assets/styles.css?v=14">
 </head>
 <body>
 
@@ -141,6 +141,21 @@
       <p class="hint" id="accountEmail"></p>
       <button class="ghost-btn" id="logoutBtn" type="button">تسجيل الخروج</button>
       <button class="ghost-btn danger" id="deleteAccountBtn" type="button">امسح حسابي</button>
+    </div>
+
+    <div class="card hidden" id="guestCard">
+      <h3>بتتكلم كضيف</h3>
+      <p class="hint">كلامك محفوظ على الجهاز ده. لو عملت حساب، تلاقيه معاك على أي جهاز.</p>
+      <button class="ghost-btn" id="guestSignupBtn" type="button">اعمل حساب</button>
+    </div>
+
+    <div class="card" id="feedbackCard">
+      <h3>قولنا رأيك</h3>
+      <p class="hint">أي حاجة عاجبانك أو مضايقاك — كلمة واحدة تكفي.</p>
+      <textarea id="feedbackText" rows="3" maxlength="600" placeholder="اكتب هنا..."></textarea>
+      <button class="ghost-btn" id="feedbackSend" type="button">ابعت</button>
+      <p class="feedback-ok hidden" id="feedbackOk">شكرًا 🤍 وصلتنا.</p>
+      <div class="feedback-list hidden" id="feedbackList"></div>
     </div>
 
     <div class="card">
@@ -290,11 +305,11 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<script src="assets/config.js?v=13"></script>
-<script src="assets/data.js?v=13"></script>
-<script src="assets/providers.js?v=13"></script>
-<script src="assets/prompt.js?v=13"></script>
-<script src="assets/convo.js?v=13"></script>
-<script src="assets/app.js?v=13"></script>
+<script src="assets/config.js?v=14"></script>
+<script src="assets/data.js?v=14"></script>
+<script src="assets/providers.js?v=14"></script>
+<script src="assets/prompt.js?v=14"></script>
+<script src="assets/convo.js?v=14"></script>
+<script src="assets/app.js?v=14"></script>
 </body>
 </html>
