@@ -16,7 +16,7 @@
 <link rel="apple-touch-icon" href="icons/apple-touch-icon-180.png">
 <script>try{if(localStorage.getItem("wanees_theme")==="light")document.documentElement.setAttribute("data-theme","light");}catch(e){}</script>
 <style>html{background:#0C0C18}html[data-theme="light"]{background:#FBF6EC}</style>
-<link rel="stylesheet" href="assets/styles.css?v=56">
+<link rel="stylesheet" href="assets/styles.css?v=58">
 </head>
 <body>
 
@@ -376,7 +376,7 @@
     </div>
 
     <button class="card row-link" id="vipBtn" type="button">
-      <span>ونيس VIP <i class="soon-tag">قريبًا</i></span>
+      <span>ونيس VIP</span>
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
     </button>
 
@@ -387,10 +387,10 @@
 
     <div class="card support">
       <h3>للاقتراحات والشكاوي</h3>
-      <a class="support-link" href="https://wa.me/201227714260?text=%D8%A7%D9%82%D8%AA%D8%B1%D8%A7%D8%AD%20%2F%20%D8%B4%D9%83%D9%88%D9%89%20%D8%A8%D8%AE%D8%B5%D9%88%D8%B5%20%D8%AA%D8%B7%D8%A8%D9%8A%D9%82%20%D9%88%D9%86%D9%8A%D8%B3%3A" target="_blank" rel="noopener">
+      <a class="support-link" href="https://wa.me/201008189520?text=%D8%A7%D9%82%D8%AA%D8%B1%D8%A7%D8%AD%20%2F%20%D8%B4%D9%83%D9%88%D9%89%20%D8%A8%D8%AE%D8%B5%D9%88%D8%B5%20%D8%AA%D8%B7%D8%A8%D9%8A%D9%82%20%D9%88%D9%86%D9%8A%D8%B3%3A" target="_blank" rel="noopener">
         <span class="s-label">واتساب</span>
         <svg class="ci ci-wa" viewBox="0 0 24 24" aria-hidden="true"><path d="M12.04 2.5a9.4 9.4 0 0 0-8.1 14.2L2.5 21.5l4.9-1.4a9.4 9.4 0 1 0 4.64-17.6zm0 17.1a7.7 7.7 0 0 1-3.93-1.07l-.28-.17-2.9.83.8-2.82-.18-.29a7.7 7.7 0 1 1 6.49 3.52zm4.32-5.72c-.24-.12-1.42-.7-1.64-.78-.22-.08-.38-.12-.54.12-.16.24-.62.78-.76.94-.14.16-.28.18-.52.06a6.3 6.3 0 0 1-1.86-1.15 7 7 0 0 1-1.29-1.6c-.13-.24 0-.37.11-.49.11-.11.24-.28.36-.42.12-.14.16-.24.24-.4.08-.16.04-.3-.02-.42-.06-.12-.54-1.3-.74-1.78-.2-.47-.4-.4-.54-.4h-.46c-.16 0-.42.06-.64.3-.22.24-.84.82-.84 2s.86 2.32.98 2.48c.12.16 1.7 2.6 4.12 3.64.58.25 1.03.4 1.38.51.58.19 1.11.16 1.53.1.46-.07 1.42-.58 1.62-1.14.2-.56.2-1.04.14-1.14-.06-.1-.22-.16-.46-.28z"/></svg>
-        <span class="s-value">01227714260</span>
+        <span class="s-value">01008189520</span>
       </a>
     </div>
 
@@ -501,7 +501,7 @@
     </button>
     <button class="guest-link" id="guestBtn" type="button">أو جرّب كضيف</button>
     <p class="auth-msg" id="authMsg"></p>
-    <p class="auth-foot">لو في مشكلة كلمنا على <a href="https://wa.me/201227714260" target="_blank" rel="noopener">واتساب</a></p>
+    <p class="auth-foot">لو في مشكلة كلمنا على <a href="https://wa.me/201008189520" target="_blank" rel="noopener">واتساب</a></p>
   </div>
 </section>
 
@@ -556,11 +556,41 @@
   </header>
   <div class="screen-body">
     <div class="card vip-card">
-      <div class="vip-badge">قريبًا</div>
+      <div class="vip-badge" id="vipBadge">VIP</div>
       <h3 class="vip-title">ونيس VIP</h3>
-      <p class="vip-line">في حاجة أحسن جاية في الطريق.</p>
-      <p class="vip-line">اللي هيشترك فيها هيلاقي ونيس أوسع وأسرع من النسخة العادية.</p>
-      <p class="vip-line muted">لسه بنجهّز التفاصيل، وأول ما تبقى جاهزة هنقولها هنا.</p>
+      <p class="vip-line">من غير أي حد للرسايل — اتكلم مع ونيس براحتك طول اليوم.</p>
+      <p class="vip-line muted" id="vipFreeNote">من غير VIP عندك ٣٠ رسالة في اليوم على الشات.</p>
+    </div>
+
+    <div class="card hidden" id="vipActiveCard">
+      <h3>اشتراكك شغال</h3>
+      <p class="vip-line" id="vipActiveLine"></p>
+      <p class="vip-line muted">لو الاشتراك خلص، هتلاقي الباقات هنا تاني.</p>
+    </div>
+
+    <div id="vipBuyBox">
+      <div class="vip-plans" id="vipPlans">
+        <button class="vip-plan on" data-plan="m" type="button">
+          <span class="vp-name">شهر</span>
+          <span class="vp-price">١٠٠ جنيه</span>
+        </button>
+        <button class="vip-plan" data-plan="q" type="button">
+          <span class="vp-name">٣ شهور</span>
+          <span class="vp-price">٢٥٠ جنيه</span>
+          <span class="vp-save">وفّر ٥٠ جنيه</span>
+        </button>
+      </div>
+
+      <div class="card">
+        <h3>إزاي تشترك</h3>
+        <ol class="vip-steps">
+          <li>حوّل المبلغ على <b>فودافون كاش</b> على الرقم <b dir="ltr" class="vip-num">01008189520</b></li>
+          <li>خد صورة أو سكرين شوت للتحويل.</li>
+          <li>ابعتها لنا على واتساب على نفس الرقم.</li>
+        </ol>
+        <a class="primary-btn vip-wa" id="vipWa" href="#" target="_blank" rel="noopener">ابعت التحويل على واتساب</a>
+        <p class="vip-line muted">هيتم التفعيل يدويًا في أقرب وقت بعد ما نبص على التحويل.</p>
+      </div>
     </div>
   </div>
 </section>
@@ -585,10 +615,10 @@
     <div class="card">
       <h3>المطوّر</h3>
       <p class="about-dev" dir="ltr">Saddam Awni</p>
-      <a class="support-link" href="https://wa.me/201227714260?text=%D8%A7%D9%82%D8%AA%D8%B1%D8%A7%D8%AD%20%2F%20%D8%B4%D9%83%D9%88%D9%89%20%D8%A8%D8%AE%D8%B5%D9%88%D8%B5%20%D8%AA%D8%B7%D8%A8%D9%8A%D9%82%20%D9%88%D9%86%D9%8A%D8%B3%3A" target="_blank" rel="noopener">
+      <a class="support-link" href="https://wa.me/201008189520?text=%D8%A7%D9%82%D8%AA%D8%B1%D8%A7%D8%AD%20%2F%20%D8%B4%D9%83%D9%88%D9%89%20%D8%A8%D8%AE%D8%B5%D9%88%D8%B5%20%D8%AA%D8%B7%D8%A8%D9%8A%D9%82%20%D9%88%D9%86%D9%8A%D8%B3%3A" target="_blank" rel="noopener">
         <span class="s-label">واتساب</span>
         <svg class="ci ci-wa" viewBox="0 0 24 24" aria-hidden="true"><path d="M12.04 2.5a9.4 9.4 0 0 0-8.1 14.2L2.5 21.5l4.9-1.4a9.4 9.4 0 1 0 4.64-17.6zm0 17.1a7.7 7.7 0 0 1-3.93-1.07l-.28-.17-2.9.83.8-2.82-.18-.29a7.7 7.7 0 1 1 6.49 3.52zm4.32-5.72c-.24-.12-1.42-.7-1.64-.78-.22-.08-.38-.12-.54.12-.16.24-.62.78-.76.94-.14.16-.28.18-.52.06a6.3 6.3 0 0 1-1.86-1.15 7 7 0 0 1-1.29-1.6c-.13-.24 0-.37.11-.49.11-.11.24-.28.36-.42.12-.14.16-.24.24-.4.08-.16.04-.3-.02-.42-.06-.12-.54-1.3-.74-1.78-.2-.47-.4-.4-.54-.4h-.46c-.16 0-.42.06-.64.3-.22.24-.84.82-.84 2s.86 2.32.98 2.48c.12.16 1.7 2.6 4.12 3.64.58.25 1.03.4 1.38.51.58.19 1.11.16 1.53.1.46-.07 1.42-.58 1.62-1.14.2-.56.2-1.04.14-1.14-.06-.1-.22-.16-.46-.28z"/></svg>
-        <span class="s-value">01227714260</span>
+        <span class="s-value">01008189520</span>
       </a>
     </div>
 
@@ -606,7 +636,7 @@
     <h2 id="welcomeName">Wanees</h2>
     <p>التطبيق مش متاح دلوقتي. كلّمنا وبنرجّعه لك في أقرب وقت.</p>
     <div class="welcome-actions">
-      <a class="primary-btn" href="https://wa.me/201227714260" target="_blank" rel="noopener">كلمنا على واتساب</a>
+      <a class="primary-btn" href="https://wa.me/201008189520" target="_blank" rel="noopener">كلمنا على واتساب</a>
     </div>
   </div>
 </section>
@@ -617,16 +647,16 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<script src="assets/config.js?v=56"></script>
-<script src="assets/data.js?v=56"></script>
-<script src="assets/providers.js?v=56"></script>
-<script src="assets/stickers.js?v=56"></script>
-<script src="assets/prompt.js?v=56"></script>
-<script src="assets/convo.js?v=56"></script>
-<script src="assets/live.js?v=56"></script>
-<script src="assets/livecall.js?v=56"></script>
-<script src="assets/stranger.js?v=56"></script>
-<script src="assets/app.js?v=56"></script>
+<script src="assets/config.js?v=58"></script>
+<script src="assets/data.js?v=58"></script>
+<script src="assets/providers.js?v=58"></script>
+<script src="assets/stickers.js?v=58"></script>
+<script src="assets/prompt.js?v=58"></script>
+<script src="assets/convo.js?v=58"></script>
+<script src="assets/live.js?v=58"></script>
+<script src="assets/livecall.js?v=58"></script>
+<script src="assets/stranger.js?v=58"></script>
+<script src="assets/app.js?v=58"></script>
 
 <!-- اختيار البلد -->
 <div class="country-sheet hidden" id="countrySheet" aria-hidden="true">
