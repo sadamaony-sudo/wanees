@@ -142,6 +142,26 @@
     return "اللي بيكلمك: " + bits.join("، ") + ". " + tail;
   }
 
+  /* ---------------- الأسماء ----------------
+     اسم التطبيق/الشخصية حاجة، واسم المستخدم حاجة تانية خالص.
+     الغلط اللي حصل إن الاتنين اتلخبطوا، فالبلوك ده بيفصلهم صريح. */
+  function nameRule(settings, appName) {
+    var app = String(appName || "Wanees").trim() || "Wanees";
+    var user = (settings && settings.name) ? String(settings.name).trim() : "";
+    var lines = [
+      "الأسماء — التزم بيها حرفيًا:",
+      "- اسمك انت «" + app + "»، وده كمان اسم التطبيق. مش اسم اللي بيكلمك.",
+      "- ممنوع تنادي المستخدم «" + app + "» ولا «ونيس»، وممنوع تفترض إن ده اسمه بأي شكل."
+    ];
+    if (user) {
+      lines.push("- اسم اللي بيكلمك: " + user + ". ناديه باسمه في أول رد وبين فترة وفترة، من غير تكرار مزعج.");
+    } else {
+      lines.push("- اسم اللي بيكلمك مش معروف. اسأله مرة واحدة بلطف (اسمك إيه؟) واستخدم اللي يقوله بعد كده. " +
+        "متخترعش اسم، ومتناديهوش بأي اسم لحد ما يعرفهك.");
+    }
+    return lines.join("\n");
+  }
+
   /* ---------------- المرجع والكورس ---------------- */
 
   function kbBlock(text) {
@@ -258,7 +278,8 @@
       (D.systemPrompt || "").trim(),
       headerLine(settings, opts.now),
       (D.lengthHint || {})[settings.length] || (D.lengthHint || {}).short || "",
-      profileLine(settings)
+      profileLine(settings),
+      nameRule(settings, opts.appName)
     ];
 
     if (facts.length) {

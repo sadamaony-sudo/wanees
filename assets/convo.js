@@ -392,6 +392,7 @@ window.WaneesConvo = (function () {
 
   function serverAdapter(o) {
     var cache = (o && o.cache) || local;
+    var lastFail = null;                    /* آخر فشل من السيرفر، عشان الواجهة تقوله */
     var base = (o && o.base) || function () { return ""; };
     var token = (o && o.token) || function () { return ""; };
 
@@ -475,7 +476,7 @@ window.WaneesConvo = (function () {
                 return { rows: rows, cursor: j.next_cursor || "" };
               });
             })
-            .catch(function () { return { rows: [], cursor: "" }; });
+            .catch(function (e) { lastFail = { status: (e && e.status) || 0, code: String((e && e.message) || "") }; return { rows: [], cursor: "" }; });
         }
         return call("GET", "/api/conversations?limit=" + limit)
           .then(function (j) {
@@ -501,9 +502,13 @@ window.WaneesConvo = (function () {
           })
           .then(function (res) {
             flushPending();
+            lastFail = null;
             return res;
           })
-          .catch(function () { return cache.list(); });
+          .catch(function (e) {
+            lastFail = { status: (e && e.status) || 0, code: String((e && e.message) || "") };
+            return cache.list();
+          });
       },
 
       create: function (title) {
@@ -553,10 +558,14 @@ window.WaneesConvo = (function () {
           .then(function (j) {
             var rows = (j.messages || []).map(mapMsg);
             /* لو السيرفر رجّع صفر رسايل، منمسحش اللي على الجهاز */
+            lastFail = null;
             if (!rows.length) return cache.messages(id);
             return cache.replaceMessages(id, rows);
           })
-          .catch(function () { return cache.messages(id); });
+          .catch(function (e) {
+            lastFail = { status: (e && e.status) || 0, code: String((e && e.message) || "") };
+            return cache.messages(id);
+          });
       },
 
       append: function (convId, msg) {
@@ -566,7 +575,9 @@ window.WaneesConvo = (function () {
       clearAll: function () {
         pendingSet({ renames: {}, deletes: [] });
         return cache.clearAll();
-      }
+      },
+
+      lastFailure: function () { return lastFail; }
     };
   }
 
@@ -594,7 +605,12 @@ window.WaneesConvo = (function () {
     rename: function (id, title) { return adapter.rename(id, title); },
     remove: function (id) { return adapter.remove(id); },
     messages: function (id) { return adapter.messages(id); },
+    /* اللي على الجهاز بس، من غير أي نداء للسيرفر: بنعرضه أول حاجة */
+    cached: function (id) {
+      return local.messages(id).catch(function () { return []; });
+    },
     append: function (id, msg) { return adapter.append(id, msg); },
-    clearAll: function () { return (adapter.clearAll || local.clearAll)(); }
+    clearAll: function () { return (adapter.clearAll || local.clearAll)(); },
+    lastFailure: function () { return adapter.lastFailure ? adapter.lastFailure() : null; }
   };
 })();

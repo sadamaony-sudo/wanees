@@ -118,6 +118,7 @@
     rating: 0,
     appName: "Wanees",
     awaitName: false,
+    awaitUserName: false,
     location: undefined,
     abort: null,
     streamingEl: null
@@ -150,7 +151,7 @@
      ========================================================== */
 
   var APP_VERSION = "0.1.0";
-  var BUILD = 37;                    /* بيتزوّد مع كل زيب */
+  var BUILD = 38;                    /* بيتزوّد مع كل زيب */
 
   /* سجل التحديثات: الأحدث فوق. زوّد سطر واحد في الأول لكل تحديث. */
   var CHANGELOG = [
@@ -164,6 +165,9 @@
     { v: "0.1.0", b: 37, line: "المكالمة لو قفلت قبل ما تجهز بتحاول تاني مرة واحدة بعد شوية، ولو السيرفر مزنوق بتقولك استنى." },
     { v: "0.1.0", b: 37, line: "أسئلة الفنادق والإقامة والأسعار بقت من بحث حقيقي، ومن غير أي اختراع." },
     { v: "0.1.0", b: 37, line: "الستيكرات بتتحدّث لوحدها مع كل نسخة جديدة." },
+    { v: "0.1.0", b: 38, line: "اسمك بقى اسمك: التطبيق بيناديك بالاسم اللي كتبته، و«ونيس» اسم التطبيق بس." },
+    { v: "0.1.0", b: 38, line: "الشات مش بيفضل فاضي أبدًا: لو المحادثة مش راضية تتحمّل بيقولك السبب وفيه زر «جرّب تاني»." },
+    { v: "0.1.0", b: 38, line: "مؤشر الكتابة بقى تلات نقط صغيرة، من غير أي صورة." },
     { v: "0.1.0", b: 34, line: "الستيكرات بقت محفوظة مع التطبيق، فبتشتغل حتى من غير نت من أول مرة." },
     { v: "0.1.0", b: 33, line: "٢٤ ستيكر بشخصيتين: نونو مع الصوت النسائي وزغلول مع الراجل، وكل واحد بيرسم حسب اختيارك." },
     { v: "0.1.0", b: 33, line: "أول مرة تدخل بيسألك اسمك وسنك وذكر ولا أنثى، وبعدها ما بيسألش تاني." },
@@ -654,7 +658,11 @@
       renderGreeting();
       return;
     }
-    state.messages.forEach(renderMessage);
+    state.messages.forEach(function (m) {
+      try { renderMessage(m); } catch (e) {}
+    });
+    /* لو كل الرسايل فشلت في الرسم، منسيبش الشاشة فاضية */
+    if (!els.messages.childNodes.length) { renderGreeting(); return; }
     scrollToEnd(false);
   }
 
@@ -676,6 +684,20 @@
     return state.appName || "Wanees";
   }
 
+  /* الاسم الكبير في الهيدر = اسم المستخدم من البروفايل.
+     اسم التطبيق (ونيس) ليه مكانه التاني: التايتل، شاشة الترحيب، والمكالمة. */
+  function paintHeaderName() {
+    var brand = $("brandName");
+    if (!brand) return;
+    var n = "";
+    try {
+      var p = loadProfile();
+      n = (state.settings && state.settings.name) || (p && p.name) || "";
+    } catch (e) { n = (state.settings && state.settings.name) || ""; }
+    brand.textContent = n || "أهلاً";
+    brand.setAttribute("dir", "auto");
+  }
+
   function normalizeName(raw) {
     var n = String(raw || "").trim();
     n = n.replace(/^[«»"'“”\u2018\u2019\s]+/, "").replace(/[«»"'“”\u2018\u2019\s]+$/, "");
@@ -691,14 +713,12 @@
   }
 
   /* بيحطّ الاسم في كل مكان ظاهر، ويحفظه على الجهاز وعلى الحساب */
-  function applyAppName(raw, announce) {
+  function applyAppName(raw, announce, persist) {
     var name = normalizeName(raw);
     if (!name) return false;
     state.appName = name;
     try { localStorage.setItem(NAME_KEY, name); } catch (e) {}
 
-    var brand = $("brandName");
-    if (brand) brand.textContent = name;
     var cn = $("callName");
     if (cn) cn.textContent = name;
     var wn = $("welcomeName");
@@ -706,13 +726,14 @@
     var av = $("avatarBtn");
     if (av) av.setAttribute("aria-label", "عن " + name);
     document.title = name;
+    paintHeaderName();
     var apple = document.querySelector('meta[name="apple-mobile-web-app-title"]');
     if (apple) apple.setAttribute("content", name);
 
     var inp = $("appNameInput");
     if (inp) inp.value = name;
 
-    if (T.hasBackend() && T.getSession()) {
+    if (persist && T.hasBackend() && T.getSession()) {
       try { T.profile.save(name).catch(function () {}); } catch (e) {}
     }
 
@@ -727,6 +748,30 @@
     state.awaitName = true;
     pushMessage({ role: "bot", text: "تحب أسميني إيه؟", ts: Date.now(), chips: [] });
     renderAll();
+  }
+
+  /* اسم المستخدم نفسه — بيتحفظ في البروفايل وفي الإعدادات، ومش ليه علاقة باسم التطبيق */
+  function saveUserName(raw) {
+    var n = normalizeName(raw);
+    if (!n) return false;
+    state.settings.name = n;
+    saveSettings();
+    paintHeaderName();
+    var p = loadProfile() || {};
+    p.name = n;
+    p.at = p.at || Date.now();
+    saveProfileLocal(p);
+    try { fillProfileSummary(); } catch (e) {}
+    try { if (T.hasBackend() && T.getSession()) T.profile.saveProfile({ name: n }).catch(function () {}); } catch (e) {}
+    return true;
+  }
+
+  function askUserName() {
+    if (state.settings.name) return;
+    state.awaitUserName = true;
+    pushMessage({ role: "bot", text: "قبل ما نبدأ، اسمك إيه؟ عشان أناديك بيه 🤍", ts: Date.now(), chips: [] });
+    renderAll();
+    scrollToEnd(true);
   }
 
   /* بيعرف إن المستخدم عايز يغيّر الاسم، وبياخد الاسم لو موجود */
@@ -784,7 +829,67 @@
     });
   }
 
+  /* رسالة في الشات من غير ما تتحفظ في المحادثة (أخطاء التحميل مثلاً) */
+  function chatNotice(text, chips) {
+    state.messages.push({ role: "bot", text: text, ts: Date.now(), chips: chips || [], local: true });
+    renderAll();
+    scrollToEnd(true);
+  }
+
+  /* تحميل المحادثة فشل: ممنوع الشاشة تفضل فاضية أو تسكت */
+  function chatLoadFailed(err) {
+    var st = err && err.status;
+    var code = String((err && err.message) || "");
+    if (st === 401 && T.hasBackend()) { sessionLost(); return; }
+    if (!state.messages.length) renderAll();     /* بيعرض الترحيب المحلي */
+    var text;
+    if (st === 429 || /quota|limit|cap/.test(code)) {
+      text = "الرسايل وصلت لحدها دلوقتي، فمش قادر أجيب المحادثة. جرّب تاني بعد شوية.";
+    } else if (st >= 500 || /high demand|overloaded|unavailable/.test(code)) {
+      text = "السيرفر مشغول دلوقتي، فمش قادر أجيب المحادثة. جرّب تاني بعد لحظات.";
+    } else if (!navigator.onLine) {
+      text = "النت واقف عندك، فمش قادر أجيب المحادثة. رجّعه وجرّب تاني.";
+    } else {
+      text = "مش قادر أجيب المحادثة دلوقتي.";
+    }
+    chatNotice(text, [{ label: "جرّب تاني", act: "retry-chat" }]);
+  }
+
+  /* إعادة محاولة تحميل المحادثة */
+  function retryChatLoad() {
+    showTyping(true, "بحاول تاني...");
+    return C.list({ limit: 30 }).then(function (res) {
+      state.conversations = keepCounted(res.rows);
+      convPage.cursor = res.cursor || "";
+      var pick = null;
+      if (state.convId) {
+        pick = state.conversations.filter(function (c) { return c.id === state.convId; })[0] || null;
+      }
+      if (!pick) pick = state.conversations[0] || null;
+      if (!pick) return C.create("").then(function (c) { return c; });
+      return pick;
+    }).then(function (conv) {
+      state.convId = conv.id;
+      state.settings.lastConv = conv.id;
+      saveSettings();
+      return C.messages(conv.id);
+    }).then(function (rows) {
+      showTyping(false);
+      state.messages = rows || [];
+      renderAll();
+      refreshConversationsLocal();
+    }).catch(function (err) {
+      showTyping(false);
+      chatLoadFailed(err);
+    });
+  }
+
   function showTyping(on, label) {
+    /* مؤشر الكتابة = تلات نقط بس. أي صورة أو أفاتار جواه بتتشال */
+    try {
+      var junk = els.typing.querySelectorAll("img, picture, svg, .avatar, .typing-avatar");
+      for (var i = 0; i < junk.length; i++) junk[i].parentNode.removeChild(junk[i]);
+    } catch (e) {}
     if (label) els.typing.setAttribute("data-label", label);
     else els.typing.removeAttribute("data-label");
     els.typing.classList.toggle("hidden", !on);
@@ -917,7 +1022,8 @@
 
   function historyForModel(limit) {
     var rows = state.messages.slice(-limit);
-    return rows.filter(function (m) { return m.role && (m.text || "").length; })
+    /* إشعارات التحميل المحلية مش جزء من الكلام، فمش بتروح للموديل */
+    return rows.filter(function (m) { return m.role && (m.text || "").length && !m.local; })
       .map(function (m) {
         /* الستيكر بيتبعت للموديل بوصف مفهوم مش بالعلامة */
         return m.apiText ? { role: m.role, text: m.apiText } : m;
@@ -1072,6 +1178,25 @@
       });
     }
 
+    /* سألناه اسمه مرة واحدة: بناخد الاسم ونحفظه */
+    if (state.awaitUserName) {
+      var looksName = /^[\u0600-\u06FFa-zA-Z][\u0600-\u06FFa-zA-Z\s'’-]{1,29}$/.test(clean) &&
+        clean.split(/\s+/).length <= 3 && clean.indexOf("?") < 0 && clean.indexOf("؟") < 0;
+      if (looksName) {
+        state.awaitUserName = false;
+        pushMessage({ role: "user", text: clean, kind: opts.kind || "text", ts: Date.now() });
+        renderAll();
+        els.input.value = "";
+        autoGrow();
+        saveUserName(clean);
+        pushMessage({ role: "bot", text: "أهلاً " + normalizeName(clean) + " 🤍", ts: Date.now(), chips: [] });
+        renderAll();
+        scrollToEnd(true);
+        return Promise.resolve();
+      }
+      state.awaitUserName = false;
+    }
+
     /* تغيير الاسم بيتم في التطبيق نفسه، مش بيتسأل السيرفر */
     if (state.awaitName) {
       state.awaitName = false;
@@ -1081,7 +1206,7 @@
       autoGrow();
       var got = normalizeName(clean);
       if (!got) { askName(); return Promise.resolve(); }
-      applyAppName(got, true);
+      applyAppName(got, true, true);
       return Promise.resolve();
     }
     var ren = renameIntent(clean);
@@ -1090,7 +1215,7 @@
       renderAll();
       els.input.value = "";
       autoGrow();
-      if (ren.name) applyAppName(ren.name, true);
+      if (ren.name) applyAppName(ren.name, true, true);
       else askName();
       return Promise.resolve();
     }
@@ -1133,6 +1258,7 @@
     var history = historyForModel(40);
     var messages = P.buildMessages({
       text: opts.apiText || clean,
+      appName: appName(),
       settings: state.settings,
       facts: state.memory.map(function (m) { return m.text; }),
       reminders: state.reminders.slice(-8),
@@ -1361,8 +1487,7 @@
     if (m) {
       var name = m[1].trim();
       if (name && name !== state.settings.name) {
-        state.settings.name = name;
-        saveSettings();
+        saveUserName(name);
         toast("تمام، هسألك " + name);
       }
     }
@@ -2433,6 +2558,9 @@
       saveSettings();
       renderAll();
       refreshConversationsLocal();
+    }).catch(function (err) {
+      state.convId = id;
+      chatLoadFailed(err);
     });
   }
 
@@ -2735,7 +2863,8 @@
         toast("اكتب اسم الأول، وبعدين احفظ.");
         return;
       }
-      applyAppName(name, false);
+      applyAppName(name, false, true);
+      paintHeaderName();
       toast("تمام، الاسم بقى " + name + ".");
     });
     $("appNameInput").addEventListener("keydown", function (e) {
@@ -2948,7 +3077,9 @@
     $("profileEditBtn").addEventListener("click", openProfileEdit);
     $("profileBack").addEventListener("click", closeProfileEdit);
     $("profileSkip").addEventListener("click", function () {
-      closeProfileWith({ skipped: true, at: Date.now() });
+      var skipped = { skipped: true, at: Date.now() };
+      closeProfileWith(skipped);
+      afterProfileGate(skipped);
     });
     $("profileAge").addEventListener("keydown", function (e) {
       if (e.key === "Enter") { e.preventDefault(); submitProfile(); }
@@ -3002,6 +3133,11 @@
     }, true);
     els.messages.addEventListener("click", function (e) {
       var act = e.target.closest ? e.target.closest(".chip.act") : null;
+      if (act && act.getAttribute("data-act") === "retry-chat") {
+        act.disabled = true;
+        retryChatLoad();
+        return;
+      }
       if (act && act.getAttribute("data-act") === "device") {
         var txt = P.cleanForSpeech(act.getAttribute("data-text") || "");
         if (txt) {
@@ -3182,8 +3318,8 @@
     paintCountry();
     var n = $("profileName");
     if (n) {
-      var cur = currentAppName();
-      n.value = cur === "Wanees" ? "" : cur;
+      var had = loadProfile();
+      n.value = (had && had.name) || "";
     }
     g.classList.add("open");
     g.setAttribute("aria-hidden", "false");
@@ -3196,7 +3332,13 @@
   function closeProfileWith(data) {
     saveProfileLocal(data);
     hideProfileGate();
-    if (data && data.name) applyAppName(data.name, false);
+    /* الاسم اللي كتبه هو اسمه هو — بيتحفظ في البروفايل وفي الإعدادات.
+       اسم التطبيق (ونيس) مالوش علاقة بيه ومش بيتلمس هنا. */
+    if (data && data.name) {
+      state.settings.name = normalizeName(data.name);
+      saveSettings();
+    }
+    paintHeaderName();
     fillProfileSummary();
     if (data && data.gender && !state.settings.voiceSet) {
       state.settings.voiceGender = data.gender === "female" ? "f" : "m";
@@ -3211,13 +3353,25 @@
       }
     } catch (e) {}
   }
+  function afterProfileGate(data) {
+    if (state.settings.name) return;
+    if (data && data.skipped) setTimeout(askUserName, 1200);
+  }
+
   function submitProfile() {
     var name = normalizeName($("profileName") ? $("profileName").value : "");
     var age = parseInt($("profileAge") ? $("profileAge").value : "", 10) || 0;
     if (age && (age < 5 || age > 99)) age = 0;
     var gender = profileGenderValue();
-    if (!name && !age && !gender && !countryPick) { closeProfileWith({ skipped: true, at: Date.now() }); return; }
-    closeProfileWith({ name: name, age: age, gender: gender, country: countryPick, at: Date.now() });
+    if (!name && !age && !gender && !countryPick) {
+      var skipped = { skipped: true, at: Date.now() };
+      closeProfileWith(skipped);
+      afterProfileGate(skipped);
+      return;
+    }
+    var full = { name: name, age: age, gender: gender, country: countryPick, at: Date.now() };
+    closeProfileWith(full);
+    afterProfileGate(full);
   }
 
   /* تعديل البيانات بعد كده من الإعدادات */
@@ -3225,7 +3379,7 @@
     var p = loadProfile() || {};
     countryPick = p.country || "EG";
     paintCountry();
-    if ($("profileName")) $("profileName").value = p.name || currentAppName() || "";
+    if ($("profileName")) $("profileName").value = p.name || "";
     if ($("profileAge")) $("profileAge").value = p.age ? String(p.age) : "";
     Array.prototype.forEach.call(document.querySelectorAll("#profileGender button"), function (b) {
       b.classList.toggle("on", b.getAttribute("data-g") === (p.gender || ""));
@@ -3394,6 +3548,7 @@
 
   function boot() {
     setVH();
+    paintHeaderName();
     bumpSessions();
     window.__waneesName = appName;
     applyAppName(currentAppName(), false);
@@ -3414,6 +3569,8 @@
           models: Object.assign({}, defaultSettings().models, saved.models || {})
         });
 
+        var listFail = null;
+        try { listFail = C.lastFailure && C.lastFailure(); } catch (e) {}
         var convRes = res[1] || {};
         var convs = convRes.rows || [];
         convPage.cursor = convRes.cursor || "";
@@ -3436,7 +3593,11 @@
           /* الاسم على الحساب بيغلب اللي على الجهاز */
           try {
             T.profile.get().then(function (remote) {
-              if (remote && remote.app_name) applyAppName(remote.app_name, false);
+              /* اسم التطبيق مش اسم المستخدم: لو السيرفر رجّع app_name مساوي
+                 لاسم المستخدم يبقى ده أثر قديم من العيب، وبنستعملهوش */
+              if (remote && remote.app_name && remote.app_name !== remote.name) {
+                applyAppName(remote.app_name, false);
+              }
               if (remote && remote.voice) {
                 state.settings.voiceGender = remote.voice === "woman" ? "f" : "m";
                 saveSettings();
@@ -3452,7 +3613,10 @@
                     country: remote.country || "",
                     at: Date.now()
                   });
-                  if (remote.name) applyAppName(remote.name, false);
+                  if (remote.name && !state.settings.name) {
+                    state.settings.name = remote.name;
+                    saveSettings();
+                  }
                   if (remote.gender && !state.settings.voiceSet) {
                     state.settings.voiceGender = remote.gender === "female" ? "f" : "m";
                     saveSettings();
@@ -3465,6 +3629,7 @@
 
         applyTransportConfig();
         applyConvoAdapter();
+        paintHeaderName();
 
         /* رجعنا من جوجل؟ نكمّل الدخول على طول */
         if (handleOAuthHash()) {
@@ -3486,6 +3651,19 @@
           return;
         }
 
+        /* الأول: اللي متخزن على الجهاز، عشان الشاشة تبقى فيها حاجة على طول */
+        if (pick && pick.id) {
+          try {
+            C.cached(pick.id).then(function (rows) {
+              if (rows && rows.length && !state.messages.length && !state.convId) {
+                state.convId = pick.id;
+                state.messages = rows;
+                renderAll();
+              }
+            }).catch(function () {});
+          } catch (e) {}
+        }
+
         return (pick ? Promise.resolve(pick) : C.create("")).then(function (conv) {
           state.convId = conv.id;
           state.settings.lastConv = conv.id;
@@ -3504,7 +3682,42 @@
           maybeProfileGate();
           handleUrlParams();
           registerSW();
+          /* بعد ما الاتصال بالسيرفر بقى شغال، بنجيب قايمة المحادثات منه.
+             كده اللي داخل تاني على جهاز جديد بيشوف محادثاته، ولو السيرفر
+             رفض والكاش فاضي بنقول السبب بدل شات فاضي. */
+          if (!T.hasBackend() || !T.getSession()) {
+            if (listFail && !state.messages.length) chatLoadFailed({ status: listFail.status, message: listFail.code });
+            return;
+          }
+          return C.list({ limit: 30 }).then(function (res) {
+            state.conversations = keepCounted(res.rows);
+            convPage.cursor = res.cursor || "";
+            refreshConversationsLocal();
+            var lf = null;
+            try { lf = C.lastFailure && C.lastFailure(); } catch (e) {}
+            var newest = state.conversations[0];
+            if (newest && !state.messages.length && newest.id !== state.convId) {
+              return C.messages(newest.id).then(function (rows) {
+                if (rows && rows.length) {
+                  state.convId = newest.id;
+                  state.messages = rows;
+                  state.settings.lastConv = newest.id;
+                  saveSettings();
+                  renderAll();
+                }
+              });
+            }
+            if (lf && !state.messages.length) chatLoadFailed({ status: lf.status, message: lf.code });
+          }).catch(function (err) {
+            chatLoadFailed(err);
+          });
+        }).catch(function (err) {
+          /* أي فشل في التحميل بيتقال في الشات، والشاشة مبتفضلش فاضية */
+          chatLoadFailed(err);
+          registerSW();
         });
+      }).catch(function (err) {
+        chatLoadFailed(err);
       });
   }
 
