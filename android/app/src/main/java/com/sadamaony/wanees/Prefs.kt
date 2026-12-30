@@ -67,6 +67,18 @@ object Prefs {
         setScheduled(c, m)
     }
 
+    fun getLong(c: Context, key: String, def: Long): Long = sp(c).getLong(key, def)
+
+    fun setLong(c: Context, key: String, v: Long) {
+        sp(c).edit().putLong(key, v).apply()
+    }
+
+    fun getStr(c: Context, key: String): String = sp(c).getString(key, "") ?: ""
+
+    fun setStr(c: Context, key: String, v: String) {
+        sp(c).edit().putString(key, v).apply()
+    }
+
     fun flag(c: Context, key: String): Boolean = sp(c).getBoolean(key, false)
 
     fun setFlag(c: Context, key: String, v: Boolean) {
