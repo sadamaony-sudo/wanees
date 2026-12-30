@@ -1036,7 +1036,8 @@
               chat_day: (j && j.chat_day) ? String(j.chat_day) : "",
               chat_used: (j && j.chat_used != null) ? Number(j.chat_used) : null,
               vip: !!(j && j.vip === true),
-              vip_until: (j && j.vip_until) || null
+              vip_until: (j && j.vip_until) || null,
+              appeal_notice: (j && j.appeal_notice && typeof j.appeal_notice === "object") ? j.appeal_notice : null
             };
           })
           .catch(function () { return { app_name: "", voice: "", name: "", age: 0, gender: "" }; });

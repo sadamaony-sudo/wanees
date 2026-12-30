@@ -2199,7 +2199,7 @@ html[data-theme="light"] .st-wave span.on{background:var(--amber)}
   background:rgba(255,255,255,.03);border:1px solid var(--line-soft);
   border-radius:12px;padding:10px 13px;font-size:13px;
 }
-.ban-row span{color:var(--muted-2)}
+.ban-row span{color:var(--muted-2);white-space:nowrap}
 .ban-row b{color:var(--fg);font-weight:700}
 .ban-row.hidden{display:none}
 #banAppealWrap{width:100%}
@@ -2221,3 +2221,39 @@ html[data-theme="light"] .st-wave span.on{background:var(--amber)}
 .ban-form textarea:focus{border-color:rgba(243,173,84,.5)}
 .ban-link{background:none;border:0;color:var(--muted-2);font:inherit;font-size:13px;padding:6px;cursor:pointer}
 .ban-note{margin:0;font-size:12.5px;color:var(--amber-2);min-height:16px}
+
+/* كارت نتيجة الطعن جوه شاشة الحظر */
+.ban-result{
+  width:100%;box-sizing:border-box;text-align:start;
+  background:rgba(243,173,84,.07);border:1px solid rgba(243,173,84,.28);
+  border-radius:14px;padding:12px 14px;
+}
+.ban-result.hidden{display:none}
+.ban-result-title{margin:0 0 4px;font-size:13.5px;font-weight:800;color:var(--amber-2)}
+.ban-result-text{margin:0;font-size:13px;line-height:1.7;color:var(--muted)}
+.ban-appeal-btn:disabled{opacity:.5;box-shadow:none}
+
+/* بانر هادي أول ما التطبيق يفتح */
+.notice-bar{
+  display:flex;align-items:center;gap:10px;
+  margin:calc(8px + env(safe-area-inset-top,0px)) 12px 0;
+  padding:10px 12px;border-radius:13px;
+  background:rgba(243,173,84,.1);border:1px solid rgba(243,173,84,.3);
+  font-size:12.5px;line-height:1.6;color:var(--amber-2);
+  position:relative;z-index:30;
+}
+.notice-bar.hidden{display:none}
+.notice-bar span{flex:1 1 auto}
+.notice-bar button{
+  flex:0 0 auto;background:none;border:0;color:inherit;font-size:19px;line-height:1;
+  padding:0 2px;cursor:pointer;opacity:.75;
+}
+
+.ban-pending{
+  margin:0;width:100%;box-sizing:border-box;
+  background:rgba(243,173,84,.09);border:1px solid rgba(243,173,84,.3);
+  border-radius:14px;padding:12px 14px;font-size:13.5px;font-weight:700;color:var(--amber-2);
+}
+
+.ban-count{margin:0;font-size:12px;color:var(--muted-2);min-height:0}
+.ban-count:empty{display:none}

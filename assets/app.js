@@ -151,7 +151,7 @@
      ========================================================== */
 
   var APP_VERSION = "1.0";
-  var BUILD = 73;                    /* بيتزوّد مع كل زيب */
+  var BUILD = 74;                    /* بيتزوّد مع كل زيب */
 
   /* سجل التحديثات: الأحدث فوق. زوّد سطر واحد في الأول لكل تحديث. */
   /* سجل التحديثات: إدخال واحد نضيف — التطبيق لسه بيتعرض لأول مرة،
@@ -2948,6 +2948,29 @@
     return '<span class="vip-mark" dir="ltr" aria-label="VIP">VIP</span>';
   }
 
+  /* ===== بانر نتيجة الطعن (حظر اتفك) ===== */
+  var APPEAL_NOTICE_KEY = "wanees_appeal_notice_seen";
+
+  function showAppealNotice(notice) {
+    if (!notice || notice.status !== "unbanned") return;
+    var el = $("appealNotice");
+    if (!el) return;
+    var seen = "";
+    try { seen = localStorage.getItem(APPEAL_NOTICE_KEY) || ""; } catch (e) {}
+    var stamp = String(notice.resolved_at || notice.resolvedAt || "");
+    if (seen && (seen === stamp || seen === "1")) return;
+    el.classList.remove("hidden");
+    var t = $("appealNoticeText");
+    if (t) t.textContent = "نأسف على الإزعاج، وقد تم رفع الحظر عن حسابك.";
+    var close = $("appealNoticeClose");
+    if (close) {
+      close.onclick = function () {
+        el.classList.add("hidden");
+        try { localStorage.setItem(APPEAL_NOTICE_KEY, stamp || "1"); } catch (e) {}
+      };
+    }
+  }
+
   function paintVipBadge() {
     var on = false;
     try { on = vipActive(); } catch (e) { on = false; }
@@ -4777,7 +4800,8 @@
   }
 
   /* ===== وقف الحساب ===== */
-  var banInfo = { reason: "", until: 0, bannedAt: 0, appealPending: false, canAppeal: true };
+  var banInfo = { reason: "", until: 0, bannedAt: 0, appealPending: false, canAppeal: true, appeal: null,
+                  appealCount: 0, appealLimit: 3, appealExhausted: false };
   var banTick = null;
 
   function loadBan() {
@@ -4789,7 +4813,11 @@
           until: Number(b.until) || 0,
           bannedAt: Number(b.bannedAt) || 0,
           appealPending: !!b.appealPending,
-          canAppeal: b.canAppeal === false ? false : true
+          canAppeal: b.canAppeal === false ? false : true,
+          appeal: (b.appeal && typeof b.appeal === "object") ? b.appeal : null,
+          appealCount: Number(b.appealCount || 0),
+          appealLimit: Number(b.appealLimit || 3),
+          appealExhausted: !!b.appealExhausted
         };
       }
     } catch (e) {}
@@ -4801,7 +4829,11 @@
       until: Number((b && b.until) || 0),
       bannedAt: Number((b && b.bannedAt) || 0),
       appealPending: !!(b && b.appealPending),
-      canAppeal: (b && b.canAppeal === false) ? false : true
+      canAppeal: (b && b.canAppeal === false) ? false : true,
+      appeal: (b && b.appeal && typeof b.appeal === "object") ? b.appeal : null,
+      appealCount: Number((b && b.appealCount) || 0),
+      appealLimit: Number((b && b.appealLimit) || 3),
+      appealExhausted: !!(b && b.appealExhausted)
     };
     try {
       if (banInfo.reason || banInfo.until) localStorage.setItem("wanees_ban", JSON.stringify(banInfo));
@@ -4826,12 +4858,22 @@
     var at = toMs(b.banned_at != null ? b.banned_at : u.banned_at);
     var pend = b.appeal_pending != null ? b.appeal_pending : u.appeal_pending;
     var can = b.can_appeal != null ? b.can_appeal : u.can_appeal;
+    var ap = (b.appeal && typeof b.appeal === "object") ? b.appeal
+      : ((j.appeal && typeof j.appeal === "object") ? j.appeal : null);
     return {
       reason: String(b.ban_reason || b.reason || u.ban_reason || ""),
       until: until,
       bannedAt: at,
       appealPending: pend === true || pend === 1 || pend === "1",
-      canAppeal: can === false || can === 0 || can === "0" ? false : true
+      canAppeal: can === false || can === 0 || can === "0" ? false : true,
+      appealCount: Number(b.appeal_count != null ? b.appeal_count : (u.appeal_count != null ? u.appeal_count : 0)) || 0,
+      appealLimit: Number(b.appeal_limit != null ? b.appeal_limit : (u.appeal_limit != null ? u.appeal_limit : 3)) || 3,
+      appeal: ap ? {
+        status: String(ap.status || ""),
+        resolution: ap.resolution ? String(ap.resolution) : "",
+        resolvedAt: toMs(ap.resolved_at),
+        canAppealAgainAt: toMs(ap.can_appeal_again_at)
+      } : null
     };
   }
 
@@ -4844,6 +4886,14 @@
     } catch (e) { return d.toLocaleString(); }
   }
 
+  /* عدّ فصحى: ١ / ٢ / ٣..١٠ / ١١+ (المفعول به المنصوب) */
+  function fushaCount(n, one, two, many, manyPlus) {
+    if (n === 1) return one;
+    if (n === 2) return two;
+    if (n <= 10) return arNum(n) + " " + many;
+    return arNum(n) + " " + (manyPlus || many);
+  }
+
   function banLeftText(until) {
     if (!until) return "";
     var ms = until - Date.now();
@@ -4852,14 +4902,11 @@
     var hours = Math.floor(mins / 60);
     var days = Math.floor(hours / 24);
     var parts = [];
-    if (days > 0) parts.push((days === 2 ? "" : arNum(days) + " ") + plural(days, "يوم", "يومين", "أيام"));
+    if (days > 0) parts.push(fushaCount(days, "يوم واحد", "يومان", "أيام", "يومًا"));
     var hh = hours % 24;
-    if (hh > 0 && parts.length < 2) parts.push((hh === 2 ? "" : arNum(hh) + " ") + plural(hh, "ساعة", "ساعتين", "ساعات"));
-    if (!parts.length) {
-      var mm = Math.max(1, mins);
-      parts.push((mm === 2 ? "" : arNum(mm) + " ") + plural(mm, "دقيقة", "دقيقتين", "دقايق"));
-    }
-    return "فاضل " + parts.join(" و");
+    if (hh > 0 && parts.length < 2) parts.push(fushaCount(hh, "ساعة واحدة", "ساعتان", "ساعات", "ساعةً"));
+    if (!parts.length) parts.push(fushaCount(Math.max(1, mins), "دقيقة واحدة", "دقيقتان", "دقائق", "دقيقةً"));
+    return parts.join(" و");
   }
 
   function paintBanLeft() {
@@ -4867,26 +4914,85 @@
     if (!row || !el) return;
     if (!banInfo.until) { row.classList.add("hidden"); return; }
     row.classList.remove("hidden");
-    el.textContent = banLeftText(banInfo.until);
+    el.textContent = "المتبقي: " + banLeftText(banInfo.until);
+    try {
+      var ap = banInfo.appeal;
+      var btn = $("banAppealBtn");
+      if (ap && ap.status === "rejected" && btn && btn.disabled && ap.canAppealAgainAt > Date.now()) {
+        btn.textContent = "تقديم طعن بعد " + banLeftText(ap.canAppealAgainAt);
+      }
+    } catch (e) {}
     /* خلص الحظر: الشاشة تتقفل لوحدها */
     if (banInfo.until <= Date.now()) {
       saveBan({});
       hideBanScreen();
-      try { showAuth("الحظر اتفك. ادخل تاني."); } catch (e) {}
+      try { showAuth("نأسف على الإزعاج، وقد تم رفع الحظر عن حسابك."); } catch (e) {}
     }
   }
 
   function paintAppealState() {
     var wrap = $("banAppealWrap");
     if (!wrap) return;
-    if (banInfo.appealPending) {
-      wrap.innerHTML = '<p class="ban-pending">طعنك وصل وهنراجعه.</p>';
+    var box = $("banResult"), ttl = $("banResultTitle"), txt = $("banResultText");
+    var ap = banInfo.appeal || null;
+    var st = ap ? ap.status : "";
+    if (box) box.classList.add("hidden");
+
+    /* حظر اتفك بسبب طعن: مفيش لازمة للشاشة */
+    if (st === "unbanned") {
+      hideBanScreen();
+      try { showAuth("نأسف على الإزعاج، وقد تم رفع الحظر عن حسابك."); } catch (e) {}
+      return;
+    }
+
+    /* طعن اترفض: كارت هادي + الزرار بيتقفل لحد ما يقدر يقدم تاني */
+    /* الحد الأقصى للطعون */
+    var used = Number(banInfo.appealCount || 0);
+    var limit = Number(banInfo.appealLimit || 0) || 3;
+    var exhausted = banInfo.appealExhausted || used >= limit;
+    var cnt = $("banCount");
+    if (cnt) {
+      cnt.textContent = (used > 0 && !exhausted) ? ("قدّمت " + arNum(used) + " من " + arNum(limit) + " طعون") : "";
+    }
+
+    if (st === "rejected") {
+      var again = ap.canAppealAgainAt || 0;
+      if (box && ttl && txt) {
+        box.classList.remove("hidden");
+        ttl.textContent = "نتيجة الطعن";
+        var line = "نأسف لإبلاغك أنه لا يمكننا رفع الحظر حالياً بسبب المخالفات المرتكبة.";
+        if (!exhausted && again > Date.now()) line += " يمكنك تقديم طعن جديد بعد " + banLeftText(again) + ".";
+        txt.textContent = line;
+      }
+      if (exhausted) {
+        wrap.innerHTML = '<p class="ban-pending">لقد استنفدت عدد الطعون المتاحة.</p>';
+        $("banAppealForm").classList.add("hidden");
+        return;
+      }
+      if (again > Date.now()) {
+        wrap.innerHTML = '<button class="gold ban-appeal-btn" id="banAppealBtn" type="button" disabled>تقديم طعن بعد ' + banLeftText(again) + "</button>";
+        bindAppealBtn();
+        $("banAppealForm").classList.add("hidden");
+        return;
+      }
+      if (!wrap.querySelector("#banAppealBtn")) {
+        wrap.innerHTML = '<button class="gold ban-appeal-btn" id="banAppealBtn" type="button">تقديم طعن</button>';
+        bindAppealBtn();
+      }
+      return;
+    }
+
+    if (banInfo.appealPending || st === "open") {
+      wrap.innerHTML = '<p class="ban-pending">لقد استلمنا طعنك، وسنراجعه في أقرب وقت.</p>';
+      $("banAppealForm").classList.add("hidden");
+    } else if (exhausted) {
+      wrap.innerHTML = '<p class="ban-pending">لقد استنفدت عدد الطعون المتاحة.</p>';
       $("banAppealForm").classList.add("hidden");
     } else if (banInfo.canAppeal === false) {
       wrap.innerHTML = "";
       $("banAppealForm").classList.add("hidden");
     } else if (!wrap.querySelector("#banAppealBtn")) {
-      wrap.innerHTML = '<button class="gold ban-appeal-btn" id="banAppealBtn" type="button">قدّم طعن</button>';
+      wrap.innerHTML = '<button class="gold ban-appeal-btn" id="banAppealBtn" type="button">تقديم طعن</button>';
       bindAppealBtn();
     }
   }
@@ -4896,8 +5002,10 @@
     var scr = $("banScreen");
     if (!scr) return;
     var why = $("banReason"), when = $("banWhen");
-    if (why) why.textContent = banInfo.reason ? ("السبب: " + banInfo.reason) : "مخالفة قواعد الاستخدام.";
-    if (when) when.textContent = banInfo.until ? banDateText(banInfo.until) : "دائم";
+    if (why) why.textContent = banInfo.reason
+      ? ("لقد تم حظر حسابك بسبب مخالفات: " + banInfo.reason)
+      : "لقد تم حظر حسابك لمخالفة قواعد الاستخدام.";
+    if (when) when.textContent = banInfo.until ? ("ينتهي الحظر: " + banDateText(banInfo.until)) : "الحظر دائم";
     var note = $("banNote");
     if (note) note.textContent = "";
     paintAppealState();
@@ -4949,26 +5057,35 @@
     send.addEventListener("click", function () {
       var t = $("banAppealText");
       var text = String((t && t.value) || "").trim();
-      if (text.length < 5) { $("banNote").textContent = "اكتب شوية كلام الأول."; return; }
+      if (text.length < 5) { $("banNote").textContent = "يُرجى كتابة تفاصيل الطعن أولاً."; return; }
       send.disabled = true;
-      $("banNote").textContent = "بنبعت…";
-      T.appeal.send(text).then(function () {
+      $("banNote").textContent = "جارٍ الإرسال…";
+      T.appeal.send(text).then(function (res) {
         banInfo.appealPending = true;
+        banInfo.appeal = { status: "open", resolution: "", resolvedAt: 0, canAppealAgainAt: 0 };
+        banInfo.appealCount = Number(banInfo.appealCount || 0) + 1;
         saveBan(banInfo);
         paintAppealState();
         $("banNote").textContent = "";
+        if (res && res.status) { /* status:open جاي من السيرفر */ }
       }).catch(function (err) {
         var code = String((err && (err.code || err.message)) || "");
+        if (code.indexOf("appeal_limit_reached") >= 0) {
+          banInfo.appealExhausted = true;
+          saveBan(banInfo);
+          paintAppealState();
+          return;
+        }
         if (code.indexOf("appeal_too_soon") >= 0) {
           var ms = Number((err && err.payload && err.payload.retry_after_ms) || 0);
           $("banNote").textContent = ms > 0
-            ? ("قدّمت طعن قريب. جرّب تاني بعد " + banLeftText(Date.now() + ms).replace("فاضل ", "") + ".")
-            : "قدّمت طعن قريب. جرّب تاني بعد شوية.";
+            ? ("لقد قدّمت طعنًا مؤخرًا. يمكنك التقديم مجددًا بعد " + banLeftText(Date.now() + ms) + ".")
+            : "لقد قدّمت طعنًا مؤخرًا. يمكنك التقديم مجددًا لاحقًا.";
           return;
         }
         if (code.indexOf("not_banned") >= 0) {
           hideBanScreen();
-          try { showAuth("الحظر اتفك. ادخل تاني."); } catch (e) {}
+          try { showAuth("نأسف على الإزعاج، وقد تم رفع الحظر عن حسابك."); } catch (e) {}
           return;
         }
         if ((err && err.status === 429) || code.indexOf("appeal_pending") >= 0) {
@@ -4979,7 +5096,7 @@
           $("banNote").textContent = "";
           return;
         }
-        $("banNote").textContent = "الطعن مابعتش. جرّب تاني بعد شوية.";
+        $("banNote").textContent = "تعذّر إرسال الطعن. يُرجى المحاولة بعد قليل.";
       }).then(function () { send.disabled = false; });
     });
   }
@@ -5831,6 +5948,9 @@
               /* الكوتة اليومية: السيرفر هو المرجع. من غير السطر ده، اللي خلّص
                  حدّه امبارح بيفضل مقفول عليه الشات لحد ما يعمل خروج ودخول،
                  لأن رقم اليوم والاستخدام بيتحفظوا وقت الدخول وبس. */
+              try {
+                if (remote && remote.appeal_notice) showAppealNotice(remote.appeal_notice);
+              } catch (e) {}
               try {
                 if (remote && remote.chat_used != null) {
                   var ss = T.getSession && T.getSession();
