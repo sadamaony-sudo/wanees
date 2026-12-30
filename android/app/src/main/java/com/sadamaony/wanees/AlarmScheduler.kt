@@ -70,6 +70,7 @@ object AlarmScheduler {
             else (JSONObject(t).optJSONArray("appointments") ?: JSONArray())
             val now = System.currentTimeMillis()
             val out = ArrayList<Item>()
+            var skipped = 0
             for (i in 0 until arr.length()) {
                 val o = arr.optJSONObject(i) ?: continue
                 val id = o.optString("id", "")
@@ -79,10 +80,14 @@ object AlarmScheduler {
                     if (v.isNotBlank()) { text = v; break }
                 }
                 val at = atOf(o)
-                if (id.isEmpty() || at <= 0) continue
+                if (id.isEmpty() || at <= 0) {
+                    skipped++
+                    continue
+                }
                 if (at < now - 90_000L) continue
                 out.add(Item(id, if (text.isBlank()) "موعدك الآن" else text, at))
             }
+            Diag.note(ctx, if (skipped > 0) "اتخطى $skipped وقت غلط" else "")
             return out
         } catch (e: Exception) {
             return null
@@ -91,17 +96,21 @@ object AlarmScheduler {
         }
     }
 
-    private fun atOf(o: JSONObject): Long {
+    /** when_ms بالملي. لو جاي بالثواني (١٢ رقم) بنحوّله، ولو رقم مش منطقي بنعتبره غلط. */
+    internal fun normMs(n: Long): Long = when {
+        n >= 1_000_000_000_000L -> n          /* مللي ثانية */
+        n >= 10_000_000_000L -> n * 1000L    /* ثواني */
+        else -> 0L                           /* رقم مش صالح */
+    }
+
+    internal fun atOf(o: JSONObject): Long {
         for (k in listOf("at_ms", "atMs", "ts_ms", "when_ms", "at", "when", "time")) {
             if (!o.has(k)) continue
             val v = o.opt(k)
-            if (v is Number) {
-                val n = v.toLong()
-                return if (n < 1_000_000_000_000L) n * 1000L else n
-            }
+            if (v is Number) return normMs(v.toLong())
             val s = o.optString(k, "").trim()
             if (s.isEmpty()) continue
-            s.toLongOrNull()?.let { n -> return if (n < 1_000_000_000_000L) n * 1000L else n }
+            s.toLongOrNull()?.let { n -> return normMs(n) }
             /* ISO بمنطقة زمنية */
             try { return Instant.parse(s).toEpochMilli() } catch (e: Exception) {}
             try { return OffsetDateTime.parse(s).toInstant().toEpochMilli() } catch (e: Exception) {}
@@ -131,31 +140,48 @@ object AlarmScheduler {
         applySet(app, "loc:", items)
     }
 
-    private fun applySet(ctx: Context, prefix: String, items: List<Item>) {
-        val am = ctx.getSystemService(AlarmManager::class.java)
-        val prev = Prefs.scheduled(ctx)
+    internal class Plan(
+        val merged: Map<String, Long>,
+        val toSet: List<Item>,
+        val toCancel: List<String>
+    )
+
+    /**
+     * قرار الجدولة من غير أي لمسة لأندرويد — عشان يتختبر.
+     * قاعدة مهمة: قائمة فاضية مش معناها إن مفيش مواعيد، فمبنلغيش حاجة بسببها.
+     */
+    internal fun planSet(prev: Map<String, Long>, prefix: String, items: List<Item>): Plan {
         val merged = HashMap<String, Long>()
         for ((k, v) in prev) if (!k.startsWith(prefix)) merged[k] = v
 
+        val toSet = ArrayList<Item>()
         for (it in items) {
             val key = prefix + it.id
             merged[key] = it.at
-            if (prev[key] == it.at) continue
-            set(ctx, am, key, it.text, it.at)
+            if (prev[key] != it.at) toSet.add(it)
         }
-        /* قائمة فاضية مش معناها إن مفيش مواعيد — ممكن تكون الشبكة أو رد ناقص.
-           فبنلغي بس لما الرد يكون فيه مواعيد والتذكير مش موجود فيها. */
+
+        val toCancel = ArrayList<String>()
         if (items.isNotEmpty()) {
-            for (k in prev.keys) {
-                if (k.startsWith(prefix) && !merged.containsKey(k)) cancel(ctx, am, k)
+            for ((k, v) in prev) {
+                if (k.startsWith(prefix) && !merged.containsKey(k)) toCancel.add(k)
             }
         } else {
             for ((k, v) in prev) {
                 if (k.startsWith(prefix) && v > System.currentTimeMillis()) merged[k] = v
             }
         }
-        Prefs.setScheduled(ctx, merged)
-        Diag.scheduled(ctx, merged)
+        return Plan(merged, toSet, toCancel)
+    }
+
+    private fun applySet(ctx: Context, prefix: String, items: List<Item>) {
+        val am = ctx.getSystemService(AlarmManager::class.java)
+        val prev = Prefs.scheduled(ctx)
+        val plan = planSet(prev, prefix, items)
+        for (it in plan.toSet) set(ctx, am, prefix + it.id, it.text, it.at)
+        for (k in plan.toCancel) cancel(ctx, am, k)
+        Prefs.setScheduled(ctx, plan.merged)
+        Diag.scheduled(ctx, plan.merged)
         armSyncWake(ctx, am)
     }
 
