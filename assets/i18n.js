@@ -270,6 +270,28 @@
     "بياناتك": "Your details",
   };
   for (var _k2 in EXTRA2) { if (Object.prototype.hasOwnProperty.call(EXTRA2, _k2) && !Object.prototype.hasOwnProperty.call(DICT, _k2)) DICT[_k2] = EXTRA2[_k2]; }
+  /* الذاكرة */
+  var MEMO = {
+    "ذاكرتي": "My memory",
+    "حاجات ونيس فاكرها عنك.": "What Wanees remembers about you.",
+    "ونيس يفتكرك بين المحادثات — اسمك، اللي بتحبه، واللي حكيته عنه. في VIP.": "Wanees remembers you between chats — your name, what you like, what you told him. In VIP.",
+    "شوف الباقات": "See plans",
+    "خلي ونيس يفتكر": "Let Wanees remember",
+    "امسح كل حاجة": "Erase everything",
+    "عنك": "About you",
+    "بتفضّلها": "You prefer",
+    "محادثاتك": "Your chats",
+    "لسه مفيش حاجة. كل ما تحكي عن نفسك هحفظه هنا.": "Nothing yet. Whenever you tell me about yourself, I'll keep it here.",
+    "الذاكرة مقفولة. افتحها وأنا هبدأ أفتكر.": "Memory is off. Turn it on and I'll start remembering.",
+    "تمام، هبدأ أفتكر": "Okay, I'll start remembering",
+    "قفلت الذاكرة": "Memory is off",
+    "اتشالت من الذاكرة": "Removed from memory",
+    "اتمسحت ذاكرتك": "Your memory is erased",
+    "تمسح ذاكرتك؟": "Erase your memory?",
+    "كل اللي ونيس فاكره عنك هيتشال خلاص ومش هيرجع.": "Everything Wanees remembers about you will be gone for good."
+  };
+  for (var _k3 in MEMO) { if (Object.prototype.hasOwnProperty.call(MEMO, _k3) && !Object.prototype.hasOwnProperty.call(DICT, _k3)) DICT[_k3] = MEMO[_k3]; }
+
 
   var EXTRA = {
     "الاتصال قطع. جرّب تاني.": "Connection lost. Try again.",

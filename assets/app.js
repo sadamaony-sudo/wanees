@@ -56,6 +56,16 @@
     });
   }
 
+  function dbPut(store, value) {
+    return tx(store, "readwrite").then(function (s) {
+      return new Promise(function (resolve, reject) {
+        var r = s.put(value);
+        r.onsuccess = function () { resolve(r.result); };
+        r.onerror = function () { reject(r.error); };
+      });
+    });
+  }
+
   function dbClear(store) {
     return tx(store, "readwrite").then(function (s) {
       return new Promise(function (resolve, reject) {
@@ -113,6 +123,8 @@
     conversations: [],
     messages: [],
     memory: [],
+    memoryOn: true,
+    memTick: 0,
     reminders: [],
     sending: false,
     rating: 0,
@@ -151,7 +163,7 @@
      ========================================================== */
 
   var APP_VERSION = "1.0";
-  var BUILD = 83;                    /* بيتزوّد مع كل زيب */
+  var BUILD = 84;                    /* بيتزوّد مع كل زيب */
 
   /* سجل التحديثات: الأحدث فوق. زوّد سطر واحد في الأول لكل تحديث. */
   /* سجل التحديثات: إدخال واحد نضيف — التطبيق لسه بيتعرض لأول مرة،
@@ -544,46 +556,248 @@
   }
 
   /* ==========================================================
-     الذاكرة
+     الذاكرة — حاجات ونيس فاكرها عنك (VIP)
+     ----------------------------------------------------------
+     القاعدة الحاكمة: مفيش حقن في البرومبت غير لما vip_until
+     الجاي من السيرفر يبقى تاريخ في المستقبل. لو ناقص أو قديم:
+     صفر حقن، والبيانات تفضل متخزنة زي ما هي.
      ========================================================== */
+  var MEM_CAP = { facts: 24, sum: 8 };
+  var MEM_KEEP_DAYS = 90;          /* بعد ما الاشتراك يخلص: بنحفظ ٩٠ يوم وبعدها بنمسح */
+  var MEM_EVERY = 6;               /* كل ٦ رسايل: استخراج وتلخيص */
+
+  function memoryVipOk() {
+    var until = 0;
+    try { until = vipUntilMs(); } catch (e) { until = 0; }
+    return !!until && until > Date.now();
+  }
+
+  function memoryOn() { return state.memoryOn !== false; }
+
+  function memoryAllowed() { return memoryOn() && memoryVipOk(); }
+
+  function memKindOf(m) {
+    var k = String((m && m.kind) || "").toLowerCase();
+    return (k === "like" || k === "summary") ? k : "about";
+  }
+
+  function memKeyOf(m) {
+    var raw = (m && (m.key || m.text)) || "";
+    return P.normalizeAr(String(raw)).toLowerCase().replace(/\s+/g, " ").trim();
+  }
+
+  /* بصمة المعنى: بنشيل الضمير والفعل من الأول عشان «اسمي سعد»
+     و«اسمه سعد» يبقوا حقيقة واحدة مش اتنين */
+  var MEM_STOP = ["انا", "هو", "هي", "اسمي", "اسمه", "اسمها", "ساكن", "ساكنه", "بسكن",
+    "من", "في", "بشتغل", "بيشتغل", "بتشتغل", "شغلي", "عندي", "عنده", "عندها",
+    "بحب", "بيحب", "بتحب", "بكره", "بيكره", "بتكره", "مش", "ما", "بحبش", "بفضل",
+    "بيفضل", "بستلطف", "دايما", "دائما", "ال"];
+
+  function memSig(text) {
+    var words = P.normalizeAr(String(text || "")).toLowerCase()
+      .replace(/[^\u0621-\u064A0-9\s]/g, " ").split(/\s+/).filter(Boolean);
+    var guard = 0;
+    while (words.length > 1 && guard++ < 6 && MEM_STOP.indexOf(words[0]) >= 0) words.shift();
+    return words.join(" ");
+  }
+
+  function memSame(a, b) {
+    if (memKeyOf(a) === memKeyOf(b)) return true;
+    var x = memSig(a.text), y = memSig(b.text);
+    if (!x || !y) return false;
+    if (x === y) return true;
+    if (x.length > 3 && y.length > 3 && (x.indexOf(y) >= 0 || y.indexOf(x) >= 0)) return true;
+    return false;
+  }
 
   function loadMemory() {
     return dbAll("memory").then(function (rows) {
-      state.memory = rows.sort(function (a, b) { return a.id - b.id; });
+      state.memory = rows.sort(function (a, b) { return (a.id || 0) - (b.id || 0); });
       renderMemory();
       return state.memory;
     });
   }
 
-  function addFact(text) {
-    var fact = P.extractFact(text);
-    if (!fact) return Promise.resolve(null);
-    var norm = P.normalizeAr(fact).toLowerCase();
-    var dup = state.memory.some(function (m) {
-      return P.normalizeAr(m.text).toLowerCase() === norm;
+  /* اللي بيتحقق في البرومبت: سقف ثابت عشان البرومبت ما يتضخمش */
+  function memRowsForPrompt() {
+    if (!memoryAllowed()) return [];
+    var facts = [], sums = [];
+    state.memory.forEach(function (m) {
+      if (!m || !m.text) return;
+      (memKindOf(m) === "summary" ? sums : facts).push(m);
     });
-    if (dup) return Promise.resolve(null);
-    var item = { text: fact, ts: Date.now() };
-    return dbAdd("memory", item).then(function (id) {
-      item.id = id;
-      state.memory.push(item);
+    var byNew = function (a, b) { return (b.ts || 0) - (a.ts || 0); };
+    return facts.sort(byNew).slice(0, MEM_CAP.facts)
+      .concat(sums.sort(byNew).slice(0, MEM_CAP.sum))
+      .map(function (m) { return m.text; });
+  }
+
+  /* دمج بالمفتاح: الحقيقة تتحدّث مكان ما تتكرر */
+  function mergeFact(item) {
+    var key = memKeyOf(item);
+    if (!key) return Promise.resolve(null);
+    var text = String((item && item.text) || "").trim().slice(0, 220);
+    if (!text) return Promise.resolve(null);
+    var kind = memKindOf({ kind: item.kind });
+    var probe = { key: key, text: text };
+    var found = null;
+    for (var i = 0; i < state.memory.length; i++) {
+      if (memSame(state.memory[i], probe)) { found = state.memory[i]; break; }
+    }
+    if (found) {
+      /* لو نفس المفتاح: القيمة الجديدة تحل محل القديمة.
+         لو نفس المعنى بمفتاح مختلف: نسيب الصياغة القديمة زي ما هي. */
+      var sameKey = memKeyOf(found) === key;
+      if (sameKey && found.text !== text) found.text = text;
+      if (sameKey) found.kind = kind;
+      found.ts = Date.now();
+      found.count = (Number(found.count) || 1) + 1;
+      if (found.id != null) dbPut("memory", found);
       renderMemory();
-      return item;
+      return Promise.resolve(found);
+    }
+    var row = { text: text, kind: kind, key: key, ts: Date.now(), count: 1 };
+    return dbAdd("memory", row).then(function (id) {
+      row.id = id;
+      state.memory.push(row);
+      renderMemory();
+      return row;
     });
   }
 
+  function guessKind(t) {
+    var s = P.normalizeAr(String(t || "")).toLowerCase();
+    return /(بحب|بكره|مش بحب|مبحبش|ما بحبش|بفضل|بستلطف)/.test(s) ? "like" : "about";
+  }
+
+  /* المسار السريع: جملة عن المستخدم تبدأ بكلمة من القائمة */
+  function addFact(text) {
+    if (!memoryAllowed()) return Promise.resolve(null);
+    var fact = P.extractFact(text);
+    if (!fact) return Promise.resolve(null);
+    return mergeFact({ key: fact, kind: guessKind(fact), text: fact });
+  }
+
+  /* المسار الذكي: كل ٦ رسايل، نداء صغير يرجّع JSON */
+  var MEM_SYS = [
+    "إنت بتقرا محادثة بين مستخدم ومساعد اسمه ونيس. مطلوبك تطلّع حقائق عن المستخدم نفسه وبس.",
+    "رجّع JSON بس: مفيش أي كلام قبله ولا بعده، ومفيش ```.",
+    'الشكل بالظبط: {"facts":[{"key":"name","value":"اسمه سعد","kind":"about","conf":0.9}]}',
+    "key: كلمة إنجليزي قصيرة ثابتة بتمثل المعنى (name, job, city, likes_coffee) عشان الحقيقة الجديدة تحدّث القديمة بدل ما تتكرر.",
+    "value: الحقيقة بصيغة المتكلم زي ما المستخدم بيقولها (اسمي سعد / بحب القهوة)، أقل من ١٢٠ حرف، من غير أي زيادة.",
+    "kind: about لحقيقة ثابتة (اسم، شغل، سن، بيت، أهل)، like لتفضيل أو حاجة بيكرهها، summary لملخص المحادثة في سطر واحد.",
+    "conf: رقم من ٠ لـ١ — قد إيه إنت واثق إن ده كلام المستخدم عن نفسه مش عن حد تاني.",
+    "ممنوع: أرقام كروت أو باسوردات، وأي حقيقة عن شخص تاني باسمه.",
+    "أقصى ٦ حقائق. لو مفيش حاجة تستاهل، رجّع {\"facts\":[]}."
+  ].join("\n");
+
+  function parseMemJson(raw) {
+    var s = String(raw || "");
+    var a = s.indexOf("{"), b = s.lastIndexOf("}");
+    if (a < 0 || b <= a) return null;
+    var body = s.slice(a, b + 1);
+    try { return JSON.parse(body); } catch (e) {}
+    try { return JSON.parse(body.replace(/,\s*([}\]])/g, "$1")); } catch (e2) {}
+    return null;
+  }
+
+  function runMemoryExtract() {
+    if (!memoryAllowed()) return Promise.resolve(null);
+    var hist = historyForModel(16).filter(function (m) {
+      return (m.role === "user" || m.role === "bot") && String(m.text || "").trim();
+    });
+    if (hist.length < 4) return Promise.resolve(null);
+    var lines = hist.map(function (m) {
+      return (m.role === "user" ? "المستخدم: " : "ونيس: ") + String(m.text || "").slice(0, 300);
+    }).join("\n");
+    return T.chat({
+      messages: [{ role: "system", content: MEM_SYS }, { role: "user", content: lines }],
+      maxTokens: 420,
+      search: false
+    }).then(function (raw) {
+      var j = parseMemJson(raw);
+      if (!j || !Array.isArray(j.facts)) return null;
+      var jobs = [];
+      j.facts.slice(0, 6).forEach(function (f) {
+        if (!f) return;
+        var conf = Number(f.conf);
+        if (!(conf >= 0.6)) return;
+        var text = String(f.value || "").trim();
+        if (text.length < 3) return;
+        jobs.push(mergeFact({ key: String(f.key || text), kind: f.kind, text: text }));
+      });
+      return Promise.all(jobs);
+    }).catch(function () { return null; });
+  }
+
+  /* عدّاد: كل ٦ رسايل نشغّل الاستخراج في السكات */
+  function memTick() {
+    if (!memoryAllowed()) return;
+    state.memTick = (Number(state.memTick) || 0) + 1;
+    if (state.memTick < MEM_EVERY) return;
+    state.memTick = 0;
+    setTimeout(function () { try { runMemoryExtract(); } catch (e) {} }, 1500);
+  }
+
+  /* الاشتراك خلص: ٩٠ يوم سماح وبعدها مسح */
+  function memoryGrace() {
+    if (memoryVipOk()) { kvSet("mem_grace", 0); return Promise.resolve(); }
+    return kvGet("mem_grace").then(function (g) {
+      var from = Number(g) || 0;
+      if (!from) return kvSet("mem_grace", Date.now());
+      if (Date.now() - from > MEM_KEEP_DAYS * 86400000) return clearMemory();
+      return null;
+    });
+  }
+
+  function clearMemory() {
+    state.memory = [];
+    state.memTick = 0;
+    return dbClear("memory").then(function () { renderMemory(); });
+  }
+
+  function setMemoryOn(on) {
+    state.memoryOn = !!on;
+    kvSet("memory_on", state.memoryOn);
+    renderMemory();
+    if (state.memoryOn) toast("تمام، هبدأ أفتكر");
+    else toast("قفلت الذاكرة");
+  }
+
+  var MEM_GROUPS = [
+    { kind: "about", title: "عنك" },
+    { kind: "like", title: "بتفضّلها" },
+    { kind: "summary", title: "محادثاتك" }
+  ];
+
   function renderMemory() {
-    var box = $("memoryList");
-    if (!box) return;
+    var list = $("memoryList"), lock = $("memoryLock"), body = $("memoryBody");
+    if (!list || !lock || !body) return;
+    var vip = memoryVipOk();
+    lock.classList.toggle("hidden", vip);
+    body.classList.toggle("hidden", !vip);
+    if (!vip) { list.innerHTML = ""; return; }
+    var tg = $("memoryToggle");
+    if (tg) tg.checked = memoryOn();
     if (!state.memory.length) {
-      box.innerHTML = '<p class="empty-note">لسه مفيش حاجة. كل ما تقول حاجة عن نفسك هتتحفظ هنا.</p>';
+      list.innerHTML = '<p class="empty-note">' +
+        (memoryOn() ? "لسه مفيش حاجة. كل ما تحكي عن نفسك هحفظه هنا." : "الذاكرة مقفولة. افتحها وأنا هبدأ أفتكر.") +
+        "</p>";
       return;
     }
-    box.innerHTML = state.memory.map(function (m) {
-      return '<div class="memory-item" data-id="' + m.id + '"><span>' + escapeHtml(m.text) +
-        '</span><button type="button" aria-label="امسح"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>';
-    }).join("");
-    Array.prototype.forEach.call(box.querySelectorAll(".memory-item button"), function (btn) {
+    var html = "";
+    MEM_GROUPS.forEach(function (g) {
+      var rows = state.memory.filter(function (m) { return memKindOf(m) === g.kind; })
+        .sort(function (a, b) { return (b.ts || 0) - (a.ts || 0); });
+      if (!rows.length) return;
+      html += '<p class="mem-group">' + g.title + "</p>";
+      rows.forEach(function (m) {
+        html += '<div class="memory-item" data-id="' + m.id + '"><span data-no-i18n>' + escapeHtml(m.text) +
+          '</span><button type="button" aria-label="امسح"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>';
+      });
+    });
+    list.innerHTML = html;
+    Array.prototype.forEach.call(list.querySelectorAll(".memory-item button"), function (btn) {
       btn.addEventListener("click", function () {
         var id = parseInt(btn.parentNode.getAttribute("data-id"), 10);
         dbDelete("memory", id).then(function () {
@@ -1312,6 +1526,7 @@
     autoGrow();
 
     addFact(clean);
+    memTick();
     maybeLearnName(clean);
 
     if (wantsImage(clean) && !opts.imageDataUrl) {
@@ -1333,7 +1548,7 @@
       text: opts.apiText || clean,
       appName: appName(),
       settings: state.settings,
-      facts: state.memory.map(function (m) { return m.text; }),
+      facts: memRowsForPrompt(),
       reminders: state.reminders.slice(-8),
       history: history.slice(0, -1),
       imageDataUrl: opts.imageDataUrl || ""
@@ -2053,7 +2268,7 @@
     var messages = P.buildMessages({
       text: text,
       settings: Object.assign({}, state.settings, { length: "short" }),
-      facts: state.memory.map(function (m) { return m.text; }),
+      facts: memRowsForPrompt(),
       reminders: state.reminders.slice(-5),
       history: history
     });
@@ -3534,6 +3749,7 @@
   function openSettings() {
     fillProfileSummary();
     fillSettingsForm();
+    try { renderMemory(); } catch (e) {}
     els.settingsScreen.classList.add("open");
     els.settingsScreen.setAttribute("aria-hidden", "false");
   }
@@ -3700,6 +3916,26 @@
     $("stickerGrid").addEventListener("click", function (e) {
       var b = e.target && e.target.closest ? e.target.closest("[data-sticker]") : null;
       if (b) sendSticker(b.getAttribute("data-sticker"));
+    });
+    var memToggle = $("memoryToggle");
+    if (memToggle) memToggle.addEventListener("change", function () { setMemoryOn(memToggle.checked); });
+    var memVip = $("memoryVipBtn");
+    if (memVip) memVip.addEventListener("click", function () { try { openVip(); } catch (e) {} });
+    var memClear = $("memoryClearBtn");
+    if (memClear) memClear.addEventListener("click", function () {
+      var d = $("memClearDlg");
+      if (d) { d.classList.remove("hidden"); d.setAttribute("aria-hidden", "false"); }
+    });
+    var memCancel = $("memClearCancel");
+    if (memCancel) memCancel.addEventListener("click", function () {
+      var d = $("memClearDlg");
+      if (d) { d.classList.add("hidden"); d.setAttribute("aria-hidden", "true"); }
+    });
+    var memOk = $("memClearOk");
+    if (memOk) memOk.addEventListener("click", function () {
+      var d = $("memClearDlg");
+      if (d) { d.classList.add("hidden"); d.setAttribute("aria-hidden", "true"); }
+      clearMemory().then(function () { toast("اتمسحت ذاكرتك"); });
     });
     $("vipBtn").addEventListener("click", openVip);
     var vp = $("vipPlans");
@@ -6399,7 +6635,7 @@
     bindInbox();
     bindLang();
 
-    Promise.all([kvGet("settings"), C.list(), dbAll("memory"), dbAll("reminders")])
+    Promise.all([kvGet("settings"), C.list(), dbAll("memory"), dbAll("reminders"), kvGet("memory_on")])
       .then(function (res) {
         var saved = res[0];
         if (saved) state.settings = Object.assign(defaultSettings(), saved, {
@@ -6413,8 +6649,12 @@
         var convs = convRes.rows || [];
         convPage.cursor = convRes.cursor || "";
         state.conversations = convs.filter(function (c) { return (c.count || 0) > 0; });
-        state.memory = res[2].sort(function (a, b) { return a.id - b.id; });
+        state.memory = res[2].sort(function (a, b) { return (a.id || 0) - (b.id || 0); });
         state.reminders = res[3] || [];
+        state.memoryOn = (res[4] === undefined || res[4] === null) ? true : !!res[4];
+        try { renderMemory(); } catch (e) {}
+        /* بعد ما الجلسة تتحمّل: السماح ٩٠ يوم بيتحسب من فريم السيرفر */
+        setTimeout(function () { try { memoryGrace(); renderMemory(); } catch (e) {} }, 4000);
 
         loadBan();
         /* حظر لسه شغال من مرة فاتت: الشاشة بتقفل كل حاجة لحد ما يفك */
