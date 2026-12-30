@@ -239,3 +239,12 @@ body{height:auto;min-height:100%;overflow:visible}
 }
 .ad-reason.on{background:rgba(243,173,84,.18);border-color:rgba(243,173,84,.5);color:var(--amber-2)}
 .ad-input.req{border-color:rgba(243,173,84,.5)}
+
+/* ---- ١١٣: أرقام الاستخدام (فتحوا / جرّبوا / حمّلوا) ---- */
+.ad-usage{display:grid;grid-template-columns:1fr;gap:0;padding:4px 14px;margin-top:10px}
+.ad-usage-row{display:flex;align-items:center;gap:12px;padding:11px 2px;border-bottom:1px solid var(--line)}
+.ad-usage-row:last-child{border-bottom:0}
+.ad-usage-row b{font-size:22px;font-weight:800;color:var(--amber-2);font-variant-numeric:tabular-nums;min-width:70px;text-align:center}
+.ad-usage-txt{display:flex;flex-direction:column;gap:2px;min-width:0}
+.ad-usage-txt span{font-size:13.5px;font-weight:700;color:var(--ivory)}
+.ad-usage-txt small{font-size:11px;color:var(--muted);line-height:1.45}

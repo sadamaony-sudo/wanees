@@ -32,7 +32,7 @@
     appPath: "./"
   };
 
-  var BUILD = "112";
+  var BUILD = "113";
   var users = [];            /* آخر قايمة اتجابت */
   var filter = "all";
   var query = "";
@@ -224,9 +224,24 @@
       $("stAppeals").textContent = num(j.appeals_open != null ? j.appeals_open : j.appeals);
       $("stNew").textContent = num(j.new_7d != null ? j.new_7d : j.new7);
       if (j.appeals_open != null) setAppealsN(Number(j.appeals_open) || 0);
+      /* ١١٣: فتحوا / جرّبوا / حمّلوا */
+      try {
+        $("stOpened").textContent = num(j.opened_today);
+        $("stOpenedSub").textContent = "النهاردة " + num(j.opened_today) + " · آخر ٧ أيام " + num(j.opened_7d) + " · الإجمالي " + num(j.opened_all);
+        $("stTried").textContent = num(j.tried_users);
+        var signups = (j.signups_total != null ? j.signups_total : (j.users_total != null ? j.users_total : j.total));
+        $("stTriedSub").textContent = "بعتوا رسالة واحدة على الأقل · من إجمالي " + num(signups) + " حساب";
+        if (j.downloads_total == null) {
+          $("stDl").textContent = "—";
+          $("stDlSub").textContent = "تعذّر جلب التحميلات من GitHub";
+        } else {
+          $("stDl").textContent = num(j.downloads_total);
+          $("stDlSub").textContent = "تحميلات الـAPK · آخر إصدار " + (j.downloads_latest_tag ? ("(" + j.downloads_latest_tag + ") ") : "") + num(j.downloads_latest);
+        }
+      } catch (e0) {}
     }).catch(function (err) {
-      ["stTotal", "stActive", "stInactive", "stVip", "stBanned", "stBannedNow", "stAppeals", "stNew"].forEach(function (id) {
-        $(id).textContent = "—";
+      ["stTotal", "stActive", "stInactive", "stVip", "stBanned", "stBannedNow", "stAppeals", "stNew", "stOpened", "stTried", "stDl"].forEach(function (id) {
+        if ($(id)) $(id).textContent = "—";
       });
       if (err && (err.status === 401 || err.status === 403)) showGate(errText(err));
     });
@@ -842,7 +857,7 @@
 
   function boot() {
     var bd = $("adBuild");
-    if (bd) bd.textContent = "نسخة ١١٢";
+    if (bd) bd.textContent = "نسخة ١١٣";
     if (!appSession()) {
       showGate("افتح التطبيق وسجّل الدخول بحسابك أولًا، ثم ارجع إلى هذه الصفحة.");
       return;
