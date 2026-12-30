@@ -6,7 +6,7 @@
      أكتر من ٤ ثواني بنعرض النسخة المحفوظة (فالتطبيق بيفتح أوفلاين عادي).
    - الأيقونات والصور والخطوط: من الكاش الأول (أسرع ومش بتتغير). */
 
-var CACHE = "wanees-v114";
+var CACHE = "wanees-v115";
 var NET_TIMEOUT = 4000;   /* لو النت اتأخر أكتر من كده بنعرض المحفوظ */
 
 /* ١٠٦: سجل آخر push — الـSW مالوش localStorage، فبنسجّل في Cache Storage
@@ -30,6 +30,7 @@ var SHELL = [
   "./assets/styles.css",
   "./assets/config.js",
   "./assets/data.js",
+  "./assets/serverprompt.js",
   "./assets/providers.js",
   "./assets/prompt.js",
   "./assets/stickers.js",
