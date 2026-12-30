@@ -6,7 +6,7 @@
      أكتر من ٤ ثواني بنعرض النسخة المحفوظة (فالتطبيق بيفتح أوفلاين عادي).
    - الأيقونات والصور والخطوط: من الكاش الأول (أسرع ومش بتتغير). */
 
-var CACHE = "wanees-v103";
+var CACHE = "wanees-v104";
 var NET_TIMEOUT = 4000;   /* لو النت اتأخر أكتر من كده بنعرض المحفوظ */
 
 var SHELL = [
@@ -57,11 +57,15 @@ self.addEventListener("push", function (e) {
   try { d = e.data ? e.data.json() : {}; } catch (err) {
     try { d = { body: e.data ? e.data.text() : "" }; } catch (e2) { d = {}; }
   }
-  var title = d.title || "ونيس";
-  var body = d.body || "";
-  var url = (d.data && d.data.url) || d.url || "./?live=1";
-  var tag = (d.data && d.data.tag) || d.tag || "wanees-push";
-  e.waitUntil(self.registration.showNotification(title, {
+  if (!d || typeof d !== "object") d = {};
+  /* بعض المرسلين بيلفّوا الحمولة في notification{} — بنقبل الشكلين */
+  var n = (d.notification && typeof d.notification === "object") ? d.notification : {};
+  var nd = (n.data && typeof n.data === "object") ? n.data : {};
+  var title = d.title || n.title || "ونيس";
+  var body = d.body || n.body || "";
+  var url = (d.data && d.data.url) || d.url || nd.url || "./?live=1";
+  var tag = (d.data && d.data.tag) || d.tag || n.tag || "wanees-push";
+  var opt = {
     body: body,
     icon: "./icons/icon-192.png",
     badge: "./icons/icon-192.png",
@@ -69,7 +73,18 @@ self.addEventListener("push", function (e) {
     renotify: true,
     vibrate: [180, 90, 180],
     data: { url: url }
-  }));
+  };
+  /* showNotification لازم يتنادى في كل مرة، وجوه waitUntil، وإلا الإشعار مش بيظهر */
+  e.waitUntil((function () {
+    try {
+      return Promise.resolve(self.registration.showNotification(title, opt)).catch(function () {
+        /* لو الأيقونة أو أي حاجة في الشكل وقّعت العرض، بنعرض أبسط شكل */
+        return self.registration.showNotification(title, { body: body, tag: tag, data: { url: url } });
+      });
+    } catch (err) {
+      try { return Promise.resolve(self.registration.showNotification(title, { body: body })); } catch (e2) { return Promise.resolve(); }
+    }
+  })());
 });
 
 self.addEventListener("notificationclick", function (e) {
@@ -198,13 +213,5 @@ self.addEventListener("message", function (e) {
     tag: d.tag || "wanees-reminder",
     renotify: true,
     data: { url: "./" }
-  }));
-});
-
-self.addEventListener("notificationclick", function (e) {
-  e.notification.close();
-  e.waitUntil(self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(function (list) {
-    for (var i = 0; i < list.length; i++) { if ("focus" in list[i]) return list[i].focus(); }
-    if (self.clients.openWindow) return self.clients.openWindow("./");
   }));
 });
