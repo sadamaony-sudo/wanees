@@ -70,7 +70,7 @@ jobs:
           {
             echo '### أخطاء البناء'
             echo '```'
-            grep -E '^e: |error:|FAILURE:|What went wrong|Caused by' build.log | head -40
+            grep -E '^e: |error:|FAILURE:|What went wrong|Caused by|FAILED|expected:|but was:' build.log | head -40
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY" || true
 
