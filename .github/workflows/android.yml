@@ -1,0 +1,75 @@
+name: Wanees APK
+
+on:
+  push:
+    branches: [android-app]
+    paths:
+      - "android/**"
+      - ".github/workflows/android.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+
+      - name: تجهيز الأيقونة والنغمة
+        run: |
+          set -e
+          RES=android/app/src/main/res
+          mkdir -p "$RES/raw"
+          cp assets/tones/bell.mp3 "$RES/raw/ring_bell.mp3"
+          IM=$(command -v magick || command -v convert)
+          for pair in mdpi:48 hdpi:72 xhdpi:96 xxhdpi:144 xxxhdpi:192; do
+            d="${pair%%:*}"; s="${pair##*:}"
+            mkdir -p "$RES/mipmap-$d"
+            "$IM" icons/icon-512.png -resize "${s}x${s}" "$RES/mipmap-$d/ic_launcher.png"
+          done
+
+      - name: فك الـ keystore
+        env:
+          KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then
+            printf '%s' "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.keystore"
+            echo "KEYSTORE_PATH=$RUNNER_TEMP/release.keystore" >> "$GITHUB_ENV"
+            echo "KEYSTORE_PASSWORD=$KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
+          else
+            echo "::warning::مفيش keystore في الأسرار — البناء هيطلع بتوقيع الديبج"
+          fi
+
+      - name: بناء الـ APK
+        working-directory: android
+        env:
+          VERSION_CODE: ${{ github.run_number }}
+          VERSION_NAME: 1.0.${{ github.run_number }}
+        run: gradle assembleRelease --no-daemon --stacktrace
+
+      - name: تحضير الملف للنشر
+        run: cp android/app/build/outputs/apk/release/app-release.apk wanees.apk
+
+      - name: نشر الـ Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: apk-latest
+          name: "ونيس — آخر نسخة APK"
+          body: |
+            نسخة أندرويد من ونيس. التطبيق بيحمّل الموقع نفسه، والتذكير بيرن زي مكالمة.
+            رقم البناء: ${{ github.run_number }}
+          files: wanees.apk
+          make_latest: true
+          overwrite_files: true
