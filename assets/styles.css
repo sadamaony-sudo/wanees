@@ -91,6 +91,24 @@ input,textarea,select{font:inherit;color:inherit}
   transition:background .3s;
 }
 .presence.on{background:var(--ok)}
+
+/* ================= إطار الأفاتار: ٣ درجات =================
+   حلقة ذهبية حوالين صورة ونيس في الهيدر، SVG أصلي.
+   الصندوق ٦٠px حوالين أفاتار ٤٤px، فالزخرفة بتطلع ٨px بره الصورة. */
+.vip-frame{
+  position:absolute;inset:-8px;width:60px;height:60px;
+  display:none;pointer-events:none;z-index:1;
+}
+.vip-frame.on{display:block}
+.vip-frame svg{display:block;width:100%;height:100%;overflow:visible}
+.vip-frame .vf-shine{transform-box:view-box;transform-origin:50px 50px;animation:vfspin 4.5s linear infinite}
+@keyframes vfspin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.vip-frame .vf-shine{animation:none}}
+html[data-theme="light"] .vip-frame{filter:drop-shadow(0 1px 1.5px rgba(140,95,25,.4))}
+html[dir="ltr"] .vip-frame{inset:-7px;width:52px;height:52px}
+@media (max-width:374px){html[dir="ltr"] .vip-frame{inset:-6px;width:50px;height:50px}}
+.presence{z-index:2}
+
 .presence.mock{background:var(--amber)}
 .who{flex:1 1 auto;min-width:0}
 .who h1{
@@ -2358,37 +2376,46 @@ html[dir="rtl"] .who p{font-size:11.5px}
   html[dir="rtl"] .icon-btn{width:36px;height:36px}
 }
 
-/* ================= شارة VIP: تلات درجات =================
+/* ================= شارة VIP: تلات درجات — باليتة ١ «ذهبي كهربي» =================
    كلمة VIP زي ما هي، نفس الحجم ونفس المكان — الفرق في التشطيب بس.
-   مفيش border حقيقي في أي درجة (كان بيزحزح المقاس ١px)؛ الإطار
-   معمول بـbox-shadow داخلي عشان الصف ميتكسرش. */
-.vip-mark.t-m{color:#D9A45E;background:rgba(243,173,84,.12);box-shadow:none}
-
-/* ٣ شهور: إطار ذهبي رفيع + تدرّج خفيف + نص أفتح سنة */
+   الشهر: ذهبي فاتح مسطّح · ٦ شهور: أغمق + لمعة فوق (bevel) ·
+   سنة: ألمع + بروز أقوى + هالة + لمعة بتعدّي. */
+.vip-mark{position:relative;overflow:hidden}
+.vip-mark.t-m{
+  color:#3A2200;
+  background:linear-gradient(180deg,#FFE07A,#FFC12E 55%,#E39B00);
+  box-shadow:none;
+}
 .vip-mark.t-q{
-  color:#E8BA80;
-  background:linear-gradient(180deg,rgba(243,173,84,.12),rgba(243,173,84,.18));
-  box-shadow:inset 0 0 0 1px rgba(243,173,84,.55);
+  color:#3A2200;
+  background:linear-gradient(180deg,#FFEC9E,#FFC733 45%,#D98A00);
+  box-shadow:inset 0 .8px 0 rgba(255,255,255,.65), inset 0 -1px 1px rgba(0,0,0,.45), 0 1px 2px rgba(0,0,0,.6);
 }
-
-/* سنة: تدرّج ذهبي كامل، النص غامق فوقه، ولمعة خفيفة جدًا */
+.vip-mark.t-q::before{
+  content:"";position:absolute;left:0;right:0;top:0;height:45%;pointer-events:none;
+  background:linear-gradient(180deg,rgba(255,255,255,.5),rgba(255,255,255,0));
+}
 .vip-mark.t-y{
-  color:#241403;
-  font-weight:800;
-  background:linear-gradient(158deg,#F8DCA4 0%,#E9B463 52%,#F5CC86 100%);
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.5), 0 1px 2px rgba(0,0,0,.25);
+  color:#3A2200;font-weight:800;
+  background:linear-gradient(180deg,#FFF6C8,#FFD84D 32%,#FFB000 70%,#D98200);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.9), inset 0 -1.2px 1.2px rgba(0,0,0,.5), 0 1px 2.5px rgba(0,0,0,.65), 0 0 8px rgba(255,214,120,.30);
 }
+.vip-mark.t-y::before{
+  content:"";position:absolute;left:0;right:0;top:0;height:45%;pointer-events:none;
+  background:linear-gradient(180deg,rgba(255,255,255,.55),rgba(255,255,255,0));
+}
+.vip-mark.t-y::after{
+  content:"";position:absolute;top:-3px;bottom:-3px;width:7px;left:-14px;pointer-events:none;
+  background:linear-gradient(90deg,transparent,rgba(255,255,255,.85),transparent);
+  transform:skewX(-20deg);animation:vsweep 3s cubic-bezier(.4,0,.2,1) infinite;
+}
+@keyframes vsweep{0%{left:-14px}22%{left:100%}100%{left:100%}}
+@media (prefers-reduced-motion:reduce){.vip-mark.t-y::after{animation:none;opacity:0}}
 
-/* على فقاعات «غريب»: نفس الدرجات، والخلفية الغامقة للوسائط بترجع للدرجة الأولى بس */
-.st-msg .vip-mark.bub.t-m{background:rgba(243,173,84,.12)}
-.st-msg.media .vip-mark.bub.t-m{background:rgba(12,12,24,.62)}
-.st-msg.media .vip-mark.bub.t-q{background:linear-gradient(180deg,rgba(243,173,84,.55),rgba(243,173,84,.7));color:#1A1004}
-.st-msg.media .vip-mark.bub.t-y{background:linear-gradient(158deg,#F8DCA4 0%,#E9B463 52%,#F5CC86 100%);color:#241403}
-
-/* الوضع الفاتح: النص الغامق يفضل مقروء */
-html[data-theme="light"] .vip-mark.t-m{color:#A9651A;background:rgba(224,162,74,.14)}
-html[data-theme="light"] .vip-mark.t-q{color:#96560F;background:linear-gradient(180deg,rgba(224,162,74,.14),rgba(224,162,74,.22));box-shadow:inset 0 0 0 1px rgba(190,126,40,.55)}
-html[data-theme="light"] .vip-mark.t-y{color:#2A1804;background:linear-gradient(158deg,#F2CE8C 0%,#DDAA5C 52%,#EFC27C 100%)}
+/* الوضع الفاتح: نفس الباليتة، بروز أهدى */
+html[data-theme="light"] .vip-mark.t-m{color:#3A2200;background:linear-gradient(180deg,#FFE07A,#FFC12E 55%,#E39B00)}
+html[data-theme="light"] .vip-mark.t-q{color:#3A2200;background:linear-gradient(180deg,#FFEC9E,#FFC733 45%,#D98A00);box-shadow:inset 0 .8px 0 rgba(255,255,255,.7), inset 0 -1px 1px rgba(120,70,0,.35), 0 1px 1.5px rgba(120,70,0,.35)}
+html[data-theme="light"] .vip-mark.t-y{color:#3A2200;background:linear-gradient(180deg,#FFF6C8,#FFD84D 32%,#FFB000 70%,#D98200);box-shadow:inset 0 1px 0 rgba(255,255,255,.95), inset 0 -1.2px 1.2px rgba(120,70,0,.4), 0 1px 2px rgba(120,70,0,.4), 0 0 7px rgba(255,196,80,.35)}
 
 /* ================= شيت VIP ================= */
 .vip-sheet{padding:10px 18px 20px;touch-action:none}
@@ -2470,7 +2497,22 @@ html[data-theme="light"] .vip-mark.t-y{color:#2A1804;background:linear-gradient(
 
 /* ---------------- اللهجات ---------------- */
 #dialectSeg button{position:relative;padding-inline:8px;font-size:13px;white-space:nowrap}
-#dialectSeg button.locked{color:var(--muted-2)}
+#dialectSeg button.locked{color:var(--muted-2);opacity:.55;min-width:0;padding-inline:5px;font-size:12px}
+/* شارة VIP صغيرة على الزر المقفول: من غير ما يدوس يعرف إنها ميزة.
+   القُفل بيتشال هنا لأن شارة VIP بتقول نفس الحاجة في مساحة أقل. */
+#dialectSeg button.locked .lk{display:none}
+#dialectSeg button.locked::after{
+  content:"VIP";display:inline-block;margin-inline-start:3px;
+  font-size:6.5px;font-weight:800;letter-spacing:.2px;line-height:1;
+  padding:1px 2.5px;border-radius:2.5px;direction:ltr;unicode-bidi:isolate;
+  background:rgba(243,173,84,.18);color:#D9A45E;vertical-align:1px;
+}
+.dialect-stale{
+  margin-top:10px;padding:10px 12px;border-radius:12px;
+  border:1px solid rgba(243,173,84,.30);background:rgba(243,173,84,.08);
+}
+.dialect-stale p{margin:0 0 8px;line-height:1.6}
+.dialect-stale .primary-btn{font-size:13px;padding:8px 14px}
 #dialectSeg .lk{
   display:none;width:9px;height:11px;margin-inline-start:4px;
   border:1.5px solid currentColor;border-radius:2px;
@@ -2553,3 +2595,14 @@ html[data-theme="light"] .vip-mark.t-y{color:#2A1804;background:linear-gradient(
 /* شاشة الحظر: نطاق «غريب» وزرار الرجوع */
 .ban-scope{font-size:12.5px;color:var(--muted);margin:-6px 0 10px;line-height:1.6}
 .ban-back{margin-top:16px;font-size:14px;color:var(--muted);padding:10px}
+
+/* ---------- ٩٥: زر اللهجة المقفول — شارة VIP بس (مساحة أقل على ٣٦٠) ---------- */
+#dialectSeg{gap:4px}
+#dialectSeg button.locked .lk{display:none}
+#dialectSeg button.locked{padding-inline:4px;font-size:12px}
+
+/* ---------- ٩٦: «غريب» مكالمة صوتية — سطر واحد صغير تحت الهيدر ---------- */
+.stranger .st-mode{
+  margin:0;padding:2px 0 6px;text-align:center;
+  font-size:11px;letter-spacing:.2px;color:var(--muted-2);
+}

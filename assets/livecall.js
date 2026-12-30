@@ -13,10 +13,13 @@ window.WaneesLive = (function () {
     if (!A) A = window.WaneesLiveAudio;
     return A;
   }
-  function socketUrl(token) {
+  function socketUrl(token, dialect) {
     var base = (window.WANEES_CONFIG && window.WANEES_CONFIG.backend) || "";
     base = String(base).replace(/^http/i, "ws").replace(/\/+$/, "");
-    return base + "/api/live?token=" + encodeURIComponent(token);
+    /* اللهجة بتروح في الـURL كمان، مش في فريم البداية بس:
+       لو السيرفر بيقراها وقت ما الجلسة بتتفتح، بيلاقيها من أول لحظة */
+    return base + "/api/live?token=" + encodeURIComponent(token) +
+      "&dialect=" + encodeURIComponent(dialect || "eg");
   }
   function send(obj) {
     if (!ws || ws.readyState !== 1) return false;
@@ -124,6 +127,13 @@ window.WaneesLive = (function () {
       say(msg, "sys");
       return;
     }
+    /* السيرفر بيقفل المكالمة لما المستخدم يقول «اقفل» أو «سلام» أو «خلصنا»:
+       قفلة نضيفة — بنقفل الصوت والمايك ونرجّع الشات من غير أي رسالة خطأ */
+    if (m.type === "end") {
+      try { say("سلام!", "sys"); } catch (e) {}
+      finish("server_end");
+      return;
+    }
     if (m.type === "closed") { finish(m.reason || "closed"); return; }
   }
 
@@ -132,7 +142,7 @@ window.WaneesLive = (function () {
     ui = opts;
     ended = false; ready = false; opened = false; ending = false; micTries = 0; micFailed = false;
     if (!opts.token) { state("مفيش جلسة"); return; }
-    var url = socketUrl(opts.token);
+    var url = socketUrl(opts.token, opts.dialect || "eg");
     try { ws = new WebSocket(url); } catch (e) { state("مش قادر أفتح المكالمة"); if (ui.done) ui.done("open_failed"); return; }
 
     ws.onopen = function () {
