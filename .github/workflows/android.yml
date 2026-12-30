@@ -28,15 +28,12 @@ jobs:
 
       - name: تجهيز الأيقونة والنغمة
         run: |
-          set -e
+          set -x
           RES=android/app/src/main/res
-          mkdir -p "$RES/raw"
-          cp assets/tones/bell.mp3 "$RES/raw/ring_bell.mp3"
-          IM=$(command -v magick || command -v convert)
-          for pair in mdpi:48 hdpi:72 xhdpi:96 xxhdpi:144 xxxhdpi:192; do
-            d="${pair%%:*}"; s="${pair##*:}"
-            mkdir -p "$RES/mipmap-$d"
-            "$IM" icons/icon-512.png -resize "${s}x${s}" "$RES/mipmap-$d/ic_launcher.png"
+          mkdir -p "$RES/raw" "$RES/mipmap-mdpi" "$RES/mipmap-hdpi" "$RES/mipmap-xhdpi" "$RES/mipmap-xxhdpi" "$RES/mipmap-xxxhdpi"
+          cp -v assets/tones/bell.mp3 "$RES/raw/ring_bell.mp3"
+          for d in mdpi hdpi xhdpi xxhdpi xxxhdpi; do
+            cp -v icons/icon-512.png "$RES/mipmap-$d/ic_launcher.png"
           done
 
       - name: فك الـ keystore
