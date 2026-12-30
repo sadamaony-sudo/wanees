@@ -441,7 +441,9 @@
           },
           body: JSON.stringify({
             text: clean,
-            voice: (opts && opts.gender) === "f" ? "woman" : "man"
+            voice: (opts && opts.gender) === "f" ? "woman" : "man",
+            /* اللهجة: السيرفر بيتجاهلها دلوقتي، ولو دعمها هتشتغل من غير أي تعديل هنا */
+            dialect: (opts && opts.dialect) || "eg"
           }),
           signal: opts && opts.signal
         }).then(function (res) {
@@ -524,6 +526,30 @@
     window.speechSynthesis.onvoiceschanged = loadVoices;
   }
 
+  var DIALECT_LANGS = {
+    eg: ["ar-EG", "ar"],
+    gulf: ["ar-SA", "ar-AE", "ar-KW", "ar-QA", "ar-BH", "ar-OM", "ar"],
+    lev: ["ar-SY", "ar-LB", "ar-JO", "ar-PS", "ar"],
+    magh: ["ar-MA", "ar-DZ", "ar-TN", "ar"]
+  };
+
+  function pickVoiceForDialect(dialect, preferred) {
+    if (!("speechSynthesis" in window)) return null;
+    if (!voices.length) loadVoices();
+    var d = String(dialect || "eg").toLowerCase();
+    if (d === "eg" && preferred) {
+      for (var i = 0; i < voices.length; i++) if (voices[i].voiceURI === preferred) return voices[i];
+    }
+    var langs = DIALECT_LANGS[d] || DIALECT_LANGS.eg;
+    for (var k = 0; k < langs.length - 1; k++) {
+      for (var j = 0; j < voices.length; j++) {
+        if (String(voices[j].lang || "").toLowerCase() === langs[k].toLowerCase()) return voices[j];
+      }
+    }
+    if (d === "eg") return pickVoice(preferred);
+    return null;   /* مفيش صوت للهجة دي على الجهاز: بنسيب lang يوجّه */
+  }
+
   function pickVoice(preferred) {
     if (!("speechSynthesis" in window)) return null;
     if (!voices.length) loadVoices();
@@ -547,9 +573,10 @@
       if (!clean) return resolve(false);
       try { window.speechSynthesis.cancel(); } catch (e) {}
       var u = new SpeechSynthesisUtterance(clean.slice(0, 900));
-      var v = pickVoice(opts.voiceURI);
+      var dl = String(opts.dialect || "eg").toLowerCase();
+      var v = pickVoiceForDialect(dl, opts.voiceURI);
       if (v) u.voice = v;
-      u.lang = (v && v.lang) || "ar-EG";
+      u.lang = (v && v.lang) || (DIALECT_LANGS[dl] || DIALECT_LANGS.eg)[0];
       u.rate = opts.rate || 0.95;
       u.pitch = 1;
       u.onend = function () { resolve(true); };
@@ -577,6 +604,28 @@
     m: ["Orus", "Alnilam", "Iapetus"],
     f: ["Sulafat", "Leda", "Aoede"]
   };
+
+  /* كل لهجة ليها وصف صوت مختلف — الوصف هو اللي بيغيّر النبرة
+     والنطق في Gemini TTS، مش مجرد اسم الصوت */
+  var TTS_DIALECT = {
+    eg: { adj: "Egyptian", accent: "natural Cairo colloquial", extra: "" },
+    gulf: { adj: "Gulf Arab", accent: "natural Khaleeji Arabic as spoken in Riyadh and Kuwait",
+      extra: " Pronounce ق as a voiced Gulf g and ك in the Gulf way, keep the Gulf rhythm and vocabulary." },
+    lev: { adj: "Levantine", accent: "natural Shami Arabic as spoken in Beirut and Damascus",
+      extra: " Use the Levantine rhythm and vocabulary, soften the qaf the Shami way." },
+    magh: { adj: "Moroccan", accent: "natural Moroccan Darija",
+      extra: " Use the Maghrebi rhythm and vocabulary as heard in Casablanca." }
+  };
+
+  function ttsStyleFor(gender, dialect) {
+    var g = gender === "f" ? "woman" : "man";
+    var d = TTS_DIALECT[String(dialect || "eg").toLowerCase()] || TTS_DIALECT.eg;
+    if (d === TTS_DIALECT.eg) return gender === "f" ? TTS_STYLE_F : TTS_STYLE_M;
+    return "A confident " + d.adj + " " + g + " in his late twenties talking warmly and directly to one person: " +
+      "clear, " + d.accent + ", calm and warm but never rushed, every word fully pronounced, " +
+      "short beats between sentences." + d.extra +
+      " Not a narrator, not a commercial announcer.";
+  }
 
   var currentAudio = null;
   var lastTTS = "";
@@ -743,7 +792,7 @@
     var clean = String(text || "").slice(0, 600).trim();
     if (!clean) return Promise.resolve(false);
     var gender = opts.gender === "f" ? "f" : "m";
-    var style = gender === "f" ? TTS_STYLE_F : TTS_STYLE_M;
+    var style = ttsStyleFor(gender, opts.dialect);
     var voices = TTS_VOICES[gender].slice();
     if (opts.voiceName) voices.unshift(opts.voiceName);
 
@@ -1186,8 +1235,8 @@
       try { window.speechSynthesis && window.speechSynthesis.cancel(); } catch (e) {}
     },
     lastTTS: function () { return lastTTS; },
-    ttsStyle: function (gender) {
-      return gender === "f" ? TTS_STYLE_F : TTS_STYLE_M;
+    ttsStyle: function (gender, dialect) {
+      return ttsStyleFor(gender, dialect);
     },
     ttsVoiceName: function (gender) {
       return (TTS_VOICES[gender === "f" ? "f" : "m"] || [""])[0];

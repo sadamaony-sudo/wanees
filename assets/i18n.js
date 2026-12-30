@@ -292,6 +292,23 @@
   };
   for (var _k3 in MEMO) { if (Object.prototype.hasOwnProperty.call(MEMO, _k3) && !Object.prototype.hasOwnProperty.call(DICT, _k3)) DICT[_k3] = MEMO[_k3]; }
 
+  /* اللهجات */
+  var DIAL = {
+    "لهجة ونيس": "Wanees's dialect",
+    "اختار اللهجة اللي تحب ونيس يكلمك بيها.": "Pick the dialect you want Wanees to talk in.",
+    "مصري": "Egyptian",
+    "خليجي": "Gulf",
+    "شامي": "Levantine",
+    "مغربي": "Moroccan",
+    "المصري متاح للكل. الباقي في VIP.": "Egyptian is free for everyone. The rest is in VIP.",
+    "اللهجة بتغيّر كلامه وصوته في المكالمة كمان.": "The dialect changes his words and his voice in calls too.",
+    "تمام، هتكلم مصري": "Okay, I'll speak Egyptian",
+    "تمام، هتكلم خليجي": "Okay, I'll speak Gulf",
+    "تمام، هتكلم شامي": "Okay, I'll speak Levantine",
+    "تمام، هتكلم مغربي": "Okay, I'll speak Moroccan"
+  };
+  for (var _k4 in DIAL) { if (Object.prototype.hasOwnProperty.call(DIAL, _k4) && !Object.prototype.hasOwnProperty.call(DICT, _k4)) DICT[_k4] = DIAL[_k4]; }
+
 
   var EXTRA = {
     "الاتصال قطع. جرّب تاني.": "Connection lost. Try again.",

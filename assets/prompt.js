@@ -312,6 +312,28 @@
     return "[إيموجي: " + t + "]";
   }
 
+  /* ---------------- اللهجة ---------------- */
+
+  var DIALECT_HINTS = {
+    eg: "مصري قاهري زي ما هو متعوّد: إيه، إزاي، عايز، خالص، كده، دلوقتي، مفيش، خلاص.",
+    gulf: "خليجي: وش أخبارك، شلون، أبي/أبغى، الحين، زين، عساك طيب، وش رايك. " +
+      "بلاش المفردات المصرية (خالص، كده، مفيش، عايز، إزاي) وبدّلها بالخليجي.",
+    lev: "شامي: كيفك، شو، هلق، بدي، منيح، كتير، عن جد، يا هلا، شو القصة. " +
+      "بلاش المفردات المصرية (خالص، كده، مفيش، عايز، إزاي) وبدّلها بالشامي.",
+    magh: "مغربي دارجة: كيف داير، شنو، دابا، بغيت، مزيان، بزاف، واخا، فين. " +
+      "بلاش المفردات المصرية (خالص، كده، مفيش، عايز، إزاي) وبدّلها بالمغربي."
+  };
+
+  function dialectLine(settings) {
+    var d = String((settings && settings.dialect) || "").toLowerCase();
+    if (!d) return "";   /* واجهة إنجليزي: اللهجة مالهاش لازمة */
+    var hint = DIALECT_HINTS[d];
+    if (!hint) return "";
+    return "اللهجة اللي اختارها بنفسه من الإعدادات: " + hint + "\n" +
+      "التزم باللهجة دي حتى لو هو كتب بلهجة تانية، ومتخلطش لهجتين في نفس الرد. " +
+      "لو رديت بالإنجليزي، اللهجة مش مهمة.";
+  }
+
   function buildMessages(opts) {
     var settings = opts.settings || {};
     var text = opts.text || "";
@@ -323,7 +345,8 @@
       headerLine(settings, opts.now),
       (D.lengthHint || {})[settings.length] || (D.lengthHint || {}).short || "",
       profileLine(settings),
-      nameRule(settings, opts.appName)
+      nameRule(settings, opts.appName),
+      dialectLine(settings)
     ];
 
     if (facts.length) {
@@ -420,6 +443,7 @@
     cleanForSpeech: cleanForSpeech,
     markEmoji: markEmoji,
     headerLine: headerLine,
+    dialectLine: dialectLine,
     refuseRepeat: (D.refuseRepeat || "لأ، ما ينفعش أقول كده 🙏")
   };
 })();

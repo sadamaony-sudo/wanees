@@ -104,6 +104,7 @@
     return {
       name: "", gender: "", age: "", tz: "Africa/Cairo", city: "الغردقة",
       length: "short",
+      dialect: "eg",
       keys: { gemini: "", groq: "", openrouter: "" },
       models: { gemini: "", groq: "", openrouter: "" },
       mock: false,
@@ -163,7 +164,7 @@
      ========================================================== */
 
   var APP_VERSION = "1.0";
-  var BUILD = 84;                    /* بيتزوّد مع كل زيب */
+  var BUILD = 85;                    /* بيتزوّد مع كل زيب */
 
   /* سجل التحديثات: الأحدث فوق. زوّد سطر واحد في الأول لكل تحديث. */
   /* سجل التحديثات: إدخال واحد نضيف — التطبيق لسه بيتعرض لأول مرة،
@@ -1547,7 +1548,7 @@
     var messages = P.buildMessages({
       text: opts.apiText || clean,
       appName: appName(),
-      settings: state.settings,
+      settings: Object.assign({}, state.settings, { dialect: promptDialect() }),
       facts: memRowsForPrompt(),
       reminders: state.reminders.slice(-8),
       history: history.slice(0, -1),
@@ -1834,7 +1835,7 @@
   function offerDeviceVoice(msg, text) {
     if (msg) msg._voiceText = text;
     try {
-      var p = T.speakDevice(text, { gender: state.settings.voiceGender === "f" ? "f" : "m", rate: 0.95 });
+      var p = T.speakDevice(text, { gender: state.settings.voiceGender === "f" ? "f" : "m", rate: 0.95, dialect: effectiveDialect() });
       if (p && p.catch) p.catch(function () { voiceFallbackNote({}); });
     } catch (e) {
       voiceFallbackNote({});
@@ -1847,6 +1848,7 @@
     return T.speak(clean, {
       voiceURI: state.settings.voiceURI,
       rate: 0.95,
+      dialect: effectiveDialect(),
       gender: state.settings.voiceGender === "f" ? "f" : "m",
       onFallback: function () { /* بنكمّل بصوت الجهاز في صمت */ }
     }).then(function (ok) {
@@ -2267,7 +2269,7 @@
     var history = historyForModel(20).concat(call.history);
     var messages = P.buildMessages({
       text: text,
-      settings: Object.assign({}, state.settings, { length: "short" }),
+      settings: Object.assign({}, state.settings, { length: "short", dialect: promptDialect() }),
       facts: memRowsForPrompt(),
       reminders: state.reminders.slice(-5),
       history: history
@@ -3186,6 +3188,48 @@
     return flag && !until;
   }
 
+  /* ===== اللهجة ===== */
+  var DIALECTS = ["eg", "gulf", "lev", "magh"];
+
+  /* اللهجة الفعلية: المصري للكل، والباقي VIP بس */
+  function effectiveDialect() {
+    var d = String((state.settings && state.settings.dialect) || "eg").toLowerCase();
+    if (DIALECTS.indexOf(d) < 0) d = "eg";
+    if (d !== "eg" && !vipActive()) return "eg";
+    return d;
+  }
+
+  /* اللهجة في البرومبت: للعربي بس. الواجهة إنجليزي = مفيش سطر لهجة */
+  function promptDialect() {
+    try {
+      if (window.WaneesI18n && window.WaneesI18n.getLang && window.WaneesI18n.getLang() === "en") return "";
+    } catch (e) {}
+    return effectiveDialect();
+  }
+
+  function pickDialect(d) {
+    if (DIALECTS.indexOf(d) < 0) return;
+    if (d !== "eg" && !vipActive()) { try { openVip(); } catch (e) {} return; }
+    state.settings.dialect = d;
+    saveSettings();
+    paintDialects();
+    toast("تمام، هتكلم " + ({ eg: "مصري", gulf: "خليجي", lev: "شامي", magh: "مغربي" }[d] || "مصري"));
+  }
+
+  function paintDialects() {
+    var seg = $("dialectSeg");
+    if (!seg) return;
+    var cur = effectiveDialect();
+    var vip = vipActive();
+    Array.prototype.forEach.call(seg.querySelectorAll("button"), function (b) {
+      var d = b.getAttribute("data-d");
+      b.classList.toggle("on", d === cur);
+      b.classList.toggle("locked", d !== "eg" && !vip);
+    });
+    var note = $("dialectNote");
+    if (note) note.textContent = vip ? "اللهجة بتغيّر كلامه وصوته في المكالمة كمان." : "المصري متاح للكل. الباقي في VIP.";
+  }
+
   /* ===== صندوق الرسائل ===== */
   var inboxMsgs = [];
   var inboxOpen = false;
@@ -3815,6 +3859,7 @@
     Array.prototype.forEach.call(document.querySelectorAll("#voiceGender button"), function (b) {
       b.classList.toggle("on", b.getAttribute("data-g") === g);
     });
+    paintDialects();
   }
 
   /* اللغة: عربي (افتراضي) أو English — الاتجاه بيتقلب معاها */
@@ -3916,6 +3961,11 @@
     $("stickerGrid").addEventListener("click", function (e) {
       var b = e.target && e.target.closest ? e.target.closest("[data-sticker]") : null;
       if (b) sendSticker(b.getAttribute("data-sticker"));
+    });
+    var dseg = $("dialectSeg");
+    if (dseg) dseg.addEventListener("click", function (e) {
+      var b = e.target && e.target.closest ? e.target.closest("button[data-d]") : null;
+      if (b) pickDialect(b.getAttribute("data-d"));
     });
     var memToggle = $("memoryToggle");
     if (memToggle) memToggle.addEventListener("change", function () { setMemoryOn(memToggle.checked); });
@@ -6174,7 +6224,7 @@
         var txt = P.cleanForSpeech(act.getAttribute("data-text") || "");
         if (txt) {
           act.disabled = true;
-          T.speakDevice(txt, { gender: state.settings.voiceGender === "f" ? "f" : "m" })
+          T.speakDevice(txt, { gender: state.settings.voiceGender === "f" ? "f" : "m", dialect: effectiveDialect() })
             .then(function (ok) {
               act.disabled = false;
               if (!ok) toast("صوت الجهاز مش شغال على الجهاز ده.");

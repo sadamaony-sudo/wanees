@@ -2467,3 +2467,18 @@ html[data-theme="light"] .vip-mark.t-y{color:#2A1804;background:linear-gradient(
 .set-toggle input{width:18px;height:18px;flex:0 0 auto;accent-color:var(--amber-2)}
 .set-toggle span{flex:1;min-width:0}
 #memoryLock .primary-btn{margin-top:2px}
+
+/* ---------------- اللهجات ---------------- */
+#dialectSeg button{position:relative;padding-inline:8px;font-size:13px;white-space:nowrap}
+#dialectSeg button.locked{color:var(--muted-2)}
+#dialectSeg .lk{
+  display:none;width:9px;height:11px;margin-inline-start:4px;
+  border:1.5px solid currentColor;border-radius:2px;
+  vertical-align:middle;position:relative;top:-1px;
+}
+#dialectSeg .lk::before{
+  content:"";position:absolute;top:-5px;left:1.5px;
+  width:4px;height:5px;border:1.5px solid currentColor;
+  border-bottom:0;border-radius:3px 3px 0 0;
+}
+#dialectSeg button.locked .lk{display:inline-block}
