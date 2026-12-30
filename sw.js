@@ -6,8 +6,8 @@
      أكتر من ٤ ثواني بنعرض النسخة المحفوظة (فالتطبيق بيفتح أوفلاين عادي).
    - الأيقونات والصور والخطوط: من الكاش الأول (أسرع ومش بتتغير). */
 
-var CACHE = "wanees-v79";
-var NET_TIMEOUT = 4000;
+var CACHE = "wanees-v80";
+var NET_TIMEOUT = 4000;   /* لو النت اتأخر أكتر من كده بنعرض المحفوظ */
 
 var SHELL = [
   "./",
@@ -96,7 +96,10 @@ function networkFirst(req) {
       offlineFallback(req).then(resolve);
     }, NET_TIMEOUT);
 
-    fetch(req).then(function (res) {
+    /* الصفحة نفسها بنطلبها من غير كاش المتصفح خالص: عشان أول فتحة
+       بعد أي نشر تيجي بالـHTML الجديد مش نسخة عنده من ١٠ دقايق */
+    var opts = (req.mode === "navigate" || req.destination === "document") ? { cache: "no-store" } : undefined;
+    fetch(req, opts).then(function (res) {
       if (settled) return;
       settled = true;
       clearTimeout(timer);
