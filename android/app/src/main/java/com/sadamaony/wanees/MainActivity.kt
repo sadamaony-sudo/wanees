@@ -49,6 +49,8 @@ class MainActivity : Activity() {
             useWideViewPort = true
             loadWithOverviewMode = true
             cacheMode = WebSettings.LOAD_DEFAULT
+            /* اللينكات اللي target=_blank تتحوّل للتنقّل العادي، وبعدها بنمسكها فوق */
+            setSupportMultipleWindows(false)
             /* جوجل بترفض تسجيل الدخول جوه ويب فيو لو عرفت إنه ويب فيو */
             userAgentString = userAgentString.replace("; wv", "").replace(" Version/4.0", "")
         }
@@ -70,13 +72,24 @@ class MainActivity : Activity() {
             }
 
             override fun shouldOverrideUrlLoading(view: WebView?, req: WebResourceRequest?): Boolean {
-                val u = req?.url?.toString() ?: return false
-                if (req != null && !req.isForMainFrame) return false
-                if (u.contains("accounts.google.com")) {
+                val uri = req?.url ?: return false
+                val raw = uri.toString()
+                val scheme = (uri.scheme ?: "").lowercase()
+                val host = (uri.host ?: "").lowercase()
+
+                /* تسجيل الدخول بجوجل: كروم مش الويب فيو */
+                if (req != null && req.isForMainFrame && host.contains("accounts.google.com")) {
                     openInChrome()
                     return true
                 }
-                return false
+
+                /* أي حاجة جوه موقعنا نفسه: تفضل هنا */
+                val ours = scheme == "http" || scheme == "https"
+                if (ours && (host == OUR_HOST || host.endsWith("." + OUR_HOST))) return false
+
+                /* كل حاجة تانية (واتساب، تليفون، ميل، أي موقع بره): بره التطبيق */
+                openExternal(raw)
+                return true
             }
         }
         web.webChromeClient = object : WebChromeClient() {
@@ -188,6 +201,28 @@ class MainActivity : Activity() {
         }
     }
 
+    /** لينك بره التطبيق: بنسلّمه للنظام، ولو مفيش تطبيق يفتحه منرجعش لشاشة بيضا. */
+    private fun openExternal(raw: String) {
+        try {
+            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(raw)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            return
+        } catch (e: Exception) {
+        }
+        /* whatsapp://send?phone=... من غير تطبيق واتساب: نحاول نسخة الويب */
+        try {
+            val u = Uri.parse(raw)
+            val phone = u.getQueryParameter("phone")
+            if (!phone.isNullOrBlank()) {
+                startActivity(
+                    Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/" + phone))
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                )
+            }
+        } catch (e: Exception) {
+            /* مفيش حاجة تفتحه — بنسيب المستخدم في التطبيق زي ما هو */
+        }
+    }
+
     private fun jsString(s: String): String {
         val sb = StringBuilder("\"")
         for (c in s) {
@@ -215,6 +250,7 @@ class MainActivity : Activity() {
 
     companion object {
         private const val REQ_MIC = 31
+        private const val OUR_HOST = "sadamaony-sudo.github.io"
 
         /** التطبيق قدام المستخدم دلوقتي؟ الرنة بتفرق على الأساس ده. */
         @Volatile
