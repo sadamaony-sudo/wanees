@@ -17,7 +17,7 @@
      ========================================================== */
   var CFG = {
     api: {
-      stats: "/api/admin/stats",                 /* GET → {total, active, inactive, vip, banned, new_7d} */
+      stats: "/api/admin/stats",                 /* GET → {users_total, users_active_7d, vip_count, banned_now, users_new_7d, ...} */
       users: "/api/admin/users",                 /* GET ?q=&filter= → {ok, users:[...]} */
       vip: "/api/admin/users/:id/vip",           /* POST {days} → 30 / 90 / 0 إلغاء / -1 بلا نهاية */
       ban: "/api/admin/users/:id/ban",           /* POST من غير body */
@@ -32,7 +32,7 @@
     appPath: "./"
   };
 
-  var BUILD = "113";
+  var BUILD = "114";
   var users = [];            /* آخر قايمة اتجابت */
   var filter = "all";
   var query = "";
@@ -209,11 +209,18 @@
   /* ---------- الأرقام ---------- */
   function loadStats() {
     api(CFG.api.stats).then(function (j) {
-      $("stTotal").textContent = num(j.total != null ? j.total : j.users);
-      $("stActive").textContent = num(j.active);
-      $("stInactive").textContent = num(j.inactive);
-      $("stVip").textContent = num(j.vip);
-      $("stBanned").textContent = num(j.banned);
+      /* ١١٤: السيرفر بيرجّع users_total / users_active_7d / vip_count / banned_now / users_new_7d
+         (مش total/active/inactive/banned/new_7d) — الكروت كانت بتقرا أسماء مش موجودة وبتطلع «—». */
+      var totN = (j.users_total != null ? j.users_total : (j.total != null ? j.total : j.users));
+      var actN = (j.users_active_7d != null ? j.users_active_7d : j.active);
+      var banN = (j.banned_now != null ? j.banned_now : j.banned);
+      $("stTotal").textContent = num(totN);
+      $("stActive").textContent = num(actN);
+      $("stInactive").textContent = (totN != null && actN != null && isFinite(Number(totN)) && isFinite(Number(actN)))
+        ? num(Number(totN) - Number(actN))
+        : num(j.inactive);
+      $("stVip").textContent = num(j.vip_count != null ? j.vip_count : j.vip);
+      $("stBanned").textContent = num(banN);
       $("stBannedNow").textContent = num(j.banned_now != null ? j.banned_now : j.banned);
       /* فلتر «محظور» بيوريك العدد على طول */
       try {
@@ -222,7 +229,7 @@
         if (chip) chip.textContent = (bn ? ("محظور · " + num(bn)) : "محظور");
       } catch (e) {}
       $("stAppeals").textContent = num(j.appeals_open != null ? j.appeals_open : j.appeals);
-      $("stNew").textContent = num(j.new_7d != null ? j.new_7d : j.new7);
+      $("stNew").textContent = num(j.users_new_7d != null ? j.users_new_7d : (j.new_7d != null ? j.new_7d : j.new7));
       if (j.appeals_open != null) setAppealsN(Number(j.appeals_open) || 0);
       /* ١١٣: فتحوا / جرّبوا / حمّلوا */
       try {
@@ -857,7 +864,7 @@
 
   function boot() {
     var bd = $("adBuild");
-    if (bd) bd.textContent = "نسخة ١١٣";
+    if (bd) bd.textContent = "نسخة ١١٤";
     if (!appSession()) {
       showGate("افتح التطبيق وسجّل الدخول بحسابك أولًا، ثم ارجع إلى هذه الصفحة.");
       return;
