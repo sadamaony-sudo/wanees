@@ -2737,3 +2737,11 @@ html[data-theme="light"] .vip-mark.t-y{color:#3A2200;background:linear-gradient(
   margin:0 0 10px;font-size:11px;line-height:1.6;color:#F2A9A9;
   direction:ltr;text-align:left;word-break:break-word;font-family:ui-monospace,Menlo,Consolas,monospace;
 }
+
+/* ---------- ١٠٤: كارت تشخيص الإشعارات — بيظهر بس مع ?dev=1 ---------- */
+.diag-list{display:flex;flex-direction:column;gap:6px;margin:6px 0 12px}
+.diag-row{display:flex;gap:10px;align-items:flex-start;font-size:12px;line-height:1.6;direction:ltr;text-align:left}
+.diag-k{flex:0 0 44%;color:var(--muted);font-family:ui-monospace,Menlo,Consolas,monospace;word-break:break-word}
+.diag-v{flex:1;color:var(--text);font-family:ui-monospace,Menlo,Consolas,monospace;word-break:break-all}
+.diag-ok{color:#7FDFA6}
+.diag-bad{color:#F2A9A9}

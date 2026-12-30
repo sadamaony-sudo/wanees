@@ -167,7 +167,7 @@
      ========================================================== */
 
   var APP_VERSION = "1.0";
-  var BUILD = 103;                    /* بيتزوّد مع كل زيب */
+  var BUILD = 104;                    /* بيتزوّد مع كل زيب */
 
   /* سجل التحديثات: الأحدث فوق. زوّد سطر واحد في الأول لكل تحديث. */
   /* سجل التحديثات: إدخال واحد نضيف — التطبيق لسه بيتعرض لأول مرة،
@@ -4297,6 +4297,72 @@
       return pushFail(msg);
     });
   }
+  /* ===== ١٠٤: كارت تشخيص الإشعارات — بيتبني مع ?dev=1 بس =====
+     عشان أي حد يقدر يبعت صورة واحدة وأنا أعرف: إذن الإشعارات، والـSW،
+     والاشتراك، وطول الـendpoint، وآخر خطأ. وفي زر إشعار تجريبي محلي. */
+  function paintDiag() {
+    var card = $("diagCard");
+    if (!card) return;
+    if (!devMode()) { card.classList.add("hidden"); card.innerHTML = ""; return; }
+    card.classList.remove("hidden");
+    var rows = [];
+    function row(k, v, cls) {
+      rows.push('<div class="diag-row"><span class="diag-k">' + k + '</span><span class="diag-v ' + (cls || "") + '">' + String(v) + '</span></div>');
+    }
+    var perm = permOf();
+    row("build", BUILD);
+    row("notification.permission", perm, perm === "granted" ? "diag-ok" : "diag-bad");
+    row("push supported", pushSupported() ? "yes" : "no", pushSupported() ? "diag-ok" : "diag-bad");
+    row("ios / standalone", (isIOS() ? "ios" : "no") + " / " + (isStandalone() ? "standalone" : "browser"));
+    row("pushState", pushState, pushState === "on" ? "diag-ok" : (pushState === "failed" ? "diag-bad" : ""));
+    row("pushErr", pushErr || "-");
+    row("localStorage push_on", (function () { try { return localStorage.getItem(PUSH_ON_KEY) || "-"; } catch (e) { return "?"; } })());
+    card.innerHTML = '<h3>تشخيص الإشعارات</h3>' +
+      '<div class="diag-list" id="diagBase">' + rows.join("") + '</div>' +
+      '<div class="diag-list" id="diagLive"></div>' +
+      '<button class="primary-btn push-btn" id="diagTestBtn" type="button">إشعار تجريبي</button>' +
+      '<p class="hint" id="diagTestNote"></p>';
+
+    var live = $("diagLive");
+    function lrow(k, v, cls) {
+      if (!live) return;
+      live.insertAdjacentHTML("beforeend", '<div class="diag-row"><span class="diag-k">' + k + '</span><span class="diag-v ' + (cls || "") + '">' + String(v) + '</span></div>');
+    }
+    try {
+      if (!navigator.serviceWorker || !navigator.serviceWorker.getRegistration) {
+        lrow("serviceWorker", "not available", "diag-bad");
+      } else {
+        lrow("controller", navigator.serviceWorker.controller ? "active" : "none (first load)", navigator.serviceWorker.controller ? "diag-ok" : "diag-bad");
+        navigator.serviceWorker.getRegistration().then(function (reg) {
+          if (!reg) { lrow("registration", "none", "diag-bad"); return; }
+          lrow("registration.scope", reg.scope);
+          lrow("active script", (reg.active && reg.active.scriptURL) || "none");
+          lrow("waiting", reg.waiting ? "yes (update pending)" : "no");
+          if (!reg.pushManager) { lrow("pushManager", "missing", "diag-bad"); return; }
+          reg.pushManager.getSubscription().then(function (sub) {
+            if (!sub) { lrow("subscription", "none", "diag-bad"); return; }
+            var host = "";
+            try { host = new URL(sub.endpoint).host; } catch (e) { host = "?"; }
+            lrow("subscription", "yes", "diag-ok");
+            lrow("endpoint host", host);
+            lrow("endpoint length", String(sub.endpoint || "").length);
+            lrow("endpoint tail", String(sub.endpoint || "").slice(-8));
+            try {
+              var cur = sub.options && sub.options.applicationServerKey;
+              lrow("sub key bytes", cur ? String(new Uint8Array(cur).length) : "none");
+            } catch (e2) { lrow("sub key bytes", "?"); }
+          }).catch(function (e) { lrow("subscription", "error: " + (e && e.message), "diag-bad"); });
+        }).catch(function (e) { lrow("registration", "error: " + (e && e.message), "diag-bad"); });
+      }
+    } catch (e) { lrow("sw check", "error: " + (e && e.message), "diag-bad"); }
+
+    var tb = $("diagTestBtn"), note = $("diagTestNote");
+    if (tb) tb.addEventListener("click", function () {
+      notifyFromSW("ونيس", "إشعار تجريبي — لو ظهر يبقى العرض شغال.", "wanees-test");
+      if (note) note.textContent = "اتبعت — لو مش ظاهر، الإذن أو إعدادات النظام واقفة.";
+    });
+  }
+
   function bindPushBtn() {
     var btn = $("pushBtn");
     if (!btn || btn.dataset.bound === "1") return;
@@ -4882,6 +4948,7 @@
     try { renderMemory(); } catch (e) {}
     try { bindPushBtn(); } catch (e) {}
     try { paintPushUI(); } catch (e) {}
+    try { paintDiag(); } catch (e) {}
     try { loadAppointments(false); } catch (e) {}
     try { if (isIOS() && !isStandalone()) showPushHint(); } catch (e) {}
     els.settingsScreen.classList.add("open");
