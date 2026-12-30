@@ -15,10 +15,10 @@ class AlarmReceiver : BroadcastReceiver() {
         }
         if (a != AlarmScheduler.ACTION_DUE) return
 
-        val id = intent.getStringExtra("id") ?: return
-        if (Prefs.fired(context).contains(id)) return
-        Prefs.markFired(context, listOf(id))
-        Prefs.removeScheduled(context, id)
+        val key = intent.getStringExtra("key") ?: intent.getStringExtra("id") ?: return
+        if (Prefs.fired(context).contains(key)) return
+        Prefs.markFired(context, listOf(key))
+        Prefs.removeScheduled(context, key)
         val text = intent.getStringExtra("text") ?: "موعدك الآن"
         AlarmScheduler.fire(context, text)
     }
