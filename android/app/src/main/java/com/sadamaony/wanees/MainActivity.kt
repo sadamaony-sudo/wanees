@@ -129,8 +129,14 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        visible = true
         web.evaluateJavascript(WATCH_JS, null)
         ReminderService.start(this)
+    }
+
+    override fun onPause() {
+        super.onPause()
+        visible = false
     }
 
     @Deprecated("Android 13+ has predictive back, but this still works")
@@ -153,6 +159,40 @@ class MainActivity : Activity() {
         }
     }
 
+
+    /** wanees://auth?token=... — اللي بيرجع من تاب كروم بعد تسجيل الدخول بجوجل. */
+    private fun tokenFromLink(i: Intent?): String {
+        val d = i?.data ?: return ""
+        if (!"wanees".equals(d.scheme, true)) return ""
+        if (!"auth".equals(d.host, true)) return ""
+        return (d.getQueryParameter("token") ?: "").trim()
+    }
+
+    private fun appTokenUrl(token: String): String =
+        SITE + "?app_token=" + Uri.encode(token)
+
+    /** الدخول بجوجل مرفوض جوه الويب فيو، فبنفتحه في كروم نفسه. */
+    private fun openInChrome() {
+        try {
+            val i = Intent(Intent.ACTION_VIEW, Uri.parse(SITE + "?app_redirect=wanees&app_google=1"))
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            startActivity(i)
+        } catch (e: Exception) {
+        }
+    }
+
+    private fun jsString(s: String): String {
+        val sb = StringBuilder("\"")
+        for (c in s) {
+            when (c) {
+                '"' -> sb.append("\\\"")
+                '\\' -> sb.append("\\\\")
+                else -> if (c < ' ') sb.append(' ') else sb.append(c)
+            }
+        }
+        return sb.append('"').toString()
+    }
+
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         if (requestCode != REQ_MIC) return
@@ -168,6 +208,11 @@ class MainActivity : Activity() {
 
     companion object {
         private const val REQ_MIC = 31
+
+        /** التطبيق قدام المستخدم دلوقتي؟ الرنة بتفرق على الأساس ده. */
+        @Volatile
+        var visible = false
+            private set
         const val SITE = "https://sadamaony-sudo.github.io/wanees/"
         private val BG = Color.parseColor("#0C0C18")
 
