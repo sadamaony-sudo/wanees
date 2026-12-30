@@ -6,7 +6,7 @@
      أكتر من ٤ ثواني بنعرض النسخة المحفوظة (فالتطبيق بيفتح أوفلاين عادي).
    - الأيقونات والصور والخطوط: من الكاش الأول (أسرع ومش بتتغير). */
 
-var CACHE = "wanees-v112";
+var CACHE = "wanees-v114";
 var NET_TIMEOUT = 4000;   /* لو النت اتأخر أكتر من كده بنعرض المحفوظ */
 
 /* ١٠٦: سجل آخر push — الـSW مالوش localStorage، فبنسجّل في Cache Storage
@@ -24,6 +24,8 @@ function writePushLog(obj) {
 var SHELL = [
   "./",
   "./index.html",
+  "./about.html",
+  "./sadam-portrait.jpg",
   "./manifest.webmanifest",
   "./assets/styles.css",
   "./assets/config.js",
@@ -51,7 +53,16 @@ var SHELL = [
 /* الستيكرات: ملف لكل id في العيلتين.
    المسار فيه رقم النسخة (?v=N) زي اللي في التطبيق، عشان أي بيلد جديد
    يجيب الصور الجديدة بدل ما يخدم القديمة من الكاش. */
-var VERSION = CACHE.replace(/^wanees-v/, "");
+/* رقم نسخة ملفات التطبيق (نفس ?v= اللي في index.html) — بناخده من رابط
+   الـSW نفسه (sw.js?v=112) عشان precache الستيكرات يفضل على نفس المسارات
+   اللي الصفحة بتطلبها. كاش الـSW لوحده بيتغيّر من غير ما يغيّر المسارات. */
+var VERSION = (function () {
+  try {
+    var v = new URL(self.location.href).searchParams.get("v");
+    if (v) return v;
+  } catch (e) {}
+  return CACHE.replace(/^wanees-v/, "");
+})();
 var STICKER_IDS = ["laugh","laugh-hard","giggle","love","love-eyes","kiss","sad","cry",
   "angry","annoyed","shocked","confused","think","smug","side-eye","clap",
   "thumbs-up","no","ok","sleep","coffee","fire","facepalm","scared"];
