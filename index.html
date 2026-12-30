@@ -16,7 +16,7 @@
 <link rel="apple-touch-icon" href="icons/apple-touch-icon-180.png">
 <script>try{if(localStorage.getItem("wanees_theme")==="light")document.documentElement.setAttribute("data-theme","light");}catch(e){}</script>
 <style>html{background:#0C0C18}html[data-theme="light"]{background:#FBF6EC}</style>
-<link rel="stylesheet" href="assets/styles.css?v=99">
+<link rel="stylesheet" href="assets/styles.css?v=100">
 </head>
 <body>
 
@@ -126,10 +126,11 @@
   </header>
   <p class="st-mode" id="strangerMode">محادثة</p>
   <div class="stranger-body">
-    <p class="st-country hidden" id="strangerCountry"></p>
+    <p class="st-country hidden" id="strangerCountry"><span class="call-vip-tag hidden" id="strangerVipTag"></span></p>
     <div class="stranger-chat" id="strangerChat"></div>
     <div class="stranger-wait" id="strangerWait">
       <p id="strangerMsg">لا يوجد أحد الآن</p>
+      <p class="hint st-geo-note">يعرض «غريب» بلدك الحقيقي للأشخاص الذين تتحدث معهم. لن يُعرض موقعك الدقيق.</p>
       <p class="st-wait-code hidden" id="strangerWaitCode" dir="ltr"></p>
       <div class="st-wait-actions">
         <button id="strangerRetry" type="button">حاول مرة أخرى</button>
@@ -410,21 +411,22 @@
 
     <div class="card" id="profileCard">
       <h3>بياناتك</h3>
-      <p class="hint">الاسم والسن والبلد — ونيس يتحدث بلهجة بلدك.</p>
+      <p class="hint">الاسم والسن والبلد — ونيس يتحدث بلغة بلدك.</p>
       <p class="prof-summary" id="profileSummary"></p>
       <button class="ghost-btn" id="profileEditBtn" type="button">عدّل بياناتك</button>
     </div>
 
     <div class="card" id="dialectCard">
-      <h3>لهجة ونيس</h3>
-      <p class="hint">اختر اللهجة التي تحب أن يتحدث بها ونيس معك.</p>
+      <h3>لغة ونيس</h3>
+      <p class="hint">اختر اللغة أو اللهجة التي تحب أن يتحدث بها ونيس معك.</p>
       <div class="seg" id="dialectSeg">
         <button type="button" data-d="eg" class="on">مصري</button>
         <button type="button" data-d="gulf">خليجي<span class="lk" aria-hidden="true"></span></button>
         <button type="button" data-d="lev">شامي<span class="lk" aria-hidden="true"></span></button>
         <button type="button" data-d="magh">مغربي<span class="lk" aria-hidden="true"></span></button>
+        <button type="button" data-d="iq">عراقي<span class="lk" aria-hidden="true"></span></button>
       </div>
-      <p class="hint" id="dialectNote" style="margin-top:10px">اللهجات الأخرى في VIP — المصرية مجانية للجميع.</p>
+      <p class="hint" id="dialectNote" style="margin-top:10px">لغتك مجانية دائمًا. اللغات واللهجات الأخرى في VIP.</p>
       <div class="dialect-stale hidden" id="dialectStale">
         <p class="hint" id="dialectStaleText"></p>
         <button class="primary-btn" id="dialectVipBtn" type="button">رجّع الاشتراك</button>
@@ -632,12 +634,12 @@
 
 <section class="call hidden" id="callScreen" aria-hidden="true">
   <div class="call-top">
-    <p class="call-label">مكالمة مع <span id="callName">Wanees</span></p>
+    <p class="call-label">مكالمة مع <span id="callName">Wanees</span><span class="call-vip-tag hidden" id="callVipTag"></span></p>
     <p class="call-timer" id="callTimer">0:00</p>
   </div>
   <div class="call-stage">
     <div class="rings" id="callRings"><span></span><span></span><span></span></div>
-    <div class="call-avatar"><img src="icons/icon-512.png" alt=""></div>
+    <div class="call-avatar"><span class="call-frame" id="callFrame" aria-hidden="true"></span><img src="icons/icon-512.png" alt=""></div>
   </div>
   <p class="call-state" id="callState">بيسمعك...</p>
   <div class="call-transcript" id="callTranscript"></div>
@@ -884,18 +886,18 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<script src="assets/config.js?v=99"></script>
-<script src="assets/i18n.js?v=99"></script>
-<script src="assets/data.js?v=99"></script>
-<script src="assets/providers.js?v=99"></script>
-<script src="assets/stickers.js?v=99"></script>
-<script src="assets/prompt.js?v=99"></script>
-<script src="assets/convo.js?v=99"></script>
-<script src="assets/live.js?v=99"></script>
-<script src="assets/livecall.js?v=99"></script>
-<script src="assets/stranger.js?v=99"></script>
-<script src="assets/frames.js?v=99"></script>
-<script src="assets/app.js?v=99"></script>
+<script src="assets/config.js?v=100"></script>
+<script src="assets/i18n.js?v=100"></script>
+<script src="assets/data.js?v=100"></script>
+<script src="assets/providers.js?v=100"></script>
+<script src="assets/stickers.js?v=100"></script>
+<script src="assets/prompt.js?v=100"></script>
+<script src="assets/convo.js?v=100"></script>
+<script src="assets/live.js?v=100"></script>
+<script src="assets/livecall.js?v=100"></script>
+<script src="assets/stranger.js?v=100"></script>
+<script src="assets/frames.js?v=100"></script>
+<script src="assets/app.js?v=100"></script>
 
 <!-- اختيار البلد -->
 <div class="country-sheet hidden" id="countrySheet" aria-hidden="true">
