@@ -167,7 +167,7 @@
      ========================================================== */
 
   var APP_VERSION = "1.0";
-  var BUILD = 111;                    /* بيتزوّد مع كل زيب */
+  var BUILD = 112;                    /* بيتزوّد مع كل زيب */
 
   /* سجل التحديثات: الأحدث فوق. زوّد سطر واحد في الأول لكل تحديث. */
   /* سجل التحديثات: إدخال واحد نضيف — التطبيق لسه بيتعرض لأول مرة،
@@ -8459,8 +8459,12 @@
                   hideBanScreen();
                 } else if (remote && remote.banned === true) {
                   var bu = Number(remote.banned_until || 0);
+                  /* ١١٢: سبب الحظر جاي من السيرفر (نص كامل) — بنعرضه زي ما هو */
+                  var br = String((remote.ban_reason || (remote.user && remote.user.ban_reason) || "")).trim();
                   if (bu && Math.abs(bu - Number(banInfo.until || 0)) > 60000) {
-                    saveBan({ reason: banInfo.reason, until: bu, bannedAt: banInfo.bannedAt || Date.now() });
+                    saveBan({ reason: br || banInfo.reason, until: bu, bannedAt: banInfo.bannedAt || Date.now() });
+                  } else if (br && br !== banInfo.reason) {
+                    saveBan({ reason: br, until: banInfo.until || bu, bannedAt: banInfo.bannedAt || Date.now() });
                   }
                 }
               } catch (e) {}

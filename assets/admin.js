@@ -32,7 +32,7 @@
     appPath: "./"
   };
 
-  var BUILD = "111";
+  var BUILD = "112";
   var users = [];            /* آخر قايمة اتجابت */
   var filter = "all";
   var query = "";
@@ -40,6 +40,18 @@
   var appealsN = 0;
   var banTarget = null;      /* الحساب اللي بنحظره الآن */
   var banDays = 3;
+  /* ١١٢: أسباب الحظر — نص كامل يُكتب في ban_reason ويظهر للمستخدم */
+  var BAN_REASONS = {
+    abuse:         { label: "إساءة أو تحرش",              text: "إساءة أو تحرش." },
+    sexual:        { label: "محتوى جنسي",                 text: "نشر محتوى جنسي." },
+    insult:        { label: "سب وقذف",                    text: "سب وقذف." },
+    impersonation: { label: "انتحال شخصية",               text: "انتحال شخصية." },
+    spam:          { label: "سبام أو إعلانات",            text: "إرسال رسائل مزعجة أو إعلانات." },
+    hack:          { label: "محاولة اختراق أو استغلال",   text: "محاولة اختراق أو استغلال." },
+    minor:         { label: "استخدام من هم دون السن",     text: "استخدام من هم دون السن المسموح." },
+    other:         { label: "سبب آخر",                    text: "" }
+  };
+  var banReasonKey = "";
   var vipTarget = null;
   var vipDays = 30;
   var vipMode = "vip";       /* vip | cancel */
@@ -377,7 +389,10 @@
     Array.prototype.forEach.call(document.querySelectorAll("#banDurs .ad-dur"), function (b) {
       b.classList.toggle("on", Number(b.getAttribute("data-days")) === banDays);
     });
-    $("banReasonInput").value = "";
+    banReasonKey = "";
+    var note = $("banNoteInput");
+    if (note) { note.value = ""; note.placeholder = "ملاحظة إضافية (اختياري)"; note.classList.remove("req"); }
+    paintBanReasons();
     $("banSheet").classList.remove("hidden");
   }
 
@@ -386,10 +401,37 @@
     banTarget = null;
   }
 
+  /* حالة أزرار الأسباب + اشتراط الملاحظة لما يختار «سبب آخر» */
+  function paintBanReasons() {
+    Array.prototype.forEach.call(document.querySelectorAll("#banReasons .ad-reason"), function (b) {
+      b.classList.toggle("on", b.getAttribute("data-reason") === banReasonKey);
+    });
+    var note = $("banNoteInput");
+    if (note) {
+      var isOther = banReasonKey === "other";
+      note.placeholder = isOther ? "اكتب سبب الحظر (مطلوب)" : "ملاحظة إضافية (اختياري)";
+      note.classList.toggle("req", isOther && !String(note.value || "").trim());
+    }
+    var ok = !!banReasonKey && (banReasonKey !== "other" || !!String(($("banNoteInput") || {}).value || "").trim());
+    var btn = $("banConfirm");
+    if (btn) btn.disabled = !ok;
+  }
+
+  /* النص اللي بيتكتب في ban_reason: جملة كاملة، والملاحظة تتضاف لو موجودة */
+  function banReasonText() {
+    var r = BAN_REASONS[banReasonKey] || null;
+    var note = String((($("banNoteInput") || {}).value) || "").trim().slice(0, 200);
+    if (!r) return "";
+    if (banReasonKey === "other") return note;
+    return note ? (r.text + " " + note) : r.text;
+  }
+
   function doBan() {
     if (!banTarget) return;
     var id = banTarget.id;
-    var reason = String($("banReasonInput").value || "").trim().slice(0, 200);
+    var reason = banReasonText();
+    if (!banReasonKey) { toast("اختر سبب الحظر."); paintBanReasons(); return; }
+    if (!reason) { toast("اكتب سبب الحظر."); paintBanReasons(); return; }
     /* مفيش «دائم»: أطول مدة = ٧ سنين */
     var body = { days: (banDays === -1 ? 2555 : banDays), reason: reason };
     $("banConfirm").disabled = true;
@@ -621,6 +663,14 @@
         });
       });
     });
+    /* ١١٢: اختيار سبب الحظر من القايمة + الملاحظة الاختيارية */
+    Array.prototype.forEach.call(document.querySelectorAll("#banReasons .ad-reason"), function (b) {
+      b.addEventListener("click", function () {
+        banReasonKey = String(b.getAttribute("data-reason") || "");
+        paintBanReasons();
+      });
+    });
+    if ($("banNoteInput")) $("banNoteInput").addEventListener("input", paintBanReasons);
     $("banCancel").addEventListener("click", closeBanSheet);
 
     /* ورقة الاشتراك */
@@ -792,7 +842,7 @@
 
   function boot() {
     var bd = $("adBuild");
-    if (bd) bd.textContent = "نسخة ١١١";
+    if (bd) bd.textContent = "نسخة ١١٢";
     if (!appSession()) {
       showGate("افتح التطبيق وسجّل الدخول بحسابك أولًا، ثم ارجع إلى هذه الصفحة.");
       return;
