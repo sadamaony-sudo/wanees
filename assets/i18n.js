@@ -427,7 +427,12 @@
     "الفلبينية": "Filipino",
     "الأمهرية": "Amharic",
     "الصومالية": "Somali",
-    "الألمانية": "German"
+    "الألمانية": "German",
+    "تفعيل الإشعارات": "Turn on notifications",
+    "الإشعارات مفعّلة على هذا الجهاز.": "Notifications are on for this device.",
+    "الإشعارات مقفولة من إعدادات المتصفح. افتح إعدادات الموقع واسمح بالإشعارات.": "Notifications are blocked in your browser. Open the site settings and allow notifications.",
+    "متصفحك لا يدعم الإشعارات.": "Your browser doesn't support notifications.",
+    "سبب الفشل: ": "Failure reason: "
   };
   for (var _kl in LANG18) { if (Object.prototype.hasOwnProperty.call(LANG18, _kl) && !Object.prototype.hasOwnProperty.call(DICT, _kl)) DICT[_kl] = LANG18[_kl]; }
 

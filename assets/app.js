@@ -167,7 +167,7 @@
      ========================================================== */
 
   var APP_VERSION = "1.0";
-  var BUILD = 102;                    /* بيتزوّد مع كل زيب */
+  var BUILD = 103;                    /* بيتزوّد مع كل زيب */
 
   /* سجل التحديثات: الأحدث فوق. زوّد سطر واحد في الأول لكل تحديث. */
   /* سجل التحديثات: إدخال واحد نضيف — التطبيق لسه بيتعرض لأول مرة،
@@ -4162,43 +4162,152 @@
     for (var i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);
     return out;
   }
+  /* ===== ١٠٣: مسار الإشعارات — زر واضح، محاولة تانية، وسبب الفشل في وضع التطوير =====
+     ليه الزر: طلب الإذن لازم يحصل بدوسة من المستخدم نفسه. طلب تلقائي في الخلفية
+     بيترفض أو بيتجاهله المتصفح، ووقتها مفيش اشتراك خالص — وده اللي كان بيحصل. */
+  var pushTried = false, pushBusy = false, pushErr = "", pushState = "idle";
+  var PUSH_ON_KEY = "wanees_push_on";
+
+  function devMode() {
+    try { return /[?&]dev=1/.test(location.search); } catch (e) { return false; }
+  }
+  function pushLog() {
+    if (!devMode()) return;
+    try { console.log.apply(console, ["[push]"].concat([].slice.call(arguments))); } catch (e) {}
+  }
+  function permOf() {
+    try { return Notification.permission || "default"; } catch (e) { return "denied"; }
+  }
+  function pushOn() {
+    if (pushTried && pushState !== "failed") return true;
+    try { return localStorage.getItem(PUSH_ON_KEY) === "1"; } catch (e) { return false; }
+  }
   function showPushHint() {
     var el = $("pushHint");
     if (el) el.classList.remove("hidden");
   }
-  /* بنطلب الإذن في لحظة منطقية (أول ما يبقى فيه موعد)، مش أول ما يفتح التطبيق */
-  var pushTried = false, pushBusy = false;
-  function ensurePush(ask) {
-    if (!pushSupported()) return Promise.resolve(false);
-    if (pushBusy) return Promise.resolve(false);
-    if (pushTried && !ask) return Promise.resolve(false);
-    if (isIOS() && !isStandalone()) { showPushHint(); return Promise.resolve(false); }
-    var perm = "default";
-    try { perm = Notification.permission; } catch (e) { perm = "denied"; }
-    if (perm === "denied") return Promise.resolve(false);
-    var askNow = perm === "granted" ? Promise.resolve("granted")
-      : (ask ? Notification.requestPermission() : Promise.resolve("default"));
-    pushBusy = true;
-    return askNow.then(function (p) {
-      if (p !== "granted") { pushBusy = false; return false; }
-      return Promise.all([apiGet("/api/push/key"), navigator.serviceWorker.ready]).then(function (r) {
-        var key = r[0] && r[0].publicKey;
-        var reg = r[1];
-        if (!key || !reg || !reg.pushManager) return false;
-        return reg.pushManager.getSubscription().then(function (sub) {
-          if (sub) return sub;
-          return reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToU8(key) });
-        }).then(function (sub) {
-          if (!sub) return false;
-          pushTried = true;
-          var j = sub.toJSON ? sub.toJSON() : {};
-          var body = { endpoint: sub.endpoint, keys: j.keys || {} };
-          return apiPost("/api/push/subscribe", body).then(function () { pushBusy = false; return true; });
-        });
-      }).catch(function () { pushBusy = false; return false; });
-    }).catch(function () { return false; });
-  }
+  function paintPushUI() {
+    var btn = $("pushBtn"), st = $("pushState"), dv = $("pushDev");
+    if (!btn || !st) return;
+    var tok = "";
+    try { tok = apiToken(); } catch (e) { tok = ""; }
+    var supported = pushSupported();
+    var perm = permOf();
+    var show = false, label = "تفعيل الإشعارات", text = "";
 
+    if (!tok) { show = false; text = ""; }
+    else if (!supported) { show = false; text = "متصفحك لا يدعم الإشعارات."; }
+    else if (isIOS() && !isStandalone()) { show = false; text = ""; showPushHint(); }
+    else if (perm === "denied") { show = false; text = "الإشعارات مقفولة من إعدادات المتصفح. افتح إعدادات الموقع واسمح بالإشعارات."; }
+    else if (perm === "granted" && pushOn()) { show = false; text = "الإشعارات مفعّلة على هذا الجهاز."; }
+    else {
+      show = true;
+      if (pushState === "failed") label = "حاول مرة أخرى";
+    }
+
+    if (show) { btn.textContent = label; btn.classList.remove("hidden"); }
+    else btn.classList.add("hidden");
+    if (text) { st.textContent = text; st.classList.remove("hidden"); }
+    else { st.textContent = ""; st.classList.add("hidden"); }
+
+    if (dv) {
+      if (devMode() && pushErr) { dv.textContent = "سبب الفشل: " + pushErr; dv.classList.remove("hidden"); }
+      else { dv.textContent = ""; dv.classList.add("hidden"); }
+    }
+    pushLog("ui", { show: show, state: pushState, perm: perm, err: pushErr });
+  }
+  /* مفتاح الاشتراك الحالي لازم يكون نفس مفتاح السيرفر — لو مختلف، الاشتراك بايظ */
+  function sameKey(sub, u8) {
+    try {
+      var cur = sub && sub.options && sub.options.applicationServerKey;
+      if (!cur) return false;
+      var a = new Uint8Array(cur);
+      if (a.length !== u8.length) return false;
+      for (var i = 0; i < a.length; i++) { if (a[i] !== u8[i]) return false; }
+      return true;
+    } catch (e) { return false; }
+  }
+  function pushFail(reason) {
+    pushBusy = false; pushTried = false;
+    pushErr = String(reason || "unknown");
+    pushState = "failed";
+    pushLog("FAIL:", pushErr);
+    try { localStorage.setItem(PUSH_ON_KEY, "0"); } catch (e) {}
+    paintPushUI();
+    return false;
+  }
+  /* ask=true بيتنادى من دوسة المستخدم على الزر بس */
+  function ensurePush(ask) {
+    pushLog("start", { ask: !!ask, perm: permOf(), supported: pushSupported(), busy: pushBusy, tried: pushTried });
+    if (!pushSupported()) return Promise.resolve(pushFail("this browser has no Notification/PushManager"));
+    if (pushBusy) return Promise.resolve(false);
+    if (pushTried && pushState !== "failed") return Promise.resolve(true);
+    if (!apiToken()) return Promise.resolve(false);
+    if (isIOS() && !isStandalone()) { showPushHint(); paintPushUI(); return Promise.resolve(false); }
+
+    var perm = permOf();
+    if (perm === "denied") return Promise.resolve(pushFail("permission is denied in browser settings"));
+
+    pushBusy = true;
+    var askNow;
+    if (perm === "granted") { pushLog("permission already granted"); askNow = Promise.resolve("granted"); }
+    else if (ask) { pushLog("requestPermission() …"); askNow = Promise.resolve().then(function () { return Notification.requestPermission(); }); }
+    else { pushBusy = false; pushLog("no permission yet and no user tap — waiting for the button"); paintPushUI(); return Promise.resolve(false); }
+
+    return askNow.then(function (p) {
+      pushLog("permission result:", p);
+      if (p !== "granted") {
+        if (p === "denied") return pushFail("permission was denied");
+        return pushFail("permission not granted (" + p + ")");
+      }
+      return apiGet("/api/push/key").then(function (k) {
+        var key = k && k.publicKey;
+        pushLog("publicKey:", key ? ("len " + String(key).length + " " + String(key).slice(0, 10) + "…") : "MISSING");
+        if (!key) throw new Error("GET /api/push/key returned no publicKey");
+        var u8 = b64ToU8(String(key));
+        pushLog("key bytes:", u8.length);
+        return navigator.serviceWorker.ready.then(function (reg) {
+          pushLog("serviceWorker.ready, pushManager:", !!(reg && reg.pushManager));
+          if (!reg || !reg.pushManager) throw new Error("registration has no pushManager");
+          return reg.pushManager.getSubscription().then(function (sub) {
+            if (sub && sameKey(sub, u8)) { pushLog("existing subscription matches the server key — reused"); return sub; }
+            if (sub) { pushLog("existing subscription has a different key — dropping it"); return sub.unsubscribe().then(function () { return null; }); }
+            return null;
+          }).then(function (sub) {
+            if (sub) return sub;
+            pushLog("pushManager.subscribe() …");
+            return reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: u8 });
+          });
+        });
+      }).then(function (sub) {
+        if (!sub) throw new Error("subscribe() returned nothing");
+        pushLog("subscribed:", sub.endpoint);
+        var j = sub.toJSON ? sub.toJSON() : {};
+        return apiPost("/api/push/subscribe", { endpoint: sub.endpoint, keys: j.keys || {} }).then(function (res) {
+          if (res === null) throw new Error("POST /api/push/subscribe failed (non-2xx)");
+          pushBusy = false; pushTried = true; pushState = "on"; pushErr = "";
+          try { localStorage.setItem(PUSH_ON_KEY, "1"); } catch (e) {}
+          pushLog("subscribed and registered on the server");
+          paintPushUI();
+          return true;
+        });
+      });
+    }).catch(function (e) {
+      var msg = e ? ((e.name ? e.name + ": " : "") + (e.message || "")) : "unknown error";
+      return pushFail(msg);
+    });
+  }
+  function bindPushBtn() {
+    var btn = $("pushBtn");
+    if (!btn || btn.dataset.bound === "1") return;
+    btn.dataset.bound = "1";
+    btn.addEventListener("click", function () {
+      btn.disabled = true;
+      pushLog("button tapped");
+      ensurePush(true).then(function () { btn.disabled = false; paintPushUI(); })
+        .catch(function () { btn.disabled = false; paintPushUI(); });
+    });
+  }
   var apptsLoaded = false;
   function apptTimeText(ms) {
     if (!ms || isNaN(ms)) return "";
@@ -4261,8 +4370,10 @@
       else if (res && Array.isArray(res.appointments)) list = res.appointments;
       paintAppointments(list);
       apptsLoaded = true;
-      /* أول موعد = اللحظة المنطقية لطلب إذن الإشعارات */
-      if (list.length) { try { ensurePush(!!askPush); } catch (e) {} }
+      /* ١٠٣: مفيش طلب إذن تلقائي — الاشتراك بيتم لو الإذن متاح أصلًا،
+         والطلب بيحصل من زر «تفعيل الإشعارات» بدوسة المستخدم. */
+      try { ensurePush(false); } catch (e) {}
+      try { paintPushUI(); } catch (e2) {}
       return list;
     });
   }
@@ -4769,7 +4880,9 @@
     fillProfileSummary();
     fillSettingsForm();
     try { renderMemory(); } catch (e) {}
-    try { loadAppointments(true); } catch (e) {}
+    try { bindPushBtn(); } catch (e) {}
+    try { paintPushUI(); } catch (e) {}
+    try { loadAppointments(false); } catch (e) {}
     try { if (isIOS() && !isStandalone()) showPushHint(); } catch (e) {}
     els.settingsScreen.classList.add("open");
     els.settingsScreen.setAttribute("aria-hidden", "false");
@@ -7804,10 +7917,14 @@
         try { startReminderHeartbeat(); } catch (e) {}
         try { armReminderTimers(); } catch (e) {}
         /* ١٠٢: التذكيرات المستحقة من السيرفر + إشعارات push */
+        /* ١٠٣: الزر بيتظبط بدري — مش مستني الـ٢.٦ ثانية */
+        try { bindPushBtn(); } catch (e) {}
+        try { paintPushUI(); } catch (e) {}
         setTimeout(function () {
           try { loadAppointments(false); } catch (e) {}
           try { checkDueAppointments(); } catch (e) {}
           try { ensurePush(false); } catch (e) {}
+          try { paintPushUI(); } catch (e) {}
         }, 2600);
         document.addEventListener("visibilitychange", function () {
           if (document.hidden) return;

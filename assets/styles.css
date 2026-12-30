@@ -2728,3 +2728,12 @@ html[data-theme="light"] .vip-mark.t-y{color:#3A2200;background:linear-gradient(
 .who h1 .vip-mark,
 #accountEmail .vip-mark,
 #profileSummary .vip-mark{margin-left:6px;margin-right:6px}
+
+/* ---------- ١٠٣: زر «تفعيل الإشعارات» وحالة الإشعارات في كارت «مواعيدي» ---------- */
+.push-btn{display:block;width:100%;margin:4px 0 10px;padding:11px 16px;font-size:14.5px}
+.push-btn:disabled{opacity:.6}
+.push-state{margin:0 0 10px}
+.push-dev{
+  margin:0 0 10px;font-size:11px;line-height:1.6;color:#F2A9A9;
+  direction:ltr;text-align:left;word-break:break-word;font-family:ui-monospace,Menlo,Consolas,monospace;
+}
