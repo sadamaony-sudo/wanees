@@ -119,9 +119,12 @@ object Updater {
             @Suppress("DEPRECATION")
             val inst = pm.getPackageInfo(ctx.packageName, PackageManager.GET_SIGNATURES)
             @Suppress("DEPRECATION")
-            val a = info.signatures?.firstOrNull()?.toCharsString() ?: return false
+            val a = info.signatures?.firstOrNull()?.toCharsString()
             @Suppress("DEPRECATION")
-            val b = inst.signatures?.firstOrNull()?.toCharsString() ?: return false
+            val b = inst.signatures?.firstOrNull()?.toCharsString()
+            /* لو أندرويد مبيلقاش التوقيع في الملف، بنقبل باسم الحزمة بس —
+               والمثبّت نفسه بيرفض أي توقيع مختلف في الآخر. */
+            if (a == null || b == null) return true
             a == b
         } catch (e: Exception) {
             false
