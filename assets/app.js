@@ -151,7 +151,7 @@
      ========================================================== */
 
   var APP_VERSION = "1.0";
-  var BUILD = 74;                    /* بيتزوّد مع كل زيب */
+  var BUILD = 78;                    /* بيتزوّد مع كل زيب */
 
   /* سجل التحديثات: الأحدث فوق. زوّد سطر واحد في الأول لكل تحديث. */
   /* سجل التحديثات: إدخال واحد نضيف — التطبيق لسه بيتعرض لأول مرة،
@@ -2941,6 +2941,134 @@
     return flag && !until;
   }
 
+  /* ===== صندوق الرسائل ===== */
+  var inboxMsgs = [];
+  var inboxOpen = false;
+
+  function paintMsgBadge(n) {
+    var b = $("msgBadge");
+    if (!b) return;
+    var k = Math.max(0, Number(n) || 0);
+    if (!k) { b.classList.add("hidden"); b.textContent = ""; return; }
+    b.textContent = k > 9 ? "٩+" : arNum(k);
+    b.classList.remove("hidden");
+  }
+
+  function normMsg(m) {
+    if (!m || typeof m !== "object") return null;
+    var id = String(m.id || m.message_id || "");
+    if (!id) return null;
+    return {
+      id: id,
+      title: String(m.title || m.subject || "رسالة"),
+      text: String(m.body || m.text || m.message || m.content || ""),
+      ts: toMs(m.created_at != null ? m.created_at : (m.ts != null ? m.ts : m.created)),
+      read: m.read === true || m.is_read === true || m.read_at != null,
+      open: false
+    };
+  }
+
+  function unreadCount() {
+    var n = 0;
+    for (var i = 0; i < inboxMsgs.length; i++) if (!inboxMsgs[i].read) n++;
+    return n;
+  }
+
+  function paintInbox() {
+    var box = $("inboxList");
+    if (!box) return;
+    if (!inboxMsgs.length) {
+      box.innerHTML = '<p class="inbox-empty">لا توجد رسائل.</p>';
+      return;
+    }
+    box.innerHTML = inboxMsgs.map(function (m, i) {
+      return '<div class="inbox-item ' + (m.read ? "" : "unread ") + (m.open ? "open" : "closed") +
+        '" data-i="' + i + '">' +
+        '<div class="inbox-item-top">' +
+          (m.read ? "" : '<span class="inbox-item-dot"></span>') +
+          "<b>" + escapeHtml(m.title) + "</b>" +
+          '<span class="inbox-item-time">' + escapeHtml(relTime(m.ts)) + "</span>" +
+        "</div>" +
+        '<p class="inbox-item-txt">' + escapeHtml(m.text) + "</p>" +
+        "</div>";
+    }).join("");
+  }
+
+  function loadInbox() {
+    var box = $("inboxList");
+    if (!box) return;
+    box.innerHTML = '<p class="inbox-empty">بنجيب الرسائل…</p>';
+    T.messages.list().then(function (j) {
+      var list = (j && (j.messages || j.rows)) || (Array.isArray(j) ? j : []);
+      inboxMsgs = list.map(normMsg).filter(Boolean);
+      inboxMsgs.sort(function (a, b) { return (b.ts || 0) - (a.ts || 0); });
+      paintInbox();
+      if (j && j.unread_messages != null) paintMsgBadge(j.unread_messages);
+      else paintMsgBadge(unreadCount());
+    }).catch(function (err) {
+      if (maybeBan(err)) return;
+      box.innerHTML = '<p class="inbox-empty">' +
+        (err && err.status === 401 ? "الجلسة خلصت. سجّل دخول تاني." : "مش قادر أجيب الرسائل دلوقتي.") + "</p>";
+    });
+  }
+
+  function openInboxScreen() {
+    var scr = $("inboxScreen");
+    if (!scr) return;
+    closeSettings();
+    closeDrawer();
+    inboxOpen = true;
+    scr.classList.add("open");
+    scr.setAttribute("aria-hidden", "false");
+    loadInbox();
+  }
+
+  function closeInboxScreen() {
+    var scr = $("inboxScreen");
+    if (!scr) return;
+    inboxOpen = false;
+    scr.classList.remove("open");
+    scr.setAttribute("aria-hidden", "true");
+  }
+
+  function openMsgAt(i) {
+    var m = inboxMsgs[i];
+    if (!m) return;
+    m.open = !m.open;
+    if (!m.read) {
+      m.read = true;
+      try { T.messages.read(m.id).catch(function () {}); } catch (e) {}
+    }
+    paintInbox();
+    paintMsgBadge(unreadCount());
+  }
+
+  function readAllMsgs() {
+    for (var i = 0; i < inboxMsgs.length; i++) inboxMsgs[i].read = true;
+    paintInbox();
+    paintMsgBadge(0);
+    T.messages.readAll().then(function () {
+      toast("اتعلّم الكل كمقروء.");
+    }).catch(function () {
+      toast("مش قادر أعلّم الكل دلوقتي.");
+    });
+  }
+
+  function bindInbox() {
+    var open = $("openInbox");
+    if (open) open.addEventListener("click", openInboxScreen);
+    var back = $("inboxBack");
+    if (back) back.addEventListener("click", closeInboxScreen);
+    var all = $("inboxReadAll");
+    if (all) all.addEventListener("click", readAllMsgs);
+    var list = $("inboxList");
+    if (list) list.addEventListener("click", function (e) {
+      var it = e.target.closest ? e.target.closest(".inbox-item") : null;
+      if (!it) return;
+      openMsgAt(Number(it.getAttribute("data-i")));
+    });
+  }
+
   /* ===== علامة VIP =====
      شارة صغيرة مكتوب فيها VIP جنب الاسم في الهيدر وفي «حسابك»،
      ونسخة أصغر منها على فقاعات «غريب». */
@@ -2961,7 +3089,7 @@
     if (seen && (seen === stamp || seen === "1")) return;
     el.classList.remove("hidden");
     var t = $("appealNoticeText");
-    if (t) t.textContent = "نأسف على الإزعاج، وقد تم رفع الحظر عن حسابك.";
+    if (t) t.textContent = String(notice.message || "نأسف على الإزعاج، وقد تم رفع الحظر عن حسابك.");
     var close = $("appealNoticeClose");
     if (close) {
       close.onclick = function () {
@@ -3067,7 +3195,10 @@
     els.input.disabled = !!on;
     els.sendBtn.disabled = !!on;
     try {
-      els.input.setAttribute("placeholder", on ? "خلصت رسايل النهاردة" : "اكتب اللي في نفسك...");
+      var T18 = (window.WaneesI18n && window.WaneesI18n.t) || null;
+      var phOn = "خلصت رسايل النهاردة", phOff = "اكتب اللي في نفسك...";
+      if (T18) { phOn = T18(phOn) || phOn; phOff = T18(phOff) || phOff; }
+      els.input.setAttribute("placeholder", on ? phOn : phOff);
     } catch (e) {}
   }
 
@@ -3093,13 +3224,17 @@
       return;
     }
     el.classList.remove("hidden");
+    var en = false;
+    try { en = window.WaneesI18n && window.WaneesI18n.getLang && window.WaneesI18n.getLang() === "en"; } catch (e) {}
     if (q.left > 0) {
       el.classList.remove("off");
-      el.textContent = "فاضل " + arNum(q.left) + " " + plural(q.left, "رسالة", "رسالتين", "رسايل") + " النهاردة";
+      el.textContent = en
+        ? (q.left + (q.left === 1 ? " message left today" : " messages left today"))
+        : ("فاضل " + arNum(q.left) + " " + plural(q.left, "رسالة", "رسالتين", "رسايل") + " النهاردة");
       setComposerBlocked(false);
     } else {
       el.classList.add("off");
-      el.textContent = "خلصت رسايل النهاردة.";
+      el.textContent = en ? "You're out of messages today." : "خلصت رسايل النهاردة.";
       setComposerBlocked(true);
     }
   }
@@ -3248,6 +3383,34 @@
     var g = s.voiceGender === "f" ? "f" : "m";
     Array.prototype.forEach.call(document.querySelectorAll("#voiceGender button"), function (b) {
       b.classList.toggle("on", b.getAttribute("data-g") === g);
+    });
+  }
+
+  /* اللغة: عربي (افتراضي) أو English — الاتجاه بيتقلب معاها */
+  function bindLang() {
+    var seg = $("langSeg");
+    if (!seg) return;
+    var cur = (window.WaneesI18n && window.WaneesI18n.getLang && window.WaneesI18n.getLang()) || "ar";
+    Array.prototype.forEach.call(seg.querySelectorAll("button"), function (b) {
+      b.classList.toggle("on", (b.getAttribute("data-lang") || "ar") === cur);
+      b.addEventListener("click", function () {
+        var l = b.getAttribute("data-lang") === "en" ? "en" : "ar";
+        Array.prototype.forEach.call(seg.querySelectorAll("button"), function (x) {
+          x.classList.toggle("on", x === b);
+        });
+        try { window.WaneesI18n.setLang(l); } catch (e) {}
+      });
+    });
+    document.addEventListener("wanees:lang", function () {
+      var l2 = (window.WaneesI18n && window.WaneesI18n.getLang && window.WaneesI18n.getLang()) || "ar";
+      Array.prototype.forEach.call(seg.querySelectorAll("button"), function (x) {
+        x.classList.toggle("on", (x.getAttribute("data-lang") || "ar") === l2);
+      });
+      /* النصوص اللي بتتولد في الكود بنعيد رسمها باللغة الجديدة */
+      try { paintQuota(); } catch (e) {}
+      try { paintVipBadge(); } catch (e) {}
+      try { if (inboxOpen) paintInbox(); } catch (e) {}
+      try { fillProfileSummary(); } catch (e) {}
     });
   }
 
@@ -4801,7 +4964,8 @@
 
   /* ===== وقف الحساب ===== */
   var banInfo = { reason: "", until: 0, bannedAt: 0, appealPending: false, canAppeal: true, appeal: null,
-                  appealCount: 0, appealLimit: 3, appealExhausted: false };
+                  appealCount: 0, appealLimit: 3, appealExhausted: false,
+                  msg: "", appealMsg: "", exhaustedMsg: "" };
   var banTick = null;
 
   function loadBan() {
@@ -4817,7 +4981,10 @@
           appeal: (b.appeal && typeof b.appeal === "object") ? b.appeal : null,
           appealCount: Number(b.appealCount || 0),
           appealLimit: Number(b.appealLimit || 3),
-          appealExhausted: !!b.appealExhausted
+          appealExhausted: !!b.appealExhausted,
+          msg: String(b.msg || ""),
+          appealMsg: String(b.appealMsg || ""),
+          exhaustedMsg: String(b.exhaustedMsg || "")
         };
       }
     } catch (e) {}
@@ -4833,7 +5000,10 @@
       appeal: (b && b.appeal && typeof b.appeal === "object") ? b.appeal : null,
       appealCount: Number((b && b.appealCount) || 0),
       appealLimit: Number((b && b.appealLimit) || 3),
-      appealExhausted: !!(b && b.appealExhausted)
+      appealExhausted: !!(b && b.appealExhausted),
+      msg: String((b && b.msg) || ""),
+      appealMsg: String((b && b.appealMsg) || ""),
+      exhaustedMsg: String((b && b.exhaustedMsg) || "")
     };
     try {
       if (banInfo.reason || banInfo.until) localStorage.setItem("wanees_ban", JSON.stringify(banInfo));
@@ -4866,9 +5036,11 @@
       bannedAt: at,
       appealPending: pend === true || pend === 1 || pend === "1",
       canAppeal: can === false || can === 0 || can === "0" ? false : true,
+      msg: String(b.message || u.message || j.message || ""),
       appealCount: Number(b.appeal_count != null ? b.appeal_count : (u.appeal_count != null ? u.appeal_count : 0)) || 0,
       appealLimit: Number(b.appeal_limit != null ? b.appeal_limit : (u.appeal_limit != null ? u.appeal_limit : 3)) || 3,
       appeal: ap ? {
+        message: String(ap.message || ""),
         status: String(ap.status || ""),
         resolution: ap.resolution ? String(ap.resolution) : "",
         resolvedAt: toMs(ap.resolved_at),
@@ -4960,12 +5132,12 @@
       if (box && ttl && txt) {
         box.classList.remove("hidden");
         ttl.textContent = "نتيجة الطعن";
-        var line = "نأسف لإبلاغك أنه لا يمكننا رفع الحظر حالياً بسبب المخالفات المرتكبة.";
-        if (!exhausted && again > Date.now()) line += " يمكنك تقديم طعن جديد بعد " + banLeftText(again) + ".";
+        var line = ap.message || "نأسف لإبلاغك أنه لا يمكننا رفع الحظر حالياً بسبب المخالفات المرتكبة.";
+        if (!ap.message && !exhausted && again > Date.now()) line += " يمكنك تقديم طعن جديد بعد " + banLeftText(again) + ".";
         txt.textContent = line;
       }
       if (exhausted) {
-        wrap.innerHTML = '<p class="ban-pending">لقد استنفدت عدد الطعون المتاحة.</p>';
+        wrap.innerHTML = '<p class="ban-pending">' + (banInfo.exhaustedMsg || "لقد استنفدت عدد الطعون المتاحة.") + "</p>";
         $("banAppealForm").classList.add("hidden");
         return;
       }
@@ -4983,10 +5155,10 @@
     }
 
     if (banInfo.appealPending || st === "open") {
-      wrap.innerHTML = '<p class="ban-pending">لقد استلمنا طعنك، وسنراجعه في أقرب وقت.</p>';
+      wrap.innerHTML = '<p class="ban-pending">' + (banInfo.appealMsg || (ap && ap.message) || "لقد استلمنا طعنك، وسنراجعه في أقرب وقت.") + "</p>";
       $("banAppealForm").classList.add("hidden");
     } else if (exhausted) {
-      wrap.innerHTML = '<p class="ban-pending">لقد استنفدت عدد الطعون المتاحة.</p>';
+      wrap.innerHTML = '<p class="ban-pending">' + (banInfo.exhaustedMsg || "لقد استنفدت عدد الطعون المتاحة.") + "</p>";
       $("banAppealForm").classList.add("hidden");
     } else if (banInfo.canAppeal === false) {
       wrap.innerHTML = "";
@@ -5002,9 +5174,9 @@
     var scr = $("banScreen");
     if (!scr) return;
     var why = $("banReason"), when = $("banWhen");
-    if (why) why.textContent = banInfo.reason
-      ? ("لقد تم حظر حسابك بسبب مخالفات: " + banInfo.reason)
-      : "لقد تم حظر حسابك لمخالفة قواعد الاستخدام.";
+    if (why) why.textContent = banInfo.msg
+      || (banInfo.reason ? ("لقد تم حظر حسابك بسبب مخالفات: " + banInfo.reason)
+                         : "لقد تم حظر حسابك لمخالفة قواعد الاستخدام.");
     if (when) when.textContent = banInfo.until ? ("ينتهي الحظر: " + banDateText(banInfo.until)) : "الحظر دائم";
     var note = $("banNote");
     if (note) note.textContent = "";
@@ -5062,22 +5234,28 @@
       $("banNote").textContent = "جارٍ الإرسال…";
       T.appeal.send(text).then(function (res) {
         banInfo.appealPending = true;
-        banInfo.appeal = { status: "open", resolution: "", resolvedAt: 0, canAppealAgainAt: 0 };
+        banInfo.appeal = { status: "open", resolution: "", resolvedAt: 0, canAppealAgainAt: 0, message: "" };
         banInfo.appealCount = Number(banInfo.appealCount || 0) + 1;
+        if (res && res.message) banInfo.appealMsg = String(res.message);
+        if (res && res.appeal_count != null) banInfo.appealCount = Number(res.appeal_count) || banInfo.appealCount;
         saveBan(banInfo);
         paintAppealState();
         $("banNote").textContent = "";
-        if (res && res.status) { /* status:open جاي من السيرفر */ }
       }).catch(function (err) {
         var code = String((err && (err.code || err.message)) || "");
         if (code.indexOf("appeal_limit_reached") >= 0) {
+          var pl = (err && err.payload) || {};
           banInfo.appealExhausted = true;
+          if (pl.message) banInfo.exhaustedMsg = String(pl.message);
+          if (pl.appeal_count != null) banInfo.appealCount = Number(pl.appeal_count) || banInfo.appealCount;
+          if (pl.appeal_limit != null) banInfo.appealLimit = Number(pl.appeal_limit) || banInfo.appealLimit;
           saveBan(banInfo);
           paintAppealState();
           return;
         }
         if (code.indexOf("appeal_too_soon") >= 0) {
           var ms = Number((err && err.payload && err.payload.retry_after_ms) || 0);
+          if (err && err.payload && err.payload.message) { $("banNote").textContent = String(err.payload.message); return; }
           $("banNote").textContent = ms > 0
             ? ("لقد قدّمت طعنًا مؤخرًا. يمكنك التقديم مجددًا بعد " + banLeftText(Date.now() + ms) + ".")
             : "لقد قدّمت طعنًا مؤخرًا. يمكنك التقديم مجددًا لاحقًا.";
@@ -5091,6 +5269,7 @@
         if ((err && err.status === 429) || code.indexOf("appeal_pending") >= 0) {
           /* بعت طعن قبل كده: مش خطأ */
           banInfo.appealPending = true;
+          if (err && err.payload && err.payload.message) banInfo.appealMsg = String(err.payload.message);
           saveBan(banInfo);
           paintAppealState();
           $("banNote").textContent = "";
@@ -5748,13 +5927,29 @@
     var el = $("profileSummary");
     if (!el) return;
     var p = loadProfile();
-    if (!p) { el.textContent = "لسه مفيش بيانات."; return; }
+    if (!p) { var en0 = false; try { en0 = window.WaneesI18n && window.WaneesI18n.getLang && window.WaneesI18n.getLang() === "en"; } catch (e) {} el.textContent = en0 ? "No details yet." : "لسه مفيش بيانات."; return; }
+    var en = false;
+    try { en = window.WaneesI18n && window.WaneesI18n.getLang && window.WaneesI18n.getLang() === "en"; } catch (e) {}
     var bits = [];
     if (p.name) bits.push(p.name);
-    if (p.age) bits.push(p.age + " سنة");
-    if (p.gender) bits.push(p.gender === "female" ? "أنثى" : "ذكر");
-    if (p.country) bits.push(flagOf(p.country) + " " + (countryName(p.country) || p.country));
-    el.textContent = bits.length ? bits.join(" · ") : "لسه مفيش بيانات.";
+    if (p.age) bits.push(en ? String(p.age) : (p.age + " سنة"));
+    if (p.gender) bits.push(p.gender === "female" ? (en ? "Female" : "أنثى") : (en ? "Male" : "ذكر"));
+    if (p.country) bits.push(flagOf(p.country) + " " + (en ? enCountryName(p.country) : (countryName(p.country) || p.country)));
+    el.textContent = bits.length ? bits.join(" · ") : (en ? "No details yet." : "لسه مفيش بيانات.");
+  }
+
+  /* اسم البلد بالإنجليزي من نفس كود البلد */
+  function enCountryName(code) {
+    var cc = String(code || "").toUpperCase();
+    if (!cc) return "";
+    try {
+      if (window.Intl && Intl.DisplayNames) {
+        var dn = new Intl.DisplayNames(["en"], { type: "region" });
+        var n = dn.of(cc);
+        if (n && n !== cc) return n;
+      }
+    } catch (e) {}
+    try { return countryName(cc) || cc; } catch (e) { return cc; }
   }
 
   var AUTH_EXPIRED_MSG = "خلص وقت الدخول. سجّل دخول تاني عشان نكمل من مكانا.";
@@ -5903,6 +6098,8 @@
     bindSettings();
     bindDrawer();
     bindBan();
+    bindInbox();
+    bindLang();
 
     Promise.all([kvGet("settings"), C.list(), dbAll("memory"), dbAll("reminders")])
       .then(function (res) {
@@ -5950,6 +6147,9 @@
                  لأن رقم اليوم والاستخدام بيتحفظوا وقت الدخول وبس. */
               try {
                 if (remote && remote.appeal_notice) showAppealNotice(remote.appeal_notice);
+              } catch (e) {}
+              try {
+                if (remote && remote.unread_messages != null) paintMsgBadge(remote.unread_messages);
               } catch (e) {}
               try {
                 if (remote && remote.chat_used != null) {

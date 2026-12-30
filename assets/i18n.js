@@ -1,0 +1,404 @@
+/* ============================================================
+   Wanees · الترجمة (عربي / English)
+   ------------------------------------------------------------
+   جدول واحد لكل نصوص الواجهة. المفاتيح هي النص العربي نفسه،
+   فالترجمة بتمسك النص في أي مكان بيظهر فيه — ستاتيك أو متولّد.
+   الاسم «ونيس / Wanees» وأرقام الموبايل مش مترجمين.
+   ============================================================ */
+(function () {
+  "use strict";
+
+  var KEY = "wanees_lang";
+  var lang = "ar";
+  var busy = false;
+  var store = (typeof WeakMap === "function") ? new WeakMap() : null;
+
+  var DICT = {
+ "غريب": "Stranger",
+ "اللي يقعد معاك": "Here for you",
+ "دردشة مؤقتة - مفيش حاجة بتتحفظ": "Temporary chat — nothing is saved",
+ "اقفلها": "Close",
+ "اربط حسابك بجوجل وتلاقي كلامك على أي جهاز.": "Link your Google account to keep your chats on any device.",
+ "اربط حسابي": "Link my account",
+ "بعدين": "Later",
+ "إنهاء": "End",
+ "غريب تاني": "Next",
+ "مفيش حد دلوقتي": "Nobody right now",
+ "جرّب تاني": "Try again",
+ "اعزم صاحبك": "Invite a friend",
+ "عندك كود؟": "Have a code?",
+ "كودي": "My code",
+ "كودك الشخصي": "Your personal code",
+ "أي حد يدخّل الكود ده هيتوصل بيك على طول لو انت فاتح التطبيق. الكود دايم ومش بيخلص.": "Anyone who enters this code reaches you instantly while the app is open. The code is permanent.",
+ "ابعت الكود": "Send code",
+ "انسخ الكود": "Copy code",
+ "رجوع": "Back",
+ "ابعت الكود ده لصاحبك": "Send this code to your friend",
+ "يدخّله من «عندك كود؟» أو يفتح اللينك اللي هيجي مع الدعوة، وهتتوصلوا على طول.": "They enter it under \"Have a code?\" or open the invite link, and you connect right away.",
+ "ابعت الدعوة": "Send invite",
+ "اربط حسابك الأول": "Link your account first",
+ "الشات مع ونيس شغال عادي من غير ربط. «غريب» بس محتاج حساب مربوط عشان نضمن إن اللي بتكلمه ناس حقيقية.": "Chatting with Wanees works without linking. Only Strangers needs a linked account so we know you're talking to real people.",
+ "اربط بحساب جوجل": "Link with Google",
+ "الكود مش شغال": "That code doesn't work",
+ "يمكن يكون غلط أو خلص وقته. اتأكد منه تاني، أو دور على حد تاني عادي.": "It may be wrong or expired. Check it again, or just look for someone else.",
+ "جرّب كود تاني": "Try another code",
+ "دور على غريب": "Find a stranger",
+ "انت استخدمت الكود ده قبل كده": "You already used this code",
+ "كل واحد بيقدر يستخدم كود صاحبه مرة واحدة بس. تقدر تدور على حد تاني عادي.": "Each code works once. You can still look for someone else.",
+ "الحساب موقوف": "Account suspended",
+ "مخالفة قواعد «غريب».": "Breaking the Strangers rules.",
+ "تمام": "OK",
+ "صاحبك مش موجود دلوقتي. سيبه في الطابور؟": "Your friend isn't here now. Wait in the queue?",
+ "استنى": "Wait",
+ "ستيكرات": "Stickers",
+ "بنسجل…": "Recording…",
+ "إلغاء": "Cancel",
+ "إرسال": "Send",
+ "المحادثات": "Chats",
+ "محادثة جديدة": "New chat",
+ "دردشة مؤقتة": "Temporary chat",
+ "لسه مفيش محادثات محفوظة.": "No saved chats yet.",
+ "أول ما تتكلم، المحادثة هتظهر هنا.": "Your first chat will show up here.",
+ "كودي ولينك الدعوة": "My code and invite link",
+ "غيّر الاسم": "Rename",
+ "امسح المحادثة": "Delete chat",
+ "قفل": "Close",
+ "اكتب الكود اللي صاحبك بعته لك.": "Enter the code your friend sent you.",
+ "يلا": "Go",
+ "اسم المحادثة": "Chat name",
+ "احفظ": "Save",
+ "بلّغ عن اللي بتكلمه": "Report this person",
+ "البلاغ بيوصلنا لوحدنا، والطرف التاني مش بيعرف حاجة.": "Reports come to us privately, and the other person is never told.",
+ "ابتزاز": "Blackmail",
+ "سب وقذف": "Abuse or insults",
+ "تهديد أو إرهاب": "Threats or terrorism",
+ "محتوى إباحي": "Sexual content",
+ "تحرش أو طلب صور": "Harassment or asking for photos",
+ "سبام أو إعلانات": "Spam or ads",
+ "غير ذلك": "Something else",
+ "شارك آخر ٢٠ رسالة من المحادثة": "Share the last 20 messages",
+ "ده بيبعت كلام الطرف التاني من جهازك لفريق المراجعة. لو مش علمت، البلاغ هيتبعت من غير أي رسايل.": "This sends the other person's messages from your device to our review team. If unchecked, the report is sent with no messages.",
+ "ابعت البلاغ": "Send report",
+ "تمسح المحادثة؟": "Delete this chat?",
+ "الكلام اللي فيها هيتشال خلاص ومش هيرجع.": "Its messages will be gone for good.",
+ "لا": "No",
+ "امسح": "Delete",
+ "الإعدادات": "Settings",
+ "اربط حسابك": "Link your account",
+ "الرسائل": "Messages",
+ "حسابك": "Your account",
+ "تسجيل الخروج": "Log out",
+ "امسح حسابي": "Delete my account",
+ "اسم التطبيق": "App name",
+ "سمّيني زي ما تحب — الاسم بيظهر فوق على الشاشة وعلى طول.": "Call me whatever you like — the name shows at the top of the screen.",
+ "الاسم": "Name",
+ "احفظ الاسم": "Save name",
+ "بياناتك": "Your details",
+ "الاسم والسن والبلد — ونيس بيتكلم بلهجة بلدك.": "Name, age and country — Wanees speaks your country's dialect.",
+ "عدّل بياناتك": "Edit your details",
+ "قولنا رأيك": "Tell us what you think",
+ "أي حاجة عاجبانك أو مضايقاك — كلمة واحدة تكفي.": "Anything you like or dislike — one word is enough.",
+ "ابعت": "Send",
+ "شكرًا 🤍 وصلتنا.": "Thank you 🤍 We got it.",
+ "الصوت": "Voice",
+ "يتكلم ردوده بصوت": "Speak replies out loud",
+ "صوت مين": "Whose voice",
+ "راجل": "Man",
+ "ست": "Woman",
+ "جرّب الصوت": "Try the voice",
+ "الشكل": "Look",
+ "وضع الشاشة": "Screen mode",
+ "وضع داكن": "Dark mode",
+ "وضع فاتح": "Light mode",
+ "ونيس VIP": "Wanees VIP",
+ "عن التطبيق": "About",
+ "للاقتراحات والشكاوي": "Suggestions and complaints",
+ "واتساب": "WhatsApp",
+ "بتسجل... اتكلم عادي": "Recording… just talk",
+ "مكالمة جارية": "Call in progress",
+ "مكتوم": "Muted",
+ "بيسمعك...": "Listening…",
+ "الميك مفتوح على طول — اتكلم عادي": "The mic stays open — just talk",
+ "مكالمة مع": "Call with",
+ "مكالمة صوتية بالدور: بيسمعك، يرد بالصوت، وبعدين يسمعك تاني.": "A turn-based voice call: he listens, answers aloud, then listens again.",
+ "اللغة": "Language",
+ "عربي": "Arabic",
+ "أهلاً بيك": "Welcome",
+ "ادخل بحساب جوجل وابدأ على طول.": "Sign in with Google and start right away.",
+ "الدخول بجوجل": "Sign in with Google",
+ "أو جرّب كضيف": "Or try as a guest",
+ "للتواصل:": "Contact:",
+ "حسابك محظور": "Your account is suspended",
+ "مدة الحظر": "Ban length",
+ "المتبقي": "Remaining",
+ "تقديم طعن": "Submit an appeal",
+ "للتواصل مع الدعم:": "Support:",
+ "تعليم الكل كمقروء": "Mark all as read",
+ "بنجيب الرسائل…": "Loading messages…",
+ "لا توجد رسائل.": "No messages.",
+ "قبل ما نبدأ": "Before we start",
+ "عرفني بنفسك بسرعة، وبعدها نبدأ على طول.": "Quick intro, then we start.",
+ "السن": "Age",
+ "البلد": "Country",
+ "مصر": "Egypt",
+ "ذكر ولا أنثى؟": "Male or female?",
+ "ذكر": "Male",
+ "أنثى": "Female",
+ "يلا نبدأ": "Let's start",
+ "تخطي": "Skip",
+ "اسمك": "Your name",
+ "مثال: ٢٤": "e.g. 24",
+ "دوّر على البلد...": "Search a country…",
+ "اختار بلدك": "Choose your country",
+ "اقفل": "Close",
+ "من غير أي حد للرسايل — اتكلم مع ونيس براحتك طول اليوم.": "No message limit — talk to Wanees as much as you like.",
+ "من غير VIP عندك ٣٠ رسالة في اليوم على الشات.": "Without VIP you get 30 messages a day.",
+ "اشتراكك شغال": "Your plan is active",
+ "لو الاشتراك خلص، هتلاقي الباقات هنا تاني.": "When it ends, the plans show up here again.",
+ "شهر": "Month",
+ "١٠٠ جنيه": "EGP 100",
+ "٣ شهور": "3 months",
+ "٢٥٠ جنيه": "EGP 250",
+ "وفّر ٥٠ جنيه": "Save EGP 50",
+ "إزاي تشترك": "How to subscribe",
+ "حوّل المبلغ على": "Transfer the amount to",
+ "فودافون كاش": "Vodafone Cash",
+ "على الرقم": "to the number",
+ "خد صورة أو سكرين شوت للتحويل.": "Take a screenshot of the transfer.",
+ "ابعتها لنا على واتساب على نفس الرقم.": "Send it to us on WhatsApp at the same number.",
+ "ابعت التحويل على واتساب": "Send the transfer on WhatsApp",
+ "هيتم التفعيل يدويًا في أقرب وقت بعد ما نبص على التحويل.": "We activate it manually as soon as we check the transfer.",
+ "مساعد مصري بيسمعك ويرد عليك بالصوت، صور، بحث، ومكالمات.": "An Egyptian companion who listens, speaks back, makes images, searches and calls.",
+ "المطوّر": "Developer",
+ "سجل التحديثات": "Changelog",
+ "التطبيق مش متاح دلوقتي. كلّمنا وبنرجّعه لك في أقرب وقت.": "The app is unavailable right now. Message us and we'll bring it back.",
+ "كلمنا على واتساب": "Message us on WhatsApp",
+ "عن Wanees": "About Wanees",
+ "مكالمة": "Call",
+ "صورة": "Image",
+ "اكتب اللي في نفسك...": "What's on your mind…",
+ "ستيكر": "Sticker",
+ "رسالة صوتية": "Voice message",
+ "شارك ونيس": "Share Wanees",
+ "إضافة": "More",
+ "اكتب...": "Type…",
+ "تسجيل صوتي": "Voice note",
+ "تفاصيل (اختياري)": "Details (optional)",
+ "تقييم": "Rating",
+ "نجمة ١": "Star 1",
+ "نجمة ٢": "Star 2",
+ "نجمة ٣": "Star 3",
+ "نجمة ٤": "Star 4",
+ "نجمة ٥": "Star 5",
+ "اكتب هنا...": "Type here…",
+ "كتم المايك": "Mute mic",
+ "تصغير المكالمة": "Minimize call",
+ "إنهاء المكالمة": "End call",
+ "كتم": "Mute",
+ "اكتب بدل الكلام": "Type instead",
+ "اكتب بدل ما تتكلم...": "Type instead of talking…",
+ "اكتب تفاصيل طعنك هنا.": "Write your appeal details here.",
+ "خلصت رسايل النهاردة": "You're out of messages today",
+ "خلصت رسايل النهاردة.": "You're out of messages today.",
+ "اشترك في VIP": "Subscribe to VIP",
+ "بكرة": "Tomorrow",
+ "الحظر دائم": "Permanent ban",
+ "دائم": "Permanent",
+ "من غير سبب مكتوب": "No reason recorded",
+ "نتيجة الطعن": "Appeal result",
+ "طعنك وصل وهنراجعه.": "Your appeal arrived and we'll review it.",
+ "اتحظر": "Banned",
+ "اتفك الحظر.": "Ban lifted.",
+ "اترفض الطعن.": "Appeal rejected.",
+ "اتقفل البلاغ.": "Report closed.",
+ "اتقفل البلاغ": "Report closed",
+ "مفيش بلاغات.": "No reports.",
+ "مفيش طعون.": "No appeals.",
+ "مفيش حسابات بالفلتر ده.": "No accounts match this filter.",
+ "حدّث": "Refresh",
+ "الحسابات": "Accounts",
+ "البلاغات": "Reports",
+ "الطعون": "Appeals",
+ "بيتبعت…": "Sending…",
+ "بيوصل…": "Arriving…"
+};
+
+  /* إضافات: نصوص ظهرت بعد أول جولة */
+  var EXTRA = {
+    "الاتصال قطع. جرّب تاني.": "Connection lost. Try again.",
+    "بيتبعت…": "Sending…",
+    "بيكتب...": "Typing…",
+    "محتاج تسجّل دخول الأول.": "Sign in first.",
+    "في مشكلة في الاتصال. جرّب تاني بعد شوية 🙏": "Connection problem. Try again in a moment 🙏",
+    "السيرفر مشغول دلوقتي. جرّب تاني بعد لحظات 🙏": "The server is busy. Try again in a moment 🙏",
+    "النت واقف عندك. رجّعه وجرّب تاني 🙏": "You're offline. Reconnect and try again 🙏",
+    "خلص وقت الدخول. سجّل دخول تاني.": "Your session expired. Sign in again.",
+    "مش قادر أجيب الرسائل دلوقتي.": "Couldn't load your messages.",
+    "الجلسة خلصت. سجّل دخول تاني.": "Your session expired. Sign in again.",
+    "اتعلّم الكل كمقروء.": "All marked as read.",
+    "مش قادر أعلّم الكل دلوقتي.": "Couldn't mark them just now.",
+    "بنجيب الرسائل…": "Loading messages…",
+    "جارٍ الإرسال…": "Sending…",
+    "يُرجى كتابة تفاصيل الطعن أولاً.": "Please write your appeal first.",
+    "تعذّر إرسال الطعن. يُرجى المحاولة بعد قليل.": "Couldn't send the appeal. Please try again shortly.",
+    "لقد استنفدت عدد الطعون المتاحة.": "You've used all your available appeals.",
+    "لقد استلمنا طعنك، وسنراجعه في أقرب وقت.": "We've received your appeal and will review it soon.",
+    "نتيجة الطعن": "Appeal result",
+    "تقديم طعن بعد": "Submit an appeal after",
+    "قدّمت": "You've submitted",
+    "من": "of",
+    "طعون": "appeals",
+    "الحظر دائم": "Permanent ban",
+    "ينتهي الحظر:": "Ban ends:",
+    "حسابك مربوط": "Account linked",
+    "بياناتك ومحادثاتك معاك على أي جهاز.": "Your data and chats follow you on any device.",
+    "ونيس": "Wanees",
+    "ونيس VIP": "Wanees VIP",
+    "اللي يقعد معاك": "With you",
+    "اكتب اللي في نفسك...": "What's on your mind…",
+    "الشرق": "East"
+  };
+  for (var _k in EXTRA) { if (Object.prototype.hasOwnProperty.call(EXTRA, _k) && !Object.prototype.hasOwnProperty.call(DICT, _k)) DICT[_k] = EXTRA[_k]; }
+
+  var PATTERNS = [
+    { re: new RegExp("^حسابك مربوط بـ (.+)\\. بياناتك ومحادثاتك معاك على أي جهاز\\.$"), en: "Linked to %s. Your data and chats follow you on any device." }
+  ];
+  PATTERNS = PATTERNS.concat([
+    { re: new RegExp("^حسابك مربوط بـ (.+)\\. بياناتك ومحادثاتك معاك على أي جهاز\\.$"), en: "Linked to %s. Your data and chats follow you on any device." },
+    { re: new RegExp("^حسابك مربوط بـ (.+)$"), en: "Linked to %s." }
+  ]);
+
+
+  var ATTRS = ["placeholder", "aria-label", "title"];
+
+  function norm(s) { return String(s == null ? "" : s).replace(/\s+/g, " ").trim(); }
+
+  /* النص العربي → الإنجليزي. null لو مفيش ترجمة. */
+  function toEn(s) {
+    var k = norm(s);
+    if (!k) return null;
+    if (Object.prototype.hasOwnProperty.call(DICT, k)) return DICT[k];
+    for (var i = 0; i < PATTERNS.length; i++) {
+      var m = k.match(PATTERNS[i].re);
+      if (m) {
+        var out = PATTERNS[i].en;
+        for (var j = 1; j < m.length; j++) out = out.replace("%s", m[j]);
+        return out;
+      }
+    }
+    return null;
+  }
+
+  function skip(node) {
+    var el = node.parentElement;
+    if (!el) return true;
+    if (el.closest && el.closest("[data-no-i18n]")) return true;
+    var tag = el.tagName;
+    return tag === "SCRIPT" || tag === "STYLE" || tag === "TEXTAREA";
+  }
+
+  function trNode(tn) {
+    if (!tn || tn.nodeType !== 3 || skip(tn)) return;
+    var cur = tn.nodeValue;
+    if (!cur || !/[\u0600-\u06FF]/.test(cur)) return;
+    var rec = store ? store.get(tn) : null;
+    var k = norm(cur);
+    if (lang === "en") {
+      if (rec && rec.en && norm(cur) === norm(rec.en)) return;
+      var en = toEn(k);
+      if (en == null) return;
+      if (!rec) { rec = { ar: cur, en: null }; if (store) store.set(tn, rec); }
+      else { rec.ar = cur; }
+      rec.en = cur.replace(k, en);
+      tn.nodeValue = rec.en;
+    } else if (rec && rec.en && norm(cur) === norm(rec.en)) {
+      tn.nodeValue = rec.ar;
+    }
+  }
+
+  function trAttrs(root) {
+    var els = root.querySelectorAll ? root.querySelectorAll("[placeholder],[aria-label],[title]") : [];
+    for (var i = 0; i < els.length; i++) {
+      var el = els[i];
+      if (el.closest && el.closest("[data-no-i18n]")) continue;
+      for (var a = 0; a < ATTRS.length; a++) {
+        var name = ATTRS[a];
+        if (!el.hasAttribute(name)) continue;
+        var key = "data-ar-" + name;
+        var orig = el.getAttribute(key);
+        var val = el.getAttribute(name) || "";
+        if (lang === "en") {
+          if (orig == null) { orig = val; el.setAttribute(key, orig); }
+          var en = toEn(orig);
+          if (en != null) el.setAttribute(name, en);
+        } else if (orig != null) {
+          el.setAttribute(name, orig);
+        }
+      }
+    }
+  }
+
+  function walk(root) {
+    if (!root || !store) return;
+    if (root.nodeType === 3) { trNode(root); return; }
+    if (!root.querySelectorAll) return;
+    var it = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null);
+    var n, list = [];
+    while ((n = it.nextNode())) list.push(n);
+    for (var i = 0; i < list.length; i++) trNode(list[i]);
+    trAttrs(root);
+  }
+
+  function applyDir() {
+    var html = document.documentElement;
+    html.setAttribute("lang", lang);
+    html.setAttribute("dir", lang === "ar" ? "rtl" : "ltr");
+    try { document.body.classList.toggle("lang-en", lang === "en"); } catch (e) {}
+    /* اسم التطبيق في التاب والمانيفست بيقلب مع اللغة */
+    try { document.title = lang === "en" ? "Wanees" : "ونيس"; } catch (e) {}
+    try {
+      var link = document.querySelector('link[rel="manifest"]');
+      if (link) link.setAttribute("href", lang === "en" ? "manifest.en.webmanifest" : "manifest.webmanifest");
+    } catch (e) {}
+  }
+
+  function setLang(l) {
+    lang = (l === "en") ? "en" : "ar";
+    try { localStorage.setItem(KEY, lang); } catch (e) {}
+    applyDir();
+    if (busy) return;
+    busy = true;
+    try { walk(document.body); } catch (e) {}
+    busy = false;
+    try { document.dispatchEvent(new CustomEvent("wanees:lang", { detail: { lang: lang } })); } catch (e) {}
+  }
+
+  function getLang() { return lang; }
+
+  function boot() {
+    var saved = "ar";
+    try { saved = localStorage.getItem(KEY) || "ar"; } catch (e) {}
+    lang = saved === "en" ? "en" : "ar";
+    applyDir();
+    if (lang === "en") { busy = true; try { walk(document.body); } catch (e) {} busy = false; }
+    /* أي نص جديد بيتحط في الصفحة بيترجم لوحده */
+    try {
+      var obs = new MutationObserver(function (muts) {
+        if (lang !== "en" || busy) return;
+        busy = true;
+        for (var i = 0; i < muts.length; i++) {
+          var m = muts[i];
+          if (m.type === "characterData") trNode(m.target);
+          else for (var j = 0; j < m.addedNodes.length; j++) walk(m.addedNodes[j]);
+        }
+        busy = false;
+      });
+      obs.observe(document.body, { childList: true, subtree: true, characterData: true });
+    } catch (e) {}
+  }
+
+  window.WaneesI18n = { setLang: setLang, getLang: getLang, t: toEn, walk: walk };
+
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot);
+  else boot();
+})();

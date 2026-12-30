@@ -301,6 +301,8 @@
             /* وضع المكالمة: السيرفر بيستخدم موديل أسرع وبيتخطى البحث
                إلا لو السؤال عن حاجة حالّة */
             if (payload.call || payload.mode === "call") b.call = true;
+            /* لغة الواجهة: ونيس بيرد بنفس اللغة اللي المستخدم اختارها */
+            try { b.lang = (window.WaneesI18n && window.WaneesI18n.getLang()) || "ar"; } catch (e) { b.lang = "ar"; }
             if (payload.location && payload.location.lat != null) {
               b.location = { lat: payload.location.lat, lon: payload.location.lon };
             }
@@ -923,6 +925,53 @@
       }
     },
 
+    /* الرسائل من الإدارة */
+    messages: {
+      list: function () {
+        var base = Transport.backend();
+        if (!base || !session || !session.token) return Promise.reject(TransportError("no-session", 401, "server"));
+        return srvFetch(base + "/api/messages?limit=100", { headers: { Authorization: "Bearer " + session.token } })
+          .then(function (res) {
+            return res.json().catch(function () { return {}; }).then(function (j) {
+              if (!res.ok) {
+                var e = TransportError(j.error || ("HTTP " + res.status), res.status, "server");
+                e.payload = j;
+                throw e;
+              }
+              return j;
+            });
+          });
+      },
+      read: function (id) {
+        var base = Transport.backend();
+        if (!base || !session || !session.token) return Promise.reject(TransportError("no-session", 401, "server"));
+        return srvFetch(base + "/api/messages/" + encodeURIComponent(String(id || "")) + "/read", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Authorization: "Bearer " + session.token },
+          body: "{}"
+        }).then(function (res) {
+          return res.json().catch(function () { return {}; }).then(function (j) {
+            if (!res.ok) throw TransportError(j.error || ("HTTP " + res.status), res.status, "server");
+            return j;
+          });
+        });
+      },
+      readAll: function () {
+        var base = Transport.backend();
+        if (!base || !session || !session.token) return Promise.reject(TransportError("no-session", 401, "server"));
+        return srvFetch(base + "/api/messages/read-all", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Authorization: "Bearer " + session.token },
+          body: "{}"
+        }).then(function (res) {
+          return res.json().catch(function () { return {}; }).then(function (j) {
+            if (!res.ok) throw TransportError(j.error || ("HTTP " + res.status), res.status, "server");
+            return j;
+          });
+        });
+      }
+    },
+
     /* طعن على الحظر */
     appeal: {
       send: function (message) {
@@ -1037,7 +1086,8 @@
               chat_used: (j && j.chat_used != null) ? Number(j.chat_used) : null,
               vip: !!(j && j.vip === true),
               vip_until: (j && j.vip_until) || null,
-              appeal_notice: (j && j.appeal_notice && typeof j.appeal_notice === "object") ? j.appeal_notice : null
+              appeal_notice: (j && j.appeal_notice && typeof j.appeal_notice === "object") ? j.appeal_notice : null,
+              unread_messages: (j && j.unread_messages != null) ? Number(j.unread_messages) : null
             };
           })
           .catch(function () { return { app_name: "", voice: "", name: "", age: 0, gender: "" }; });
