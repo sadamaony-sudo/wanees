@@ -10,10 +10,9 @@ import android.net.Uri
 import android.webkit.WebResourceRequest
 import android.os.Build
 import android.os.Bundle
-import android.os.PowerManager
-import android.provider.Settings
 import android.webkit.CookieManager
 import android.webkit.JavascriptInterface
+import android.webkit.PermissionRequest
 import android.webkit.WebChromeClient
 import android.webkit.WebSettings
 import android.webkit.WebView
@@ -29,6 +28,7 @@ class MainActivity : Activity() {
     private lateinit var web: WebView
     private var authTokenPending = ""
     private var injectedOnce = false
+    private var pendingAudio: PermissionRequest? = null
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -79,7 +79,26 @@ class MainActivity : Activity() {
                 return false
             }
         }
-        web.webChromeClient = WebChromeClient()
+        web.webChromeClient = object : WebChromeClient() {
+            override fun onPermissionRequest(request: PermissionRequest?) {
+                if (request == null) return
+                if (!request.resources.contains(PermissionRequest.RESOURCE_AUDIO_CAPTURE)) {
+                    request.deny()
+                    return
+                }
+                if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+                    request.grant(arrayOf(PermissionRequest.RESOURCE_AUDIO_CAPTURE))
+                } else {
+                    pendingAudio = request
+                    try {
+                        requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), REQ_MIC)
+                    } catch (e: Exception) {
+                        request.deny()
+                        pendingAudio = null
+                    }
+                }
+            }
+        }
 
         val fromLink = tokenFromLink(intent)
         if (fromLink.isNotEmpty()) {
@@ -90,9 +109,10 @@ class MainActivity : Activity() {
             web.loadUrl(SITE)
         }
 
-        askNotifications()
+        if (!Prefs.flag(this, "setup_done")) {
+            try { startActivity(Intent(this, SetupActivity::class.java)) } catch (e: Exception) {}
+        }
         ReminderService.start(this)
-        askBattery()
     }
 
     override fun onNewIntent(intent: Intent?) {
@@ -133,64 +153,21 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun askNotifications() {
-        if (Build.VERSION.SDK_INT < 33) return
-        if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) return
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode != REQ_MIC) return
+        val req = pendingAudio
+        pendingAudio = null
+        if (req == null) return
+        val ok = grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED
         try {
-            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
+            if (ok) req.grant(arrayOf(PermissionRequest.RESOURCE_AUDIO_CAPTURE)) else req.deny()
         } catch (e: Exception) {
         }
-    }
-
-    /** مرة واحدة بس: نطلب من أندرويد ما يقفلش الخدمة وقت النوم. */
-    private fun askBattery() {
-        if (Prefs.flag(this, "asked_battery")) return
-        Prefs.setFlag(this, "asked_battery", true)
-        try {
-            val pm = getSystemService(PowerManager::class.java)
-            if (pm.isIgnoringBatteryOptimizations(packageName)) return
-            startActivity(
-                Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS)
-                    .setData(Uri.parse("package:$packageName"))
-            )
-        } catch (e: Exception) {
-        }
-    }
-
-    /** wanees://auth?token=... — اللي بيرجع من تاب كروم بعد تسجيل الدخول بجوجل. */
-    private fun tokenFromLink(i: Intent?): String {
-        val d = i?.data ?: return ""
-        if (!"wanees".equals(d.scheme, true)) return ""
-        if (!"auth".equals(d.host, true)) return ""
-        return (d.getQueryParameter("token") ?: "").trim()
-    }
-
-    private fun appTokenUrl(token: String): String =
-        SITE + "?app_token=" + Uri.encode(token)
-
-    /** الدخول بجوجل مرفوض جوه الويب فيو، فبنفتحه في كروم نفسه. */
-    private fun openInChrome() {
-        try {
-            val i = Intent(Intent.ACTION_VIEW, Uri.parse(SITE + "?app_redirect=wanees&app_google=1"))
-            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            startActivity(i)
-        } catch (e: Exception) {
-        }
-    }
-
-    private fun jsString(s: String): String {
-        val sb = StringBuilder("\"")
-        for (c in s) {
-            when (c) {
-                '"' -> sb.append("\\\"")
-                '\\' -> sb.append("\\\\")
-                else -> if (c < ' ') sb.append(' ') else sb.append(c)
-            }
-        }
-        return sb.append('"').toString()
     }
 
     companion object {
+        private const val REQ_MIC = 31
         const val SITE = "https://sadamaony-sudo.github.io/wanees/"
         private val BG = Color.parseColor("#0C0C18")
 
