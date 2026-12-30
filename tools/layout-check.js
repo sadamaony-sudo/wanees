@@ -73,6 +73,37 @@ async function measure(page) {
     else console.log('✓ ' + tag);
     await page.close();
   }
+  /* «غريب»: صورة وملصق — الصورة ٥٠–٦٢٪ من عرض الشات، الملصق ٣٠–٤٢٪ */
+  for (const w of [360, 390]) {
+    const page = await open(b, 'EG', false, w);
+    const res = await page.evaluate(async () => {
+      document.getElementById('settingsScreen') && document.getElementById('settingsScreen').classList.remove('open');
+      const scr = document.getElementById('strangerScreen');
+      scr.classList.add('open'); scr.setAttribute('aria-hidden', 'false');
+      const chat = document.getElementById('strangerChat');
+      chat.innerHTML = '';
+      const img = document.createElement('img');
+      img.className = 'st-pic'; img.src = 'icons/icon-512.png';
+      const m = document.createElement('div'); m.className = 'st-msg media them';
+      m.appendChild(img); chat.appendChild(m);
+      const st = document.createElement('div'); st.className = 'st-msg sticker them';
+      st.innerHTML = (window.WaneesStickers && window.WaneesStickers.html) ? window.WaneesStickers.html('love', 'm') : '';
+      chat.appendChild(st);
+      await new Promise(r => { if (img.complete) return r(); img.onload = r; img.onerror = r; setTimeout(r, 1500); });
+      await new Promise(r => setTimeout(r, 120));
+      const cw = chat.clientWidth;
+      const iw = img.getBoundingClientRect().width;
+      const sb = chat.querySelector('.sticker-big');
+      const sw = sb ? sb.getBoundingClientRect().width : 0;
+      return {cw, iw, sw, ip: cw ? iw / cw * 100 : 0, sp: cw ? sw / cw * 100 : 0};
+    });
+    const bads = [];
+    if (res.ip < 50 || res.ip > 62) bads.push({kind:'image-size', pct: Math.round(res.ip)});
+    if (res.sp < 30 || res.sp > 42) bads.push({kind:'sticker-size', pct: Math.round(res.sp)});
+    if (bads.length) { fails += bads.length; console.log('✗ غريب ' + w); bads.forEach(x => console.log('    ' + JSON.stringify(x))); }
+    else console.log('✓ غريب ' + w + ' — صورة ' + Math.round(res.ip) + '% · ملصق ' + Math.round(res.sp) + '%');
+    await page.close();
+  }
   await b.close();
   if (fails) { console.log('فشل: ' + fails + ' مشكلة شكل'); process.exit(1); }
   console.log('عدّى: مفيش تداخل ولا قطع في أي لغة');
