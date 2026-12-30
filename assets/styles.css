@@ -2213,9 +2213,10 @@ html[data-theme="light"] .st-wave span.on{background:var(--amber)}
   display:flex;justify-content:space-between;align-items:center;gap:10px;
   background:rgba(255,255,255,.03);border:1px solid var(--line-soft);
   border-radius:12px;padding:10px 13px;font-size:13px;
+  min-height:42px;box-sizing:border-box;
 }
-.ban-row span{color:var(--muted-2);white-space:nowrap}
-.ban-row b{color:var(--fg);font-weight:700}
+.ban-row span{color:var(--muted-2);white-space:nowrap;flex:0 0 auto}
+.ban-row b{color:var(--fg);font-weight:700;line-height:1.55;text-align:end;min-width:0;overflow-wrap:anywhere}
 .ban-row.hidden{display:none}
 #banAppealWrap{width:100%}
 .ban-appeal-btn{
@@ -2346,4 +2347,13 @@ html[dir="ltr"] .avatar,html[dir="ltr"] .avatar img{width:38px;height:38px}
   html[dir="ltr"] .icon-btn{width:32px;height:32px}
   html[dir="ltr"] .avatar,html[dir="ltr"] .avatar img{width:36px;height:36px}
   html[dir="ltr"] .stranger-btn{padding:7px 9px;font-size:12px}
+}
+
+/* ---------- الهيدر في العربي: نص الحالة يتنفس (كان بيتقص ١px) ---------- */
+html[dir="rtl"] .topbar{gap:10px}
+html[dir="rtl"] .who p{font-size:11.5px}
+@media (max-width:374px){
+  html[dir="rtl"] .topbar{gap:6px;padding-inline:9px}
+  html[dir="rtl"] .who p{font-size:10.5px}
+  html[dir="rtl"] .icon-btn{width:36px;height:36px}
 }

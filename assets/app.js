@@ -151,7 +151,7 @@
      ========================================================== */
 
   var APP_VERSION = "1.0";
-  var BUILD = 79;                    /* بيتزوّد مع كل زيب */
+  var BUILD = 80;                    /* بيتزوّد مع كل زيب */
 
   /* سجل التحديثات: الأحدث فوق. زوّد سطر واحد في الأول لكل تحديث. */
   /* سجل التحديثات: إدخال واحد نضيف — التطبيق لسه بيتعرض لأول مرة،
@@ -5005,6 +5005,15 @@
     } catch (e) {}
   }
 
+  /* مفيش حاجة اسمها حظر دائم في وش المستخدم:
+     أي حظر مالوش تاريخ نهاية بيتعامل كـ٧ سنين من يوم الحظر، وبيتعرض بتاريخ. */
+  var BAN_MAX_YEARS_MS = 7 * 365 * 86400000;
+  function banEndsAt(info) {
+    if (info && info.until) return Number(info.until);
+    var from = (info && info.bannedAt) ? Number(info.bannedAt) : Date.now();
+    return from + BAN_MAX_YEARS_MS;
+  }
+
   function saveBan(b) {
     banInfo = {
       reason: String((b && b.reason) || ""),
@@ -5020,6 +5029,8 @@
       appealMsg: String((b && b.appealMsg) || ""),
       exhaustedMsg: String((b && b.exhaustedMsg) || "")
     };
+    /* الحظر المفتوح بياخد نهاية حقيقية قبل ما يتخزن */
+    if ((banInfo.reason || banInfo.bannedAt) && !banInfo.until) banInfo.until = banEndsAt(banInfo);
     try {
       if (banInfo.reason || banInfo.until) localStorage.setItem("wanees_ban", JSON.stringify(banInfo));
       else localStorage.removeItem("wanees_ban");
@@ -5067,9 +5078,9 @@
   function banDateText(ms) {
     var d = new Date(ms);
     try {
-      return new Intl.DateTimeFormat("ar-EG", {
-        weekday: "long", day: "numeric", month: "long", hour: "numeric", minute: "2-digit"
-      }).format(d);
+      var day = new Intl.DateTimeFormat("ar-EG", { weekday: "long", day: "numeric", month: "long" }).format(d);
+      var time = new Intl.DateTimeFormat("ar-EG", { hour: "numeric", minute: "2-digit" }).format(d);
+      return day + " · " + time;
     } catch (e) { return d.toLocaleString(); }
   }
 
@@ -5089,19 +5100,31 @@
     var hours = Math.floor(mins / 60);
     var days = Math.floor(hours / 24);
     var parts = [];
-    if (days > 0) parts.push(fushaCount(days, "يوم واحد", "يومان", "أيام", "يومًا"));
+
+    /* مدة طويلة (حظر ٧ سنين مثلًا): بنعرضها سنين وشهور،
+       مش ٢٥٢٤ يوم — رقم مالوش معنى في وش المستخدم */
+    if (days >= 60) {
+      var years = Math.floor(days / 365);
+      var months = Math.floor((days - years * 365) / 30);
+      if (years > 0) parts.push(fushaCount(years, "سنة واحدة", "سنتان", "سنوات", "سنة"));
+      if (months > 0 && parts.length < 2) parts.push(fushaCount(months, "شهر واحد", "شهران", "أشهر", "شهر"));
+      if (!parts.length) parts.push(fushaCount(days, "يوم واحد", "يومان", "أيام", "يوم"));
+      return parts.join(" و");
+    }
+
+    if (days > 0) parts.push(fushaCount(days, "يوم واحد", "يومان", "أيام", "يوم"));
     var hh = hours % 24;
-    if (hh > 0 && parts.length < 2) parts.push(fushaCount(hh, "ساعة واحدة", "ساعتان", "ساعات", "ساعةً"));
-    if (!parts.length) parts.push(fushaCount(Math.max(1, mins), "دقيقة واحدة", "دقيقتان", "دقائق", "دقيقةً"));
+    if (hh > 0 && parts.length < 2) parts.push(fushaCount(hh, "ساعة واحدة", "ساعتان", "ساعات", "ساعة"));
+    if (!parts.length) parts.push(fushaCount(Math.max(1, mins), "دقيقة واحدة", "دقيقتان", "دقائق", "دقيقة"));
     return parts.join(" و");
   }
 
   function paintBanLeft() {
     var row = $("banLeftRow"), el = $("banLeft");
     if (!row || !el) return;
-    if (!banInfo.until) { row.classList.add("hidden"); return; }
+    if (!banInfo.until) banInfo.until = banEndsAt(banInfo);
     row.classList.remove("hidden");
-    el.textContent = "المتبقي: " + banLeftText(banInfo.until);
+    el.textContent = banLeftText(banInfo.until);
     try {
       var ap = banInfo.appeal;
       var btn = $("banAppealBtn");
@@ -5193,7 +5216,8 @@
     if (why) why.textContent = banInfo.msg
       || (banInfo.reason ? ("لقد تم حظر حسابك بسبب مخالفات: " + banInfo.reason)
                          : "لقد تم حظر حسابك لمخالفة قواعد الاستخدام.");
-    if (when) when.textContent = banInfo.until ? ("ينتهي الحظر: " + banDateText(banInfo.until)) : "الحظر دائم";
+    if (!banInfo.until) banInfo.until = banEndsAt(banInfo);
+    if (when) when.textContent = banDateText(banInfo.until);
     var note = $("banNote");
     if (note) note.textContent = "";
     paintAppealState();
@@ -5308,8 +5332,7 @@
 
   function banActive() {
     if (!banInfo.reason && !banInfo.until) return false;
-    if (!banInfo.until) return true;
-    return Number(banInfo.until) > Date.now();
+    return banEndsAt(banInfo) > Date.now();
   }
 
   function showBanned() {
@@ -6385,10 +6408,51 @@
     }
   }
 
+  /* ===== التحديث بينزل من أول فتحة =====
+     المشكلة اللي كانت بتحصل: المتصفح بيجيب sw.js من الكاش، فمش بيشوف
+     إن فيه نسخة جديدة، والمستخدم يفضل على القديمة لحد ما يقفل ويفتح كتير.
+     الحل: نسجّل بمسار متغيّر مع كل بيلد + updateViaCache:none، وبنجبر
+     reg.update() على طول، وأول ما الـworker الجديد ياخد السيطرة بنعمل
+     reload واحد بس (محمي بـsessionStorage عشان مفيش لوب). */
+  var SW_RELOAD_KEY = "wanees_sw_reload";
+
   function registerSW() {
     if (!("serviceWorker" in navigator)) return;
     if (location.protocol !== "http:" && location.protocol !== "https:") return;
-    navigator.serviceWorker.register("sw.js").catch(function () {});
+
+    var url = "sw.js?v=" + BUILD;
+    navigator.serviceWorker.register(url, { updateViaCache: "none", scope: "./" }).then(function (reg) {
+      /* فحص فوري، وكل مرة التطبيق يرجع للمقدمة */
+      try { reg.update(); } catch (e) {}
+      document.addEventListener("visibilitychange", function () {
+        if (document.visibilityState === "visible") { try { reg.update(); } catch (e) {} }
+      });
+
+      function reloadOnce(reason) {
+        var seen = "";
+        try { seen = sessionStorage.getItem(SW_RELOAD_KEY) || ""; } catch (e) {}
+        if (seen === String(BUILD)) return;
+        try { sessionStorage.setItem(SW_RELOAD_KEY, String(BUILD)); } catch (e) {}
+        try { location.reload(); } catch (e) {}
+      }
+
+      reg.addEventListener("updatefound", function () {
+        var nw = reg.installing;
+        if (!nw) return;
+        nw.addEventListener("statechange", function () {
+          if (nw.state === "installed" && navigator.serviceWorker.controller) reloadOnce("installed");
+        });
+      });
+    }).catch(function () {});
+
+    /* الـworker الجديد خد السيطرة (skipWaiting + claim): نعيد التحميل مرة */
+    navigator.serviceWorker.addEventListener("controllerchange", function () {
+      var seen = "";
+      try { seen = sessionStorage.getItem(SW_RELOAD_KEY) || ""; } catch (e) {}
+      if (seen === String(BUILD)) return;
+      try { sessionStorage.setItem(SW_RELOAD_KEY, String(BUILD)); } catch (e) {}
+      try { location.reload(); } catch (e) {}
+    });
   }
 
   window.__sadiq = {

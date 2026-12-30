@@ -32,7 +32,7 @@
     appPath: "./"
   };
 
-  var BUILD = "79";
+  var BUILD = "80";
   var users = [];            /* آخر قايمة اتجابت */
   var filter = "all";
   var query = "";
@@ -335,7 +335,7 @@
   /* «هيفك إمتى» بنفس منطق التطبيق */
   function banLine(u) {
     var why = u.banReason || "من غير سبب مكتوب";
-    if (!u.bannedUntil) return why + " · دائم";
+    if (!u.bannedUntil) return why + " · " + timeText((u.bannedAt || u.banned_at || Date.now()) + 7 * 365 * 86400000);
     return why + " · هيفك " + timeText(u.bannedUntil);
   }
 
@@ -359,11 +359,12 @@
     if (!banTarget) return;
     var id = banTarget.id;
     var reason = String($("banReasonInput").value || "").trim().slice(0, 200);
-    var body = { days: banDays, reason: reason };
+    /* مفيش «دائم»: أطول مدة = ٧ سنين */
+    var body = { days: (banDays === -1 ? 2555 : banDays), reason: reason };
     $("banConfirm").disabled = true;
     api(CFG.api.ban.replace(":id", encodeURIComponent(id)), body).then(function () {
       closeBanSheet();
-      var label = banDays === -1 ? "دائم" : (banDays === 1 ? "يوم" : (banDays === 7 ? "أسبوع" : (banDays === 30 ? "٣٠ يوم" : num(banDays) + " يوم")));
+      var label = (banDays === 2555 || banDays === -1) ? "٧ سنين" : (banDays === 1 ? "يوم" : (banDays === 7 ? "أسبوع" : (banDays === 30 ? "٣٠ يوم" : num(banDays) + " يوم")));
       toast("اتحظر: " + label + ".");
       loadUsers();
       loadStats();
@@ -401,7 +402,7 @@
           '<div class="ad-appeal-txt">' + esc(String(a.message || a.text || "—")) + "</div>" +
           '<div class="ad-meta">' +
             "<span>سبب الحظر: <i>" + esc(a.ban_reason || "—") + "</i></span>" +
-            "<span>هيفك: <i>" + (until ? esc(timeText(until)) : "دائم") + "</i></span>" +
+            "<span>هيفك: <i>" + esc(timeText(until || ((u.banned_at || u.bannedAt || Date.now()) + 7 * 365 * 86400000))) + "</i></span>" +
             "<span>محظور من: <i>" + esc(a.banned_at != null ? dateText(a.banned_at) : "—") + "</i></span>" +
           "</div>" +
           '<div class="ad-acts">' +
@@ -691,7 +692,7 @@
 
   function boot() {
     var bd = $("adBuild");
-    if (bd) bd.textContent = "نسخة ٧٩";
+    if (bd) bd.textContent = "نسخة ٨٠";
     if (!appSession()) {
       showGate("افتح التطبيق وسجّل دخول بحسابك الأول، وبعدها ارجع للصفحة دي.");
       return;
