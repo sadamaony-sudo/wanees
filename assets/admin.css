@@ -110,6 +110,13 @@ a.ad-btn{display:block;text-align:center;text-decoration:none;box-sizing:border-
 .ad-filter.on{background:rgba(243,173,84,.18);border-color:rgba(243,173,84,.5);color:var(--amber-2)}
 
 /* ---- كروت الحسابات ---- */
+/* كروت الإحصاء: كل واحدة لينك لقسمها */
+.ad-stat{cursor:pointer;transition:transform .12s,border-color .12s,box-shadow .12s}
+.ad-stat:hover{border-color:rgba(243,173,84,.45);box-shadow:0 6px 18px rgba(0,0,0,.35)}
+.ad-stat:active{transform:scale(.97)}
+.ad-stat:focus-visible{outline:2px solid var(--amber);outline-offset:2px}
+.ad-count{margin:8px 2px 0;font-size:12px;color:var(--muted-2);min-height:0}
+.ad-count:empty{display:none}
 .ad-users{display:grid;grid-template-columns:1fr;gap:10px}
 .ad-user{
   background:linear-gradient(170deg, var(--surface), #14142A);

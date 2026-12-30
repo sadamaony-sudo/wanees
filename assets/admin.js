@@ -32,7 +32,7 @@
     appPath: "./"
   };
 
-  var BUILD = "80";
+  var BUILD = "81";
   var users = [];            /* آخر قايمة اتجابت */
   var filter = "all";
   var query = "";
@@ -221,23 +221,40 @@
   }
 
   /* ---------- الحسابات ---------- */
+  /* بنجيب كل الحسابات (كل الصفحات) والفلترة والبحث بيتعملوا هنا في اللوحة.
+     السبب: فلتر السيرفر كان بيرجّع نص اللي مطلوب (مثلًا محظور واحد بس)،
+     والقايمة كانت بتظهر ناقصة من غير ما حد ياخد باله. */
   function loadUsers() {
     var box = $("adUsers");
     if (!box) return;
-    var url = CFG.api.users + "?q=" + encodeURIComponent(query) + "&filter=" + encodeURIComponent(filter) + "&limit=200&offset=0";
-    api(url).then(function (j) {
-      var list = (j && j.users) || (Array.isArray(j) ? j : []);
-      users = list.map(pickUser).filter(Boolean);
-      paintUsers();
-      /* لو السيرفر عنده أكتر من اللي وصّلناه، بنقولها صريح بدل ما نقطع بصمت */
-      var total = Number(j && (j.total != null ? j.total : j.count));
-      var msg = $("adListMsg");
-      if (isFinite(total) && total > users.length) {
-        msg.textContent = "في " + num(total - users.length) + " حساب كمان مش ظاهرين. استخدم البحث أو الفلاتر.";
-        msg.classList.remove("hidden");
-      } else {
-        msg.textContent = "";
+    var all = [], offset = 0, PAGE = 200, guard = 0;
+    function page() {
+      var url = CFG.api.users + "?q=&filter=all&limit=" + PAGE + "&offset=" + offset;
+      return api(url).then(function (j) {
+        var list = (j && j.users) || (Array.isArray(j) ? j : []);
+        for (var i = 0; i < list.length; i++) {
+          var u = pickUser(list[i]);
+          if (u) all.push(u);
+        }
+        var total = Number(j && (j.total != null ? j.total : j.count));
+        offset += list.length;
+        guard++;
+        if (list.length && isFinite(total) && all.length < total && guard < 12) return page();
+        return null;
+      });
+    }
+    page().then(function () {
+      /* مفيش تكرار: آخر نسخة من نفس الحساب هي اللي تعد */
+      var seen = {}, uniq = [];
+      for (var i = 0; i < all.length; i++) {
+        if (seen[all[i].id]) continue;
+        seen[all[i].id] = 1;
+        uniq.push(all[i]);
       }
+      users = uniq;
+      paintUsers();
+      var msg = $("adListMsg");
+      if (msg) { msg.textContent = ""; msg.classList.add("hidden"); }
     }).catch(function (err) {
       box.innerHTML = '<p class="ad-note">' + esc(errText(err)) + "</p>";
       if (err && (err.status === 401 || err.status === 403)) showGate(errText(err));
@@ -245,10 +262,16 @@
   }
 
   function matchFilter(u) {
+    var q = String(query || "").trim().toLowerCase();
+    if (q) {
+      var hay = (u.name + " " + u.email + " " + u.code + " " + u.id).toLowerCase();
+      if (hay.indexOf(q) < 0) return false;
+    }
     if (filter === "active") return u.active && !u.banned;
     if (filter === "inactive") return !u.active;
     if (filter === "vip") return u.vip;
     if (filter === "banned") return u.banned;
+    if (filter === "new") return !!u.created && (Date.now() - u.created) < 7 * 86400000;
     return true;
   }
 
@@ -259,6 +282,12 @@
     if (!list.length) {
       box.innerHTML = '<p class="ad-note">مفيش حسابات بالفلتر ده.</p>';
       return;
+    }
+    var count = $("adListCount");
+    if (count) {
+      count.textContent = (list.length === users.length)
+        ? (num(users.length) + " حساب")
+        : (num(list.length) + " من " + num(users.length) + " حساب");
     }
     box.innerHTML = list.map(function (u) {
       var badges = "";
@@ -383,7 +412,7 @@
   function loadAppeals() {
     var box = $("adAppeals");
     if (!box) return;
-    api(CFG.api.appeals + "?status=open").then(function (j) {
+    api(CFG.api.appeals + "?status=open&limit=200").then(function (j) {
       var list = (j && (j.appeals || j.rows)) || (Array.isArray(j) ? j : []);
       setAppealsN(list.length);
       if (!list.length) {
@@ -402,7 +431,7 @@
           '<div class="ad-appeal-txt">' + esc(String(a.message || a.text || "—")) + "</div>" +
           '<div class="ad-meta">' +
             "<span>سبب الحظر: <i>" + esc(a.ban_reason || "—") + "</i></span>" +
-            "<span>هيفك: <i>" + esc(timeText(until || ((u.banned_at || u.bannedAt || Date.now()) + 7 * 365 * 86400000))) + "</i></span>" +
+            "<span>هيفك: <i>" + esc(timeText(until || ((ts(a.banned_at != null ? a.banned_at : a.bannedAt) || Date.now()) + 7 * 365 * 86400000))) + "</i></span>" +
             "<span>محظور من: <i>" + esc(a.banned_at != null ? dateText(a.banned_at) : "—") + "</i></span>" +
           "</div>" +
           '<div class="ad-acts">' +
@@ -470,7 +499,7 @@
   function loadReports() {
     var box = $("adReports");
     if (!box) return;
-    api(CFG.api.reports + "?status=open").then(function (j) {
+    api(CFG.api.reports + "?status=open&limit=200").then(function (j) {
       var list = (j && j.reports) || (Array.isArray(j) ? j : []);
       reportsN = list.length;
       var pill = $("tabReportsN");
@@ -489,8 +518,12 @@
         var msgs = normMsgs(r.shared_messages || r.messages);
         var msgsHtml = "";
         if (msgs.items.length) {
-          msgsHtml = '<details class="ad-msgs"><summary>الرسايل المشتركة (' + num(msgs.items.length) + ")</summary>" +
-            msgs.items.slice(-20).map(function (m) {
+          var shown = msgs.items.slice(-20);
+          var head = shown.length < msgs.items.length
+            ? ("آخر " + num(shown.length) + " من " + num(msgs.items.length) + " رسالة")
+            : ("الرسايل المشتركة (" + num(msgs.items.length) + ")");
+          msgsHtml = '<details class="ad-msgs"><summary>' + head + "</summary>" +
+            shown.map(function (m) {
               var who = m.from === "me" ? "المُبلِّغ" : (m.from === "them" ? "الطرف التاني" : "");
               return '<div class="ad-msg ' + (m.from === "me" ? "me" : "") + '">' +
                 (who ? "<b>" + who + ":</b> " : "") + esc(m.text) + "</div>";
@@ -519,8 +552,55 @@
     });
   }
 
+  /* ---------- كروت الداشبورد: كل كارت بيفتح قسمه ---------- */
+  function setFilter(f, opts) {
+    filter = f || "all";
+    Array.prototype.forEach.call(document.querySelectorAll(".ad-filter"), function (x) {
+      x.classList.toggle("on", (x.getAttribute("data-filter") || "all") === filter);
+    });
+    if (!opts || opts.repaint !== false) paintUsers();
+  }
+
+  function goFromCard(go) {
+    var parts = String(go || "").split(":");
+    var where = parts[0];
+    if (where === "appeals") {
+      showTab("appeals");
+      loadAppeals();
+      return;
+    }
+    if (where === "reports") {
+      showTab("reports");
+      loadReports();
+      return;
+    }
+    /* users:<filter> */
+    showTab("accounts");
+    setFilter(parts[1] || "all");
+    var box = $("adUsers");
+    if (box && box.scrollIntoView) { try { box.scrollIntoView({ behavior: "smooth", block: "start" }); } catch (e) { box.scrollIntoView(); } }
+  }
+
+  function wireCards() {
+    var stats = $("adStats");
+    if (!stats) return;
+    stats.addEventListener("click", function (e) {
+      var card = e.target.closest ? e.target.closest(".ad-stat[data-go]") : null;
+      if (!card) return;
+      goFromCard(card.getAttribute("data-go"));
+    });
+    stats.addEventListener("keydown", function (e) {
+      if (e.key !== "Enter" && e.key !== " " && e.key !== "Spacebar") return;
+      var card = e.target.closest ? e.target.closest(".ad-stat[data-go]") : null;
+      if (!card) return;
+      e.preventDefault();
+      goFromCard(card.getAttribute("data-go"));
+    });
+  }
+
   /* ---------- الربط ---------- */
   function wire() {
+    wireCards();
     $("tabAccounts").addEventListener("click", function () { showTab("accounts"); });
     $("tabReports").addEventListener("click", function () { showTab("reports"); loadReports(); });
     $("tabAppeals").addEventListener("click", function () { showTab("appeals"); loadAppeals(); });
@@ -582,24 +662,24 @@
 
     $("adFind").addEventListener("click", function () {
       query = String($("adQ").value || "").trim();
-      loadUsers();
+      paintUsers();
     });
     $("adQ").addEventListener("keydown", function (e) {
       if (e.key === "Enter") {
         e.preventDefault();
         query = String($("adQ").value || "").trim();
-        loadUsers();
+        paintUsers();
       }
+    });
+    $("adQ").addEventListener("input", function () {
+      query = String($("adQ").value || "").trim();
+      paintUsers();
     });
 
     $("adFilters").addEventListener("click", function (e) {
       var b = e.target.closest ? e.target.closest(".ad-filter") : null;
       if (!b) return;
-      filter = b.getAttribute("data-filter") || "all";
-      Array.prototype.forEach.call(document.querySelectorAll(".ad-filter"), function (x) {
-        x.classList.toggle("on", x === b);
-      });
-      paintUsers();
+      setFilter(b.getAttribute("data-filter") || "all");
     });
 
     $("adUsers").addEventListener("click", function (e) {
@@ -692,7 +772,7 @@
 
   function boot() {
     var bd = $("adBuild");
-    if (bd) bd.textContent = "نسخة ٨٠";
+    if (bd) bd.textContent = "نسخة ٨١";
     if (!appSession()) {
       showGate("افتح التطبيق وسجّل دخول بحسابك الأول، وبعدها ارجع للصفحة دي.");
       return;
