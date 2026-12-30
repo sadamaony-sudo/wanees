@@ -167,7 +167,7 @@
      ========================================================== */
 
   var APP_VERSION = "1.0";
-  var BUILD = 86;                    /* بيتزوّد مع كل زيب */
+  var BUILD = 87;                    /* بيتزوّد مع كل زيب */
 
   /* سجل التحديثات: الأحدث فوق. زوّد سطر واحد في الأول لكل تحديث. */
   /* سجل التحديثات: إدخال واحد نضيف — التطبيق لسه بيتعرض لأول مرة،
@@ -1422,7 +1422,11 @@
       row.classList.toggle("on", row.getAttribute("data-tone") === cur);
     });
     var cn = $("customToneName");
-    if (cn) cn.textContent = state.customToneName ? state.customToneName : "نغمتك";
+    if (cn) {
+      cn.textContent = "نغمتك";
+      if (state.customToneName) cn.setAttribute("title", state.customToneName);
+      else cn.removeAttribute("title");
+    }
     var nb = $("notifBtn"), nh = $("notifHint");
     var perm = (window.Notification && Notification.permission) || "unsupported";
     if (nb) {
@@ -1432,7 +1436,7 @@
     if (nh) {
       nh.textContent = perm === "granted" ? "الإشعارات شغالة." :
         (perm === "denied" ? "لازم تفتحها من إعدادات الموبايل." :
-          (perm === "unsupported" ? "المتصفح ده مش بيدعم الإشعارات." : "من غيرها مش هتلاقي تذكير لو التطبيق مقفول."));
+          (perm === "unsupported" ? "المتصفح ده مش بيدعم الإشعارات." : "لو قفلتها، التذكير مش هيوصلك والتطبيق مقفول."));
     }
   }
 
@@ -3585,6 +3589,46 @@
     }
   }
 
+  /* ===== تحديث حالة VIP من السيرفر من غير إعادة تحميل =====
+     اللوحة بتفعّل الاشتراك يدوي، فلازم التطبيق المفتوح يعرف فورًا. */
+  var vipRefreshedAt = 0;
+
+  function paintVipSurfaces() {
+    try { paintVipBadge(); } catch (e) {}
+    try { paintVip(); } catch (e) {}
+    try { paintVipSheet(); } catch (e) {}
+    try { paintDialects(); } catch (e) {}
+    try { paintRing(); } catch (e) {}
+    try { renderMemory(); } catch (e) {}
+    try { fillProfileSummary(); } catch (e) {}
+  }
+
+  function refreshVip(force) {
+    if (!T.hasBackend() || !T.me) return Promise.resolve(false);
+    var sess = T.getSession && T.getSession();
+    if (!sess || !sess.token) return Promise.resolve(false);
+    if (!force && Date.now() - vipRefreshedAt < 20000) return Promise.resolve(false);
+    vipRefreshedAt = Date.now();
+    return T.me().then(function (j) {
+      if (!j) return false;
+      var u = j.user || {};
+      var before = vipUntilMs() + "|" + (sess.vip === true);
+      if (j.vip !== undefined) sess.vip = j.vip === true;
+      else if (u.vip !== undefined) sess.vip = u.vip === true;
+      if (j.vip_until !== undefined) sess.vip_until = j.vip_until;
+      else if (u.vip_until !== undefined) sess.vip_until = u.vip_until;
+      if (j.vip_tier !== undefined) sess.vip_tier = j.vip_tier || "";
+      else if (u.vip_tier !== undefined) sess.vip_tier = u.vip_tier || "";
+      if (j.chat_cap != null) sess.chat_cap = j.chat_cap;
+      if (j.chat_day) sess.chat_day = j.chat_day;
+      if (j.chat_used != null) sess.chat_used = j.chat_used;
+      saveSession(sess);
+      paintVipSurfaces();
+      try { quotaResetIfNewDay(); paintQuota(); } catch (e) {}
+      return before !== (vipUntilMs() + "|" + (sess.vip === true));
+    }).catch(function () { return false; });
+  }
+
   function paintVipBadge() {
     var on = false;
     try { on = vipActive(); } catch (e) { on = false; }
@@ -5181,8 +5225,8 @@
     /* «غريب» للحسابات المربوطة بس — الضيف بنوريه شاشة الربط
        ومنفتحش سوكت اللوبي أصلاً عشان مايترفضش من السيرفر */
     if (banActive()) {
-      strangerState("waiting");
-      showBanned();
+      try { closeStranger(); } catch (e) {}
+      showBanScreen();
       return;
     }
     if (isGuestSession(sess)) {
@@ -5999,7 +6043,10 @@
     var code = String((err && (err.message || err.code)) || "");
     if (code === "banned" && !p) p = {};
     if (!p || (p.error && p.error !== "banned" && code !== "banned")) return false;
-    showBanScreen(banInfoFromPayload(p));
+    var bi = banInfoFromPayload(p);
+    saveBan(bi);
+    /* ممنوع نقفل التطبيق: الحظر على «غريب» بس، والشاشة بتطلع من جوّه */
+    try { chatNotice(bi.msg || "فيه حظر على حسابك في «غريب»."); } catch (e) {}
     return true;
   }
 
@@ -6017,6 +6064,11 @@
 
   function bindBan() {
     bindAppealBtn();
+    var back = $("banBackBtn");
+    if (back) back.addEventListener("click", function () {
+      hideBanScreen();
+      try { openLatestOrNew(); } catch (e) {}
+    });
     var cancel = $("banAppealCancel");
     if (cancel) cancel.addEventListener("click", function () {
       $("banAppealForm").classList.add("hidden");
@@ -6095,7 +6147,7 @@
   function showBanned() {
     var w = $("strangerBannedWhy"), u = $("strangerBannedUntil");
     if (w) w.textContent = banInfo.reason ? ("السبب: " + banInfo.reason) : "مخالفة قواعد «غريب».";
-    if (u) u.textContent = banInfo.until ? ("الوقف لحد " + vipDateText(Number(banInfo.until)) + ".") : "الوقف دايم.";
+    if (u) u.textContent = "الوقف لحد " + vipDateText(Number(banEndsAt(banInfo))) + ".";
     strangerPanels("banned");
     var nx = $("strangerNext");
     if (nx) nx.classList.add("hidden");
@@ -6935,20 +6987,25 @@
         try { renderMemory(); } catch (e) {}
         try { loadCustomTone().then(paintRing); } catch (e) {}
         setTimeout(reminderTick, 2500);
+        /* VIP: أول ما اللوحة تفعّله، التطبيق المفتوح يعرف من غير reload */
+        setTimeout(function () { refreshVip(true); }, 1800);
+        try {
+          setInterval(function () { refreshVip(false); }, 5 * 60 * 1000);
+        } catch (e) {}
         try { setInterval(reminderTick, 20000); } catch (e) {}
         document.addEventListener("visibilitychange", function () {
-          if (!document.hidden) { try { reminderTick(); } catch (e) {} }
+          if (document.hidden) return;
+          try { reminderTick(); } catch (e) {}
+          try { refreshVip(true); } catch (e) {}
         });
+        window.addEventListener("focus", function () { try { refreshVip(false); } catch (e) {} });
         /* بعد ما الجلسة تتحمّل: السماح ٩٠ يوم بيتحسب من فريم السيرفر */
         setTimeout(function () { try { memoryGrace(); renderMemory(); } catch (e) {} }, 4000);
 
         loadBan();
-        /* حظر لسه شغال من مرة فاتت: الشاشة بتقفل كل حاجة لحد ما يفك */
-        if (banActive()) {
-          try { showBanScreen(); } catch (e) {}
-        } else if (banInfo.reason || banInfo.until) {
-          saveBan({});
-        }
+        /* الحظر على «غريب» بس: التطبيق بيفتح عادي، والشاشة بتطلع
+           لما يحاول يخش «غريب». مفيش أي قفل للتطبيق من برّه. */
+        if (!banActive() && (banInfo.reason || banInfo.until)) saveBan({});
         if (T.hasBackend()) {
           var sess = loadSession();
           T.setSession(sess || null);

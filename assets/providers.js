@@ -1113,6 +1113,14 @@
         });
       }
     },
+    /* /api/me خام: منه بنعرف VIP والكوتة من غير ما نعمل خروج ودخول */
+    me: function () {
+      var base = Transport.backend();
+      if (!base || !session || !session.token) return Promise.resolve(null);
+      return srvFetch(base + "/api/me", { headers: { Authorization: "Bearer " + session.token } })
+        .then(function (res) { return res.ok ? res.json() : null; })
+        .catch(function () { return null; });
+    },
     profile: {
       /* بيرجّع {app_name, voice, name, age, gender} — اللي مش موجود بيرجع فاضي */
       get: function () {

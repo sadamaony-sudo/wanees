@@ -328,7 +328,7 @@
     "الإشعارات شغالة.": "Notifications are on.",
     "لازم تفتحها من إعدادات الموبايل.": "You need to turn them on from your phone settings.",
     "المتصفح ده مش بيدعم الإشعارات.": "This browser doesn't support notifications.",
-    "من غيرها مش هتلاقي تذكير لو التطبيق مقفول.": "Without them you won't get a reminder if the app is closed.",
+    "لو قفلتها، التذكير مش هيوصلك والتطبيق مقفول.": "If you turn them off, reminders won't reach you while the app is closed.",
     "رد": "Answer",
     "شكرًا": "Thanks",
     "ونيس يرن عليك": "Wanees is ringing you",
@@ -337,6 +337,16 @@
     "بقت نغمتك": "That's your tone now"
   };
   for (var _k5 in RING) { if (Object.prototype.hasOwnProperty.call(RING, _k5) && !Object.prototype.hasOwnProperty.call(DICT, _k5)) DICT[_k5] = RING[_k5]; }
+
+  /* شاشة الحظر */
+  var BAN = {
+    "ممنوع من «غريب»": "Blocked from Stranger",
+    "الحظر لحد": "Blocked until",
+    "ونيس شغال عادي — الحظر على «غريب» بس.": "Wanees works as usual — the block is on Stranger only.",
+    "رجوع": "Back",
+    "فيه حظر على حسابك في «غريب».": "Your account is blocked from Stranger."
+  };
+  for (var _k6 in BAN) { if (Object.prototype.hasOwnProperty.call(BAN, _k6) && !Object.prototype.hasOwnProperty.call(DICT, _k6)) DICT[_k6] = BAN[_k6]; }
 
 
   var EXTRA = {

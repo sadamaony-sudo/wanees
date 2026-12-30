@@ -32,7 +32,7 @@
     appPath: "./"
   };
 
-  var BUILD = "86";
+  var BUILD = "87";
   var users = [];            /* آخر قايمة اتجابت */
   var filter = "all";
   var query = "";
@@ -772,7 +772,7 @@
 
   function boot() {
     var bd = $("adBuild");
-    if (bd) bd.textContent = "نسخة ٨٦";
+    if (bd) bd.textContent = "نسخة ٨٧";
     if (!appSession()) {
       showGate("افتح التطبيق وسجّل دخول بحسابك الأول، وبعدها ارجع للصفحة دي.");
       return;
