@@ -50,11 +50,25 @@ jobs:
           fi
 
       - name: بناء الـ APK
+        id: build
         working-directory: android
         env:
           VERSION_CODE: ${{ github.run_number }}
           VERSION_NAME: 1.0.${{ github.run_number }}
-        run: gradle assembleRelease --no-daemon --stacktrace
+        run: |
+          set -o pipefail
+          gradle assembleRelease --no-daemon --stacktrace 2>&1 | tee build.log
+
+      - name: ملخص الأخطاء
+        if: failure()
+        working-directory: android
+        run: |
+          {
+            echo '### أخطاء البناء'
+            echo '```'
+            grep -E '^e: |error:|FAILURE:|What went wrong|Caused by' build.log | head -40
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY" || true
 
       - name: تحضير الملف للنشر
         run: cp android/app/build/outputs/apk/release/app-release.apk wanees.apk
