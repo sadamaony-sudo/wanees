@@ -8,8 +8,8 @@
 <title>غرفة التحكم · ونيس</title>
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon-180.png">
-<link rel="stylesheet" href="assets/styles.css?v=80">
-<link rel="stylesheet" href="assets/admin.css?v=80">
+<link rel="stylesheet" href="assets/styles.css?v=81">
+<link rel="stylesheet" href="assets/admin.css?v=81">
 </head>
 <body class="ad-body">
 
@@ -39,14 +39,14 @@
   <!-- ============ تاب الحسابات ============ -->
   <section id="paneAccounts" class="ad-pane">
     <div class="ad-stats" id="adStats">
-      <div class="ad-stat"><b id="stTotal">—</b><span>إجمالي</span></div>
-      <div class="ad-stat"><b id="stActive">—</b><span>نشط</span></div>
-      <div class="ad-stat"><b id="stInactive">—</b><span>غير نشط</span></div>
-      <div class="ad-stat"><b id="stVip">—</b><span>VIP</span></div>
-      <div class="ad-stat"><b id="stBanned">—</b><span>محظور</span></div>
-      <div class="ad-stat"><b id="stBannedNow">—</b><span>محظورين دلوقتي</span></div>
-      <div class="ad-stat"><b id="stAppeals">—</b><span>طعون مفتوحة</span></div>
-      <div class="ad-stat"><b id="stNew">—</b><span>جديد ٧ أيام</span></div>
+      <div class="ad-stat" data-go="users:all" role="button" tabindex="0" aria-label="كل الحسابات"><b id="stTotal">—</b><span>إجمالي</span></div>
+      <div class="ad-stat" data-go="users:active" role="button" tabindex="0" aria-label="الحسابات النشطة"><b id="stActive">—</b><span>نشط</span></div>
+      <div class="ad-stat" data-go="users:inactive" role="button" tabindex="0" aria-label="الحسابات غير النشطة"><b id="stInactive">—</b><span>غير نشط</span></div>
+      <div class="ad-stat" data-go="users:vip" role="button" tabindex="0" aria-label="حسابات VIP"><b id="stVip">—</b><span>VIP</span></div>
+      <div class="ad-stat" data-go="users:banned" role="button" tabindex="0" aria-label="الحسابات المحظورة"><b id="stBanned">—</b><span>محظور</span></div>
+      <div class="ad-stat" data-go="users:banned" role="button" tabindex="0" aria-label="المحظورين دلوقتي"><b id="stBannedNow">—</b><span>محظورين دلوقتي</span></div>
+      <div class="ad-stat" data-go="appeals" role="button" tabindex="0" aria-label="الطعون المفتوحة"><b id="stAppeals">—</b><span>طعون مفتوحة</span></div>
+      <div class="ad-stat" data-go="users:new" role="button" tabindex="0" aria-label="حسابات جديدة آخر ٧ أيام"><b id="stNew">—</b><span>جديد ٧ أيام</span></div>
     </div>
 
     <div class="ad-card">
@@ -60,7 +60,9 @@
         <button class="ad-filter" data-filter="inactive" type="button">غير نشط</button>
         <button class="ad-filter" data-filter="vip" type="button">VIP</button>
         <button class="ad-filter" data-filter="banned" type="button">محظور</button>
+        <button class="ad-filter" data-filter="new" type="button">جديد ٧ أيام</button>
       </div>
+      <p id="adListCount" class="ad-count"></p>
       <p id="adListMsg" class="ad-warn"></p>
     </div>
 
@@ -119,7 +121,7 @@
   </div>
 </div>
 
-<script src="assets/config.js?v=80"></script>
-<script src="assets/admin.js?v=80"></script>
+<script src="assets/config.js?v=81"></script>
+<script src="assets/admin.js?v=81"></script>
 </body>
 </html>
