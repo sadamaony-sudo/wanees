@@ -167,7 +167,7 @@
      ========================================================== */
 
   var APP_VERSION = "1.0";
-  var BUILD = 90;                    /* بيتزوّد مع كل زيب */
+  var BUILD = 91;                    /* بيتزوّد مع كل زيب */
 
   /* سجل التحديثات: الأحدث فوق. زوّد سطر واحد في الأول لكل تحديث. */
   /* سجل التحديثات: إدخال واحد نضيف — التطبيق لسه بيتعرض لأول مرة،
@@ -1238,9 +1238,21 @@
     });
   }
 
+  /* شبكة أمان: لو الموديل حط كلام المستخدم بالحرف («رن عليا الساعة ١٠»)
+     بنشيل المقدمة دي عشان نص التذكير يبقى مفهوم لوحده وقت الرنة */
+  function cleanReminderText(t) {
+    var s = String(t || "").trim();
+    var re = /^(يا\s+)?(ونيس\s+)?(فكرني|فكّرني|ذكرني|ذكّرني|نبهني|نبّهني|رن عليا|رن عليّ|رن عليا\s+الساعة)\s*/i;
+    var prev = null;
+    while (prev !== s) { prev = s; s = s.replace(re, "").trim(); }
+    s = s.replace(/^(الساعة|الساعه)\s*[٠-٩0-9]{1,2}(\s*(الصبح|بالليل|مساء|ص|م))?\s*(عشان|علشان|على|علي|لـ|ل)?\s*/i, "").trim();
+    s = s.replace(/^(عشان|علشان|على|علي)\s+/i, "").trim();
+    return s.length >= 3 ? s : String(t || "").trim();
+  }
+
   function saveReminder(raw) {
     var parts = String(raw || "").split("|");
-    var text = (parts[0] || "").trim();
+    var text = cleanReminderText((parts[0] || "").trim());
     var at = (parts[1] || "").trim();
     if (!text) return Promise.resolve(null);
     var item = { text: text, at: at, ts: Date.now() };
