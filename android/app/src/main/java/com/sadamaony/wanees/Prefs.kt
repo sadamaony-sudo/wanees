@@ -36,6 +36,37 @@ object Prefs {
         sp(c).edit().putLong("last_ok", v).apply()
     }
 
+    /** المواعيد اللي عاملين لها منبّه: id -> وقت الرنة بالمللي. */
+    fun scheduled(c: Context): Map<String, Long> {
+        val raw = sp(c).getString("scheduled", "") ?: ""
+        if (raw.isBlank()) return emptyMap()
+        val out = HashMap<String, Long>()
+        try {
+            val o = org.json.JSONObject(raw)
+            val it = o.keys()
+            while (it.hasNext()) {
+                val k = it.next()
+                out[k] = o.optLong(k, 0L)
+            }
+        } catch (e: Exception) {
+        }
+        return out
+    }
+
+    fun setScheduled(c: Context, map: Map<String, Long>) {
+        val o = org.json.JSONObject()
+        for ((k, v) in map) {
+            try { o.put(k, v) } catch (e: Exception) {}
+        }
+        sp(c).edit().putString("scheduled", o.toString()).apply()
+    }
+
+    fun removeScheduled(c: Context, id: String) {
+        val m = HashMap(scheduled(c))
+        m.remove(id)
+        setScheduled(c, m)
+    }
+
     fun flag(c: Context, key: String): Boolean = sp(c).getBoolean(key, false)
 
     fun setFlag(c: Context, key: String, v: Boolean) {
