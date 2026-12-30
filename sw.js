@@ -6,7 +6,7 @@
      أكتر من ٤ ثواني بنعرض النسخة المحفوظة (فالتطبيق بيفتح أوفلاين عادي).
    - الأيقونات والصور والخطوط: من الكاش الأول (أسرع ومش بتتغير). */
 
-var CACHE = "wanees-v97";
+var CACHE = "wanees-v99";
 var NET_TIMEOUT = 4000;   /* لو النت اتأخر أكتر من كده بنعرض المحفوظ */
 
 var SHELL = [
@@ -23,6 +23,8 @@ var SHELL = [
   "./assets/livecall.js",
   "./assets/stranger.js",
   "./assets/convo.js",
+  "./assets/frames.js",
+  "./assets/i18n.js",
   "./assets/app.js",
   "./assets/tones/bell.mp3",
   "./assets/tones/marimba.mp3",
