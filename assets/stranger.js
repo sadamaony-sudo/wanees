@@ -410,6 +410,7 @@ window.WaneesStranger = (function () {
       setConnected(false);
       resetKeys();                       /* مفتاح جديد من الأول */
       if (ui.country) ui.country(m.peerCountry || "");
+      if (ui.peerVip) ui.peerVip(m.peerVip);
       if (ui.reset) ui.reset();          /* شات جديد من الأول */
       /* نقفل سوكت اللوبي على طول ونفتح سوكت الغرفة اللي السيرفر بعته */
       var rurl = roomUrl(m.chat, m.room);
@@ -530,6 +531,7 @@ window.WaneesStranger = (function () {
       var pu = peerIdOf(m);
       if (pu) peerUid = pu;
       if (m.peerCountry && ui.country) ui.country(m.peerCountry);
+      if (m.peerVip !== undefined && ui.peerVip) ui.peerVip(m.peerVip);
       setConnected(true);
       if (!keyReady) sendPub();          /* تبادل المفاتيح جوه الغرفة (نفس المفتاح لو اتبعت قبل كده) */
       if (ui.sys) ui.sys("اتوصلتوا. خلوا بالكم من بعض.");
@@ -619,9 +621,34 @@ window.WaneesStranger = (function () {
 
   /* لينك اللوبي: هو اللي بيطابق. كود الدعوة بيتبعت معاه كمان
      عشان السيرفر مايحطش اللي فاتح لينك صاحبه في الطابور العادي. */
+  /* ---------- الموقع الحقيقي ----------
+     «غريب» بيعرض بلد الجهاز اللي هو فيه فعلًا، مش بلد البروفايل ولا الـIP.
+     بنطلب الموقع بدقة متوسطة، بنقرّبه لخانتين عشريتين (~١ كم)، وبنبعته مع
+     طلب الطابور. مفيش تخزين: المتغير ده بيفضى أول ما الجلسة تخلص. */
+  var geo = null, geoAsked = false;
+
+  function round2(n) { return Math.round(Number(n) * 100) / 100; }
+
+  function askGeo() {
+    if (geoAsked || geo) return;
+    geoAsked = true;
+    try {
+      if (!navigator.geolocation || !navigator.geolocation.getCurrentPosition) return;
+      navigator.geolocation.getCurrentPosition(function (pos) {
+        var c = pos && pos.coords;
+        if (!c || !isFinite(c.latitude) || !isFinite(c.longitude)) return;
+        geo = { lat: round2(c.latitude), lon: round2(c.longitude) };
+        /* لو لسه في الطابور (مش في غرفة)، نعيد الدخول بالإحداثيات */
+        if (running && !inRoom) { try { openLobby(); } catch (e) {} }
+      }, function () { /* رفض الإذن: بنكمل من غير GPS والسيرفر يرجع لبلد الشبكة */ },
+        { enableHighAccuracy: false, timeout: 8000, maximumAge: 0 });
+    } catch (e) {}
+  }
+
   function lobbyUrl() {
     var u = wsBase() + "/api/stranger/ws?token=" + encodeURIComponent(sessionToken());
     if (inviteCode) u += "&code=" + encodeURIComponent(inviteCode);
+    if (geo) u += "&lat=" + encodeURIComponent(geo.lat) + "&lon=" + encodeURIComponent(geo.lon);
     return u;
   }
 
@@ -732,6 +759,7 @@ window.WaneesStranger = (function () {
   function start(opts) {
     ui = opts || {};
     running = true;
+    askGeo();
     inviteCode = String(ui.invite || "").trim().toUpperCase().slice(0, 40);
     setConnected(false);
     openLobby();
@@ -991,6 +1019,7 @@ window.WaneesStranger = (function () {
 
   function stop() {
     running = false;
+    geo = null; geoAsked = false;   /* مفيش موقع متخزّن بعد الجلسة */
     if (inRoom) send({ type: "bye" });      /* bye على الغرفة */
     inRoom = false;
     stopPing();

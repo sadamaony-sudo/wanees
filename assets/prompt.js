@@ -315,13 +315,27 @@
   /* ---------------- اللهجة ---------------- */
 
   var DIALECT_HINTS = {
-    eg: "مصري قاهري زي ما هو متعوّد: إيه، إزاي، عايز، خالص، كده، دلوقتي، مفيش، خلاص.",
-    gulf: "خليجي: وش أخبارك، شلون، أبي/أبغى، الحين، زين، عساك طيب، وش رايك. " +
+    "ar-eg": "مصري قاهري: إيه، إزاي، عايز، خالص، كده، دلوقتي، مفيش، خلاص.",
+    "ar-gulf": "خليجي: وش أخبارك، شلون، أبي/أبغى، الحين، زين، عساك طيب، وش رايك. " +
       "بلاش المفردات المصرية (خالص، كده، مفيش، عايز، إزاي) وبدّلها بالخليجي.",
-    lev: "شامي: كيفك، شو، هلق، بدي، منيح، كتير، عن جد، يا هلا، شو القصة. " +
+    "ar-lev": "شامي: كيفك، شو، هلق، بدي، منيح، كتير، عن جد، يا هلا، شو القصة. " +
       "بلاش المفردات المصرية (خالص، كده، مفيش، عايز، إزاي) وبدّلها بالشامي.",
-    magh: "مغربي دارجة: كيف داير، شنو، دابا، بغيت، مزيان، بزاف، واخا، فين. " +
-      "بلاش المفردات المصرية (خالص، كده، مفيش، عايز، إزاي) وبدّلها بالمغربي."
+    "ar-magh": "مغربي دارجة: كيف داير، شنو، دابا، بغيت، مزيان، بزاف، واخا، فين. " +
+      "بلاش المفردات المصرية (خالص، كده، مفيش، عايز، إزاي) وبدّلها بالمغربي.",
+    "ar-iq": "عراقي: شلونك، شنو، هسه، أريد، زين، هواية، عيني، شكو ماكو. " +
+      "بلاش المفردات المصرية (خالص، كده، مفيش، عايز، إزاي) وبدّلها بالعراقي.",
+    en: "English, simple and warm, the way a close friend talks. No stiff formal phrasing.",
+    tr: "Turkish, natural and warm, the way a close friend talks.",
+    fa: "Persian (Farsi), natural and warm, the way a close friend talks.",
+    ur: "Urdu, natural and warm, the way a close friend talks.",
+    hi: "Hindi, natural and warm, the way a close friend talks.",
+    bn: "Bengali, natural and warm, the way a close friend talks.",
+    id: "Indonesian, natural and warm, the way a close friend talks.",
+    ms: "Malay, natural and warm, the way a close friend talks.",
+    tl: "Filipino (Tagalog), natural and warm, the way a close friend talks.",
+    am: "Amharic, natural and warm, the way a close friend talks.",
+    so: "Somali, natural and warm, the way a close friend talks.",
+    de: "German, natural and warm, the way a close friend talks."
   };
 
   function dialectLine(settings) {
@@ -329,9 +343,8 @@
     if (!d) return "";   /* واجهة إنجليزي: اللهجة مالهاش لازمة */
     var hint = DIALECT_HINTS[d];
     if (!hint) return "";
-    return "اللهجة اللي اختارها بنفسه من الإعدادات: " + hint + "\n" +
-      "التزم باللهجة دي حتى لو هو كتب بلهجة تانية، ومتخلطش لهجتين في نفس الرد. " +
-      "لو رديت بالإنجليزي، اللهجة مش مهمة.";
+    return "اللغة/اللهجة اللي اختارها بنفسه من الإعدادات: " + hint + "\n" +
+      "التزم بها حتى لو هو كتب بلهجة أو لغة تانية، ومتخلطش لهجتين في نفس الرد.";
   }
 
   function buildMessages(opts) {

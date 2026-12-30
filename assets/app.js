@@ -167,7 +167,7 @@
      ========================================================== */
 
   var APP_VERSION = "1.0";
-  var BUILD = 99;                    /* بيتزوّد مع كل زيب */
+  var BUILD = 100;                    /* بيتزوّد مع كل زيب */
 
   /* سجل التحديثات: الأحدث فوق. زوّد سطر واحد في الأول لكل تحديث. */
   /* سجل التحديثات: إدخال واحد نضيف — التطبيق لسه بيتعرض لأول مرة،
@@ -1965,7 +1965,7 @@
     var messages = P.buildMessages({
       text: opts.apiText || clean,
       appName: appName(),
-      settings: Object.assign({}, state.settings, { dialect: promptDialect() }),
+      settings: Object.assign({}, state.settings, { dialect: promptLang() }),
       facts: memRowsForPrompt(),
       reminders: state.reminders.filter(function (r) { return !r.fired; }).slice(-8),
       history: history.slice(0, -1),
@@ -2686,7 +2686,7 @@
     var history = historyForModel(20).concat(call.history);
     var messages = P.buildMessages({
       text: text,
-      settings: Object.assign({}, state.settings, { length: "short", dialect: promptDialect() }),
+      settings: Object.assign({}, state.settings, { length: "short", dialect: promptLang() }),
       facts: memRowsForPrompt(),
       reminders: state.reminders.filter(function (r) { return !r.fired; }).slice(-5),
       history: history
@@ -2979,7 +2979,7 @@
     window.WaneesLive.start({
       token: sess.token,
       voice: voiceName(),
-      dialect: liveDialectCode(),
+      dialect: liveLang(),
       line: liveLine,
       state: liveSetState,
       level: liveLevel,
@@ -3074,6 +3074,7 @@
     $("callTranscript").innerHTML = "";
     $("callScreen").classList.remove("hidden");
     $("callScreen").setAttribute("aria-hidden", "false");
+    try { paintCallVip(); } catch (e) {}
     $("muteBtn").classList.remove("on");
     $("callTimer").textContent = "0:00";
     $("callNote").textContent = "مكالمة صوتية بالتناوب: يتحدّث، ثم يترك الميكروفون لك، وينتهي عندما تصمت.";
@@ -3617,18 +3618,31 @@
 
   /* درجة الشارة: m شهر · q ٣ شهور · y سنة أو أكتر.
      السيرفر بيبعتها في vip_tier؛ ولو مش موجودة بنحسبها من vip_until. */
+  /* أربع درجات = أربع باقات: m شهر · q ٣ شهور · h ٦ شهور · y سنة.
+     المصدر: vip_plan (m1/m3/m6/y1) ثم vip_days ثم vip_tier ثم vip_until. */
   function vipTierNow() {
     var sess = T.getSession && T.getSession();
     if (!sess) return "";
-    var raw = sess.vip_tier || (sess.user && sess.user.vip_tier) || "";
-    raw = String(raw || "").toLowerCase();
     if (!vipActive()) return "";
-    if (raw === "m" || raw === "q" || raw === "y") return raw;
+    var u = sess.user || {};
+    var plan = String(sess.vip_plan || u.vip_plan || "").toLowerCase();
+    if (plan === "m1" || plan === "m3" || plan === "m6" || plan === "y1") {
+      return plan === "y1" ? "y" : (plan === "m6" ? "h" : "m");   /* ٣ شهور = إطار الشهر */
+    }
+    var daysRaw = parseInt(String(sess.vip_days || u.vip_days || ""), 10);
+    if (isFinite(daysRaw) && daysRaw > 0) {
+      if (daysRaw <= 120) return "m";     /* شهر و٣ شهور على نفس الإطار */
+      if (daysRaw <= 300) return "h";
+      return "y";
+    }
+    var raw = String(sess.vip_tier || u.vip_tier || "").toLowerCase();
+    if (raw === "q") return "m";                       /* q القديمة = إطار الشهر */
+    if (raw === "m" || raw === "h" || raw === "y") return raw;
     var until = vipUntilMs();
     if (!until) return "y";                       /* بلا نهاية = أعلى درجة */
     var days = (until - Date.now()) / 86400000;
-    if (days < 60) return "m";
-    if (days < 400) return "q";
+    if (days < 120) return "m";
+    if (days < 300) return "h";
     return "y";
   }
 
@@ -3643,68 +3657,177 @@
   }
 
   /* ===== اللهجة ===== */
-  var DIALECTS = ["eg", "gulf", "lev", "magh"];
+  var DIALECTS = ["eg", "gulf", "lev", "magh", "iq"];
 
-  /* اللهجة الفعلية: المصري للكل، والباقي VIP بس */
-  function effectiveDialect() {
-    var d = String((state.settings && state.settings.dialect) || "eg").toLowerCase();
-    if (DIALECTS.indexOf(d) < 0) d = "eg";
-    if (d !== "eg" && !vipActive()) return "eg";
+  /* ===== اللغة/اللهجة: البلد هو اللي بيحددها =====
+     لهجة/لغة بلد المستخدم مجانية دايمًا، وأي لغة تانية VIP.
+     الكود اللي بيتبعت للسيرفر: ar-eg · ar-gulf · ar-lev · ar-magh · ar-iq · tr · fa … */
+  var LANG_BY_COUNTRY = {
+    EG: "ar-eg", SD: "ar-eg",
+    SA: "ar-gulf", KW: "ar-gulf", AE: "ar-gulf", QA: "ar-gulf", BH: "ar-gulf", OM: "ar-gulf", YE: "ar-gulf",
+    IQ: "ar-iq",
+    JO: "ar-lev", LB: "ar-lev", SY: "ar-lev", PS: "ar-lev",
+    MA: "ar-magh", DZ: "ar-magh", TN: "ar-magh", MR: "ar-magh",
+    TR: "tr", IR: "fa", PK: "ur", IN: "hi", BD: "bn", ID: "id", MY: "ms", PH: "tl",
+    NG: "en", GH: "en", ZA: "en", KE: "en",
+    ET: "am", SO: "so", DJ: "so", KM: "so",
+    DE: "de"
+  };
+
+  /* اسم اللغة بالعربي والإنجليزي — للعرض في الإعدادات */
+  var LANG_NAMES = {
+    "ar-eg": { ar: "المصرية", en: "Egyptian Arabic" },
+    "ar-gulf": { ar: "الخليجية", en: "Gulf Arabic" },
+    "ar-lev": { ar: "الشامية", en: "Levantine Arabic" },
+    "ar-magh": { ar: "المغربية", en: "Moroccan Arabic" },
+    "ar-iq": { ar: "العراقية", en: "Iraqi Arabic" },
+    en: { ar: "الإنجليزية", en: "English" },
+    tr: { ar: "التركية", en: "Turkish" },
+    fa: { ar: "الفارسية", en: "Persian" },
+    ur: { ar: "الأردية", en: "Urdu" },
+    hi: { ar: "الهندية", en: "Hindi" },
+    bn: { ar: "البنغالية", en: "Bengali" },
+    id: { ar: "الإندونيسية", en: "Indonesian" },
+    ms: { ar: "الماليزية", en: "Malay" },
+    tl: { ar: "الفلبينية", en: "Filipino" },
+    am: { ar: "الأمهرية", en: "Amharic" },
+    so: { ar: "الصومالية", en: "Somali" },
+    de: { ar: "الألمانية", en: "German" }
+  };
+
+  /* اللهجات العربية القديمة (اختيار المستخدم في الإعدادات) → كود اللغة */
+  var LEGACY_DIALECT_LANG = { eg: "ar-eg", gulf: "ar-gulf", lev: "ar-lev", magh: "ar-magh", iq: "ar-iq" };
+
+  function countryLang(cc) {
+    var c = String(cc || "").toUpperCase();
+    return LANG_BY_COUNTRY[c] || "en";
+  }
+
+  /* لغة/لهجة بلد المستخدم */
+  function homeLang() {
+    var c = "";
+    try { c = String((loadProfile() || {}).country || "").toUpperCase(); } catch (e) { c = ""; }
+    if (!c) { try { c = String((state.settings && state.settings.country) || "").toUpperCase(); } catch (e2) { c = ""; } }
+    return countryLang(c);
+  }
+
+  /* اللغة الفعلية: لغة بلده مجانية للكل، وأي لغة تانية VIP */
+  function effectiveLang() {
+    var home = homeLang();
+    var picked = !!(state.settings && state.settings.langPicked);
+    var d = "";
+    if (picked && state.settings && state.settings.lang) d = String(state.settings.lang).toLowerCase();
+    else if (state.settings && state.settings.dialectPicked && state.settings.dialect) {
+      d = LEGACY_DIALECT_LANG[String(state.settings.dialect).toLowerCase()] || home;
+    } else d = home;
+    if (!LANG_NAMES[d]) d = home;
+    if (d !== home && !vipActive()) return home;
     return d;
   }
 
-  /* كود اللهجة اللي بيتكلم بيه السيرفر في المكالمة: eg / sa / sy / ma */
-  function liveDialectCode() {
-    var d = effectiveDialect();
-    if (d === "gulf") return "sa";
-    if (d === "lev") return "sy";
-    if (d === "magh") return "ma";
-    return "eg";
+  /* توافق: الاسم القديم لسه مستخدم في أماكن كتير */
+  function effectiveDialect() { return effectiveLang(); }
+
+  /* كود اللغة اللي بيتبعت للسيرفر في المكالمة */
+  function liveLang() {
+    var d = effectiveLang();
+    if (d === "en" || LANG_NAMES[d]) return d;
+    return "ar-eg";
   }
 
-  /* اللهجة في البرومبت: للعربي بس. الواجهة إنجليزي = مفيش سطر لهجة */
-  function promptDialect() {
+  /* كود اللغة في البرومبت: لو الواجهة إنجليزي، الرد إنجليزي */
+  function promptLang() {
     try {
-      if (window.WaneesI18n && window.WaneesI18n.getLang && window.WaneesI18n.getLang() === "en") return "";
+      if (window.WaneesI18n && window.WaneesI18n.getLang && window.WaneesI18n.getLang() === "en") return "en";
     } catch (e) {}
-    return effectiveDialect();
+    return effectiveLang();
   }
 
   function pickDialect(d) {
-    if (DIALECTS.indexOf(d) < 0) return;
-    if (d !== "eg" && !vipActive()) { try { openVip(); } catch (e) {} return; }
+    var code = "";
+    if (d === "home") {
+      var ch = $("langChip");
+      code = (ch && ch.getAttribute("data-lang")) || homeLang();
+    } else if (DIALECTS.indexOf(d) >= 0) code = LEGACY_DIALECT_LANG[d];
+    if (!code) return;
+    var home = homeLang();
+    if (code !== home && !vipActive()) { try { openVip(); } catch (e) {} return; }
+    state.settings.lang = code;
+    state.settings.langPicked = true;
     state.settings.dialect = d;
+    state.settings.dialectPicked = true;
     saveSettings();
     paintDialects();
-    toast("تمام، هتكلم " + ({ eg: "مصري", gulf: "خليجي", lev: "شامي", magh: "مغربي" }[d] || "مصري"));
+    var nm = LANG_NAMES[code] || { ar: "المصرية" };
+    toast(T18("تمام، سأتحدث بـ") + nm.ar);
   }
 
   function paintDialects() {
     var seg = $("dialectSeg");
     if (!seg) return;
-    var cur = effectiveDialect();
+    var cur = effectiveLang();
     var vip = vipActive();
+    var home = homeLang();
     Array.prototype.forEach.call(seg.querySelectorAll("button"), function (b) {
       var d = b.getAttribute("data-d");
-      b.classList.toggle("on", d === cur);
-      b.classList.toggle("locked", d !== "eg" && !vip);
+      var code = LEGACY_DIALECT_LANG[d];
+      b.classList.toggle("on", code === cur);
+      b.classList.toggle("locked", code !== home && !vip);
     });
+    var en = false;
+    try { en = window.WaneesI18n && window.WaneesI18n.getLang && window.WaneesI18n.getLang() === "en"; } catch (e) {}
+    /* لغة بلد مش عربية (تركي/ألماني/إنجليزي...): مالهاش زر في الأزرار الخمسة —
+       بنحط زر «لغتي» قبلهم، مجاني ومختار، وإلا المستخدم يشوف كل حاجة مقفولة */
+    /* الأزرار الخمسة لهجات عربية بس. لو لغة المستخدم مش واحدة منها
+       (تركي/ألماني/إنجليزي...، أو اختار لغة تانية قبل كده) بيظهر زر «لغتي» قبلهم،
+       مجاني ومختار — وإلا يشوف كل حاجة مقفولة ومفيش حاجة مختارة. */
+    var DIAL_LANGS = ["ar-eg", "ar-gulf", "ar-lev", "ar-magh", "ar-iq"];
+    var chipLang = DIAL_LANGS.indexOf(home) < 0 ? home : (DIAL_LANGS.indexOf(cur) < 0 ? cur : "");
+    /* الزر بره الـseg (فوقه) عشان الخمسة لهجات يفضلوا سطر واحد زي الأصل */
+    var card = $("dialectCard");
+    var chip = $("langChip");
+    if (chipLang) {
+      if (!chip && card) {
+        chip = document.createElement("button");
+        chip.type = "button";
+        chip.id = "langChip";
+        chip.className = "lang-chip";
+        chip.setAttribute("data-d", "home");
+        chip.addEventListener("click", function () { pickDialect("home"); });
+        seg.parentNode.insertBefore(chip, seg);
+      }
+      if (chip) {
+        var hnm = LANG_NAMES[chipLang] || { ar: chipLang, en: chipLang };
+        chip.setAttribute("data-lang", chipLang);
+        chip.textContent = T18("لغتي:") + " " + (en ? hnm.en : hnm.ar);
+        chip.classList.toggle("on", cur === chipLang);
+      }
+    } else if (chip) {
+      chip.parentNode.removeChild(chip);
+    }
     var note = $("dialectNote");
-    if (note) note.textContent = vip ? "اللهجة تغيّر كلامه في المكالمة أيضًا — الصوت واحد، والكلام هو الذي يتغيّر." : "اللهجات الأخرى في VIP — المصرية مجانية للجميع.";
-    /* كان VIP وخلص اشتراكه والإعداد لسه على لهجة تانية:
-       مينفعش يتحول لمصري في صمت — بنقول له بالحرف وبنعرضله زر الرجوع */
+    if (note) {
+      var homeName = (LANG_NAMES[home] || { ar: "لغتك", en: "your language" });
+      note.textContent = vip
+        ? T18("اللغة تغيّر كلامه في المكالمة أيضًا — الصوت واحد، والكلام هو الذي يتغيّر.")
+        : T18("لغتك مجانية دائمًا:") + " " + (en ? homeName.en : homeName.ar) + ". " + T18("اللغات واللهجات الأخرى في VIP.");
+    }
+    /* كان VIP وخلص اشتراكه والإعداد لسه على لغة تانية:
+       مينفعش يتحول للغة بلده في صمت — بنقول له بالحرف */
     var stale = $("dialectStale"), stText = $("dialectStaleText");
-    var saved = String((state.settings && state.settings.dialect) || "eg").toLowerCase();
-    var staleOn = !vip && saved !== "eg" && DIALECTS.indexOf(saved) >= 0;
+    var savedLang = "";
+    if (state.settings && state.settings.langPicked && state.settings.lang) savedLang = String(state.settings.lang).toLowerCase();
+    else if (state.settings && state.settings.dialectPicked && state.settings.dialect) savedLang = LEGACY_DIALECT_LANG[String(state.settings.dialect).toLowerCase()] || "";
+    var staleOn = !vip && !!savedLang && savedLang !== home && !!LANG_NAMES[savedLang];
     if (stale) stale.classList.toggle("hidden", !staleOn);
     if (stText) {
-      var en = false;
-      try { en = window.WaneesI18n && window.WaneesI18n.getLang && window.WaneesI18n.getLang() === "en"; } catch (e) {}
-      var DN = { gulf: { ar: "خليجي", en: "Gulf" }, lev: { ar: "شامي", en: "Levantine" }, magh: { ar: "مغربي", en: "Moroccan" } };
-      var dn = DN[saved] || DN.gulf;
-      stText.textContent = !staleOn ? "" : (en
-        ? "Your " + dn.en + " dialect is paused until VIP comes back — we'll speak Egyptian for now."
-        : "لهجتك (" + dn.ar + ") متوقفة لحد ما الـVIP يرجع — بنكلمك مصري الآن.");
+      var en2 = false;
+      try { en2 = window.WaneesI18n && window.WaneesI18n.getLang && window.WaneesI18n.getLang() === "en"; } catch (e) {}
+      var sn = LANG_NAMES[savedLang] || LANG_NAMES["ar-gulf"];
+      var hn = LANG_NAMES[home] || LANG_NAMES["ar-eg"];
+      stText.textContent = !staleOn ? "" : (en2
+        ? "Your " + sn.en + " is paused until VIP comes back — we'll speak " + hn.en + " for now."
+        : "لغتك (" + sn.ar + ") متوقفة حتى يعود الـVIP — سنتحدث معك ب" + hn.ar + " الآن.");
     }
   }
 
@@ -3976,8 +4099,52 @@
      شهر: حلقة مزدوجة + حبيبات · ٦ شهور: + تاج وأجنحة وجواهر ·
      سنة: + أجنحة كاملة وتاج بجواهر وياقوت وتوهج أقوى ولمعة بتلف. */
   /* المولّد نفسه في assets/frames.js (window.WaneesFrames) */
+  /* مدة الباقة اللي بتظهر جنب «Wanees VIP» على الرِبون وفي شاشة المكالمة.
+     المصدر: vip_plan/vip_days من السيرفر لو موجودين، وإلا من درجة vip_tier.
+     (درجة q واحدة للـ٣ و٦ شهور — التمييز بينهم محتاج vip_plan من السيرفر) */
+  function vipPlanLabel() {
+    try { if (!vipActive()) return ""; } catch (e) { return ""; }
+    var en = false;
+    try { en = window.WaneesI18n && window.WaneesI18n.getLang && window.WaneesI18n.getLang() === "en"; } catch (e2) {}
+    var sess = (T.getSession && T.getSession()) || {};
+    var u = sess.user || {};
+    var raw = String(sess.vip_plan || u.vip_plan || sess.vip_days || u.vip_days || "").toLowerCase();
+    var days = parseInt(raw, 10);
+    var key = "";
+    if (raw === "m1" || raw === "1m" || days === 30) key = "m1";
+    else if (raw === "m3" || raw === "3m" || days === 90) key = "m3";
+    else if (raw === "m6" || raw === "6m" || days === 180) key = "m6";
+    else if (raw === "y1" || raw === "1y" || days === 365 || days === 366) key = "y1";
+    else {
+      var t = vipTierNow();
+      key = t === "y" ? "y1" : (t === "h" ? "m6" : (t === "q" ? "m3" : "m1"));
+    }
+    if (en) return key === "y1" ? "1 year" : (key === "m6" ? "6 months" : (key === "m3" ? "3 months" : "1 month"));
+    return key === "y1" ? "سنة" : (key === "m6" ? "٦ شهور" : (key === "m3" ? "٣ شهور" : "شهر"));
+  }
+
   function vipFrameSvg(tier) {
+    /* صدام رفض مدة الباقة جنب الاسم: «كلمة VIP على حسب الإطار كفاية».
+       الرِبون رجع «Wanees VIP» بس — والإطار نفسه هو اللي بيفرّق. */
     try { return window.WaneesFrames.svg(tier); } catch (e) { return ""; }
+  }
+
+  /* شاشة المكالمة: الاسم + المدة تحت صورة الطرف التاني */
+  /* شاشة المكالمة: شارة صغيرة جنب الاسم «VIP · ٦ شهور» + إطار المدة حوالين الصورة.
+     الهيدر نفسه (الرِبون) بيفضل «Wanees VIP» بس — قرار صدام ٣٠ ديسمبر. */
+  function paintCallVip() {
+    /* مفيش مدة في أي مكان — قرار صدام ٣٠ ديسمبر. الإطار نفسه هو اللي بيفرّق. */
+    var el = $("callVipTag"), box = $("callFrame");
+    var tier = "";
+    try { if (vipActive()) tier = vipTierNow() || "m"; } catch (e) {}
+    if (el) { el.classList.add("hidden"); el.textContent = ""; }
+    if (box) {
+      if (!tier) { box.innerHTML = ""; box.classList.remove("on"); }
+      else {
+        try { box.innerHTML = window.WaneesFrames.svg(tier); } catch (e2) { box.innerHTML = ""; }
+        box.classList.add("on");
+      }
+    }
   }
 
   function paintVipFrame() {
@@ -3997,6 +4164,7 @@
     if (box.getAttribute("data-tier") === t && box.firstChild) return;
     box.setAttribute("data-tier", t);
     box.innerHTML = vipFrameSvg(t);
+    try { paintCallVip(); } catch (e) {}
     box.classList.add("on");
   }
 
@@ -4611,6 +4779,8 @@
       var b = e.target && e.target.closest ? e.target.closest("button[data-d]") : null;
       if (b) pickDialect(b.getAttribute("data-d"));
     });
+    var langChipEl = $("langChip");
+    if (langChipEl) langChipEl.addEventListener("click", function () { pickDialect("home"); });
     var dvb = $("dialectVipBtn");
     if (dvb) dvb.addEventListener("click", function () { try { openVip(); } catch (e) {} });
     var memToggle = $("memoryToggle");
@@ -5481,6 +5651,38 @@
     item.appendChild(bar);
   }
 
+  /* شارة VIP بتاعة الطرف التاني في «غريب» — بتيجي من السيرفر بس (matched.peerVip).
+     لو الحقل مش موجود: مفيش أي حاجة معروضة (مش «مجاني»). */
+  var peerVipTier = "";
+  function strangerPeerVip(v) {
+    var tag = $("strangerVipTag");
+    var tier = "", lab = "";
+    if (v && v !== false) {
+      if (typeof v === "object") {
+        var plan = String(v.plan || v.vip_plan || "").toLowerCase();
+        var d = parseInt(String(v.days || v.vip_days || ""), 10);
+        if (plan === "m1") tier = "m";
+        else if (plan === "m3") tier = "q";
+        else if (plan === "m6") tier = "h";
+        else if (plan === "y1") tier = "y";
+        else if (isFinite(d) && d > 0) tier = d <= 45 ? "m" : (d <= 120 ? "q" : (d <= 300 ? "h" : "y"));
+        else {
+          var t = String(v.tier || v.vip_tier || "").toLowerCase();
+          if (t === "m" || t === "q" || t === "h" || t === "y") tier = t;
+        }
+      } else {
+        tier = "m";
+      }
+    }
+    peerVipTier = tier;
+    var en = false;
+    try { en = window.WaneesI18n && window.WaneesI18n.getLang && window.WaneesI18n.getLang() === "en"; } catch (e) {}
+    if (tag) {
+      if (!tier) { tag.classList.add("hidden"); tag.textContent = ""; }
+      else { tag.textContent = "VIP"; tag.classList.remove("hidden"); }
+    }
+  }
+
   /* سطر البلد فوق الشات */
   function strangerCountry(cc) {
     var el = $("strangerCountry");
@@ -5681,6 +5883,7 @@
         try { if (typeof myInviteCode !== "undefined") paintInviteCard(); } catch (e) {}
       },
       country: strangerCountry,
+      peerVip: strangerPeerVip,
       fail: function (code) {
         if (code === "session-expired" || code === "session-invalid") {
           closeStranger();

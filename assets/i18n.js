@@ -389,6 +389,56 @@
     "الشرق": "East"
   };
   for (var _k in EXTRA) { if (Object.prototype.hasOwnProperty.call(EXTRA, _k) && !Object.prototype.hasOwnProperty.call(DICT, _k)) DICT[_k] = EXTRA[_k]; }
+  var LANG18 = {
+    "لغتك مجانية دائمًا. اللغات واللهجات الأخرى في VIP.": "Your language is always free. Other languages and dialects are VIP.",
+    "يعرض «غريب» بلدك الحقيقي للأشخاص الذين تتحدث معهم. لن يُعرض موقعك الدقيق.": "Stranger shows your real country to the people you talk to. Your exact location is never shown.",
+    "لغة ونيس": "Wanees's language",
+    "اختر اللغة أو اللهجة التي تحب أن يتحدث بها ونيس معك.": "Pick the language or dialect you want Wanees to speak with you.",
+    "الاسم والسن والبلد — ونيس يتحدث بلغة بلدك.": "Name, age and country — Wanees speaks your country's language.",
+    "لهجة ونيس": "Wanees's dialect",
+    "اختر اللهجة التي تحب أن يتحدث بها ونيس معك.": "Pick the dialect you want Wanees to speak with you.",
+    "لغتي:": "My language:",
+    "اللغة تغيّر كلامه في المكالمة أيضًا — الصوت واحد، والكلام هو الذي يتغيّر.": "The language changes his words on the call too — the voice is one, the words are what change.",
+    "لغتك مجانية دائمًا:": "Your language is always free:",
+    "اللغات واللهجات الأخرى في VIP.": "Other languages and dialects are VIP.",
+    "تمام، سأتحدث بـ": "Okay, I'll speak ",
+    "المصرية": "Egyptian Arabic",
+    "الخليجية": "Gulf Arabic",
+    "الشامية": "Levantine Arabic",
+    "المغربية": "Moroccan Arabic",
+    "العراقية": "Iraqi Arabic",
+    "الإنجليزية": "English",
+    "التركية": "Turkish",
+    "الفارسية": "Persian",
+    "الأردية": "Urdu",
+    "الهندية": "Hindi",
+    "البنغالية": "Bengali",
+    "الإندونيسية": "Indonesian",
+    "الماليزية": "Malay",
+    "الفلبينية": "Filipino",
+    "الأمهرية": "Amharic",
+    "الصومالية": "Somali",
+    "الألمانية": "German"
+  };
+  for (var _kl in LANG18) { if (Object.prototype.hasOwnProperty.call(LANG18, _kl) && !Object.prototype.hasOwnProperty.call(DICT, _kl)) DICT[_kl] = LANG18[_kl]; }
+
+  var DIAL18 = {
+    "عراقي": "Iraqi",
+    "مصري": "Egyptian",
+    "خليجي": "Gulf",
+    "شامي": "Levantine",
+    "مغربي": "Moroccan",
+    "لهجة بلدك مجانية دائمًا — اللهجات الأخرى في VIP.": "Your country's dialect is always free — other dialects are VIP.",
+    "اللهجة تغيّر كلامه في المكالمة أيضًا — الصوت واحد، والكلام هو الذي يتغيّر.": "The dialect changes his words on the call too — the voice is one, the words are what change.",
+    "تمام، سأتحدث بالمصرية": "Okay, I'll speak Egyptian.",
+    "تمام، سأتحدث بالخليجية": "Okay, I'll speak Gulf.",
+    "تمام، سأتحدث بالشامية": "Okay, I'll speak Levantine.",
+    "تمام، سأتحدث بالمغربية": "Okay, I'll speak Moroccan.",
+    "تمام، سأتحدث بالعراقية": "Okay, I'll speak Iraqi.",
+    "لهجة بلدك مجانية دائمًا": "Your country's dialect is always free"
+  };
+  for (var _kd in DIAL18) { if (Object.prototype.hasOwnProperty.call(DIAL18, _kd) && !Object.prototype.hasOwnProperty.call(DICT, _kd)) DICT[_kd] = DIAL18[_kd]; }
+
   var VIP18 = {
     "شغال": "Active",
     "اشتراكك شغال لحد": "Your subscription is active until",
