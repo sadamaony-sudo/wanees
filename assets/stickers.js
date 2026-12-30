@@ -23,7 +23,7 @@ window.WaneesStickers = (function () {
       var m = /[?&]v=(\d+)/.exec(s);
       if (m) return m[1];
     } catch (e) {}
-    return "68";
+    return "69";
   })();
 
   function packOf(p) { return p === "f" ? "f" : "m"; }

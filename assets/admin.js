@@ -30,7 +30,7 @@
     appPath: "./"
   };
 
-  var BUILD = "68";
+  var BUILD = "69";
   var users = [];            /* آخر قايمة اتجابت */
   var filter = "all";
   var query = "";
@@ -281,6 +281,29 @@
     });
   }
 
+  /* shared_messages ممكن تيجي array أو نص JSON أو نص عادي */
+  function normMsgs(v) {
+    var raw = v;
+    if (raw == null || raw === "") return { items: [], raw: "" };
+    if (typeof raw === "string") {
+      var t = raw.trim();
+      if (t.charAt(0) !== "[") return { items: [], raw: raw };
+      try { raw = JSON.parse(t); } catch (e) { return { items: [], raw: raw }; }
+    }
+    if (!Array.isArray(raw)) return { items: [], raw: typeof v === "string" ? v : "" };
+    var items = raw.map(function (m) {
+      if (typeof m === "string") return { from: "", text: m };
+      if (m && typeof m === "object") {
+        return {
+          from: m.from === "me" ? "me" : (m.from === "them" || m.from ? "them" : ""),
+          text: String(m.text || m.body || "")
+        };
+      }
+      return null;
+    }).filter(function (x) { return x && x.text; });
+    return { items: items, raw: "" };
+  }
+
   /* ---------- البلاغات ---------- */
   function loadReports() {
     var box = $("adReports");
@@ -301,14 +324,19 @@
         var who = r.reported || {};
         var whoName = who.name || r.reported_name || "";
         var whoMail = who.email || r.reported_email || r.reported_id || "";
-        var msgs = r.shared_messages || r.messages || [];
+        var msgs = normMsgs(r.shared_messages || r.messages);
         var msgsHtml = "";
-        if (msgs && msgs.length) {
-          msgsHtml = '<details class="ad-msgs"><summary>الرسايل المشتركة (' + num(msgs.length) + ")</summary>" +
-            msgs.slice(-20).map(function (m) {
+        if (msgs.items.length) {
+          msgsHtml = '<details class="ad-msgs"><summary>الرسايل المشتركة (' + num(msgs.items.length) + ")</summary>" +
+            msgs.items.slice(-20).map(function (m) {
+              var who = m.from === "me" ? "المُبلِّغ" : (m.from === "them" ? "الطرف التاني" : "");
               return '<div class="ad-msg ' + (m.from === "me" ? "me" : "") + '">' +
-                "<b>" + (m.from === "me" ? "المُبلِّغ" : "الطرف التاني") + ":</b> " + esc(m.text) + "</div>";
+                (who ? "<b>" + who + ":</b> " : "") + esc(m.text) + "</div>";
             }).join("") + "</details>";
+        } else if (msgs.raw) {
+          /* السيرفر بيرجّع نص مش JSON صالح: بنعرضه زي ما هو */
+          msgsHtml = '<details class="ad-msgs"><summary>الرسايل المشتركة</summary>' +
+            '<div class="ad-msg">' + esc(msgs.raw) + "</div></details>";
         }
         return '<div class="ad-rep" data-id="' + esc(r.id || "") + '" data-uid="' + esc(who.id || r.reported_id || "") + '">' +
           '<div class="ad-rep-top"><span class="ad-rep-reason">' + esc(r.reason || "بلاغ") + "</span>" +
@@ -429,7 +457,7 @@
 
   function boot() {
     var bd = $("adBuild");
-    if (bd) bd.textContent = "نسخة ٦٨";
+    if (bd) bd.textContent = "نسخة ٦٩";
     if (!appSession()) {
       showGate("افتح التطبيق وسجّل دخول بحسابك الأول، وبعدها ارجع للصفحة دي.");
       return;
