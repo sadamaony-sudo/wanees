@@ -6,18 +6,6 @@
 <title>Wanees</title>
 <meta name="description" content="Wanees — اللي يقعد معاك">
 <meta name="theme-color" content="#0C0C18">
-<script>
-/* رجوع من دخول غرفة التحكم: بنحوّل على admin.html قبل أي رسم،
-   والتوكن في آخر العنوان بيتنقل زي ما هو. */
-(function () {
-  try {
-    if (localStorage.getItem("admin_return")) {
-      localStorage.removeItem("admin_return");
-      location.replace("admin.html" + (location.hash || ""));
-    }
-  } catch (e) {}
-})();
-</script>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Wanees">
@@ -28,7 +16,7 @@
 <link rel="apple-touch-icon" href="icons/apple-touch-icon-180.png">
 <script>try{if(localStorage.getItem("wanees_theme")==="light")document.documentElement.setAttribute("data-theme","light");}catch(e){}</script>
 <style>html{background:#0C0C18}html[data-theme="light"]{background:#FBF6EC}</style>
-<link rel="stylesheet" href="assets/styles.css?v=63">
+<link rel="stylesheet" href="assets/styles.css?v=66">
 </head>
 <body>
 
@@ -112,6 +100,9 @@
     <button class="stranger-mini" id="strangerExit" type="button">إنهاء</button>
     <button class="stranger-icon-btn" id="strangerShare" type="button" aria-label="شارك ونيس">
       <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="17.5" cy="5.5" r="2.5"/><circle cx="6.5" cy="12" r="2.5"/><circle cx="17.5" cy="18.5" r="2.5"/><path d="M8.7 10.8 15.3 6.7M8.7 13.2l6.6 4.1"/></svg>
+    </button>
+    <button class="stranger-icon-btn" id="strangerReportTop" type="button" aria-label="بلّغ عن اللي بتتكلمه">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18"/><path d="M12 4h7l-2 4 2 4h-7"/></svg>
     </button>
     <h2>غريب</h2>
     <button class="stranger-next-btn" id="strangerNext" type="button">
@@ -254,10 +245,6 @@
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16v10H4z"/><path d="M8 12h.01M12 12h.01M16 12h.01"/></svg>
     <span>كودي ولينك الدعوة</span>
   </button>
-  <button class="drawer-report" id="strangerReportBtn" type="button">
-    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18"/><path d="M12 4h7l-2 4 2 4h-7"/></svg>
-    <span>بلّغ عن حد</span>
-  </button>
   <div class="conv-menu hidden" id="convMenu" role="menu">
     <button type="button" data-act="rename">غيّر الاسم</button>
     <button type="button" data-act="delete" class="danger">امسح المحادثة</button>
@@ -307,11 +294,13 @@
     <h3>بلّغ عن اللي بتكلمه</h3>
     <p class="dlg-text">البلاغ بيوصلنا لوحدنا، والطرف التاني مش بيعرف حاجة.</p>
     <div class="rep-reasons" id="reportReasons">
+      <button type="button" class="rep-chip" data-reason="ابتزاز">ابتزاز</button>
+      <button type="button" class="rep-chip" data-reason="سب وقذف">سب وقذف</button>
+      <button type="button" class="rep-chip" data-reason="تهديد أو إرهاب">تهديد أو إرهاب</button>
       <button type="button" class="rep-chip" data-reason="محتوى إباحي">محتوى إباحي</button>
-      <button type="button" class="rep-chip" data-reason="إساءة">إساءة</button>
-      <button type="button" class="rep-chip" data-reason="انتحال">انتحال</button>
-      <button type="button" class="rep-chip" data-reason="سبام">سبام</button>
-      <button type="button" class="rep-chip" data-reason="تاني">تاني</button>
+      <button type="button" class="rep-chip" data-reason="تحرش أو طلب صور">تحرش أو طلب صور</button>
+      <button type="button" class="rep-chip" data-reason="سبام أو إعلانات">سبام أو إعلانات</button>
+      <button type="button" class="rep-chip" data-reason="غير ذلك">غير ذلك</button>
     </div>
     <textarea id="reportText" class="report-text" maxlength="600" rows="3" dir="auto" placeholder="تفاصيل (اختياري)"></textarea>
     <label class="rep-share" id="reportShareWrap">
@@ -321,6 +310,7 @@
         <i>ده بيبعت كلام الطرف التاني من جهازك لفريق المراجعة. لو مش علمت، البلاغ هيتبعت من غير أي رسايل.</i>
       </span>
     </label>
+    <p class="rep-hint hidden" id="reportHint">اكتب إيه اللي حصل.</p>
     <p class="rep-note hidden" id="reportNote"></p>
     <div class="dlg-actions">
       <button class="ghost-btn" id="reportCancel" type="button">إلغاء</button>
@@ -698,16 +688,16 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<script src="assets/config.js?v=63"></script>
-<script src="assets/data.js?v=63"></script>
-<script src="assets/providers.js?v=63"></script>
-<script src="assets/stickers.js?v=63"></script>
-<script src="assets/prompt.js?v=63"></script>
-<script src="assets/convo.js?v=63"></script>
-<script src="assets/live.js?v=63"></script>
-<script src="assets/livecall.js?v=63"></script>
-<script src="assets/stranger.js?v=63"></script>
-<script src="assets/app.js?v=63"></script>
+<script src="assets/config.js?v=66"></script>
+<script src="assets/data.js?v=66"></script>
+<script src="assets/providers.js?v=66"></script>
+<script src="assets/stickers.js?v=66"></script>
+<script src="assets/prompt.js?v=66"></script>
+<script src="assets/convo.js?v=66"></script>
+<script src="assets/live.js?v=66"></script>
+<script src="assets/livecall.js?v=66"></script>
+<script src="assets/stranger.js?v=66"></script>
+<script src="assets/app.js?v=66"></script>
 
 <!-- اختيار البلد -->
 <div class="country-sheet hidden" id="countrySheet" aria-hidden="true">
