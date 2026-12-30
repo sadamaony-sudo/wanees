@@ -65,7 +65,7 @@ class ReminderService : Service() {
         val nm = getSystemService(NotificationManager::class.java)
 
         nm.createNotificationChannel(
-            NotificationChannel(CH_SERVICE, "ونيس شغال", NotificationManager.IMPORTANCE_MIN).apply {
+            NotificationChannel(CH_SERVICE, "Wanees", NotificationManager.IMPORTANCE_MIN).apply {
                 setShowBadge(false)
             }
         )
@@ -97,7 +97,7 @@ class ReminderService : Service() {
     private fun goForeground() {
         val n = Notification.Builder(this, CH_SERVICE)
             .setSmallIcon(android.R.drawable.ic_popup_reminder)
-            .setContentTitle("ونيس")
+            .setContentTitle("Wanees")
             .setContentText("مستني ميعادك — هيرنّ في وقته")
             .setOngoing(true)
             .setContentIntent(RingingActivity.pending(this, ""))
