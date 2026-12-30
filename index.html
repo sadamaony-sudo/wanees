@@ -16,11 +16,16 @@
 <link rel="apple-touch-icon" href="icons/apple-touch-icon-180.png">
 <script>try{if(localStorage.getItem("wanees_theme")==="light")document.documentElement.setAttribute("data-theme","light");}catch(e){}</script>
 <style>html{background:#0C0C18}html[data-theme="light"]{background:#FBF6EC}</style>
-<link rel="stylesheet" href="assets/styles.css?v=73">
+<link rel="stylesheet" href="assets/styles.css?v=74">
 </head>
 <body>
 
 <div class="app" id="app">
+
+  <div class="notice-bar hidden" id="appealNotice" role="status">
+    <span id="appealNoticeText">نأسف على الإزعاج، وقد تم رفع الحظر عن حسابك.</span>
+    <button id="appealNoticeClose" type="button" aria-label="اقفل">×</button>
+  </div>
 
   <header class="topbar">
     <button class="icon-btn" id="historyBtn" type="button" aria-label="المحادثات">
@@ -541,7 +546,7 @@
     </button>
     <button class="guest-link" id="guestBtn" type="button">أو جرّب كضيف</button>
     <p class="auth-msg" id="authMsg"></p>
-    <p class="auth-foot">لو في مشكلة كلمنا على <a href="https://wa.me/201008189520" target="_blank" rel="noopener">واتساب</a></p>
+    <p class="auth-foot">للتواصل: <a href="https://wa.me/201008189520" target="_blank" rel="noopener">واتساب</a></p>
   </div>
 </section>
 
@@ -554,19 +559,24 @@
     <h2>حسابك محظور</h2>
     <p class="ban-reason" id="banReason">—</p>
     <div class="ban-rows">
-      <div class="ban-row"><span>المدة</span><b id="banWhen">—</b></div>
-      <div class="ban-row" id="banLeftRow"><span>فاضل</span><b id="banLeft">—</b></div>
+      <div class="ban-row"><span>مدة الحظر</span><b id="banWhen">—</b></div>
+      <div class="ban-row" id="banLeftRow"><span>المتبقي</span><b id="banLeft">—</b></div>
+    </div>
+    <div class="ban-result hidden" id="banResult">
+      <p class="ban-result-title" id="banResultTitle"></p>
+      <p class="ban-result-text" id="banResultText"></p>
     </div>
     <div id="banAppealWrap">
-      <button class="gold ban-appeal-btn" id="banAppealBtn" type="button">قدّم طعن</button>
+      <button class="gold ban-appeal-btn" id="banAppealBtn" type="button">تقديم طعن</button>
     </div>
     <div class="ban-form hidden" id="banAppealForm">
-      <textarea id="banAppealText" rows="4" maxlength="1000" placeholder="اكتب طعنك هنا — قولنا إيه اللي حصل."></textarea>
-      <button class="gold ban-appeal-btn" id="banAppealSend" type="button">ابعت الطعن</button>
+      <textarea id="banAppealText" rows="4" maxlength="1000" placeholder="اكتب تفاصيل طعنك هنا."></textarea>
+      <button class="gold ban-appeal-btn" id="banAppealSend" type="button">إرسال</button>
       <button class="ban-link" id="banAppealCancel" type="button">إلغاء</button>
     </div>
+    <p class="ban-count" id="banCount"></p>
     <p class="ban-note" id="banNote"></p>
-    <p class="auth-foot">لو في مشكلة كلمنا على <a href="https://wa.me/201008189520" target="_blank" rel="noopener">واتساب</a></p>
+    <p class="auth-foot">للتواصل مع الدعم: <a href="https://wa.me/201008189520" target="_blank" rel="noopener">واتساب</a></p>
   </div>
 </section>
 
@@ -712,16 +722,16 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<script src="assets/config.js?v=73"></script>
-<script src="assets/data.js?v=73"></script>
-<script src="assets/providers.js?v=73"></script>
-<script src="assets/stickers.js?v=73"></script>
-<script src="assets/prompt.js?v=73"></script>
-<script src="assets/convo.js?v=73"></script>
-<script src="assets/live.js?v=73"></script>
-<script src="assets/livecall.js?v=73"></script>
-<script src="assets/stranger.js?v=73"></script>
-<script src="assets/app.js?v=73"></script>
+<script src="assets/config.js?v=74"></script>
+<script src="assets/data.js?v=74"></script>
+<script src="assets/providers.js?v=74"></script>
+<script src="assets/stickers.js?v=74"></script>
+<script src="assets/prompt.js?v=74"></script>
+<script src="assets/convo.js?v=74"></script>
+<script src="assets/live.js?v=74"></script>
+<script src="assets/livecall.js?v=74"></script>
+<script src="assets/stranger.js?v=74"></script>
+<script src="assets/app.js?v=74"></script>
 
 <!-- اختيار البلد -->
 <div class="country-sheet hidden" id="countrySheet" aria-hidden="true">
