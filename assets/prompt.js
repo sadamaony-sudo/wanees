@@ -465,6 +465,26 @@
     return out || "معلش، مفهمتش. قوللي تاني.";
   }
 
+  /* وقت التذكير من توكن مقلوب: بندوّر على تاريخ بصيغة ISO أو بالصيغة المقلوبة
+     (30T14:52-12-2026)، أو ساعة لوحدها. بيرجّع ISO أو "" لو مفيش. */
+  function remindTimeFromToken(body) {
+    var s = String(body || "");
+    var m = /(\d{4})-(\d{1,2})-(\d{1,2})[T ](\d{1,2}):(\d{2})/.exec(s);
+    if (m) return m[1] + "-" + pad2(m[2]) + "-" + pad2(m[3]) + "T" + pad2(m[4]) + ":" + m[5];
+    m = /(\d{1,2})T(\d{1,2}):(\d{2})-(\d{1,2})-(\d{4})/.exec(s);
+    if (m) return m[5] + "-" + pad2(m[4]) + "-" + pad2(m[1]) + "T" + pad2(m[2]) + ":" + m[3];
+    m = /(\d{4})-(\d{1,2})-(\d{1,2})/.exec(s);
+    if (m) return m[1] + "-" + pad2(m[2]) + "-" + pad2(m[3]) + "T09:00";
+    m = /(^|[^\d])(\d{1,2}):(\d{2})([^\d]|$)/.exec(s);
+    if (m) {
+      var d = new Date();
+      return d.getFullYear() + "-" + pad2(d.getMonth() + 1) + "-" + pad2(d.getDate()) + "T" + pad2(m[2]) + ":" + m[3];
+    }
+    return "";
+  }
+
+  function pad2(n) { return (Number(n) < 10 ? "0" : "") + Number(n); }
+
   function parseReply(raw) {
     var out = { text: String(raw || ""), sticker: "", markers: {} };
     out.text = out.text.replace(MARKER_RE, function (m, kind, body) {
@@ -483,6 +503,28 @@
     });
     // سطر [[ESCALATE]] من غير نقطتين
     out.text = out.text.replace(/\[\[\s*ESCALATE\s*\]\]/gi, "");
+
+    /* الموديل ساعات بيقلب ترتيب التذكير: [[30T14:52-12-2026 | تذكير:REMIND]]
+       بدل [[REMIND: نص | 2026-12-30T14:52]]. بنحاول نلقطه بالشكلين. */
+    out.text = out.text.replace(/\[\[([^\[\]]{0,200}?REMIND[^\[\]]{0,200}?)\]\]/gi, function (m, body) {
+      var when = remindTimeFromToken(body);
+      if (!when) return "";
+      var label = String(body)
+        .replace(/\d{1,2}T\d{1,2}:\d{2}-\d{1,2}-\d{4}/g, " ")
+        .replace(/\d{4}-\d{1,2}-\d{1,2}[T ]\d{1,2}:\d{2}/g, " ")
+        .replace(/\d{1,2}:\d{2}/g, " ")
+        .replace(/REMIND/gi, " ")
+        .replace(/تذكير|تنبيه/g, " ")
+        .replace(/[|:،]/g, " ")
+        .replace(/\s+/g, " ")
+        .trim();
+      out.markers.REMIND = (out.markers.REMIND || []).concat([(label || "تذكير") + " | " + when]);
+      return "";
+    });
+
+    /* شبكة أمان أخيرة: أي توكن نظام مالوش نوع معروف يتشال من العرض،
+       ممنوع المستخدم يشوف [[...]] خام. */
+    out.text = out.text.replace(/\[\[[^\[\]]{0,300}\]\]/g, " ");
     /* شبكة أمان ضد اللينكات المخترعة — جملة جملة، مش قص لآخر الرد */
     out.text = stripLinks(out.text);
     out.text = out.text.replace(/[ \t]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
