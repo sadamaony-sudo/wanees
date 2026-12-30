@@ -16,7 +16,7 @@
 <link rel="apple-touch-icon" href="icons/apple-touch-icon-180.png">
 <script>try{if(localStorage.getItem("wanees_theme")==="light")document.documentElement.setAttribute("data-theme","light");}catch(e){}</script>
 <style>html{background:#0C0C18}html[data-theme="light"]{background:#FBF6EC}</style>
-<link rel="stylesheet" href="assets/styles.css?v=84">
+<link rel="stylesheet" href="assets/styles.css?v=85">
 </head>
 <body>
 
@@ -397,6 +397,18 @@
       <p class="hint">الاسم والسن والبلد — ونيس بيتكلم بلهجة بلدك.</p>
       <p class="prof-summary" id="profileSummary"></p>
       <button class="ghost-btn" id="profileEditBtn" type="button">عدّل بياناتك</button>
+    </div>
+
+    <div class="card" id="dialectCard">
+      <h3>لهجة ونيس</h3>
+      <p class="hint">اختار اللهجة اللي تحب ونيس يكلمك بيها.</p>
+      <div class="seg" id="dialectSeg">
+        <button type="button" data-d="eg" class="on">مصري</button>
+        <button type="button" data-d="gulf">خليجي<span class="lk" aria-hidden="true"></span></button>
+        <button type="button" data-d="lev">شامي<span class="lk" aria-hidden="true"></span></button>
+        <button type="button" data-d="magh">مغربي<span class="lk" aria-hidden="true"></span></button>
+      </div>
+      <p class="hint" id="dialectNote" style="margin-top:10px">المصري متاح للكل. الباقي في VIP.</p>
     </div>
 
     <div class="card" id="memoryCard">
@@ -801,17 +813,17 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<script src="assets/config.js?v=84"></script>
-<script src="assets/i18n.js?v=84"></script>
-<script src="assets/data.js?v=84"></script>
-<script src="assets/providers.js?v=84"></script>
-<script src="assets/stickers.js?v=84"></script>
-<script src="assets/prompt.js?v=84"></script>
-<script src="assets/convo.js?v=84"></script>
-<script src="assets/live.js?v=84"></script>
-<script src="assets/livecall.js?v=84"></script>
-<script src="assets/stranger.js?v=84"></script>
-<script src="assets/app.js?v=84"></script>
+<script src="assets/config.js?v=85"></script>
+<script src="assets/i18n.js?v=85"></script>
+<script src="assets/data.js?v=85"></script>
+<script src="assets/providers.js?v=85"></script>
+<script src="assets/stickers.js?v=85"></script>
+<script src="assets/prompt.js?v=85"></script>
+<script src="assets/convo.js?v=85"></script>
+<script src="assets/live.js?v=85"></script>
+<script src="assets/livecall.js?v=85"></script>
+<script src="assets/stranger.js?v=85"></script>
+<script src="assets/app.js?v=85"></script>
 
 <!-- اختيار البلد -->
 <div class="country-sheet hidden" id="countrySheet" aria-hidden="true">
