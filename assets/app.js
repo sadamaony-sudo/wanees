@@ -167,7 +167,7 @@
      ========================================================== */
 
   var APP_VERSION = "1.0";
-  var BUILD = 100;                    /* بيتزوّد مع كل زيب */
+  var BUILD = 101;                    /* بيتزوّد مع كل زيب */
 
   /* سجل التحديثات: الأحدث فوق. زوّد سطر واحد في الأول لكل تحديث. */
   /* سجل التحديثات: إدخال واحد نضيف — التطبيق لسه بيتعرض لأول مرة،
@@ -2939,6 +2939,7 @@
   }
 
   function openLive() {
+    try { paintLiveVip(); } catch (e) {}
     var sess = T.getSession && T.getSession();
     if (!sess || !sess.token) { showAuth(pendingAuthMsg || ""); return; }
     /* جلسة ميتة: منفتحش مكالمة أصلًا، نقول السبب ونرجّعه للدخول */
@@ -3700,6 +3701,8 @@
 
   function countryLang(cc) {
     var c = String(cc || "").toUpperCase();
+    /* من غير بلد (زائر لسه ماجاش /api/me): الافتراضي مصري — مش إنجليزي */
+    if (!/^[A-Z]{2}$/.test(c)) return "ar-eg";
     return LANG_BY_COUNTRY[c] || "en";
   }
 
@@ -4094,6 +4097,21 @@
   }
 
 
+  /* «ونيس لايف»: نفس حكاية المكالمة — إطار الدرجة + شارة VIP جنب الاسم */
+  function paintLiveVip() {
+    var tag = $("liveVipTag"), box = $("liveFrame");
+    var tier = "";
+    try { if (vipActive()) tier = vipTierNow() || "m"; } catch (e) {}
+    if (tag) tag.classList.toggle("hidden", !tier);
+    if (box) {
+      if (!tier) { box.innerHTML = ""; box.classList.remove("on"); }
+      else {
+        try { box.innerHTML = window.WaneesFrames.svg(tier); } catch (e2) { box.innerHTML = ""; }
+        box.classList.add("on");
+      }
+    }
+  }
+
   /* ===== إطار الأفاتار: ٣ درجات =====
      حلقة ذهبية حوالين صورة ونيس في الهيدر — SVG أصلي.
      شهر: حلقة مزدوجة + حبيبات · ٦ شهور: + تاج وأجنحة وجواهر ·
@@ -4133,11 +4151,15 @@
   /* شاشة المكالمة: شارة صغيرة جنب الاسم «VIP · ٦ شهور» + إطار المدة حوالين الصورة.
      الهيدر نفسه (الرِبون) بيفضل «Wanees VIP» بس — قرار صدام ٣٠ ديسمبر. */
   function paintCallVip() {
-    /* مفيش مدة في أي مكان — قرار صدام ٣٠ ديسمبر. الإطار نفسه هو اللي بيفرّق. */
+    /* شارة «VIP» صغيرة جنب الاسم + إطار الدرجة حوالين الصورة.
+       مفيش مدة في أي مكان — قرار صدام ٣٠ ديسمبر. */
     var el = $("callVipTag"), box = $("callFrame");
     var tier = "";
     try { if (vipActive()) tier = vipTierNow() || "m"; } catch (e) {}
-    if (el) { el.classList.add("hidden"); el.textContent = ""; }
+    if (el) {
+      if (!tier) { el.classList.add("hidden"); el.textContent = ""; }
+      else { el.textContent = "VIP"; el.classList.remove("hidden"); }
+    }
     if (box) {
       if (!tier) { box.innerHTML = ""; box.classList.remove("on"); }
       else {
@@ -4165,6 +4187,7 @@
     box.setAttribute("data-tier", t);
     box.innerHTML = vipFrameSvg(t);
     try { paintCallVip(); } catch (e) {}
+    try { paintLiveVip(); } catch (e) {}
     box.classList.add("on");
   }
 
@@ -4664,6 +4687,7 @@
         x.classList.toggle("on", (x.getAttribute("data-lang") || "ar") === l2);
       });
       /* النصوص اللي بتتولد في الكود بنعيد رسمها باللغة الجديدة */
+      try { paintDialects(); } catch (e) {}
       try { paintQuota(); } catch (e) {}
       try { paintVipBadge(); } catch (e) {}
       try { paintMsgBadge(unreadCount()); } catch (e) {}
@@ -6186,6 +6210,9 @@
       img.src = url;
       img.alt = "صورة";
       img.decoding = "async";
+      img.className = "st-pic";
+      /* الصورة في الشات صغيرة، والضغط عليها بيفتحها بالحجم الكامل */
+      img.addEventListener("click", function () { try { openLightbox(url); } catch (e) {} });
       img.onload = function () {
         var bx = $("strangerChat");
         if (bx) bx.scrollTop = bx.scrollHeight;

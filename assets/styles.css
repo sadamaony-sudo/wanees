@@ -2048,8 +2048,8 @@ html[data-theme="light"] .report-text{background:#FFF;border-color:#E7DCCB;color
   background:rgba(255,255,255,.06);border:1px solid var(--line);color:var(--text);
 }
 .stranger-composer .st-open svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
-.st-msg.sticker{background:none!important;border:0!important;padding:0!important;max-width:140px}
-.st-msg.sticker .sticker-big{width:120px;height:120px}
+.st-msg.sticker{background:none!important;border:0!important;padding:0!important;max-width:none}
+.st-msg.sticker .sticker-big{width:min(150px,36vw);height:min(150px,36vw)}
 
 /* سطر البلد + رياكشن في «غريب» */
 .st-country{
@@ -2124,9 +2124,12 @@ html[data-theme="light"] .stranger-composer .st-media .st-lock{border-color:#FFF
 .st-rec .st-rec-send{background:var(--amber);border-color:var(--amber);color:#1A1207}
 
 /* فقاعة الصورة/الصوت */
-.st-msg.media{padding:4px!important;background:rgba(255,255,255,.05)!important;border:1px solid var(--line-soft)!important;overflow:hidden}
+/* ١٠١: الفقاعة تلفّ حوالين الصورة المصغّرة — مش سطر كامل فاضي */
+.st-msg.media{padding:4px!important;background:rgba(255,255,255,.05)!important;border:1px solid var(--line-soft)!important;overflow:hidden;width:fit-content;max-width:88%}
 .st-msg.media.me{background:rgba(243,173,84,.14)!important;border-color:rgba(243,173,84,.3)!important}
-.st-msg.media img{display:block;max-width:220px;max-height:280px;border-radius:12px}
+/* ١٠١: الصورة والملصق في «غريب» أصغر — الصورة ~٥٦٪ والملصق ~٣٢٪ من عرض الشات.
+   الضغط على الصورة بيفتحها بالحجم الكامل (lightbox). */
+.st-msg.media img{display:block;width:auto;max-width:min(220px,56vw);max-height:260px;border-radius:12px;cursor:zoom-in}
 .st-msg.media audio{display:block;width:220px;max-width:100%;height:38px}
 .st-msg.media.loading{display:flex;align-items:center;gap:8px;padding:12px 14px!important;min-width:110px;min-height:44px}
 .st-media-note{font-size:12px;color:var(--muted);padding:7px 9px;line-height:1.4}
@@ -2696,3 +2699,14 @@ html[data-theme="light"] .vip-mark.t-y{color:#3A2200;background:linear-gradient(
 .call-avatar{position:relative}
 .call-frame{position:absolute;inset:-26%;pointer-events:none;display:none}
 .call-frame.on{display:block}
+
+/* ---------- ١٠١: إطار VIP وشارة VIP في «ونيس لايف» ---------- */
+.live-avatar-wrap{position:relative;display:inline-block;flex:0 0 auto}
+.live-frame{position:absolute;inset:-30%;pointer-events:none;display:none}
+.live-frame.on{display:block}
+.vip-tag-mini{
+  display:inline-block;margin-inline-start:6px;padding:1px 7px;border-radius:999px;
+  font-size:10.5px;font-weight:800;letter-spacing:.3px;vertical-align:1px;
+  color:#2a1804;background:linear-gradient(150deg,var(--amber-2),var(--amber));
+}
+.vip-tag-mini.hidden{display:none}
