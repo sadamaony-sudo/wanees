@@ -309,6 +309,35 @@
   };
   for (var _k4 in DIAL) { if (Object.prototype.hasOwnProperty.call(DIAL, _k4) && !Object.prototype.hasOwnProperty.call(DICT, _k4)) DICT[_k4] = DIAL[_k4]; }
 
+  /* الرنة */
+  var RING = {
+    "الرنة": "Ring",
+    "لما ميعاد تذكيرك يجي، ونيس يرن عليك بنغمة تختارها. الرنة في VIP، والإشعار العادي للكل.": "When a reminder is due, Wanees rings you with a tone you pick. Ringing is in VIP; a plain notification is for everyone.",
+    "الرنة في VIP.": "Ringing is in VIP.",
+    "جرس كلاسيكي": "Classic bell",
+    "ماريمبا": "Marimba",
+    "هادية": "Calm",
+    "رقمية": "Digital",
+    "نغمتك": "Your tone",
+    "جرّب": "Try",
+    "اختار نغمة من موبايلك": "Pick a tone from your phone",
+    "أقصى حجم ٢ ميجا.": "Max size 2 MB.",
+    "الإشعارات": "Notifications",
+    "فعّل الإشعارات": "Turn on notifications",
+    "الإشعارات مقفولة من إعدادات الموبايل": "Notifications are off in your phone settings",
+    "الإشعارات شغالة.": "Notifications are on.",
+    "لازم تفتحها من إعدادات الموبايل.": "You need to turn them on from your phone settings.",
+    "المتصفح ده مش بيدعم الإشعارات.": "This browser doesn't support notifications.",
+    "من غيرها مش هتلاقي تذكير لو التطبيق مقفول.": "Without them you won't get a reminder if the app is closed.",
+    "رد": "Answer",
+    "شكرًا": "Thanks",
+    "ونيس يرن عليك": "Wanees is ringing you",
+    "الملف كبير. أقصى حاجة ٢ ميجا.": "That file is too big. 2 MB max.",
+    "ده مش ملف صوت.": "That's not an audio file.",
+    "بقت نغمتك": "That's your tone now"
+  };
+  for (var _k5 in RING) { if (Object.prototype.hasOwnProperty.call(RING, _k5) && !Object.prototype.hasOwnProperty.call(DICT, _k5)) DICT[_k5] = RING[_k5]; }
+
 
   var EXTRA = {
     "الاتصال قطع. جرّب تاني.": "Connection lost. Try again.",

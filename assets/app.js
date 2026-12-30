@@ -105,6 +105,7 @@
       name: "", gender: "", age: "", tz: "Africa/Cairo", city: "الغردقة",
       length: "short",
       dialect: "eg",
+      ringTone: "bell",
       keys: { gemini: "", groq: "", openrouter: "" },
       models: { gemini: "", groq: "", openrouter: "" },
       mock: false,
@@ -125,6 +126,8 @@
     messages: [],
     memory: [],
     memoryOn: true,
+    customToneUrl: "",
+    customToneName: "",
     memTick: 0,
     reminders: [],
     sending: false,
@@ -164,7 +167,7 @@
      ========================================================== */
 
   var APP_VERSION = "1.0";
-  var BUILD = 85;                    /* بيتزوّد مع كل زيب */
+  var BUILD = 86;                    /* بيتزوّد مع كل زيب */
 
   /* سجل التحديثات: الأحدث فوق. زوّد سطر واحد في الأول لكل تحديث. */
   /* سجل التحديثات: إدخال واحد نضيف — التطبيق لسه بيتعرض لأول مرة،
@@ -1244,22 +1247,213 @@
     state.reminders.push(item);
     return dbAdd("reminders", item).then(function (id) {
       item.id = id;
-      scheduleLocalReminder(item);
+      setTimeout(reminderTick, 400);
       return item;
     });
   }
 
-  function scheduleLocalReminder(item) {
-    if (!item.at) return;
-    var when = new Date(item.at).getTime();
-    if (isNaN(when)) return;
-    var delay = when - Date.now();
-    if (delay <= 0 || delay > 6 * 3600 * 1000) return;
-    setTimeout(function () {
-      if (window.Notification && Notification.permission === "granted") {
-        try { new Notification(appName(), { body: item.text, icon: "icons/icon-192.png" }); } catch (e) {}
-      }
-    }, delay);
+  /* ==========================================================
+     الرنة — التذكير في ميعاده
+     ----------------------------------------------------------
+     VIP: شاشة رنة + نغمة. المجاني: إشعار عادي.
+     ممنوع أي نص يقول «مكالمة تليفون»: الصيغة «ونيس يرن عليك».
+     ========================================================== */
+  var TONE_FILES = {
+    bell: "assets/tones/bell.mp3",
+    marimba: "assets/tones/marimba.mp3",
+    calm: "assets/tones/calm.mp3",
+    digital: "assets/tones/digital.mp3"
+  };
+  var TONE_NAMES = { bell: "جرس كلاسيكي", marimba: "ماريمبا", calm: "هادية", digital: "رقمية", custom: "نغمتك" };
+  var TONE_MAX_BYTES = 2 * 1024 * 1024;
+
+  var ringAudio = null;
+  var ringItem = null;
+
+  function ringVipOk() {
+    try { return vipActive(); } catch (e) { return false; }
+  }
+
+  function toneUrl(tone) {
+    if (tone === "custom") return state.customToneUrl || "";
+    return TONE_FILES[tone] || TONE_FILES.bell;
+  }
+
+  function playTone(tone, loop) {
+    stopTone();
+    var url = toneUrl(tone);
+    if (!url) return false;
+    try {
+      ringAudio = new Audio(url);
+      ringAudio.loop = !!loop;
+      var p = ringAudio.play();
+      if (p && p.catch) p.catch(function () {});
+    } catch (e) { ringAudio = null; return false; }
+    return true;
+  }
+
+  function stopTone() {
+    if (!ringAudio) return;
+    try { ringAudio.pause(); ringAudio.currentTime = 0; } catch (e) {}
+    ringAudio = null;
+  }
+
+  function loadCustomTone() {
+    return kvGet("ring_custom").then(function (v) {
+      if (!v || !v.blob) return null;
+      try { state.customToneUrl = URL.createObjectURL(v.blob); } catch (e) { return null; }
+      state.customToneName = v.name || "";
+      return state.customToneUrl;
+    }).catch(function () { return null; });
+  }
+
+  function setCustomTone(file) {
+    if (!file) return Promise.resolve(false);
+    if (file.size > TONE_MAX_BYTES) {
+      toast("الملف كبير. أقصى حاجة ٢ ميجا.");
+      return Promise.resolve(false);
+    }
+    if (!/^audio\//.test(file.type || "")) {
+      toast("ده مش ملف صوت.");
+      return Promise.resolve(false);
+    }
+    return kvSet("ring_custom", { blob: file, name: file.name || "", ts: Date.now() })
+      .then(function () {
+        try { if (state.customToneUrl) URL.revokeObjectURL(state.customToneUrl); } catch (e) {}
+        try { state.customToneUrl = URL.createObjectURL(file); } catch (e) {}
+        state.customToneName = file.name || "";
+        state.settings.ringTone = "custom";
+        saveSettings();
+        paintRing();
+        toast("بقت نغمتك");
+        return true;
+      });
+  }
+
+  function whenText(at) {
+    var d = new Date(at);
+    if (isNaN(d.getTime())) return "";
+    try {
+      return d.toLocaleTimeString("ar-EG", { hour: "2-digit", minute: "2-digit" });
+    } catch (e) { return ""; }
+  }
+
+  function markReminderFired(item) {
+    if (!item || item.fired) return;
+    item.fired = true;
+    item.fired_at = Date.now();
+    if (item.id != null) dbPut("reminders", item);
+  }
+
+  function notifyPlain(item) {
+    if (window.Notification && Notification.permission === "granted") {
+      try {
+        new Notification(appName(), { body: item.text, icon: "icons/icon-192.png" });
+      } catch (e) {}
+    }
+    if (!document.hidden) chatNotice("⏰ " + item.text);
+  }
+
+  function showRing(item) {
+    var sc = $("ringScreen");
+    if (!sc) return;
+    ringItem = item;
+    var nm = appName();
+    var ar = (nm === "Wanees" || !nm) ? "ونيس" : nm;
+    var who = $("ringWho"), txt = $("ringText"), when = $("ringWhen"), ava = $("ringAva");
+    if (who) who.textContent = ar + " يرن عليك";
+    if (txt) txt.textContent = item.text || "";
+    if (when) when.textContent = "";   /* الوقت مش محتاج: الرنة بتحصل في ميعادها */
+    if (ava) ava.textContent = (String(ar)[0] || "و").toUpperCase();
+    sc.classList.remove("hidden");
+    sc.setAttribute("aria-hidden", "false");
+    playTone(state.settings.ringTone, true);
+    try { if (navigator.vibrate) navigator.vibrate([500, 250, 500, 250, 500]); } catch (e) {}
+  }
+
+  function hideRing() {
+    var sc = $("ringScreen");
+    if (sc) { sc.classList.add("hidden"); sc.setAttribute("aria-hidden", "true"); }
+    stopTone();
+  }
+
+  function ringAccept() {
+    var item = ringItem;
+    ringItem = null;
+    hideRing();
+    if (!item) return;
+    chatNotice("⏰ " + (item.text || ""));
+    try { speak(item.text || ""); } catch (e) {}
+  }
+
+  function ringDismiss() {
+    ringItem = null;
+    hideRing();
+  }
+
+  function fireReminder(item) {
+    markReminderFired(item);
+    if (ringVipOk()) { showRing(item); return; }
+    notifyPlain(item);
+  }
+
+  /* كل ٢٠ ثانية: أي تذكير ميعاده جه ومتشغلش */
+  function reminderTick() {
+    if (ringItem) return;                    /* فيه رنة شغالة already */
+    var now = Date.now();
+    for (var i = 0; i < state.reminders.length; i++) {
+      var r = state.reminders[i];
+      if (!r || r.fired || !r.at) continue;
+      var at = new Date(r.at).getTime();
+      if (isNaN(at)) continue;
+      if (at <= now && now - at < 12 * 3600 * 1000) { fireReminder(r); return; }
+    }
+  }
+
+  function paintRing() {
+    var card = $("ringCard");
+    if (!card) return;
+    var vip = ringVipOk();
+    var lock = $("ringLock"), body = $("ringBody");
+    if (lock) lock.classList.toggle("hidden", vip);
+    if (body) body.classList.toggle("hidden", !vip);
+    var cur = String((state.settings && state.settings.ringTone) || "bell");
+    Array.prototype.forEach.call(card.querySelectorAll(".tone-row"), function (row) {
+      row.classList.toggle("on", row.getAttribute("data-tone") === cur);
+    });
+    var cn = $("customToneName");
+    if (cn) cn.textContent = state.customToneName ? state.customToneName : "نغمتك";
+    var nb = $("notifBtn"), nh = $("notifHint");
+    var perm = (window.Notification && Notification.permission) || "unsupported";
+    if (nb) {
+      nb.classList.toggle("hidden", perm === "granted");
+      nb.textContent = perm === "denied" ? "الإشعارات مقفولة من إعدادات الموبايل" : "فعّل الإشعارات";
+    }
+    if (nh) {
+      nh.textContent = perm === "granted" ? "الإشعارات شغالة." :
+        (perm === "denied" ? "لازم تفتحها من إعدادات الموبايل." :
+          (perm === "unsupported" ? "المتصفح ده مش بيدعم الإشعارات." : "من غيرها مش هتلاقي تذكير لو التطبيق مقفول."));
+    }
+  }
+
+  function requestNotif() {
+    if (!window.Notification) { paintRing(); return; }
+    try {
+      Notification.requestPermission().then(function () { paintRing(); }).catch(function () { paintRing(); });
+    } catch (e) { paintRing(); }
+  }
+
+  function pickTone(tone) {
+    if (!ringVipOk()) { try { openVip(); } catch (e) {} return; }
+    if (tone === "custom" && !state.customToneUrl) {
+      var f = $("toneFile");
+      if (f) f.click();
+      return;
+    }
+    state.settings.ringTone = tone;
+    saveSettings();
+    paintRing();
+    playTone(tone, false);
   }
 
   function applyExtras(msg, parsed) {
@@ -1550,7 +1744,7 @@
       appName: appName(),
       settings: Object.assign({}, state.settings, { dialect: promptDialect() }),
       facts: memRowsForPrompt(),
-      reminders: state.reminders.slice(-8),
+      reminders: state.reminders.filter(function (r) { return !r.fired; }).slice(-8),
       history: history.slice(0, -1),
       imageDataUrl: opts.imageDataUrl || ""
     });
@@ -2271,7 +2465,7 @@
       text: text,
       settings: Object.assign({}, state.settings, { length: "short", dialect: promptDialect() }),
       facts: memRowsForPrompt(),
-      reminders: state.reminders.slice(-5),
+      reminders: state.reminders.filter(function (r) { return !r.fired; }).slice(-5),
       history: history
     });
     messages[0].content += "\n\nده كلام في مكالمة صوتية: رد قصير جدًا، سطر أو اتنين، " +
@@ -3860,6 +4054,7 @@
       b.classList.toggle("on", b.getAttribute("data-g") === g);
     });
     paintDialects();
+    paintRing();
   }
 
   /* اللغة: عربي (افتراضي) أو English — الاتجاه بيتقلب معاها */
@@ -3962,6 +4157,35 @@
       var b = e.target && e.target.closest ? e.target.closest("[data-sticker]") : null;
       if (b) sendSticker(b.getAttribute("data-sticker"));
     });
+    var toneList = $("toneList");
+    if (toneList) toneList.addEventListener("click", function (e) {
+      var t = e.target && e.target.closest ? e.target.closest("[data-play]") : null;
+      if (t) {
+        e.stopPropagation();
+        if (!ringVipOk()) { try { openVip(); } catch (er) {} return; }
+        var tn = t.getAttribute("data-play");
+        if (tn === "custom" && !state.customToneUrl) { var fi = $("toneFile"); if (fi) fi.click(); return; }
+        playTone(tn, false);
+        return;
+      }
+      var row = e.target && e.target.closest ? e.target.closest(".tone-row") : null;
+      if (row) pickTone(row.getAttribute("data-tone"));
+    });
+    var tf = $("toneFile");
+    if (tf) tf.addEventListener("change", function () {
+      var f = tf.files && tf.files[0];
+      tf.value = "";
+      if (!ringVipOk()) { try { openVip(); } catch (er) {} return; }
+      setCustomTone(f);
+    });
+    var nb = $("notifBtn");
+    if (nb) nb.addEventListener("click", requestNotif);
+    var rb = $("ringVipBtn");
+    if (rb) rb.addEventListener("click", function () { try { openVip(); } catch (er) {} });
+    var ra = $("ringAccept");
+    if (ra) ra.addEventListener("click", ringAccept);
+    var rd = $("ringDismiss");
+    if (rd) rd.addEventListener("click", ringDismiss);
     var dseg = $("dialectSeg");
     if (dseg) dseg.addEventListener("click", function (e) {
       var b = e.target && e.target.closest ? e.target.closest("button[data-d]") : null;
@@ -6519,7 +6743,13 @@
     if (p.gender) bits.push(p.gender === "female" ? (en ? "Female" : "أنثى") : (en ? "Male" : "ذكر"));
     if (p.age) bits.push(en ? String(p.age) : (p.age + " سنة"));
     if (p.country) bits.push(flagOf(p.country) + " " + (en ? enCountryName(p.country) : (countryName(p.country) || p.country)));
-    el.textContent = bits.length ? bits.join(" · ") : (en ? "No details yet." : "لسه مفيش بيانات.");
+    var line = bits.length ? bits.join(" · ") : (en ? "No details yet." : "لسه مفيش بيانات.");
+    /* شارة VIP جنب البيانات — نفس بوابة الهيدر بالظبط: غير المشترك مفيش شارة خالص */
+    if (vipActive()) {
+      el.innerHTML = escapeHtml(line) + " " + vipBadgeHtml(vipTierNow());
+    } else {
+      el.textContent = line;
+    }
   }
 
   /* اسم البلد بالإنجليزي من نفس كود البلد */
@@ -6703,6 +6933,12 @@
         state.reminders = res[3] || [];
         state.memoryOn = (res[4] === undefined || res[4] === null) ? true : !!res[4];
         try { renderMemory(); } catch (e) {}
+        try { loadCustomTone().then(paintRing); } catch (e) {}
+        setTimeout(reminderTick, 2500);
+        try { setInterval(reminderTick, 20000); } catch (e) {}
+        document.addEventListener("visibilitychange", function () {
+          if (!document.hidden) { try { reminderTick(); } catch (e) {} }
+        });
         /* بعد ما الجلسة تتحمّل: السماح ٩٠ يوم بيتحسب من فريم السيرفر */
         setTimeout(function () { try { memoryGrace(); renderMemory(); } catch (e) {} }, 4000);
 
