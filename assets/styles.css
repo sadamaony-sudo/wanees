@@ -109,7 +109,9 @@ html[dir="ltr"] .vip-frame{inset:-7px;width:52px;height:52px}
 @media (max-width:374px){html[dir="ltr"] .vip-frame{inset:-6px;width:50px;height:50px}}
 .presence{z-index:2}
 /* لما إطار VIP يشتغل، نقطة الاتصال تخرج بره البلاطة عشان متغطيش آخر «VIP» */
-.avatar.has-frame .presence{bottom:-3px;inset-inline-start:-4px}
+/* النقطة الخضرا فوق خالص بره الرِبون والبلاطة — مش على النص */
+.avatar.has-frame .presence{top:-2px;bottom:auto;inset-inline-start:-3px;inset-inline-end:auto}
+html[dir="ltr"] .avatar.has-frame .presence{inset-inline-start:auto;inset-inline-end:-3px}
 
 .presence.mock{background:var(--amber)}
 .who{flex:1 1 auto;min-width:0}
@@ -2368,6 +2370,43 @@ html[dir="ltr"] .avatar,html[dir="ltr"] .avatar img{width:38px;height:38px}
   html[dir="ltr"] .avatar,html[dir="ltr"] .avatar img{width:36px;height:36px}
   html[dir="ltr"] .stranger-btn{padding:7px 9px;font-size:12px}
 }
+
+
+
+/* بانر كود الدعوة: فوق الشات، مش جزء من الرسايل */
+.app-banner{
+  flex:0 0 auto;display:flex;align-items:center;gap:10px;
+  margin:8px 12px 0;padding:10px 12px;border-radius:14px;
+  background:linear-gradient(180deg,rgba(243,173,84,.18),rgba(243,173,84,.10));
+  border:1px solid rgba(243,173,84,.45);
+}
+.app-banner-t{margin:0;flex:1 1 auto;font-size:12.5px;line-height:1.7;font-weight:700;color:var(--amber-2)}
+.app-banner-x{flex:0 0 auto;width:26px;height:26px;border-radius:50%;border:0;background:rgba(0,0,0,.18);
+  color:var(--text);font-size:17px;line-height:1;cursor:pointer}
+html[data-theme="light"] .app-banner{background:linear-gradient(180deg,rgba(224,162,74,.16),rgba(224,162,74,.08));border-color:rgba(196,131,47,.4)}
+
+/* ================= كود الدعوة ================= */
+.invite-wrap{margin:2px 0 10px;text-align:start}
+.invite-label{display:block;font-size:12px;font-weight:700;color:var(--muted);margin:0 0 5px}
+.invite-opt{font-weight:500;color:var(--muted-2)}
+.invite-input{
+  width:100%;padding:11px 12px;border-radius:12px;font-size:15px;font-weight:700;
+  letter-spacing:.16em;text-align:center;text-transform:uppercase;
+  color:var(--text);background:rgba(255,255,255,.04);
+  border:1px solid rgba(243,173,84,.35);outline:none;font-family:inherit;
+}
+.invite-input:focus{border-color:rgba(243,173,84,.75)}
+.invite-hint{margin:6px 0 0;font-size:11px;line-height:1.7;color:var(--muted-2)}
+.invite-row{display:flex;align-items:center;gap:10px;margin:4px 0 2px}
+.invite-code{
+  flex:1 1 auto;min-width:0;padding:10px 12px;border-radius:12px;
+  font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:17px;font-weight:800;
+  letter-spacing:.22em;text-align:center;color:var(--amber-2);
+  background:rgba(243,173,84,.10);border:1px solid rgba(243,173,84,.30);
+}
+.ghost-btn.small{padding:9px 14px;font-size:13px;flex:0 0 auto}
+html[data-theme="light"] .invite-input{background:#fff;border-color:rgba(196,131,47,.45)}
+html[data-theme="light"] .invite-code{background:rgba(224,162,74,.12);border-color:rgba(196,131,47,.35);color:#96560F}
 
 /* ---------- الهيدر في العربي: نص الحالة يتنفس (كان بيتقص ١px) ---------- */
 html[dir="rtl"] .topbar{gap:8px}

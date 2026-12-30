@@ -458,7 +458,7 @@ window.WaneesStranger = (function () {
       return;
     }
     if (t === "media_locked") {
-      /* السيرفر رفض الوسائط: الحساب مش مشترك */
+      /* السيرفر رفض الوسائط: الحساب غير مشترك */
       if (ui.mediaLocked) ui.mediaLocked();
       return;
     }
@@ -576,7 +576,7 @@ window.WaneesStranger = (function () {
     if (t === "error") {
       var code = String(m.code || "");
       if (code === "session-expired") { fail("session-expired", "خلص وقت الدخول."); return; }
-      if (code === "session-invalid") { fail("session-invalid", "الجلسة مش صالحة. سجّل دخول تاني."); return; }
+      if (code === "session-invalid") { fail("session-invalid", "الجلسة غير صالحة. سجّل الدخول مرة أخرى."); return; }
       if (code === "account-disabled") { fail("account-disabled", "الحساب مقفول."); return; }
       if (code.indexOf("invite") === 0) { inviteProblem(code, m.message); return; }
       if (ui.sys) ui.sys(m.message || "في مشكلة في الاتصال.");
@@ -597,9 +597,9 @@ window.WaneesStranger = (function () {
   function inviteProblem(code, message) {    inviteCode = "";
     var text = message || "";
     if (!text) {
-      if (code === "invite_expired") text = "اللينك ده خلص وقته.";
-      else if (code === "invite_used") text = "اللينك ده اتستخدم قبل كده.";
-      else text = "اللينك مش صالح.";
+      if (code === "invite_expired") text = "انتهت صلاحية هذا الرابط.";
+      else if (code === "invite_used") text = "هذا الرابط مستخدم من قبل.";
+      else text = "الرابط غير صالح.";
     }
     if (ui.inviteFail) ui.inviteFail(text);
   }
@@ -695,7 +695,7 @@ window.WaneesStranger = (function () {
         return;
       }
       if (ev && ev.code === 4401) {
-        fail("session-invalid", "الجلسة خلصت. سجّل دخول تاني.");
+        fail("session-invalid", "انتهت الجلسة. سجّل الدخول مرة أخرى.");
         return;
       }
       if (ev && ev.code === 4000 && !inRoom) {
@@ -970,7 +970,7 @@ window.WaneesStranger = (function () {
     send({ type: "typing", payload: { on: false } });
   }
 
-  /* «غريب تاني»: نقفل الحالي ونفتح غرفة جديدة */
+  /* «غريب آخر»: نقفل الحالي ونفتح غرفة جديدة */
   function another() {
     if (!running) return;
     peerUid = "";

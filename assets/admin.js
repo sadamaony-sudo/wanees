@@ -32,13 +32,13 @@
     appPath: "./"
   };
 
-  var BUILD = "97";
+  var BUILD = "99";
   var users = [];            /* آخر قايمة اتجابت */
   var filter = "all";
   var query = "";
   var reportsN = 0;
   var appealsN = 0;
-  var banTarget = null;      /* الحساب اللي بنحظره دلوقتي */
+  var banTarget = null;      /* الحساب اللي بنحظره الآن */
   var banDays = 3;
   var vipTarget = null;
   var vipDays = 30;
@@ -85,11 +85,11 @@
     var st = err && err.status;
     var code = String((err && err.code) || "");
     if (st === 401) return "محتاج تسجّل دخول في التطبيق الأول.";
-    if (st === 403) return "مش مسموح. الصفحة دي لحساب صاحب التطبيق بس.";
-    if (st === 404 || st === 501) return "الخدمة دي لسه مش متظبطة على السيرفر.";
-    if (st === 429) return "عملت حاجات كتير ورا بعض. استنى شوية وجرّب.";
-    if (code === "no-backend") return "مفيش سيرفر متظبط.";
-    return "حصلت مشكلة. جرّب تاني.";
+    if (st === 403) return "غير مسموح. هذه الصفحة لحساب صاحب التطبيق فقط.";
+    if (st === 404 || st === 501) return "هذه الخدمة لم تُضبط على الخادم بعد.";
+    if (st === 429) return "عملت حاجات كتير ورا بعض. انتظر شوية وحاول.";
+    if (code === "no-backend") return "لا يوجد خادم مضبوط.";
+    return "حصلت مشكلة. حاول مرة أخرى.";
   }
 
   /* ---------- أدوات ---------- */
@@ -131,7 +131,7 @@
     } catch (e) { return d.toLocaleString(); }
   }
 
-  /* vip_until اللي عدّى = مش مشترك */
+  /* vip_until اللي عدّى = غير مشترك */
   function vipLive(flag, until) {
     if (!flag) return false;
     var t = ts(until);
@@ -280,7 +280,7 @@
     if (!box) return;
     var list = users.filter(matchFilter);
     if (!list.length) {
-      box.innerHTML = '<p class="ad-note">مفيش حسابات بالفلتر ده.</p>';
+      box.innerHTML = '<p class="ad-note">لا توجد حسابات بهذا الفلتر.</p>';
       return;
     }
     var count = $("adListCount");
@@ -292,11 +292,11 @@
     box.innerHTML = list.map(function (u) {
       var badges = "";
       if (u.banned) badges += '<span class="ad-badge bad">محظور</span>';
-      if (u.appealPending) badges += '<span class="ad-badge warn">عنده طعن</span>';
+      if (u.appealPending) badges += '<span class="ad-badge warn">لديه طعن</span>';
       if (u.vip) badges += '<span class="ad-badge on">' + (u.until ? "VIP" : "VIP بلا نهاية") + "</span>";
       if (!u.active && !u.banned) badges += '<span class="ad-badge">غير نشط</span>';
       var prov = u.provider === "google" ? "جوجل" : (u.provider === "guest" ? "ضيف" : "—");
-      var vipLine = u.vip ? (u.until ? ("VIP لحد " + timeText(u.until)) : "VIP بلا نهاية") : "مش مشترك";
+      var vipLine = u.vip ? (u.until ? ("VIP لحد " + timeText(u.until)) : "VIP بلا نهاية") : "غير مشترك";
       /* الاسم والحالة سطر واحد، وبعده الأزرار على طول — وبعدين التفاصيل.
          اللي بيحظر حد مش محتاج يقرا بياناته كلها. */
       return '<div class="ad-user" data-id="' + esc(u.id) + '" data-banned="' + (u.banned ? "1" : "0") + '">' +
@@ -313,7 +313,7 @@
           "<span>الدخول: <i>" + esc(prov) + "</i></span>" +
           "<span>سجّل: <i>" + esc(dateText(u.created)) + "</i></span>" +
           "<span>آخر دخول: <i>" + esc(timeText(u.lastSeen)) + "</i></span>" +
-          "<span>رسايل النهاردة: <i>" + (u.chatUsed == null ? "—" : num(u.chatUsed)) + "</i></span>" +
+          "<span>رسائل اليوم: <i>" + (u.chatUsed == null ? "—" : num(u.chatUsed)) + "</i></span>" +
           "<span>VIP: <i>" + esc(vipLine) + "</i></span>" +
           (u.banned ? "<span>الحظر: <i>" + esc(banLine(u)) + "</i></span>" : "") +
         "</div>" +
@@ -423,7 +423,7 @@
       var list = (j && (j.appeals || j.rows)) || (Array.isArray(j) ? j : []);
       setAppealsN(list.length);
       if (!list.length) {
-        box.innerHTML = '<p class="ad-note">مفيش طعون.</p>';
+        box.innerHTML = '<p class="ad-note">لا توجد طعون.</p>';
         return;
       }
       box.innerHTML = list.map(function (a) {
@@ -515,7 +515,7 @@
         pill.classList.toggle("hidden", !reportsN);
       }
       if (!list.length) {
-        box.innerHTML = '<p class="ad-note">مفيش بلاغات.</p>';
+        box.innerHTML = '<p class="ad-note">لا توجد بلاغات.</p>';
         return;
       }
       box.innerHTML = list.map(function (r) {
@@ -656,7 +656,7 @@
         setAppealsN(appealsN - 1);
         if (!appealsN) {
           var box = $("adAppeals");
-          if (box && !box.querySelector(".ad-appeal")) box.innerHTML = '<p class="ad-note">مفيش طعون.</p>';
+          if (box && !box.querySelector(".ad-appeal")) box.innerHTML = '<p class="ad-note">لا توجد طعون.</p>';
         }
         toast(act === "unban" ? "اتفك الحظر." : "اترفض الطعن.");
         loadStats();
@@ -745,12 +745,17 @@
           if (pill) { pill.textContent = num(reportsN); pill.classList.toggle("hidden", !reportsN); }
           if (!reportsN) {
             var rbox = $("adReports");
-            if (rbox && !rbox.querySelector(".ad-rep")) rbox.innerHTML = '<p class="ad-note">مفيش بلاغات.</p>';
+            if (rbox && !rbox.querySelector(".ad-rep")) rbox.innerHTML = '<p class="ad-note">لا توجد بلاغات.</p>';
           }
           toast("اتقفل البلاغ.");
         });
       } else {
-        p = actOn(uid, "ban", false).then(function () { toast("اتحظر."); });
+        /* نفس ورقة المدة والسبب زي زرار الصف — قبل كده كان بيبعت
+           من غير أيام ولا سبب، فالمدة كانت بتتحكم فيها افتراضيات السيرفر */
+        var ub = users.filter(function (x) { return x.id === uid; })[0] || { id: uid };
+        b.disabled = false;
+        openBanSheet(ub);
+        return;
       }
       p.catch(function (err) {
         toast(errText(err));
@@ -787,9 +792,9 @@
 
   function boot() {
     var bd = $("adBuild");
-    if (bd) bd.textContent = "نسخة ٩٧";
+    if (bd) bd.textContent = "نسخة ٩٩";
     if (!appSession()) {
-      showGate("افتح التطبيق وسجّل دخول بحسابك الأول، وبعدها ارجع للصفحة دي.");
+      showGate("افتح التطبيق وسجّل الدخول بحسابك أولًا، ثم ارجع إلى هذه الصفحة.");
       return;
     }
     openPanel();

@@ -928,13 +928,16 @@
     getSession: function () { return session; },
     auth: {
       /* جوجل بس: بنبعت الـid_token للسيرفر وهو اللي بيتأكد منه */
-      google: function (idToken, deviceId) {
+      google: function (idToken, deviceId, inviteCode) {
         var base = Transport.backend();
         if (!base) return Promise.reject(TransportError("no-backend", 0, "server"));
         if (!idToken) return Promise.reject(TransportError("missing_token", 400, "server"));
         var body = { id_token: idToken };
         /* device_id بيساعد السيرفر يدمج محادثات الضيف على الحساب الجديد */
         if (deviceId) body.device_id = deviceId;
+        /* كود الدعوة اختياري: لو مكتوب بيتبعت مع نفس نداء الدخول */
+        var code = String(inviteCode || "").trim().toUpperCase();
+        if (code) body.invite_code = code.slice(0, 12);
         return fetch(base + "/api/auth/google", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -1145,7 +1148,13 @@
               vip_until: (j && j.vip_until) || null,
               vip_tier: (j && (j.vip_tier === "m" || j.vip_tier === "q" || j.vip_tier === "y")) ? j.vip_tier : null,
               appeal_notice: (j && j.appeal_notice && typeof j.appeal_notice === "object") ? j.appeal_notice : null,
-              unread_messages: (j && j.unread_messages != null) ? Number(j.unread_messages) : null
+              unread_messages: (j && j.unread_messages != null) ? Number(j.unread_messages) : null,
+              /* كود الدعوة بتاع المستخدم نفسه + عدد اللي دخلوا بيه */
+              invite_code: (j && (j.invite_code || (u && u.invite_code))) ? String(j.invite_code || u.invite_code).toUpperCase() : "",
+              invite_count: (j && j.invite_count != null) ? Number(j.invite_count) : ((j && j.invites != null) ? Number(j.invites) : null),
+              /* حالة الحظر من السيرفر — المرجع */
+              banned: (j && j.banned === true) ? true : ((j && j.banned === false) ? false : null),
+              banned_until: (j && (j.banned_until || (u && u.banned_until))) || null
             };
           })
           .catch(function () { return { app_name: "", voice: "", name: "", age: 0, gender: "" }; });

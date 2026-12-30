@@ -167,7 +167,7 @@
      ========================================================== */
 
   var APP_VERSION = "1.0";
-  var BUILD = 97;                    /* بيتزوّد مع كل زيب */
+  var BUILD = 99;                    /* بيتزوّد مع كل زيب */
 
   /* سجل التحديثات: الأحدث فوق. زوّد سطر واحد في الأول لكل تحديث. */
   /* سجل التحديثات: إدخال واحد نضيف — التطبيق لسه بيتعرض لأول مرة،
@@ -184,8 +184,8 @@
         "شات ذكي بالمصري، بيرد عليك في أي وقت.",
         "مكالمات صوتية مع ونيس.",
         "ستيكرات بشخصيتين.",
-        "قسم «غريب»: شات مع حد مش عارفك.",
-        "«كودي ولينك الدعوة»: تدخل على صاحبك بكود واحد."
+        "قسم «غريب»: محادثة مع شخص لا تعرفه.",
+        "«كودي ورابط الدعوة»: تصل إلى صديقك بكود واحد."
       ]
     }
   ];
@@ -257,7 +257,7 @@
     if (T.hasBackend() && T.getSession()) {
       el.classList.add("on");
     }
-    els.statusLine.textContent = "اللي يقعد معاك";
+    els.statusLine.textContent = "يبقى معك";
   }
 
   var SESSION_KEY = "wanees_session";
@@ -307,8 +307,23 @@
     return !u.email;
   }
 
+  /* معرّف الجهاز: قيمة واحدة ثابتة للتطبيق كله.
+     بيتولّد مرة واحدة أول ما يحتاجه أي حاجة، وبعدها بيتقرا من التخزين
+     (أو من السيرفر لو رجّع واحد). مفيش مولّد تاني في التطبيق. */
   function deviceId() {
-    try { return localStorage.getItem(DEVICE_KEY) || ""; } catch (e) { return ""; }
+    var id = "";
+    try { id = localStorage.getItem(DEVICE_KEY) || ""; } catch (e) { id = ""; }
+    if (id) return id;
+    var gen = "";
+    try {
+      var buf = new Uint8Array(16);
+      (window.crypto || window.msCrypto).getRandomValues(buf);
+      gen = "d_" + Array.prototype.map.call(buf, function (x) { return ("0" + x.toString(16)).slice(-2); }).join("");
+    } catch (e2) {
+      gen = "d_" + Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
+    }
+    try { localStorage.setItem(DEVICE_KEY, gen); } catch (e3) {}
+    return gen;
   }
 
   function rememberDevice(id) {
@@ -370,7 +385,7 @@
       showAuth(authErrorMessage(err));
     }).then(function () {
       var b2 = $("guestBtn");
-      if (b2) { b2.disabled = false; b2.textContent = "أو جرّب كضيف"; }
+      if (b2) { b2.disabled = false; b2.textContent = "أو حاول كضيف"; }
     });
   }
 
@@ -414,10 +429,17 @@
 
   function startGoogleSignIn() {
     if (!googleClientId()) {
-      $("authMsg").textContent = "الدخول بجوجل لسه مش متظبط. جرّب تاني بعد شوية.";
+      $("authMsg").textContent = "تسجيل الدخول بجوجل لم يُضبط بعد. حاول مرة أخرى بعد قليل.";
       return;
     }
     try { sessionStorage.setItem(LINK_PENDING_KEY, "1"); } catch (e) {}
+    /* كود الدعوة لازم يفضل محفوظ عبر التحويل لجوجل — الحقل بيتمسح مع الرجوع */
+    try {
+      var ic = $("inviteCodeInput");
+      var cv = ic ? String(ic.value || "").trim().toUpperCase() : "";
+      if (cv) sessionStorage.setItem("wanees_invite_pending", cv);
+      else sessionStorage.removeItem("wanees_invite_pending");
+    } catch (e2) {}
     location.href = googleAuthUrl();
   }
 
@@ -427,18 +449,18 @@
   /* رسالة عربية واضحة لأخطاء جوجل بدل «حصل خطأ» */
   function oauthErrorText(code) {
     var e = String(code || "");
-    if (!e) return "الدخول مكتملش. جرّب تاني.";
-    if (e === "access_denied") return "انت لغيت الدخول. جرّب تاني لما تحب.";
+    if (!e) return "لم يكتمل تسجيل الدخول. حاول مرة أخرى.";
+    if (e === "access_denied") return "لقد ألغيت تسجيل الدخول. حاول مرة أخرى وقتما تشاء.";
     if (e === "redirect_uri_mismatch") {
-      return "جوجل رفض ترجّعك للتطبيق: اللينك https://sadamaony-sudo.github.io/wanees/ لازم يتسجل كـAuthorized redirect URI في إعدادات جوجل. كلّم صاحب التطبيق.";
+      return "رفض جوجل إعادتك إلى التطبيق: يجب تسجيل الرابط https://sadamaony-sudo.github.io/wanees/ كـAuthorized redirect URI في إعدادات جوجل. تواصل مع صاحب التطبيق.";
     }
     if (e === "invalid_client" || e === "unauthorized_client") {
-      return "إعدادات الدخول بجوجل مش مظبوطة (مفتاح التطبيق). كلّم صاحب التطبيق.";
+      return "إعدادات الدخول بجوجل غير مضبوطة (مفتاح التطبيق). تواصل مع صاحب التطبيق.";
     }
     if (e === "invalid_request" || e === "unsupported_response_type" || e === "invalid_scope") {
-      return "طلب الدخول بجوجل مش مظبوط. جرّب تاني بعد شوية.";
+      return "طلب الدخول بجوجل غير صحيح. حاول مرة أخرى بعد قليل.";
     }
-    return "الدخول مكتملش (" + e + "). جرّب تاني.";
+    return "الدخول مكتملش (" + e + "). حاول مرة أخرى.";
   }
 
   function handleOAuthHash() {
@@ -451,7 +473,7 @@
       try {
         if (sessionStorage.getItem(LINK_PENDING_KEY)) {
           sessionStorage.removeItem(LINK_PENDING_KEY);
-          toast("الدخول بجوجل مكتملش. جرّب تاني.");
+          toast("لم يكتمل تسجيل الدخول بجوجل. حاول مرة أخرى.");
         }
       } catch (e) {}
       return false;
@@ -479,13 +501,61 @@
     return true;
   }
 
+  var pendingInviteMsg = "";
+
+  /* سبب رفض كود الدعوة — فصحى، ومن غير ما يمنع الدخول */
+  function inviteRejectText(code) {
+    var c = String(code || "").toLowerCase();
+    if (c.indexOf("device") >= 0) return "لقد حصل هذا الجهاز على الهدية المجانية من قبل. الهدية متاحة مرة واحدة لكل جهاز.";
+    if (c.indexOf("used") >= 0) return "هذا الكود مستخدم من قبل. يمكنك المتابعة، وأهلاً بك.";
+    if (c.indexOf("self") >= 0) return "هذا كودك الخاص. يجب أن يكون كود الدعوة من صديق.";
+    return "هذا الكود غير صحيح. يمكنك المتابعة، وأهلاً بك.";
+  }
+
+  function showInviteBanner(text) {
+    var box = $("inviteBanner"), t = $("inviteBannerText");
+    console.log("DBG3 banner?", !!box, !!t, String(text).slice(0,20));
+    if (!box || !t) return;
+    t.textContent = String(text || "");
+    box.classList.remove("hidden");
+    var x = $("inviteBannerClose");
+    if (x && !x.__wired) {
+      x.__wired = true;
+      x.addEventListener("click", function () { box.classList.add("hidden"); });
+    }
+  }
+
   function completeGoogleSignIn(idToken) {
     if (!idToken) {
-      showAuth("الدخول مكتملش. جرّب تاني.");
+      showAuth("لم يكتمل تسجيل الدخول. حاول مرة أخرى.");
       return;
     }
     showAuth("بندخّلك...");
-    T.auth.google(idToken, deviceId()).then(function (sess) {
+    var inviteIn = $("inviteCodeInput");
+    var inviteTyped = inviteIn ? String(inviteIn.value || "").trim().toUpperCase() : "";
+    if (!inviteTyped) {
+      try { inviteTyped = String(sessionStorage.getItem("wanees_invite_pending") || "").trim().toUpperCase(); } catch (e9) { inviteTyped = ""; }
+    }
+    try { sessionStorage.removeItem("wanees_invite_pending"); } catch (e10) {}
+    T.auth.google(idToken, deviceId(), inviteTyped).then(function (sess) {
+      try { rememberDevice(sess && sess.device_id); } catch (e0) {}
+      /* رسايل كود الدعوة (فصحى): بتتخزّن وتتعرض بعد ما الشات يفتح */
+      try {
+        var bonusOk = inviteTyped && sess && (sess.invite_bonus === true || sess.invite_applied === true || Number(sess.bonus_days) > 0);
+        var ierr = String((sess && (sess.invite_error || (sess.invite && sess.invite.error))) || "").toLowerCase();
+        if (bonusOk) {
+          var uid = (sess.user && (sess.user.id || sess.user.email)) || "me";
+          var k = "wanees_invite_notice:" + uid;
+          var seen = "";
+          try { seen = localStorage.getItem(k) || ""; } catch (e2) {}
+          if (!seen) {
+            try { localStorage.setItem(k, "1"); } catch (e3) {}
+            pendingInviteMsg = "🎉 تهانينا! لديك سبع أيام.";
+          }
+        } else if (inviteTyped && ierr) {
+          pendingInviteMsg = inviteRejectText(ierr);
+        }
+      } catch (e) {}
       saveSession(sess);
       applyTransportConfig();
       applyConvoAdapter();
@@ -497,6 +567,15 @@
     }).then(function () {
       fillSettingsForm();
       refreshConversations();
+      try {
+        if (pendingInviteMsg) {
+          var imsg = pendingInviteMsg;
+          pendingInviteMsg = "";
+          try { localStorage.setItem("wanees_invite_banner", imsg); } catch (e12) {}
+          try { showInviteBanner(imsg); } catch (e13) {}
+          toast(imsg);
+        }
+      } catch (e11) {}
       maybeProfileGate();
       var wasLinking = false;
       try {
@@ -506,7 +585,7 @@
       if (wasLinking) {
         /* الكود الشخصي بيتغيّر بعد الربط — بنمسح القديم ونجيب الجديد */
         myCode = "";
-        toast("تم الربط. بياناتك بقت معاك على أي جهاز 🤍");
+        toast("تم الربط. بياناتك أصبحت معك على أي جهاز 🤍");
         setTimeout(function () {
           try { openSettings(); } catch (e) {}
           try {
@@ -785,7 +864,7 @@
     if (tg) tg.checked = memoryOn();
     if (!state.memory.length) {
       list.innerHTML = '<p class="empty-note">' +
-        (memoryOn() ? "لسه مفيش حاجة. كل ما تحكي عن نفسك هحفظه هنا." : "الذاكرة مقفولة. افتحها وأنا هبدأ أفتكر.") +
+        (memoryOn() ? "لا توجد معلومات بعد. كل ما تحكيه عن نفسك سأحفظه هنا." : "الذاكرة مقفولة. افتحها وأنا هبدأ أفتكر.") +
         "</p>";
       return;
     }
@@ -1026,7 +1105,7 @@
     }
 
     if (announce) {
-      pushMessage({ role: "bot", text: "تمام 🤍 من دلوقتي اسمي " + name + ".", ts: Date.now(), chips: [] });
+      pushMessage({ role: "bot", text: "تمام 🤍 من الآن اسمي " + name + ".", ts: Date.now(), chips: [] });
       renderAll();
     }
     return true;
@@ -1057,7 +1136,7 @@
   function askUserName() {
     if (state.settings.name) return;
     state.awaitUserName = true;
-    pushMessage({ role: "bot", text: "قبل ما نبدأ، اسمك إيه؟ عشان أناديك بيه 🤍", ts: Date.now(), chips: [] });
+    pushMessage({ role: "bot", text: "قبل أن نبدأ، ما اسمك؟ لأناديك به 🤍", ts: Date.now(), chips: [] });
     renderAll();
     scrollToEnd(true);
   }
@@ -1103,7 +1182,7 @@
     try { en = window.WaneesI18n && window.WaneesI18n.getLang && window.WaneesI18n.getLang() === "en"; } catch (e) {}
     wrap.innerHTML = '<div class="bubble">' + (en
       ? ("Hey 🤍 I'm " + escapeHtml(appName()) + ". Tell me what's on your mind — I'm listening.")
-      : ("أهلاً بيك 🤍 أنا " + escapeHtml(appName()) + ". قولي إيه اللي في نفسك، وأنا سامعك.")) + "</div>";
+      : ("أهلاً بيك 🤍 أنا " + escapeHtml(appName()) + ". قل لي ما يشغل بالك، وأنا أسمعك.")) + "</div>";
     els.messages.appendChild(wrap);
   }
 
@@ -1136,15 +1215,15 @@
     if (!state.messages.length) renderAll();     /* بيعرض الترحيب المحلي */
     var text;
     if (st === 429 || /quota|limit|cap/.test(code)) {
-      text = "الرسايل وصلت لحدها دلوقتي، فمش قادر أجيب المحادثة. جرّب تاني بعد شوية.";
+      text = "بلغت الرسائل حدها الآن، لذلك لا أستطيع جلب المحادثة. حاول مرة أخرى بعد قليل.";
     } else if (st >= 500 || /high demand|overloaded|unavailable/.test(code)) {
-      text = "السيرفر مشغول دلوقتي، فمش قادر أجيب المحادثة. جرّب تاني بعد لحظات.";
+      text = "الخادم مشغول الآن، لذلك لا أستطيع جلب المحادثة. حاول مرة أخرى بعد لحظات.";
     } else if (!navigator.onLine) {
-      text = "النت واقف عندك، فمش قادر أجيب المحادثة. رجّعه وجرّب تاني.";
+      text = "الإنترنت متوقف لديك، لذلك لا أستطيع جلب المحادثة. أعد تشغيله وحاول مرة أخرى.";
     } else {
-      text = "مش قادر أجيب المحادثة دلوقتي.";
+      text = "لا أستطيع جلب المحادثة الآن.";
     }
-    chatNotice(text, [{ label: "جرّب تاني", act: "retry-chat" }]);
+    chatNotice(text, [{ label: "حاول مرة أخرى", act: "retry-chat" }]);
   }
 
   /* إعادة محاولة تحميل المحادثة */
@@ -1214,7 +1293,7 @@
           city: hit.name || name,
           temp: Math.round(c.temperature_2m),
           humidity: Math.round(c.relative_humidity_2m),
-          desc: WEATHER_CODES[c.weather_code] || "جو عادي"
+          desc: WEATHER_CODES[c.weather_code] || "هادئ"
         };
       });
     });
@@ -1273,7 +1352,7 @@
       var dm = s.split("-");
       return new Date(Number(dm[0]), Number(dm[1]) - 1, Number(dm[2]), 0, 0, 0, 0).getTime();
     }
-    /* «ساعة:دقيقة» لوحدها: النهاردة، ولو عدّت يبقى بكرة */
+    /* «ساعة:دقيقة» لوحدها: النهاردة، ولو عدّت يبقى غدًا */
     var hm = s.match(/^(\d{1,2}):(\d{2})$/);
     if (hm) {
       var d0 = new Date();
@@ -1435,11 +1514,11 @@
   function setCustomTone(file) {
     if (!file) return Promise.resolve(false);
     if (file.size > TONE_MAX_BYTES) {
-      toast("الملف كبير. أقصى حاجة ٢ ميجا.");
+      toast("الملف كبير. الحد الأقصى ٢ ميجابايت.");
       return Promise.resolve(false);
     }
     if (!/^audio\//.test(file.type || "")) {
-      toast("ده مش ملف صوت.");
+      toast("هذا ليس ملف صوت.");
       return Promise.resolve(false);
     }
     return kvSet("ring_custom", { blob: file, name: file.name || "", ts: Date.now() })
@@ -1576,7 +1655,7 @@
     if (nh) {
       nh.textContent = perm === "granted" ? "الإشعارات شغالة." :
         (perm === "denied" ? "لازم تفتحها من إعدادات الموبايل." :
-          (perm === "unsupported" ? "المتصفح ده مش بيدعم الإشعارات." : "لو قفلتها، التذكير مش هيوصلك والتطبيق مقفول."));
+          (perm === "unsupported" ? "هذا المتصفح لا يدعم الإشعارات." : "إذا أغلقتها، لن يصلك التذكير والتطبيق مغلق."));
     }
   }
 
@@ -1614,7 +1693,7 @@
         msg.imageUrl = url;
         msg.imageCap = term;
       }).catch(function () {
-        msg.chips.push({ label: "مش لاقي صورة واضحة لـ " + term, muted: true });
+        msg.chips.push({ label: "لم أجد صورة واضحة لـ " + term, muted: true });
       }));
     }
 
@@ -1635,7 +1714,7 @@
     var skip = { SONG: "الأغاني", VIDEO: "الفيديو", PLACES: "الأماكن", LOC: "اللوكيشن" };
     Object.keys(skip).forEach(function (k) {
       if (m[k] && m[k].length) {
-        msg.chips.push({ label: skip[k] + " مش شغالة في نسخة التطبيق لسه", muted: true });
+        msg.chips.push({ label: skip[k] + " غير متاحة في نسخة التطبيق بعد", muted: true });
       }
     });
 
@@ -1665,7 +1744,7 @@
   function needsSearch(text) {
     var t = String(text || "");
     if (t.length < 3) return false;
-    return /(سعر|بكام|أسعار|الدولار|اليورو|الجنيه|نتيجة|مباراة|أخبار|الطقس|الجو|إمتى|امتى|متى|فين|مين|كام|آخر|النهاردة|دلوقتي|ترتيب|إحصائ)/.test(t);
+    return /(سعر|بكام|أسعار|الدولار|اليورو|الجنيه|نتيجة|مباراة|أخبار|الطقس|الجو|إمتى|امتى|متى|فين|مين|كام|آخر|النهاردة|الآن|ترتيب|إحصائ)/.test(t);
   }
 
   /* هل بيطلب صورة؟ */
@@ -2018,15 +2097,15 @@
       var code = String((err && err.code) || "");
       var text;
       if (st === 429 || code.indexOf("cap") >= 0 || code.indexOf("limit") >= 0) {
-        text = "حد الصور النهاردة خلص. جرّب بكرة.";
+        text = "انتهى حد الصور اليوم. حاول غدًا.";
       } else if (st === 401) {
         showTyping(false);
-        sessionLost("خلص وقت الدخول، فالصورة ما طلعتش. سجّل دخول تاني وأنا مستنيك.");
+        sessionLost("انتهى وقت الجلسة، فلم تُنشأ الصورة. سجّل الدخول مرة أخرى وأنا أنتظرك.");
         return;
       } else if (st === 502 || st === 503 || st === 500) {
-        text = "مش قادر أطلع الصورة دلوقتي. جرّب تاني بعد شوية.";
+        text = "لا أستطيع إنشاء الصورة الآن. حاول مرة أخرى بعد قليل.";
       } else {
-        text = "مش عارف أعمل الصورة دي. جرّب توصفها بطريقة تانية.";
+        text = "لا أعرف كيف أنشئ هذه الصورة. حاول وصفها بطريقة أخرى.";
       }
       pushMessage({ role: "bot", text: text, ts: Date.now(), chips: [] });
       renderAll();
@@ -2054,7 +2133,7 @@
     });
     var imgs = normalizeImages((ctx && ctx.images) || []);
     if (!text && !parsed.sticker && !parsed.stickerId && !hasMarker && !imgs.length) {
-      text = "معلش، الرد اتقطع. جرّب تبعتها تاني 🙏";
+      text = "عذرًا، انقطع الرد. حاول إرسالها مرة أخرى 🙏";
     }
 
     // حماية البوت: مفيش شتيمة في "قول ورايا"
@@ -2073,7 +2152,7 @@
     if (ctx && ctx.sources && ctx.sources.length) msg.sources = ctx.sources;
     if (imgs.length) msg.images = imgs;
     if (ctx && ctx.searchFailed) {
-      msg.chips.push({ label: "مش عارف أوصل للنت دلوقتي", muted: true });
+      msg.chips.push({ label: "لا أستطيع الوصول إلى الإنترنت الآن", muted: true });
     }
     pushMessage(msg);
     renderAll();
@@ -2094,7 +2173,7 @@
     var status = err && err.status;
     var code = (err && err.message) || "";
     if (code.indexOf("session-expired") >= 0 || (status === 401 && T.hasBackend())) {
-      sessionLost("خلص وقت الدخول، فالرسالة ما وصلتش. سجّل دخول تاني وأنا مستنيك.");
+      sessionLost("انتهى وقت الجلسة، فلم تصل الرسالة. سجّل الدخول مرة أخرى وأنا أنتظرك.");
       return;
     }
     var msg;
@@ -2109,12 +2188,12 @@
         quotaNoticeShown(true);
         pushMessage({
           role: "bot",
-          text: "خلصت الـ" + arNum(qcap) + " رسالة بتوع النهاردة.\n\n" +
-                "تقدر تشترك في VIP وتكمل على طول، أو تستنى لبكرة الصبح.",
+          text: "خلصت الـ" + arNum(qcap) + " رسائل اليوم.\n\n" +
+                "يمكنك الاشتراك في VIP والمتابعة فورًا، أو الانتظار حتى صباح الغد.",
           ts: Date.now(),
           chips: [
             { label: "اشترك في VIP", act: "vip" },
-            { label: "بكرة", act: "quota-ok", muted: true }
+            { label: "غدًا", act: "quota-ok", muted: true }
           ]
         });
         renderAll();
@@ -2123,13 +2202,13 @@
       return;
     }
     if (status === 429 || code.indexOf("quota") >= 0 || code.indexOf("limit") >= 0) {
-      msg = "خلص حدك النهارده. بكرة يرجع تاني 🤍";
+      msg = "انتهى حدك اليوم. يعود غدًا 🤍";
     } else if (status >= 500 && status < 600) {
-      msg = "السيرفر مشغول دلوقتي. جرّب تاني بعد لحظات 🙏";
+      msg = "الخادم مشغول الآن. حاول مرة أخرى بعد لحظات 🙏";
     } else if (!navigator.onLine) {
-      msg = "النت واقف عندك. رجّعه وجرّب تاني 🙏";
+      msg = "الإنترنت متوقف لديك. أعد تشغيله وحاول مرة أخرى 🙏";
     } else {
-      msg = "في مشكلة في الاتصال. جرّب تاني بعد شوية 🙏";
+      msg = "في مشكلة في الاتصال. حاول مرة أخرى بعد شوية 🙏";
     }
     msg += "\n\nلو المشكلة كملت، قولنا من الإعدادات.";
     var botMsg = { role: "bot", text: msg, ts: Date.now(), chips: [] };
@@ -2162,9 +2241,9 @@
     var st = err && err.status;
     var code = String((err && (err.code || err.message)) || "");
     if (st === 429 || code.indexOf("cap") >= 0 || code.indexOf("limit") >= 0) {
-      toast("حد الصوت النهاردة خلص، هكلمك بصوت الجهاز لحد بكرة.");
+      toast("حد الصوت النهاردة خلص، هكلمك بصوت الجهاز لحد غدًا.");
     } else {
-      toast("الصوت مش شغال دلوقتي، هكلمك بصوت الجهاز.");
+      toast("الصوت غير متاح الآن، سأحدثك بصوت الجهاز.");
     }
   }
 
@@ -2250,12 +2329,12 @@
   function startRecording() {
     if (rec.active) return;
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.MediaRecorder) {
-      toast("المتصفح ده مش بيدعم التسجيل");
+      toast("هذا المتصفح لا يدعم التسجيل");
       return;
     }
     if (location.protocol !== "https:" && location.hostname !== "localhost" &&
         location.hostname !== "127.0.0.1") {
-      toast("لازم تفتح التطبيق من لينك https عشان المايك يشتغل");
+      toast("يجب فتح التطبيق من رابط https ليعمل الميكروفون");
       return;
     }
     navigator.mediaDevices.getUserMedia({ audio: true }).then(function (stream) {
@@ -2278,7 +2357,7 @@
         if (e.data && e.data.size) rec.chunks.push(e.data);
       };
       rec.recorder.onerror = function () {
-        toast("حصلت مشكلة في التسجيل. جرّب تاني.");
+        toast("حصلت مشكلة في التسجيل. حاول مرة أخرى.");
       };
       /* timeslice: بعض الأندرويد بيرجّع ملف فاضي لو سجلنا من غير تقطيع.
          وبنستنى شوية قبل ما نبدأ: أول ٢٠٠ مللي من المايك بتبقى ساكتة على الأندرويد. */
@@ -2322,13 +2401,13 @@
     }).catch(function (err) {
       var n = (err && err.name) || "";
       if (n === "NotAllowedError" || n === "SecurityError") {
-        toast("المايك مقفول. من إعدادات المتصفح اسمح للموقع بالمايك، وبعدين جرّب تاني.");
+        toast("الميكروفون مغلق. اسمح للموقع بالميكروفون من إعدادات المتصفح، ثم حاول مرة أخرى.");
       } else if (n === "NotFoundError" || n === "OverconstrainedError") {
-        toast("مش لاقي مايك في الجهاز.");
+        toast("لا أجد ميكروفونًا في الجهاز.");
       } else if (n === "NotReadableError") {
-        toast("المايك مشغول بتطبيق تاني. اقفله وجرّب تاني.");
+        toast("الميكروفون مشغول بتطبيق آخر. أغلقه وحاول مرة أخرى.");
       } else {
-        toast("محتاج إذن المايك من المتصفح");
+        toast("يحتاج إذن الميكروفون من المتصفح");
       }
     });
   }
@@ -2357,7 +2436,7 @@
 
     if (sendIt && len < 500) {
       finish();
-      toast("دوس على المايك واتكلم شوية أطول، وبعدين ابعت.");
+      toast("اضغط على الميكروفون وتحدّث مدة أطول، ثم أرسل.");
       return Promise.resolve();
     }
 
@@ -2392,14 +2471,14 @@
     var st = err && err.status;
     var code = String((err && (err.code || err.message)) || "");
     if (st === 429 || code.indexOf("cap") >= 0 || code.indexOf("limit") >= 0) {
-      return "حد الرسايل الصوتية النهاردة خلص. جرّب بكرة أو اكتب اللي عايزه.";
+      return "انتهى حد الرسائل الصوتية اليوم. حاول غدًا أو اكتب ما تريد.";
     }
-    if (st === 413) return "التسجيل طويل أوي. جرّب تسجل أقصر.";
-    if (st === 400 || code.indexOf("no_audio") >= 0) return "مش عارف أقرا التسجيل ده. جرّب تاني.";
-    if (st === 502 || st === 503 || st === 500) return "السيرفر مش قادر يسمع دلوقتي. جرّب بعد شوية.";
-    if (st === 401) return "خلص وقت الدخول. سجّل دخول تاني.";
-    if (!navigator.onLine) return "النت واقف عندك. رجّعه وجرّب تاني.";
-    return "في مشكلة في تحويل الصوت. جرّب تاني أو اكتب اللي عايزه.";
+    if (st === 413) return "التسجيل طويل جدًا. حاول التسجيل لمدة أقصر.";
+    if (st === 400 || code.indexOf("no_audio") >= 0) return "لا أستطيع قراءة هذا التسجيل. حاول مرة أخرى.";
+    if (st === 502 || st === 503 || st === 500) return "الخادم لا يستطيع الاستماع الآن. حاول بعد قليل.";
+    if (st === 401) return "انتهى وقت الجلسة. سجّل الدخول مرة أخرى.";
+    if (!navigator.onLine) return "الإنترنت متوقف لديك. أعد تشغيله وحاول مرة أخرى.";
+    return "هناك مشكلة في تحويل الصوت. حاول مرة أخرى أو اكتب ما تريد.";
   }
 
   var MIN_VOICE_BYTES = 4000;
@@ -2408,7 +2487,7 @@
     var fallback = (rec.transcript || "").trim();
 
     if (!blob || blob.size < MIN_VOICE_BYTES) {
-      toast("التسجيل قصير جدًا. دوس على المايك واتكلم شوية أطول.");
+      toast("التسجيل قصير جدًا. اضغط على الميكروفون وتحدّث مدة أطول.");
       return Promise.resolve();
     }
 
@@ -2416,13 +2495,13 @@
     return T.transcribe(blob).then(function (res) {
       var t = String((res && res.text) || "").trim() || fallback;
       if (!t) {
-        toast("مش سمعت حاجة. قرّب من المايك واتكلم تاني.");
+        toast("لم أسمع شيئًا. اقترب من الميكروفون وتحدّث مرة أخرى.");
         return;
       }
       return send(t, { kind: "voice", audioLen: fmtLen(len) });
     }).catch(function (err) {
       if (err && err.status === 401 && T.hasBackend()) {
-        sessionLost("خلص وقت الدخول، فالتسجيل ما اتحوّلش. سجّل دخول تاني وأنا مستنيك.");
+        sessionLost("انتهى وقت الجلسة، فلم يُحوَّل التسجيل. سجّل الدخول مرة أخرى وأنا أنتظرك.");
         return;
       }
       if (fallback) return send(fallback, { kind: "voice", audioLen: fmtLen(len) });
@@ -2492,8 +2571,8 @@
   function callStartSegment() {
     if (!call.active || call.muted || call.speaking || seg.active) return;
     if (!callCanRecord()) {
-      callState("المتصفح ده مش بيدعم المايك. اكتب بدل الكلام.", "idle");
-      $("callNote").textContent = "المتصفح مش بيدعم التسجيل. اكتب في الخانة تحت وهرد عليك.";
+      callState("هذا المتصفح لا يدعم الميكروفون. اكتب بدلًا من الكلام.", "idle");
+      $("callNote").textContent = "المتصفح لا يدعم التسجيل. اكتب في الخانة أدناه وسأجيبك.";
       $("callTypeForm").classList.remove("hidden");
       try { $("callTypeInput").focus(); } catch (e) {}
       return;
@@ -2535,7 +2614,7 @@
         try { seg.recorder.start(500); } catch (e) {}
       }, 250);
 
-      callState("بيسمعك... اتكلم عادي", "listening");
+      callState("يستمع إليك... تحدّث عاديًا", "listening");
 
       try {
         seg.ctx = new (window.AudioContext || window.webkitAudioContext)();
@@ -2567,11 +2646,11 @@
     }).catch(function (err) {
       var n = (err && err.name) || "";
       if (n === "NotAllowedError" || n === "SecurityError") {
-        callState("المايك مقفول", "idle");
-        $("callNote").textContent = "المايك مقفول. من إعدادات المتصفح اسمح للموقع بالمايك، أو اكتب في الخانة تحت.";
+        callState("الميكروفون مغلق", "idle");
+        $("callNote").textContent = "الميكروفون مغلق. من إعدادات المتصفح اسمح للموقع بالمايك، أو اكتب في الخانة تحت.";
       } else {
-        callState("مش قادر أفتح المايك", "idle");
-        $("callNote").textContent = "مش قادر أفتح المايك. اكتب في الخانة تحت وهرد عليك.";
+        callState("لا أستطيع فتح الميكروفون", "idle");
+        $("callNote").textContent = "لا أستطيع فتح الميكروفون. اكتب في الخانة أدناه وسأجيبك.";
       }
       $("callTypeForm").classList.remove("hidden");
     });
@@ -2594,7 +2673,7 @@
     } catch (e) {
       window.__callErr = (e && e.message) || String(e);
       call.speaking = false;
-      callLine("حصلت مشكلة عندي. جرّب تاني.", "them");
+      callLine("حدثت مشكلة. حاول مرة أخرى.", "them");
       if (call.active && !call.muted) setTimeout(callStartSegment, 600);
       return Promise.resolve();
     }
@@ -2665,18 +2744,18 @@
         return chain;
       })
       .then(function () {
-        var fullText = P.cleanForSpeech(acc) || "أنا معاك.";
+        var fullText = P.cleanForSpeech(acc) || "أنا معك.";
         call.history.push({ role: "user", text: text }, { role: "assistant", text: fullText });
         call.speaking = false;
         window.__callFirstAudio = firstAudioAt ? (firstAudioAt - t0) : -1;
         if (call.active && !call.muted) {
-          callState("بيسمعك... اتكلم عادي", "listening");
+          callState("يستمع إليك... تحدّث عاديًا", "listening");
           callStartSegment();
         }
       })
       .catch(function () {
         call.speaking = false;
-        var line = state.settings.mock ? "أنا معاك." : "معلش، النت قطع. جرّب تاني.";
+        var line = state.settings.mock ? "أنا معك." : "عذرًا، انقطع الإنترنت. حاول مرة أخرى.";
         callLine(line, "them");
         return speak(line).then(function () {
           if (call.active && !call.muted) callStartSegment();
@@ -2686,7 +2765,7 @@
 
   function callHandleSegment(blob, len) {
     if (!blob || blob.size < MIN_VOICE_BYTES || len < 700) {
-      callState("بيسمعك... اتكلم عادي", "listening");
+      callState("يستمع إليك... تحدّث عاديًا", "listening");
       if (call.active && !call.muted) setTimeout(callStartSegment, 300);
       return;
     }
@@ -2694,8 +2773,8 @@
     T.transcribe(blob).then(function (res) {
       var t = String((res && res.text) || "").trim();
       if (!t) {
-        callLine("مش سمعتك، قرّب من المايك واتكلم تاني.", "them");
-        callState("بيسمعك... اتكلم عادي", "listening");
+        callLine("لم أسمعك، اقترب من الميكروفون وتحدّث مرة أخرى.", "them");
+        callState("يستمع إليك... تحدّث عاديًا", "listening");
         if (call.active && !call.muted) setTimeout(callStartSegment, 600);
         return;
       }
@@ -2706,11 +2785,11 @@
       window.__callErr = (err && err.message) || String(err);
       if (err && err.status === 401 && T.hasBackend()) {
         endCall();
-        sessionLost("خلص وقت الدخول، فالمكالمة وقفت. سجّل دخول تاني وأنا مستنيك.");
+        sessionLost("انتهى وقت الجلسة، فتوقفت المكالمة. سجّل الدخول مرة أخرى وأنا أنتظرك.");
         return;
       }
       callLine(voiceErrorMessage(err), "them");
-      callState("بيسمعك... اتكلم عادي", "listening");
+      callState("يستمع إليك... تحدّث عاديًا", "listening");
       if (call.active && !call.muted) setTimeout(callStartSegment, 600);
     });
   }
@@ -2813,7 +2892,7 @@
     var pt = $("livePillTimer");
     if (pt) pt.textContent = t;
   }
-  /* كتم المايك: بنقفل التراك ونمنع أي فريم إنه يطلع للسيرفر */
+  /* كتم الميكروفون: بنقفل التراك ونمنع أي فريم إنه يطلع للسيرفر */
   function paintMute() {
     var b = $("liveMute");
     if (b) b.classList.toggle("muted", liveMuted);
@@ -2822,7 +2901,7 @@
     var pm = $("livePillMute");
     if (pm) pm.classList.toggle("hidden", !liveMuted);
     var hint = $("liveHint");
-    if (hint) hint.textContent = liveMuted ? "المايك مكتوم — دوس على أيقونة المايك عشان تفتحه" : "الميك مفتوح على طول — اتكلم عادي";
+    if (hint) hint.textContent = liveMuted ? "الميكروفون مكتوم — اضغط على أيقونة الميكروفون لفتحه" : "الميكروفون مفتوح دائمًا — تحدّث عاديًا";
     if (liveMuted) {
       Array.prototype.forEach.call(document.querySelectorAll("#liveLevel i"), function (b) { b.style.height = "6px"; });
     }
@@ -2831,7 +2910,7 @@
     liveMuted = !liveMuted;
     try { window.WaneesLiveAudio.setMuted(liveMuted); } catch (e) {}
     paintMute();
-    if (liveMuted) liveSetState("المايك مكتوم");
+    if (liveMuted) liveSetState("الميكروفون مكتوم");
     else liveSetState("بسمعك...");
   }
 
@@ -2926,8 +3005,8 @@
   function liveRetry() {
     if (!liveOpen) return;
     if (liveAttempts >= LIVE_MAX_ATTEMPTS) { closeLive("gave-up"); return; }
-    liveSetState("بستنى لحظة وأحاول تاني...");
-    liveLine("الاتصال ما ثبتش. هحاول تاني بعد لحظة.", "sys");
+    liveSetState("أنتظر لحظة وأحاول مرة أخرى...");
+    liveLine("لم يثبت الاتصال. سأحاول مرة أخرى بعد لحظة.", "sys");
     if (liveRetryTimer) clearTimeout(liveRetryTimer);
     liveRetryTimer = setTimeout(function () {
       liveRetryTimer = null;
@@ -2953,23 +3032,23 @@
     /* السبب بيتكتب في الترانسكريبت وفي الشات — مش بنقفل في نص الكلام من غير كلمة */
     if (reason === "session-expired") {
       liveLine("المكالمة وقفت لأن وقت الدخول خلص.", "sys");
-      chatNote("المكالمة وقفت لأن وقت الدخول خلص. سجّل دخول تاني وأنا راجع معاك.");
-      sessionLost("خلص وقت الدخول. المكالمة وقفت عشان كده. سجّل دخول تاني عشان نكمل.");
+      chatNote("توقفت المكالمة لأن وقت الجلسة انتهى. سجّل الدخول مرة أخرى وأنا عائد معك.");
+      sessionLost("انتهى وقت الجلسة، ولذلك توقفت المكالمة. سجّل الدخول مرة أخرى لنكمل.");
       return;
     }
     if (reason === "unavailable" || reason === "gave-up") {
-      liveLine("المكالمة مش متاحة دلوقتي.", "sys");
-      chatNote("المكالمة مش متاحة دلوقتي. سيبها شوية وجرّب تاني بعد كام دقيقة.");
+      liveLine("المكالمة غير متاحة الآن.", "sys");
+      chatNote("المكالمة غير متاحة الآن. سيبها شوية وحاول مرة أخرى بعد كام دقيقة.");
       return;
     }
     if (reason === "no-open") {
       liveLine("المكالمة ما فتحتش.", "sys");
-      chatNote("المكالمة ما فتحتش معايا. جرّب تفتحها تاني بعد لحظة.");
+      chatNote("لم تُفتح المكالمة. حاول فتحها مرة أخرى بعد لحظة.");
       return;
     }
     if (reason === "dropped") {
       liveLine("المكالمة قفلت.", "sys");
-      chatNote("المكالمة قفلت فجأة. جرّب تفتحها تاني بعد كام دقيقة.");
+      chatNote("أُغلقت المكالمة فجأة. حاول فتحها مرة أخرى بعد بضع دقائق.");
       return;
     }
     /* السيرفر قفلها بنفسه (المستخدم قال «اقفل»): قفلة عادية مش خطأ */
@@ -2997,15 +3076,15 @@
     $("callScreen").setAttribute("aria-hidden", "false");
     $("muteBtn").classList.remove("on");
     $("callTimer").textContent = "0:00";
-    $("callNote").textContent = "مكالمة صوتية بالدور: بيتكلم، وبعدين بيسيب المايك ليك، وبيقفل لما تسكت.";
+    $("callNote").textContent = "مكالمة صوتية بالتناوب: يتحدّث، ثم يترك الميكروفون لك، وينتهي عندما تصمت.";
     clearInterval(call.timerId);
     call.timerId = setInterval(function () {
       $("callTimer").textContent = fmtLen(Date.now() - call.startedAt);
     }, 500);
 
     callState("بيسمعك...", "listening");
-    callLine("ألو، " + appName() + " معاك. اتكلم براحتك 🤍", "them");
-    speak("ألو، " + appName() + " معاك. اتكلم براحتك.").then(function () {
+    callLine("ألو، " + appName() + " معك. تحدّث براحتك 🤍", "them");
+    speak("ألو، " + appName() + " معك. تحدّث براحتك.").then(function () {
       if (call.active && !call.muted) callStartSegment();
     });
   }
@@ -3065,8 +3144,14 @@
     });
   }
 
+  /* لغة الواجهة الحالية — كل تنسيق تاريخ/رقم بيمرق من هنا */
+  function uiLang() {
+    try { return (window.WaneesI18n && window.WaneesI18n.getLang && window.WaneesI18n.getLang()) || "ar"; } catch (e) { return "ar"; }
+  }
+  function uiLoc() { return uiLang() === "en" ? "en-GB" : "ar-EG"; }
+
   function arNum(n) {
-    try { return new Intl.NumberFormat("ar-EG").format(n); } catch (e) { return String(n); }
+    try { return new Intl.NumberFormat(uiLoc()).format(n); } catch (e) { return String(n); }
   }
 
   function plural(n, one, two, many) {
@@ -3085,7 +3170,7 @@
     var t = ts || now;
     var diff = Math.max(0, now - t);
     var min = Math.floor(diff / 60000);
-    if (min < 1) return "دلوقتي";
+    if (min < 1) return "الآن";
     if (min < 60) return "من " + arNum(min) + " " + plural(min, "دقيقة", "دقيقتين", "دقايق");
 
     var hrs = Math.floor(min / 60);
@@ -3093,14 +3178,14 @@
 
     var d = new Date(t);
     var n = new Date();
-    if (sameDay(d, n)) return "النهارده";
+    if (sameDay(d, n)) return "اليوم";
 
     var y = new Date(n.getTime() - 86400000);
     if (sameDay(d, y)) return "امبارح";
 
     var days = Math.floor(diff / 86400000);
     if (days < 7) return "من " + arNum(days) + " " + plural(days, "يوم", "يومين", "أيام");
-    if (days < 14) return "الأسبوع اللي فات";
+    if (days < 14) return "الأسبوع الماضي";
 
     try {
       return new Intl.DateTimeFormat("ar-EG", {
@@ -3370,7 +3455,7 @@
       renderAll();
       return refreshConversationsLocal();
     }).catch(function () {
-      toast("مش عارف أمسحها دلوقتي");
+      toast("لا أستطيع حذفها الآن");
     });
   }
 
@@ -3605,7 +3690,7 @@
       b.classList.toggle("locked", d !== "eg" && !vip);
     });
     var note = $("dialectNote");
-    if (note) note.textContent = vip ? "اللهجة بتغيّر كلامه في المكالمة كمان — الصوت واحد، والكلام هو اللي بيتغير." : "اللهجات التانية في VIP — المصري مجاني للكل.";
+    if (note) note.textContent = vip ? "اللهجة تغيّر كلامه في المكالمة أيضًا — الصوت واحد، والكلام هو الذي يتغيّر." : "اللهجات الأخرى في VIP — المصرية مجانية للجميع.";
     /* كان VIP وخلص اشتراكه والإعداد لسه على لهجة تانية:
        مينفعش يتحول لمصري في صمت — بنقول له بالحرف وبنعرضله زر الرجوع */
     var stale = $("dialectStale"), stText = $("dialectStaleText");
@@ -3619,7 +3704,7 @@
       var dn = DN[saved] || DN.gulf;
       stText.textContent = !staleOn ? "" : (en
         ? "Your " + dn.en + " dialect is paused until VIP comes back — we'll speak Egyptian for now."
-        : "لهجتك (" + dn.ar + ") متوقفة لحد ما الـVIP يرجع — بنكلمك مصري دلوقتي.");
+        : "لهجتك (" + dn.ar + ") متوقفة لحد ما الـVIP يرجع — بنكلمك مصري الآن.");
     }
   }
 
@@ -3692,7 +3777,7 @@
     }).catch(function (err) {
       if (maybeBan(err)) return;
       box.innerHTML = '<p class="inbox-empty">' +
-        (err && err.status === 401 ? "الجلسة خلصت. سجّل دخول تاني." : "مش قادر أجيب الرسائل دلوقتي.") + "</p>";
+        (err && err.status === 401 ? "انتهت الجلسة. سجّل الدخول مرة أخرى." : "لا أستطيع جلب الرسائل الآن.") + "</p>";
     });
   }
 
@@ -3734,7 +3819,7 @@
     T.messages.readAll().then(function () {
       toast("اتعلّم الكل كمقروء.");
     }).catch(function () {
-      toast("مش قادر أعلّم الكل دلوقتي.");
+      toast("لا أستطيع تعليم الكل الآن.");
     });
   }
 
@@ -3801,6 +3886,42 @@
     try { toast("🎉 تم تفعيل VIP"); } catch (e) {}
   }
 
+  /* ===== كود الدعوة: الكود بتاع المستخدم + مشاركة ===== */
+  var myInviteCode = "", myInviteCount = null;
+
+  function inviteShareText(code) {
+    return T18("جرّب ونيس — مساعد ذكي يتحدث العربية. استخدم كودي") + " " + code + " " + T18("واحصل على سبعة أيام هدية.");
+  }
+
+  function paintInviteCard() {
+    var card = $("inviteCard");
+    if (!card) return;
+    var sess = T.getSession && T.getSession();
+    var guest = !sess || (sess.user && sess.user.guest === true);
+    var code = String(myInviteCode || (sess && (sess.invite_code || (sess.user && sess.user.invite_code))) || "").toUpperCase();
+    if (guest || !code) { card.classList.add("hidden"); return; }
+    card.classList.remove("hidden");
+    var el = $("inviteCodeText");
+    if (el) el.textContent = code;
+    var cnt = $("inviteCount");
+    if (cnt) cnt.textContent = (myInviteCount && Number(myInviteCount) > 0)
+      ? (T18("دعوت") + " " + arNum(Number(myInviteCount)) + " " + T18("من الأصدقاء."))
+      : "";
+  }
+
+  function shareInvite() {
+    var code = String(myInviteCode || "").toUpperCase();
+    if (!code) { toast("لم يُضبط الكود بعد. حاول بعد لحظة."); return; }
+    var text = inviteShareText(code);
+    try {
+      if (navigator.share) {
+        navigator.share({ title: "Wanees", text: text }).catch(function () {});
+        return;
+      }
+    } catch (e) {}
+    try { copyText(text, "اتنسخ نص الدعوة."); } catch (e) { toast(text); }
+  }
+
   function paintVipSurfaces() {
     try { paintVipBadge(); } catch (e) {}
     try { paintVip(); } catch (e) {}
@@ -3839,7 +3960,7 @@
       } catch (e) {}
       /* الرسائل الجديدة تظهر لو الشاشة مفتوحة */
       try { if (typeof inboxOpen !== "undefined" && inboxOpen) loadInbox(); } catch (e) {}
-      /* اتفتح الاشتراك دلوقتي؟ بانر مرة واحدة، مربوط بتاريخ الانتهاء */
+      /* اتفتح الاشتراك الآن؟ بانر مرة واحدة، مربوط بتاريخ الانتهاء */
       try {
         var was = before.indexOf("|") >= 0 ? before : "";
         var wasVip = was.split("|")[1] === "true" || Number(was.split("|")[0]) > Date.now();
@@ -3856,7 +3977,7 @@
      سنة: + أجنحة كاملة وتاج بجواهر وياقوت وتوهج أقوى ولمعة بتلف. */
   /* المولّد نفسه في assets/frames.js (window.WaneesFrames) */
   function vipFrameSvg(tier) {
-    try { return window.WaneesFrames.svg(tier, "a"); } catch (e) { return ""; }
+    try { return window.WaneesFrames.svg(tier); } catch (e) { return ""; }
   }
 
   function paintVipFrame() {
@@ -3978,7 +4099,7 @@
     try {
       /* t() بقت بتعتمد على اللغة الحالية: عربي في العربي وإنجليزي في الإنجليزي */
       var T18 = (window.WaneesI18n && window.WaneesI18n.t) || null;
-      var phOn = "خلصت رسايل النهاردة", phOff = "اكتب اللي في نفسك...";
+      var phOn = "انتهت رسائل اليوم", phOff = "اكتب ما يشغل بالك...";
       if (T18) { phOn = T18(phOn) || phOn; phOff = T18(phOff) || phOff; }
       els.input.setAttribute("placeholder", on ? phOn : phOff);
     } catch (e) {}
@@ -4016,14 +4137,14 @@
       setComposerBlocked(false);
     } else {
       el.classList.add("off");
-      el.textContent = en ? "You're out of messages today." : "خلصت رسايل النهاردة.";
+      el.textContent = en ? "You're out of messages today." : "انتهت رسائل اليوم.";
       setComposerBlocked(true);
     }
   }
 
   function vipDateText(ms) {
     try {
-      return new Intl.DateTimeFormat("ar-EG", { day: "numeric", month: "long", year: "numeric" }).format(new Date(ms));
+      return new Intl.DateTimeFormat(uiLoc(), { day: "numeric", month: "long", year: "numeric" }).format(new Date(ms));
     } catch (e) { return new Date(ms).toLocaleDateString(); }
   }
 
@@ -4088,7 +4209,7 @@
 
     if (!active) {
       html += '<h3 class="vs-title">' + escapeHtml(T18("اشترك في VIP")) + "</h3>";
-      html += '<p class="vs-sub">' + escapeHtml(T18("من غير أي حد للرسايل — اتكلم مع ونيس براحتك طول اليوم.")) + "</p>";
+      html += '<p class="vs-sub">' + escapeHtml(T18("بلا أي حد للرسائل — تحدّث مع ونيس براحتك طوال اليوم.")) + "</p>";
       var order = ["m", "q", "h", "y"];
       html += '<div class="vs-plans">';
       for (var pi = 0; pi < order.length; pi++) {
@@ -4113,7 +4234,7 @@
         html += '<p class="vs-left">' + escapeHtml(T18("اشتراكك شغال")) + "</p>";
       }
       html += '<ul class="vs-feats">' +
-        '<li><span class="vs-tick">✓</span><span>' + escapeHtml(T18("من غير أي حد للرسايل — اتكلم مع ونيس براحتك طول اليوم.")) + "</span></li>" +
+        '<li><span class="vs-tick">✓</span><span>' + escapeHtml(T18("بلا أي حد للرسائل — تحدّث مع ونيس براحتك طوال اليوم.")) + "</span></li>" +
         '<li><span class="vs-tick">✓</span><span>' + escapeHtml(T18("الصور والتسجيلات الصوتية جوه «غريب».")) + "</span></li>" +
         '<li><span class="vs-tick">✓</span><span>' + escapeHtml(T18("شارة VIP حسب مدة الاشتراك.")) + "</span></li>" +
         "</ul>";
@@ -4237,11 +4358,13 @@
     }
     if (activeCard) activeCard.classList.toggle("hidden", !active);
     if (buyBox) buyBox.classList.toggle("hidden", active);
-    if (badge) badge.textContent = active ? "شغال" : "VIP";
+    if (badge) badge.textContent = active ? T18("شغال") : "VIP";
     if (note) note.classList.toggle("hidden", active);
     var line = $("vipActiveLine");
     if (line && active) {
-      line.textContent = until ? ("اشتراكك شغال لحد " + vipDateText(until) + ".") : "اشتراكك شغال.";
+      line.textContent = until
+        ? (T18("اشتراكك شغال لحد") + " " + vipDateText(until) + ".")
+        : T18("اشتراكك شغال.");
     }
     Array.prototype.forEach.call(document.querySelectorAll("#vipPlans .vip-plan"), function (b) {
       b.classList.toggle("on", b.getAttribute("data-plan") === vipPlan);
@@ -4303,16 +4426,16 @@
     var email = (sess.user && sess.user.email) || "";
     if (!isGuest) {
       if (title) title.textContent = "حسابك مربوط";
-      if (hint) hint.textContent = email ? ("حسابك مربوط بـ " + email + ". بياناتك ومحادثاتك معاك على أي جهاز.") : "حسابك مربوط. بياناتك ومحادثاتك معاك على أي جهاز.";
+      if (hint) hint.textContent = email ? ("حسابك مربوط بـ " + email + ". بياناتك ومحادثاتك معك على أي جهاز.") : "حسابك مربوط. بياناتك ومحادثاتك معك على أي جهاز.";
       if (btn) btn.classList.add("hidden");
       return;
     }
     if (title) title.textContent = "اربط حسابك";
-    if (hint) hint.textContent = "انت داخل كضيف. اربط حسابك عشان بياناتك ومحادثاتك تفضل معاك حتى لو مسحت بيانات المتصفح أو غيّرت الموبايل.";
+    if (hint) hint.textContent = "أنت داخل كضيف. اربط حسابك لتبقى بياناتك ومحادثاتك معك حتى لو حذفت بيانات المتصفح أو غيّرت الهاتف.";
     if (btn) {
       btn.classList.remove("hidden");
       if (!googleClientId()) {
-        btn.textContent = "الربط مش متاح دلوقتي";
+        btn.textContent = "الربط غير متاح الآن";
         btn.disabled = true;
       } else {
         btn.textContent = "اربط بحساب جوجل";
@@ -4322,7 +4445,7 @@
   }
 
   function linkAccount() {
-    if (!googleClientId()) { toast("الربط بجوجل لسه مش متظبط. جرّب تاني بعد شوية."); return; }
+    if (!googleClientId()) { toast("الربط بجوجل لم يُضبط بعد. حاول مرة أخرى بعد قليل."); return; }
     startGoogleSignIn();
   }
 
@@ -4392,7 +4515,7 @@
       }
       applyAppName(name, false, true);
       paintHeaderName();
-      toast("تمام، الاسم بقى " + name + ".");
+      toast("تمام، أصبح الاسم " + name + ".");
     });
     $("appNameInput").addEventListener("keydown", function (e) {
       if (e.key === "Enter") { e.preventDefault(); $("appNameSave").click(); }
@@ -4413,23 +4536,25 @@
         buildStickerGrid(true);
         fillSettingsForm();
         T.stopSpeaking();
-        speak("أهلاً بيك، أنا " + appName() + ". قولي إيه اللي في نفسك.");
+        speak("أهلاً بيك، أنا " + appName() + ". قل لي ما يشغل بالك.");
       });
     });
 
     $("testVoice").addEventListener("click", function () {
       var btn = this;
       btn.disabled = true;
-      speak("أهلاً بيك، أنا " + appName() + ". قولي إيه اللي في نفسك.").then(function (ok) {
+      speak("أهلاً بيك، أنا " + appName() + ". قل لي ما يشغل بالك.").then(function (ok) {
         btn.disabled = false;
-        if (!ok) toast("الصوت مش شغال دلوقتي. جرّب تاني بعد شوية.");
+        if (!ok) toast("الصوت غير متاح الآن. حاول مرة أخرى بعد قليل.");
       }).catch(function () {
         btn.disabled = false;
-        toast("الصوت مش شغال دلوقتي. جرّب تاني بعد شوية.");
+        toast("الصوت غير متاح الآن. حاول مرة أخرى بعد قليل.");
       });
     });
 
     $("googleBtn").addEventListener("click", startGoogleSignIn);
+    var isb = $("inviteShareBtn");
+    if (isb) isb.addEventListener("click", shareInvite);
     var lg = $("linkGoogleBtn");
     if (lg) lg.addEventListener("click", linkAccount);
     $("guestBtn").addEventListener("click", ensureGuest);
@@ -4545,7 +4670,7 @@
       setTimeout(function () { $("feedbackOk").classList.add("hidden"); }, 6000);
       loadFeedback();
     }).catch(function () {
-      toast("مش عارف أبعت دلوقتي. جرّب تاني.");
+      toast("لا أستطيع الإرسال الآن. حاول مرة أخرى.");
     }).then(function () {
       btn.disabled = false;
     });
@@ -4605,7 +4730,7 @@
   function deleteAccount() {
     var sess = T.getSession();
     var email = sess && sess.user ? sess.user.email : "";
-    var ok = window.confirm("هنمسح كل حاجة على الجهاز. وعشان الحساب يتشال من عندنا، كلمنا على واتساب. نكمل؟");
+    var ok = window.confirm("سنحذف كل شيء على الجهاز. ولحذف الحساب من عندنا، تواصل معنا على واتساب. هل نكمل؟");
     if (!ok) return;
     var wa = "https://wa.me/201008189520?text=" +
       encodeURIComponent("عايز أمسح حسابي" + (email ? ": " + email : ""));
@@ -4693,7 +4818,7 @@
   var requeueAt = 0;              /* آخر مرة السيرفر قفل الاتصال */
   var inviteEndAt = 0, inviteTick = null;
 
-  /* عدّاد اللي بيدور دلوقتي: «فيه ١٢ واحد بيدور» */
+  /* عدّاد اللي بيدور الآن: «فيه ١٢ واحد بيدور» */
   function arDigits(n) {
     var map = ["٠", "١", "٢", "٣", "٤", "٥", "٦", "٧", "٨", "٩"];
     return String(n).replace(/[0-9]/g, function (d) { return map[+d]; });
@@ -4703,10 +4828,10 @@
     var q = Number(n);
     if (!isFinite(q) || q <= 0) return "";
     q = Math.round(q);
-    if (q === 1) return "فيه واحد بيدور دلوقتي";
-    if (q === 2) return "فيه اتنين بيدوروا دلوقتي";
-    if (q <= 10) return "فيه " + arDigits(q) + " بيدوروا دلوقتي";
-    return "فيه " + arDigits(q) + " واحد بيدوروا دلوقتي";
+    if (q === 1) return "هناك شخص يبحث الآن";
+    if (q === 2) return "هناك شخصان يبحثان الآن";
+    if (q <= 10) return "فيه " + arDigits(q) + " بيدوروا الآن";
+    return "فيه " + arDigits(q) + " واحد بيدوروا الآن";
   }
 
   /* السيرفر بيقول كام واحد في الطابور */
@@ -4726,7 +4851,7 @@
       return;
     }
     if (codeFailed) {
-      waitText = "الكود مش شغال. بندورلك على حد تاني.";
+      waitText = "الكود غير صالح. نبحث لك عن شخص آخر.";
       paintWaitMsg();
       return;
     }
@@ -4778,7 +4903,7 @@
     var w = $("strangerWait");
     if (w && !w.classList.contains("hidden")) {
       var msg = $("strangerMsg");
-      if (msg) msg.textContent = waitText || "مفيش حد دلوقتي";
+      if (msg) msg.textContent = waitText || "لا يوجد أحد الآن";
     }
   }
 
@@ -4805,7 +4930,7 @@
         document.body.removeChild(ta);
         done();
       } catch (e) {
-        toast("مقدرناش ننسخ. علّم على اللينك وانسخه بإيدك.");
+        toast("لم نستطع النسخ. حدّد الرابط وانسخه يدويًا.");
       }
     };
     if (navigator.clipboard && navigator.clipboard.writeText) {
@@ -4827,7 +4952,7 @@
 
   /* زرار «شارك» في هيدر «غريب» */
   function shareApp() {
-    shareOrCopy("جرّب ونيس — بتكلم ناس غريبة من كل الدنيا. اللينك:", appLink(), "اتنسخ اللينك.");
+    shareOrCopy("حاول ونيس — أتحدث مع أشخاص غرباء من كل العالم. الرابط:", appLink(), "تم نسخ الرابط.");
   }
 
   /* لوحة الانتظار / الدعوة / «صاحبك مش موجود» */
@@ -4846,7 +4971,7 @@
     if (cu) cu.classList.toggle("hidden", kind !== "used");
     if (ci) ci.classList.toggle("hidden", kind !== "invalid");
     if (lk) lk.classList.toggle("hidden", kind !== "link");
-    /* «غريب تاني» مالوش لازمة وانت لسه مربطتش */
+    /* «غريب آخر» مالوش لازمة وانت لسه مربطتش */
     var nx = $("strangerNext");
     if (nx) nx.classList.toggle("hidden", kind === "link");
   }
@@ -4856,13 +4981,13 @@
     var S = window.WaneesStranger;
     if (S && S.isConnected && S.isConnected()) return;
     inviteClear();
-    waitText = "اللينك خلص. اعمل دعوة جديدة.";
+    waitText = "انتهت صلاحية الرابط. أنشئ دعوة جديدة.";
     strangerPanels("wait");
   }
 
   function strangerInvite() {
     var S = window.WaneesStranger;
-    if (!S || !S.requestInvite) { toast("القسم ده مش متاح دلوقتي."); return; }
+    if (!S || !S.requestInvite) { toast("هذا القسم غير متاح الآن."); return; }
     var sess = T.getSession && T.getSession();
     if (!sess || !sess.token) { showAuth(pendingAuthMsg || ""); return; }
     var btn = $("strangerInviteBtn");
@@ -4880,7 +5005,7 @@
       startCountdown(res.expiresIn || 600);
       strangerPanels("invite");
     }).catch(function () {
-      toast("مقدرناش نجهز كود دلوقتي. جرّب تاني.");
+      toast("لم نستطع تجهيز كود الآن. حاول مرة أخرى.");
     }).then(restore);
   }
 
@@ -4891,7 +5016,7 @@
 
   function inviteShare() {
     if (!inviteCode) return;
-    shareOrCopy("تعالى نكلم بعض على ونيس:", inviteUrl(), "اتنسخ اللينك. ابعته لصاحبك.");
+    shareOrCopy("لنتحدث على ونيس:", inviteUrl(), "تم نسخ الرابط. ابعته لصاحبك.");
   }
 
   function inviteCopy() {
@@ -4899,7 +5024,7 @@
     copyText(inviteCode, "اتنسخ الكود.");
   }
 
-  /* «كودي ولينك الدعوة» من القائمة الجانبية — من غير ما «غريب» يبقى مفتوح */
+  /* «كودي ورابط الدعوة» من القائمة الجانبية — من غير ما «غريب» يبقى مفتوح */
   function openMyCodeDlg() {
     var d = $("myCodeDlg");
     if (!d) return;
@@ -4911,12 +5036,12 @@
     d.classList.remove("hidden");
     d.setAttribute("aria-hidden", "false");
     if (!profileComplete() && msgEl) {
-      msgEl.textContent = "كمّل ملفك الأول (الاسم والسن والجنس والبلد) عشان الكود يشتغل.";
+      msgEl.textContent = "أكمل ملفك أولًا (الاسم والسن والجنس والبلد) ليعمل الكود.";
     }
     if (myCode) return;
     var S = window.WaneesStranger;
     if (!S || !S.fetchMyCode) {
-      if (msgEl) msgEl.textContent = "مش قادرين نجيب الكود دلوقتي.";
+      if (msgEl) msgEl.textContent = "لا نستطيع جلب الكود الآن.";
       return;
     }
     S.fetchMyCode().then(function (res) {
@@ -4924,7 +5049,7 @@
       if (codeEl) codeEl.textContent = myCode;
     }).catch(function () {
       if (codeEl) codeEl.textContent = "—";
-      if (msgEl) msgEl.textContent = "مش قادرين نجيب الكود دلوقتي. جرّب تاني بعد شوية.";
+      if (msgEl) msgEl.textContent = "لا نستطيع جلب الكود الآن. حاول مرة أخرى بعد شوية.";
     });
   }
 
@@ -4936,21 +5061,21 @@
   }
 
   function myCodeDlgCopy() {
-    if (!myCode) { toast("الكود لسه بييجي."); return; }
+    if (!myCode) { toast("الكود في الطريق."); return; }
     copyText(myCode, "اتنسخ الكود.");
   }
 
   function myCodeDlgShare() {
-    if (!myCode) { toast("الكود لسه بييجي."); return; }
+    if (!myCode) { toast("الكود في الطريق."); return; }
     var S = window.WaneesStranger;
     var url = (S && S.inviteLink) ? S.inviteLink(myCode) : "";
-    shareOrCopy("تعالى نكلم بعض على ونيس:", url, "اتنسخ اللينك. ابعته لصاحبك.");
+    shareOrCopy("لنتحدث على ونيس:", url, "تم نسخ الرابط. ابعته لصاحبك.");
   }
 
   /* كودي الشخصي (دايم) */
   function strangerMyCode() {
     var S = window.WaneesStranger;
-    if (!S || !S.requestMyCode) { toast("القسم ده مش متاح دلوقتي."); return; }
+    if (!S || !S.requestMyCode) { toast("هذا القسم غير متاح الآن."); return; }
     var sess = T.getSession && T.getSession();
     if (!sess || !sess.token) { showAuth(pendingAuthMsg || ""); return; }
     if (myCode) { showMyCode(); return; }
@@ -4960,7 +5085,7 @@
       myCode = res.code;
       showMyCode();
     }).catch(function () {
-      toast("مقدرناش نجيب الكود دلوقتي. جرّب تاني.");
+      toast("لم نستطع جلب الكود الآن. حاول مرة أخرى.");
     }).then(function () { if (btn) btn.disabled = false; });
   }
 
@@ -4980,7 +5105,7 @@
     if (!myCode) return;
     var S = window.WaneesStranger;
     var url = (S && S.inviteLink) ? S.inviteLink(myCode) : "";
-    shareOrCopy("تعالى نكلم بعض على ونيس:", url, "اتنسخ اللينك. ابعته لصاحبك.");
+    shareOrCopy("لنتحدث على ونيس:", url, "تم نسخ الرابط. ابعته لصاحبك.");
   }
 
   function myCodeBack() {
@@ -5017,7 +5142,7 @@
   }
 
   function linkFromStranger() {
-    if (!googleClientId()) { toast("الربط بجوجل لسه مش متظبط. جرّب تاني بعد شوية."); return; }
+    if (!googleClientId()) { toast("الربط بجوجل لم يُضبط بعد. حاول مرة أخرى بعد قليل."); return; }
     startGoogleSignIn();
   }
 
@@ -5134,7 +5259,7 @@
     codeFailed = false;
     hideWaitCode();
     requeueAt = Date.now();
-    waitText = "الاتصال قطع. بندور تاني...";
+    waitText = "انقطع الاتصال. نبحث مرة أخرى...";
     strangerState("waiting");
     paintWaitMsg();
   }
@@ -5144,7 +5269,7 @@
     if (!strangerOpen) return;
     var S = window.WaneesStranger;
     if (S && S.isKeyReady && S.isKeyReady()) return;
-    waitText = "التشفير مش راضي يجهز. اضغط «جرّب تاني».";
+    waitText = "التشفير لم يُجهَّز. اضغط «حاول مرة أخرى».";
     strangerState("waiting");
   }
 
@@ -5167,9 +5292,9 @@
   /* الدخول بكود كتبه بإيده */
   function joinByCode(raw) {
     var S = window.WaneesStranger;
-    if (!S || !S.joinWithCode) { toast("القسم ده مش متاح دلوقتي."); return; }
+    if (!S || !S.joinWithCode) { toast("هذا القسم غير متاح الآن."); return; }
     var c = String(raw || "").trim().toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 16);
-    if (c.length < 6) { toast("الكود ناقص. اتأكد منه وجرب تاني."); return; }
+    if (c.length < 6) { toast("الكود ناقص. تحقق منه وحاول مرة أخرى."); return; }
     var sess = T.getSession && T.getSession();
     if (!sess || !sess.token) { showAuth(pendingAuthMsg || ""); return; }
     if (!profileComplete()) {
@@ -5228,7 +5353,7 @@
   function inviteFail(text) {
     if (!strangerOpen) return;
     inviteClear();
-    waitText = text || "اللينك مش صالح.";
+    waitText = text || "الرابط غير صالح.";
     strangerPanels("wait");
   }
 
@@ -5441,9 +5566,9 @@
     else if (s === "connecting") strangerPanels("wait");
     else strangerPanels(myCodeOpen ? "mycode" : inviteHost ? "invite" : "wait");
     if (msg) {
-      msg.textContent = waitText || (s === "offline" ? "الاتصال قطع. جرّب تاني."
+      msg.textContent = waitText || (s === "offline" ? "الاتصال قطع. حاول مرة أخرى."
         : s === "connecting" ? "بنجهز التشفير..."
-        : "مفيش حد دلوقتي");
+        : "لا يوجد أحد الآن");
     }
     if (retry) retry.classList.toggle("hidden", s === "connecting");
     var invBtn = $("strangerInviteBtn");
@@ -5458,7 +5583,7 @@
 
   function openStranger() {
     var S = window.WaneesStranger;
-    if (!S) { toast("القسم ده مش متاح دلوقتي."); return; }
+    if (!S) { toast("هذا القسم غير متاح الآن."); return; }
     var sess = T.getSession && T.getSession();
     if (!sess || !sess.token) { showAuth(pendingAuthMsg || ""); return; }
     if (!sessionAlive(sess)) { sessionLost(AUTH_EXPIRED_MSG); return; }
@@ -5549,11 +5674,17 @@
         try { window.WaneesStranger.stop(); } catch (e) {}
         showBanScreen(b);
       },
+      unbanned: function () {
+        try { saveBan({}); } catch (e) {}
+        try { hideBanScreen(); } catch (e) {}
+        try { toast(T18("تم رفع الحظر عن حسابك.")); } catch (e) {}
+        try { if (typeof myInviteCode !== "undefined") paintInviteCard(); } catch (e) {}
+      },
       country: strangerCountry,
       fail: function (code) {
         if (code === "session-expired" || code === "session-invalid") {
           closeStranger();
-          sessionLost("خلص وقت الدخول. سجّل دخول تاني عشان ترجع للغريب.");
+          sessionLost("انتهى وقت الجلسة. سجّل الدخول مرة أخرى للعودة إلى «غريب».");
         }
       }
     });
@@ -5589,7 +5720,7 @@
     if (inp) inp.value = "";
     strangerTyping(false);
     toggleStrangerStickers(false);
-    inviteClear();                 /* اختار غريب تاني: الدعوة بتتلغي */
+    inviteClear();                 /* اختار غريب آخر: الدعوة بتتلغي */
     inviteJoin = false;
     waitText = "";
     strangerState("waiting");
@@ -5617,7 +5748,7 @@
     if (!text) return;
     var ok = false;
     try { ok = window.WaneesStranger.say(text); } catch (e) { ok = false; }
-    if (!ok) { toast("مفيش حد متوصل دلوقتي."); return; }
+    if (!ok) { toast("لا يوجد أحد متصل الآن."); return; }
     inp.value = "";
     paintSendState();
     toggleStrangerStickers(false);
@@ -5646,7 +5777,7 @@
     });
   }
 
-  /* مش مشترك: الزرار بيفتح شاشة الاشتراك بدل ما يرمي رسالة خطأ */
+  /* غير مشترك: الزرار بيفتح شاشة الاشتراك بدل ما يرمي رسالة خطأ */
   function mediaGate() {
     if (isVip()) return true;
     closeEmojiBars();
@@ -5695,7 +5826,7 @@
   function pickStrangerImage() {
     if (!mediaGate()) return;
     var S = window.WaneesStranger;
-    if (!S || !S.mediaReady || !S.mediaReady()) { toast("استنى ثانية لما الاتصال يجهز."); return; }
+    if (!S || !S.mediaReady || !S.mediaReady()) { toast("انتظر لحظة حتى يجهز الاتصال."); return; }
     var f = $("strangerImgInput");
     if (f) { f.value = ""; f.click(); }
   }
@@ -5703,12 +5834,12 @@
   function sendStrangerImage(file) {
     if (!file) return;
     var S = window.WaneesStranger;
-    if (!S || !S.mediaReady || !S.mediaReady()) { toast("استنى ثانية لما الاتصال يجهز."); return; }
+    if (!S || !S.mediaReady || !S.mediaReady()) { toast("انتظر لحظة حتى يجهز الاتصال."); return; }
     downscaleTo(file, 200 * 1024).then(function (blob) {
       return S.sendMedia("image", blob, { name: file.name || "" });
     }).then(function (mid) {
-      if (!mid) toast("الصورة ما اتبعتتش. جرّب تاني.");
-    }).catch(function () { toast("مش عارف أقرا الصورة دي."); });
+      if (!mid) toast("الصورة ما اتبعتتش. حاول مرة أخرى.");
+    }).catch(function () { toast("لا أستطيع قراءة هذه الصورة."); });
   }
 
   /* صوت: تسجيل بالضغط مرة، وأقصى ٦٠ ثانية */
@@ -5747,7 +5878,7 @@
     var S = window.WaneesStranger;
     if (!S || !S.sendMedia) return;
     S.sendMedia("voice", blob).then(function (mid) {
-      if (!mid) toast("التسجيل ما اتبعتش. جرّب تاني.");
+      if (!mid) toast("التسجيل ما اتبعتش. حاول مرة أخرى.");
     });
   }
 
@@ -5755,7 +5886,7 @@
     if (!mediaGate()) return;
     if (rec.mr) return;
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.MediaRecorder) {
-      toast("الجهاز ده مش بيسجل صوت."); return;
+      toast("هذا الجهاز لا يسجل صوتًا."); return;
     }
     navigator.mediaDevices.getUserMedia({ audio: true }).then(function (stream) {
       rec.stream = stream;
@@ -5769,7 +5900,7 @@
         mr = mime ? new MediaRecorder(stream, { mimeType: mime, audioBitsPerSecond: 16000 }) : new MediaRecorder(stream);
       } catch (e) {
         try { mr = new MediaRecorder(stream); } catch (e2) {
-          recCancel(true); toast("مش قادرين نسجل على الجهاز ده."); return;
+          recCancel(true); toast("لا نستطيع التسجيل على هذا الجهاز."); return;
         }
       }
       rec.mr = mr; rec.chunks = []; rec.mime = mr.mimeType || mime || "";
@@ -5782,7 +5913,7 @@
         recShow(false);
         var blob = null;
         try { blob = new Blob(parts, { type: m || "audio/webm" }); } catch (e) { blob = null; }
-        if (!blob || !blob.size) { toast("التسجيل طلع فاضي. جرّب تاني."); return; }
+        if (!blob || !blob.size) { toast("التسجيل طلع فاضي. حاول مرة أخرى."); return; }
         sendStrangerVoice(blob);
       };
       mr.start();
@@ -5795,7 +5926,7 @@
         if (Date.now() - rec.t0 >= 60000) recSend();
       }, 250);
     }).catch(function () {
-      toast("مش قادرين نوصل للميك. اتأكد إنك سامح بالتسجيل.");
+      toast("لا نستطيع الوصول إلى الميكروفون. تأكد من منح الإذن بالتسجيل.");
     });
   }
 
@@ -5978,7 +6109,7 @@
     note.textContent = "بيوصل… " + Math.round((got / total) * 100) + "%";
   }
 
-  /* السيرفر رفض الوسائط: الحساب مش مشترك */
+  /* السيرفر رفض الوسائط: الحساب غير مشترك */
   function strangerMediaLocked() {
     toast("الصور والتسجيل للمشتركين في ونيس VIP.");
     openVip();
@@ -5991,8 +6122,8 @@
     if (!item) return;
     var note = item.querySelector(".st-media-note");
     if (!note) return;
-    if (err === "big") { note.textContent = "الملف كبير أوي. جرّب حاجة أصغر."; return; }
-    if (err === "fail") { note.textContent = "ما اتبعتش. جرّب تاني."; return; }
+    if (err === "big") { note.textContent = "الملف كبير جدًا. حاول ملفًا أصغر."; return; }
+    if (err === "fail") { note.textContent = "ما اتبعتش. حاول مرة أخرى."; return; }
     if (ok) {
       note.textContent = "اتبعت.";
       setTimeout(function () { if (note.parentNode) note.textContent = ""; }, 1800);
@@ -6101,11 +6232,12 @@
 
   function banDateText(ms) {
     var d = new Date(ms);
+    var loc = uiLoc();
     try {
-      var day = new Intl.DateTimeFormat("ar-EG", { weekday: "long", day: "numeric", month: "long" }).format(d);
-      var time = new Intl.DateTimeFormat("ar-EG", { hour: "numeric", minute: "2-digit" }).format(d);
+      var day = new Intl.DateTimeFormat(loc, { weekday: "long", day: "numeric", month: "long", year: "numeric" }).format(d);
+      var time = new Intl.DateTimeFormat(loc, { hour: "numeric", minute: "2-digit" }).format(d);
       return day + " · " + time;
-    } catch (e) { return d.toLocaleString(); }
+    } catch (e) { return d.toLocaleString(loc); }
   }
 
   /* عدّ فصحى: ١ / ٢ / ٣..١٠ / ١١+ (المفعول به المنصوب) */
@@ -6190,14 +6322,14 @@
       var ap = banInfo.appeal;
       var btn = $("banAppealBtn");
       if (ap && ap.status === "rejected" && btn && btn.disabled && ap.canAppealAgainAt > Date.now()) {
-        btn.textContent = "تقديم طعن بعد " + banLeftText(ap.canAppealAgainAt);
+        btn.textContent = T18("تقديم طعن بعد") + " " + banLeftText(ap.canAppealAgainAt);
       }
     } catch (e) {}
     /* خلص الحظر: الشاشة تتقفل لوحدها */
     if (banInfo.until <= Date.now()) {
       saveBan({});
       hideBanScreen();
-      try { showAuth("نأسف على الإزعاج، وقد تم رفع الحظر عن حسابك."); } catch (e) {}
+      try { showAuth(T18("نأسف على الإزعاج، وقد تم رفع الحظر عن حسابك.")); } catch (e) {}
     }
   }
 
@@ -6223,48 +6355,48 @@
     var exhausted = banInfo.appealExhausted || used >= limit;
     var cnt = $("banCount");
     if (cnt) {
-      cnt.textContent = (used > 0 && !exhausted) ? ("قدّمت " + arNum(used) + " من " + arNum(limit) + " طعون") : "";
+      cnt.textContent = (used > 0 && !exhausted) ? (T18("قدّمت") + " " + arNum(used) + " " + T18("من") + " " + arNum(limit) + " " + T18("طعون")) : "";
     }
 
     if (st === "rejected") {
       var again = ap.canAppealAgainAt || 0;
       if (box && ttl && txt) {
         box.classList.remove("hidden");
-        ttl.textContent = "نتيجة الطعن";
-        var line = ap.message || "نأسف لإبلاغك أنه لا يمكننا رفع الحظر حالياً بسبب المخالفات المرتكبة.";
-        if (!ap.message && !exhausted && again > Date.now()) line += " يمكنك تقديم طعن جديد بعد " + banLeftText(again) + ".";
+        ttl.textContent = T18("نتيجة الطعن");
+        var line = ap.message || T18("نأسف لإبلاغك أنه لا يمكننا رفع الحظر حالياً بسبب المخالفات المرتكبة.");
+        if (!ap.message && !exhausted && again > Date.now()) line += " " + T18("يمكنك تقديم طعن جديد بعد") + " " + banLeftText(again) + ".";
         txt.textContent = line;
       }
       if (exhausted) {
-        wrap.innerHTML = '<p class="ban-pending">' + escapeHtml(banInfo.exhaustedMsg || "لقد استنفدت عدد الطعون المتاحة.") + "</p>";
+        wrap.innerHTML = '<p class="ban-pending">' + escapeHtml(banInfo.exhaustedMsg || T18("لقد استنفدت عدد الطعون المتاحة.")) + "</p>";
         $("banAppealForm").classList.add("hidden");
         return;
       }
       if (again > Date.now()) {
-        wrap.innerHTML = '<button class="gold ban-appeal-btn" id="banAppealBtn" type="button" disabled>تقديم طعن بعد ' + banLeftText(again) + "</button>";
+        wrap.innerHTML = '<button class="gold ban-appeal-btn" id="banAppealBtn" type="button" disabled>' + escapeHtml(T18("تقديم طعن بعد")) + " " + escapeHtml(banLeftText(again)) + "</button>";
         bindAppealBtn();
         $("banAppealForm").classList.add("hidden");
         return;
       }
       if (!wrap.querySelector("#banAppealBtn")) {
-        wrap.innerHTML = '<button class="gold ban-appeal-btn" id="banAppealBtn" type="button">تقديم طعن</button>';
+        wrap.innerHTML = '<button class="gold ban-appeal-btn" id="banAppealBtn" type="button">' + escapeHtml(T18("تقديم طعن")) + "</button>";
         bindAppealBtn();
       }
       return;
     }
 
     if (banInfo.appealPending || st === "open") {
-      wrap.innerHTML = '<p class="ban-pending">' + escapeHtml(banInfo.appealMsg || (ap && ap.message) || "لقد استلمنا طعنك، وسنراجعه في أقرب وقت.") + "</p>";
+      wrap.innerHTML = '<p class="ban-pending">' + escapeHtml(banInfo.appealMsg || (ap && ap.message) || T18("لقد استلمنا طعنك، وسنراجعه في أقرب وقت.")) + "</p>";
       $("banAppealForm").classList.add("hidden");
     } else if (exhausted) {
-      wrap.innerHTML = '<p class="ban-pending">' + escapeHtml(banInfo.exhaustedMsg || "لقد استنفدت عدد الطعون المتاحة.") + "</p>";
+      wrap.innerHTML = '<p class="ban-pending">' + escapeHtml(banInfo.exhaustedMsg || T18("لقد استنفدت عدد الطعون المتاحة.")) + "</p>";
       $("banAppealForm").classList.add("hidden");
     } else if (banInfo.canAppeal === false) {
       /* السيرفر قال مفيش طعن تاني: بنعرض نصه هو، مش مساحة فاضية */
-      wrap.innerHTML = '<p class="ban-pending">' + escapeHtml(banInfo.exhaustedMsg || "لقد استنفدت عدد الطعون المتاحة.") + "</p>";
+      wrap.innerHTML = '<p class="ban-pending">' + escapeHtml(banInfo.exhaustedMsg || T18("لقد استنفدت عدد الطعون المتاحة.")) + "</p>";
       $("banAppealForm").classList.add("hidden");
     } else if (!wrap.querySelector("#banAppealBtn")) {
-      wrap.innerHTML = '<button class="gold ban-appeal-btn" id="banAppealBtn" type="button">تقديم طعن</button>';
+      wrap.innerHTML = '<button class="gold ban-appeal-btn" id="banAppealBtn" type="button">' + escapeHtml(T18("تقديم طعن")) + '</button>';
       bindAppealBtn();
     }
   }
@@ -6275,8 +6407,8 @@
     if (!scr) return;
     var why = $("banReason"), when = $("banWhen");
     if (why) why.textContent = banInfo.msg
-      || (banInfo.reason ? ("لقد تم حظر حسابك بسبب مخالفات: " + banInfo.reason)
-                         : "لقد تم حظر حسابك لمخالفة قواعد الاستخدام.");
+      || (banInfo.reason ? (T18("لقد تم حظر حسابك بسبب مخالفات:") + " " + banInfo.reason)
+                         : T18("لقد تم حظر حسابك لمخالفة قواعد الاستخدام."));
     if (!banInfo.until) banInfo.until = banEndsAt(banInfo);
     if (when) when.textContent = banDateText(banInfo.until);
     var note = $("banNote");
@@ -6306,7 +6438,7 @@
     var bi = banInfoFromPayload(p);
     saveBan(bi);
     /* ممنوع نقفل التطبيق: الحظر على «غريب» بس، والشاشة بتطلع من جوّه */
-    try { chatNotice(bi.msg || "فيه حظر على حسابك في «غريب»."); } catch (e) {}
+    try { chatNotice(bi.msg || T18("يوجد حظر على حسابك في «غريب».")); } catch (e) {}
     return true;
   }
 
@@ -6339,9 +6471,9 @@
     send.addEventListener("click", function () {
       var t = $("banAppealText");
       var text = String((t && t.value) || "").trim();
-      if (text.length < 5) { $("banNote").textContent = "يُرجى كتابة تفاصيل الطعن أولاً."; return; }
+      if (text.length < 5) { $("banNote").textContent = T18("يُرجى كتابة تفاصيل الطعن أولاً."); return; }
       send.disabled = true;
-      $("banNote").textContent = "جارٍ الإرسال…";
+      $("banNote").textContent = T18("جارٍ الإرسال…");
       T.appeal.send(text).then(function (res) {
         /* نص السيرفر هو اللي بيتعرض — مفيش نسخة عربي من عندنا */
         var srvMsg = String((res && res.message) || "");
@@ -6374,15 +6506,15 @@
           var ms = Number((err && err.payload && err.payload.retry_after_ms) || 0);
           if (err && err.payload && err.payload.message) { $("banNote").textContent = String(err.payload.message); return; }
           $("banNote").textContent = ms > 0
-            ? ("لقد قدّمت طعنًا مؤخرًا. يمكنك التقديم مجددًا بعد " + banLeftText(Date.now() + ms) + ".")
-            : "لقد قدّمت طعنًا مؤخرًا. يمكنك التقديم مجددًا لاحقًا.";
+            ? (T18("لقد قدّمت طعنًا مؤخرًا. يمكنك التقديم مجددًا بعد") + " " + banLeftText(Date.now() + ms) + ".")
+            : T18("لقد قدّمت طعنًا مؤخرًا. يمكنك التقديم مجددًا لاحقًا.");
           return;
         }
         if (code.indexOf("not_banned") >= 0) {
           var nbMsg = (err && err.payload && err.payload.message) || "";
           saveBan({});
           hideBanScreen();
-          try { showAuth(nbMsg || "نأسف على الإزعاج، وقد تم رفع الحظر عن حسابك."); } catch (e) {}
+          try { showAuth(nbMsg || T18("نأسف على الإزعاج، وقد تم رفع الحظر عن حسابك.")); } catch (e) {}
           return;
         }
         if ((err && err.status === 429) || code.indexOf("appeal_pending") >= 0) {
@@ -6394,7 +6526,7 @@
           $("banNote").textContent = "";
           return;
         }
-        $("banNote").textContent = "تعذّر إرسال الطعن. يُرجى المحاولة بعد قليل.";
+        $("banNote").textContent = T18("تعذّر إرسال الطعن. يُرجى المحاولة بعد قليل.");
       }).then(function () { send.disabled = false; });
     });
   }
@@ -6406,8 +6538,8 @@
 
   function showBanned() {
     var w = $("strangerBannedWhy"), u = $("strangerBannedUntil");
-    if (w) w.textContent = banInfo.reason ? ("السبب: " + banInfo.reason) : "مخالفة قواعد «غريب».";
-    if (u) u.textContent = "الوقف لحد " + vipDateText(Number(banEndsAt(banInfo))) + ".";
+    if (w) w.textContent = banInfo.reason ? (T18("السبب:") + " " + banInfo.reason) : T18("مخالفة قواعد «غريب».");
+    if (u) u.textContent = T18("الوقف لحد") + " " + vipDateText(Number(banEndsAt(banInfo))) + ".";
     strangerPanels("banned");
     var nx = $("strangerNext");
     if (nx) nx.classList.add("hidden");
@@ -6441,7 +6573,7 @@
       if (!live) note.textContent = "البلاغ عن حد بيتبعت وانت جوه محادثة «غريب» معاه.";
     }
     var sb = $("reportSend");
-    if (sb) sb.textContent = live ? "ابعت البلاغ" : "مش متاح دلوقتي";
+    if (sb) sb.textContent = live ? "ابعت البلاغ" : "غير متاح الآن";
     paintReportSend();
     d.classList.remove("hidden");
     d.setAttribute("aria-hidden", "false");
@@ -6468,7 +6600,7 @@
     var ta = $("reportText");
     var details = (ta && ta.value || "").trim();
     var needText = repReason === "غير ذلك";
-    if (ta) ta.setAttribute("placeholder", needText ? "اكتب إيه اللي حصل" : "تفاصيل (اختياري)");
+    if (ta) ta.setAttribute("placeholder", needText ? "اكتب ما حدث" : "تفاصيل (اختياري)");
     var sb = $("reportSend");
     if (!sb) return;
     var ready = repLive && !!repReason && (!needText || !!details);
@@ -6494,7 +6626,7 @@
     }
     if (!repReason) { toast("اختار سبب البلاغ الأول."); return; }
     var details = ($("reportText").value || "").trim();
-    if (repReason === "غير ذلك" && !details) { toast("اكتب إيه اللي حصل."); return; }
+    if (repReason === "غير ذلك" && !details) { toast("اكتب ما حدث."); return; }
     var share = !!($("reportShare") && $("reportShare").checked);
     var shared = share ? roomLog.slice(-20) : null;
     var btn = $("reportSend");
@@ -6510,14 +6642,14 @@
       if (btn) btn.disabled = false;
       var code = String((err && (err.code || err.message)) || "");
       if (code.indexOf("too_many_reports") >= 0 || (err && err.status === 429)) {
-        toast("بلّغت كتير النهاردة. جرّب تاني بكرة.");
+        toast("بلّغت كتير النهاردة. حاول مرة أخرى غدًا.");
       } else if (code.indexOf("bad_reported_id") >= 0) {
-        toast("مقدرناش نبلّغ عن الشخص ده. جرّب تاني.");
+        toast("لم نستطع الإبلاغ عن هذا الشخص. حاول مرة أخرى.");
       } else if (code.indexOf("unauthorized") >= 0 || (err && err.status === 401)) {
         closeReport();
-        sessionLost("خلص وقت الدخول. سجّل دخول تاني.");
+        sessionLost("انتهى وقت الجلسة. سجّل الدخول مرة أخرى.");
       } else {
-        toast("البلاغ ما وصلش. جرّب تاني.");
+        toast("البلاغ ما وصلش. حاول مرة أخرى.");
       }
     });
   }
@@ -6669,7 +6801,7 @@
         var before = document.querySelectorAll("#strangerChat .st-item").length;
         ok = window.WaneesStranger.saySticker(id, stickerPack());
       } catch (err) { ok = false; }
-      if (!ok) toast("مفيش حد متوصل دلوقتي.");
+      if (!ok) toast("لا يوجد أحد متصل الآن.");
       toggleStrangerStickers(false);
     });
     var r = $("strangerReportTop");
@@ -6716,7 +6848,7 @@
         els.input.value = "";
         autoGrow();
         send(caption, { imageDataUrl: dataUrl, thumb: dataUrl, kind: "image" });
-      }).catch(function () { toast("مش عارف أقرا الصورة دي"); });
+      }).catch(function () { toast("لا أستطيع قراءة هذه الصورة"); });
     });
 
     /* صورة مش راضية تتحمّل؟ بتتشال في هدوء، ولو مفيش صورة حقيقية الصف بيختفي */
@@ -6763,7 +6895,7 @@
           T.speakDevice(txt, { gender: state.settings.voiceGender === "f" ? "f" : "m", dialect: effectiveDialect() })
             .then(function (ok) {
               act.disabled = false;
-              if (!ok) toast("صوت الجهاز مش شغال على الجهاز ده.");
+              if (!ok) toast("صوت الجهاز غير متاح على هذا الجهاز.");
             });
         }
         return;
@@ -6808,7 +6940,7 @@
         segStopTracks();
         callState("مكتوم", "idle");
       } else {
-        callState("بيسمعك... اتكلم عادي", "listening");
+        callState("يستمع إليك... تحدّث عاديًا", "listening");
         callStartSegment();
       }
     });
@@ -7045,7 +7177,7 @@
     var el = $("profileSummary");
     if (!el) return;
     var p = loadProfile();
-    if (!p) { var en0 = false; try { en0 = window.WaneesI18n && window.WaneesI18n.getLang && window.WaneesI18n.getLang() === "en"; } catch (e) {} el.textContent = en0 ? "No details yet." : "لسه مفيش بيانات."; return; }
+    if (!p) { var en0 = false; try { en0 = window.WaneesI18n && window.WaneesI18n.getLang && window.WaneesI18n.getLang() === "en"; } catch (e) {} el.textContent = en0 ? "No details yet." : "لا توجد بيانات بعد."; return; }
     var en = false;
     try { en = window.WaneesI18n && window.WaneesI18n.getLang && window.WaneesI18n.getLang() === "en"; } catch (e) {}
     /* الترتيب زي ما اتطلب بالظبط:
@@ -7055,7 +7187,7 @@
     if (p.gender) bits.push(p.gender === "female" ? (en ? "Female" : "أنثى") : (en ? "Male" : "ذكر"));
     if (p.age) bits.push(en ? String(p.age) : (p.age + " سنة"));
     if (p.country) bits.push(flagOf(p.country) + " " + (en ? enCountryName(p.country) : (countryName(p.country) || p.country)));
-    var line = bits.length ? bits.join(" · ") : (en ? "No details yet." : "لسه مفيش بيانات.");
+    var line = bits.length ? bits.join(" · ") : (en ? "No details yet." : "لا توجد بيانات بعد.");
     /* شارة VIP جنب البيانات — نفس بوابة الهيدر بالظبط: غير المشترك مفيش شارة خالص */
     if (vipActive()) {
       el.innerHTML = escapeHtml(line) + " " + vipBadgeHtml(vipTierNow());
@@ -7078,7 +7210,7 @@
     try { return countryName(cc) || cc; } catch (e) { return cc; }
   }
 
-  var AUTH_EXPIRED_MSG = "خلص وقت الدخول. سجّل دخول تاني عشان نكمل من مكانا.";
+  var AUTH_EXPIRED_MSG = "انتهى وقت الجلسة. سجّل الدخول مرة أخرى لنكمل من حيث توقفنا.";
   var pendingAuthMsg = "";
 
   /* الجلسة خلصت في أي وقت: بنمسحها، بنقفل أي مكالمة شغالة، وبنعرض
@@ -7109,11 +7241,11 @@
   function authErrorMessage(err) {
     var code = String((err && err.message) || "").toLowerCase();
     var st = err && err.status;
-    if (code.indexOf("bad_token") >= 0 || st === 401) return "جوجل مرجّعش حساب صالح. جرّب تدخل تاني.";
-    if (code.indexOf("no-backend") >= 0) return "التطبيق مش متاح دلوقتي. جرّب تاني بعد شوية.";
-    if (st >= 500) return "السيرفر مشغول دلوقتي. جرّب تاني بعد لحظات.";
-    if (!navigator.onLine) return "النت واقف عندك. رجّعه وجرّب تاني.";
-    return "الدخول مكمّلش. جرّب تاني.";
+    if (code.indexOf("bad_token") >= 0 || st === 401) return "لم يُرجع جوجل حسابًا صالحًا. حاول تسجيل الدخول مرة أخرى.";
+    if (code.indexOf("no-backend") >= 0) return "التطبيق غير متاح الآن. حاول مرة أخرى بعد شوية.";
+    if (st >= 500) return "السيرفر مشغول الآن. حاول مرة أخرى بعد لحظات.";
+    if (!navigator.onLine) return "الإنترنت متوقف لديك. أعد تشغيله وحاول مرة أخرى.";
+    return "الدخول مكمّلش. حاول مرة أخرى.";
   }
 
   function logout() {
@@ -7280,6 +7412,14 @@
         setTimeout(function () { try { memoryGrace(); renderMemory(); } catch (e) {} }, 4000);
 
         loadBan();
+        /* بانر كود الدعوة المعلّق: بيظهر مرة واحدة بعد الدخول، ولو الصفحة اتعملها reload */
+        try {
+          var ib = localStorage.getItem("wanees_invite_banner") || "";
+          if (ib) {
+            localStorage.removeItem("wanees_invite_banner");
+            setTimeout(function () { try { showInviteBanner(ib); } catch (e14) {} }, 400);
+          }
+        } catch (e15) {}
         /* الحظر على «غريب» بس: التطبيق بيفتح عادي، والشاشة بتطلع
            لما يحاول يخش «غريب». مفيش أي قفل للتطبيق من برّه. */
         if (!banActive() && (banInfo.reason || banInfo.until)) saveBan({});
@@ -7308,6 +7448,26 @@
               } catch (e) {}
               try {
                 if (remote && remote.unread_messages != null) paintMsgBadge(remote.unread_messages);
+              } catch (e) {}
+              /* كود الدعوة بتاعي + عدد الدعوات */
+              try {
+                if (remote) {
+                  if (remote.invite_code) myInviteCode = String(remote.invite_code).toUpperCase();
+                  if (remote.invite_count != null) myInviteCount = Number(remote.invite_count);
+                  paintInviteCard();
+                }
+              } catch (e) {}
+              /* الحظر: السيرفر هو المرجع — لو قال مش محظور بنمسح المحلي فورًا */
+              try {
+                if (remote && remote.banned === false && (banInfo.reason || banInfo.until)) {
+                  saveBan({});
+                  hideBanScreen();
+                } else if (remote && remote.banned === true) {
+                  var bu = Number(remote.banned_until || 0);
+                  if (bu && Math.abs(bu - Number(banInfo.until || 0)) > 60000) {
+                    saveBan({ reason: banInfo.reason, until: bu, bannedAt: banInfo.bannedAt || Date.now() });
+                  }
+                }
               } catch (e) {}
               try {
                 if (remote && remote.chat_used != null) {
@@ -7479,9 +7639,9 @@
       startCall();
       if (q.get("demo") === "1") {
         $("callTranscript").innerHTML = "";
-        callLine("ألو، " + appName() + " معاك. اتكلم براحتك 🤍", "them");
-        callLine("أنا مش قادر أنام من كام يوم", "me");
-        callLine("إيه اللي شاغل دماغك أكتر حاجة دلوقتي؟", "them");
+        callLine("ألو، " + appName() + " معك. تحدّث براحتك 🤍", "them");
+        callLine("لا أستطيع النوم منذ عدة أيام", "me");
+        callLine("ما الذي يشغل بالك أكثر الآن؟", "them");
         callState("بيسمعك...", "listening");
       }
     }
