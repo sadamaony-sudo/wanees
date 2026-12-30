@@ -1,9 +1,16 @@
 package com.sadamaony.wanees
 
+import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Activity
+import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.Color
+import android.net.Uri
+import android.os.Build
 import android.os.Bundle
+import android.os.PowerManager
+import android.provider.Settings
 import android.webkit.CookieManager
 import android.webkit.JavascriptInterface
 import android.webkit.WebChromeClient
@@ -54,11 +61,16 @@ class MainActivity : Activity() {
         }
         web.webChromeClient = WebChromeClient()
         web.loadUrl(SITE)
+
+        askNotifications()
+        ReminderService.start(this)
+        askBattery()
     }
 
     override fun onResume() {
         super.onResume()
         web.evaluateJavascript(WATCH_JS, null)
+        ReminderService.start(this)
     }
 
     @Deprecated("Android 13+ has predictive back, but this still works")
@@ -73,8 +85,35 @@ class MainActivity : Activity() {
             val t = (token ?: "").trim()
             if (t.isEmpty()) return
             runOnUiThread {
-                if (Prefs.token(this@MainActivity) != t) Prefs.setToken(this@MainActivity, t)
+                if (Prefs.token(this@MainActivity) != t) {
+                    Prefs.setToken(this@MainActivity, t)
+                    ReminderService.start(this@MainActivity)
+                }
             }
+        }
+    }
+
+    private fun askNotifications() {
+        if (Build.VERSION.SDK_INT < 33) return
+        if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) return
+        try {
+            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
+        } catch (e: Exception) {
+        }
+    }
+
+    /** مرة واحدة بس: نطلب من أندرويد ما يقفلش الخدمة وقت النوم. */
+    private fun askBattery() {
+        if (Prefs.flag(this, "asked_battery")) return
+        Prefs.setFlag(this, "asked_battery", true)
+        try {
+            val pm = getSystemService(PowerManager::class.java)
+            if (pm.isIgnoringBatteryOptimizations(packageName)) return
+            startActivity(
+                Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS)
+                    .setData(Uri.parse("package:$packageName"))
+            )
+        } catch (e: Exception) {
         }
     }
 
