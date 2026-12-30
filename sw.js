@@ -6,7 +6,7 @@
      أكتر من ٤ ثواني بنعرض النسخة المحفوظة (فالتطبيق بيفتح أوفلاين عادي).
    - الأيقونات والصور والخطوط: من الكاش الأول (أسرع ومش بتتغير). */
 
-var CACHE = "wanees-v94";
+var CACHE = "wanees-v95";
 var NET_TIMEOUT = 4000;   /* لو النت اتأخر أكتر من كده بنعرض المحفوظ */
 
 var SHELL = [
@@ -146,6 +146,8 @@ self.addEventListener("fetch", function (e) {
    registration.showNotification مباشرة. */
 self.addEventListener("message", function (e) {
   var d = (e && e.data) || {};
+  /* الصفحة بتقول للنسخة الجديدة تاخد السيطرة على طول بدل ما تقعد waiting */
+  if (d.type === "SKIP_WAITING") { self.skipWaiting(); return; }
   if (d.type !== "notify") return;
   e.waitUntil(self.registration.showNotification(d.title || "ونيس", {
     body: d.body || "",
