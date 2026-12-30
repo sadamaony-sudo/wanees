@@ -1,0 +1,988 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ونيس — مساعد ذكاء اصطناعي مصري بالعامية</title>
+<meta name="description" content="تطبيق ونيس: ذكاء اصطناعي مصري بيرد عليك بالعامية — شات، صوت، مكالمات، صور وبحث. من تطوير صدام عوني (Saddam Awni).">
+
+<!-- ============ SEO: الفهرسة والمشاركة ============ -->
+<link rel="canonical" href="https://sadamaony-sudo.github.io/wanees/">
+<link rel="alternate" hreflang="ar" href="https://sadamaony-sudo.github.io/wanees/">
+<link rel="alternate" hreflang="x-default" href="https://sadamaony-sudo.github.io/wanees/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="ونيس">
+<meta property="og:title" content="ونيس — مساعد ذكاء اصطناعي مصري بالعامية">
+<meta property="og:description" content="تطبيق ونيس: ذكاء اصطناعي مصري بيرد عليك بالعامية — شات، صوت، مكالمات، صور وبحث. من تطوير صدام عوني.">
+<meta property="og:url" content="https://sadamaony-sudo.github.io/wanees/">
+<meta property="og:image" content="https://sadamaony-sudo.github.io/wanees/og-image.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="ونيس — مساعد ذكاء اصطناعي مصري بالعامية">
+<meta property="og:locale" content="ar_EG">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="ونيس — مساعد ذكاء اصطناعي مصري بالعامية">
+<meta name="twitter:description" content="تطبيق ونيس: ذكاء اصطناعي مصري بيرد عليك بالعامية — شات، صوت، مكالمات، صور وبحث. من تطوير صدام عوني.">
+<meta name="twitter:image" content="https://sadamaony-sudo.github.io/wanees/og-image.png">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  "name": "ونيس",
+  "alternateName": ["Wanees", "تطبيق ونيس"],
+  "url": "https://sadamaony-sudo.github.io/wanees/",
+  "description": "ونيس مساعد ذكاء اصطناعي مصري بالعامية: شات، صوت، مكالمات، وصف صور، وبحث على النت. بيشتغل في المتصفح وبيتثبّت على الموبايل.",
+  "applicationCategory": "LifestyleApplication",
+  "operatingSystem": "Web",
+  "inLanguage": "ar",
+  "isAccessibleForFree": true,
+  "author": {
+    "@type": "Person",
+    "name": "صدام عوني",
+    "alternateName": "Saddam Awni",
+    "url": "https://sadamaony-sudo.github.io/wanees/about.html",
+    "jobTitle": "مهندس تقني ومطوّر برمجيات"
+  },
+  "creator": {
+    "@type": "Person",
+    "name": "صدام عوني",
+    "alternateName": "Saddam Awni",
+    "url": "https://sadamaony-sudo.github.io/wanees/about.html",
+    "jobTitle": "مهندس تقني ومطوّر برمجيات"
+  },
+  "offers": {
+    "@type": "Offer",
+    "price": "0",
+    "priceCurrency": "EGP",
+    "description": "الاستخدام الأساسي مجاني (٣٠ رسالة في اليوم)، وفيه اشتراك VIP اختياري."
+  }
+}
+</script>
+<meta name="theme-color" content="#0C0C18">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Wanees">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png" sizes="192x192">
+<link rel="icon" href="icons/icon-32.png" sizes="32x32">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon-180.png">
+<script>try{if(localStorage.getItem("wanees_theme")==="light")document.documentElement.setAttribute("data-theme","light");}catch(e){}</script>
+<style>html{background:#0C0C18}html[data-theme="light"]{background:#FBF6EC}</style>
+<link rel="stylesheet" href="assets/styles.css?v=115">
+</head>
+<body>
+
+<div class="app" id="app">
+
+  <div class="notice-bar hidden" id="appealNotice" role="status">
+    <span id="appealNoticeText">نأسف على الإزعاج، وقد تم رفع الحظر عن حسابك.</span>
+    <button id="appealNoticeClose" type="button" aria-label="إغلاق">×</button>
+  </div>
+
+  <header class="topbar">
+    <button class="icon-btn" id="historyBtn" type="button" aria-label="المحادثات">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h11M4 17h16"/></svg>
+    </button>
+    <button class="stranger-btn" id="strangerBtn" type="button" aria-label="غريب">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16.5 20v-1.6a3.4 3.4 0 0 0-3.4-3.4H6.9A3.4 3.4 0 0 0 3.5 18.4V20"/><circle cx="10" cy="8" r="3.4"/><path d="M20.5 20v-1.6a3.4 3.4 0 0 0-2.6-3.3"/><path d="M15.4 4.7a3.4 3.4 0 0 1 0 6.6"/></svg>
+      <span>غريب</span>
+    </button>
+    <button class="avatar" id="avatarBtn" type="button" aria-label="عن Wanees">
+      <img src="icons/icon-192.png" alt="">
+      <span class="vip-frame" id="vipFrame" aria-hidden="true"></span>
+      <span class="presence" id="presence"></span>
+    </button>
+    <div class="who">
+      <h1 id="brandName" data-no-i18n>Wanees</h1>
+      <p id="statusLine">يبقى معك</p>
+    </div>
+    <div class="top-actions">
+      <button class="icon-btn" id="callBtn" type="button" aria-label="مكالمة">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2a1.3 1.3 0 0 1 1.3-.3c1.4.5 2.9.8 4.4.8a1.3 1.3 0 0 1 1.3 1.3v3.4A1.3 1.3 0 0 1 21 21.7C11.6 21.7 2.3 12.4 2.3 3a1.3 1.3 0 0 1 1.3-1.3H7a1.3 1.3 0 0 1 1.3 1.3c0 1.5.3 3 .8 4.4a1.3 1.3 0 0 1-.3 1.3z"/></svg>
+      </button>
+      <button class="icon-btn" id="settingsBtn" type="button" aria-label="الإعدادات">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z"/><path d="M19.4 13a7.6 7.6 0 0 0 0-2l2-1.6-2-3.4-2.4 1a7.7 7.7 0 0 0-1.7-1L15 3.4h-4l-.4 2.6a7.7 7.7 0 0 0-1.7 1l-2.4-1-2 3.4L4.6 11a7.6 7.6 0 0 0 0 2l-2 1.6 2 3.4 2.4-1c.5.4 1.1.7 1.7 1l.4 2.6h4l.4-2.6c.6-.3 1.2-.6 1.7-1l2.4 1 2-3.4z"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <div class="temp-banner hidden" id="tempBanner">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.2"/><path d="M12 7.6v5.2l3.1 1.9"/></svg>
+    <span>محادثة مؤقتة — لا يُحفظ شيء</span>
+    <button type="button" id="tempLeave">أغلقها</button>
+  </div>
+
+  <div class="app-banner hidden" id="inviteBanner">
+    <p class="app-banner-t" id="inviteBannerText"></p>
+    <button class="app-banner-x" id="inviteBannerClose" type="button" aria-label="إغلاق">×</button>
+  </div>
+  <main class="chat" id="chatScroll">
+    <div class="messages" id="messages"></div>
+    <div class="typing hidden" id="typing">
+      <span></span><span></span><span></span>
+    </div>
+  </main>
+
+  <div class="nudge hidden" id="guestNudge">
+    <p>اربط حسابك بجوجل لتجد كلامك على أي جهاز.</p>
+    <div class="nudge-actions">
+      <button class="nudge-main" id="nudgeLink" type="button">اربط حسابي</button>
+      <button class="nudge-later" id="nudgeLater" type="button">لاحقًا</button>
+    </div>
+  </div>
+
+  <div class="sticker-panel hidden" id="stickerPanel">
+    <div class="sticker-grid" id="stickerGrid"></div>
+  </div>
+
+  <div class="quota-note hidden" id="quotaNote"></div>
+  <form class="composer" id="composer" autocomplete="off">
+    <button class="round-btn" id="attachBtn" type="button" aria-label="صورة">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6.5A2.5 2.5 0 0 1 6.5 4h11A2.5 2.5 0 0 1 20 6.5v11a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 17.5z"/><circle cx="9" cy="10" r="1.6"/><path d="m5 17 4.5-4.5 3 3L16 12l4 4"/></svg>
+    </button>
+    <div class="input-wrap">
+      <textarea id="input" rows="1" placeholder="اكتب ما يشغل بالك..." enterkeyhint="send"></textarea>
+    <button class="in-field-btn" id="stickerBtn" type="button" aria-label="ستيكر">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 11.5a8.5 8.5 0 1 1-8.5-8.5 8.5 8.5 0 0 1 8.5 8.5Z"/><path d="M7.5 17.6c.6-2.1 2.4-3.6 4.5-3.6s3.9 1.5 4.5 3.6"/><circle cx="9" cy="9.6" r="1.15"/><circle cx="15" cy="9.6" r="1.15"/></svg>
+      </button>
+    </div>
+    <button class="round-btn" id="micBtn" type="button" aria-label="رسالة صوتية">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/></svg>
+    </button>
+    <button class="send-btn" id="sendBtn" type="submit" aria-label="أرسل">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11.6 20 4l-7.4 16-1.9-6.2z"/></svg>
+    </button>
+    <input type="file" id="fileInput" accept="image/*" hidden>
+  </form>
+</div>
+
+<!-- ============ المحادثات ============ -->
+<section class="screen stranger" id="strangerScreen" aria-hidden="true">
+  <header class="stranger-head">
+    <div class="st-head-side st-head-start">
+      <button class="stranger-mini" id="strangerExit" type="button">إنهاء</button>
+      <button class="stranger-icon-btn" id="strangerShare" type="button" aria-label="شارك ونيس">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="17.5" cy="5.5" r="2.5"/><circle cx="6.5" cy="12" r="2.5"/><circle cx="17.5" cy="18.5" r="2.5"/><path d="M8.7 10.8 15.3 6.7M8.7 13.2l6.6 4.1"/></svg>
+      </button>
+      <button class="stranger-icon-btn" id="strangerReportTop" type="button" aria-label="أبلغ عن الشخص الذي تتحدث معه">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18"/><path d="M12 4h7l-2 4 2 4h-7"/></svg>
+      </button>
+    </div>
+    <h2>غريب</h2>
+    <div class="st-head-side st-head-end">
+      <button class="stranger-next-btn" id="strangerNext" type="button">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h13l-3.2-3.2"/><path d="M20 16H7l3.2 3.2"/></svg>
+        <span>غريب آخر</span>
+      </button>
+    </div>
+  </header>
+  <p class="st-mode" id="strangerMode">محادثة</p>
+  <div class="stranger-body">
+    <p class="st-country hidden" id="strangerCountry"><span class="call-vip-tag hidden" id="strangerVipTag"></span></p>
+    <div class="stranger-chat" id="strangerChat"></div>
+    <div class="stranger-wait" id="strangerWait">
+      <p id="strangerMsg">لا يوجد أحد الآن</p>
+      <p class="hint st-geo-note">يعرض «غريب» بلدك الحقيقي للأشخاص الذين تتحدث معهم. لن يُعرض موقعك الدقيق.</p>
+      <p class="st-wait-code hidden" id="strangerWaitCode" dir="ltr"></p>
+      <div class="st-wait-actions">
+        <button id="strangerRetry" type="button">حاول مرة أخرى</button>
+        <button id="strangerInviteBtn" class="gold" type="button">دعوة صديق</button>
+      </div>
+      <div class="st-wait-links">
+        <button class="st-code-link" id="strangerHaveCode" type="button">لديك كود؟</button>
+        <button class="st-code-link" id="strangerMyCodeBtn" type="button">كودي</button>
+      </div>
+    </div>
+    <div class="stranger-wait hidden" id="strangerMyCodePanel">
+      <p class="st-invite-title">كودك الشخصي</p>
+      <div class="st-invite-code" id="strangerMyCode" dir="ltr">—</div>
+      <p class="st-invite-note">أي شخص يدخل هذا الكود سيتصل بك فورًا إذا كان التطبيق مفتوحًا. الكود دائم ولا ينتهي.</p>
+      <div class="st-wait-actions">
+        <button id="strangerMyCodeShare" class="gold" type="button">أرسل الكود</button>
+        <button id="strangerMyCodeCopy" type="button">انسخ الكود</button>
+      </div>
+      <button class="st-code-link" id="strangerMyCodeBack" type="button">رجوع</button>
+    </div>
+    <div class="stranger-wait hidden" id="strangerInvitePanel">
+      <p class="st-invite-title">أرسل هذا الكود لصديقك</p>
+      <div class="st-invite-code" id="strangerInviteCode" dir="ltr">—</div>
+      <p class="st-invite-timer" id="strangerInviteTimer">—</p>
+      <p class="st-invite-note">يدخله من «لديك كود؟» أو يفتح الرابط المرافق للدعوة، وستتصلان فورًا.</p>
+      <div class="st-wait-actions">
+        <button id="strangerInviteShare" class="gold" type="button">أرسل الدعوة</button>
+        <button id="strangerInviteCopy" type="button">انسخ الكود</button>
+      </div>
+    </div>
+    <div class="stranger-wait hidden" id="strangerLinkPanel">
+      <p class="st-invite-title">اربط حسابك أولًا</p>
+      <p class="st-invite-note">المحادثة مع ونيس تعمل عادة بدون ربط. «غريب» وحده يحتاج حسابًا مرتبطًا لنضمن أن من تتحدث معه أشخاص حقيقيون.</p>
+      <div class="st-wait-actions">
+        <button id="strangerLinkBtn" class="gold" type="button">اربط بحساب جوجل</button>
+      </div>
+    </div>
+    <div class="stranger-wait hidden" id="strangerCodeInvalidPanel">
+      <p class="st-invite-title">الكود غير صالح</p>
+      <p class="st-invite-note">قد يكون خاطئًا أو منتهي الصلاحية. تحقق منه مرة أخرى، أو ابحث عن شخص آخر عاديًا.</p>
+      <div class="st-wait-actions">
+        <button id="strangerInvalidRetry" class="gold" type="button">حاول كودًا آخر</button>
+        <button id="strangerInvalidQueue" type="button">ابحث عن غريب</button>
+      </div>
+    </div>
+    <div class="stranger-wait hidden" id="strangerCodeUsedPanel">
+      <p class="st-invite-title">لقد استخدمت هذا الكود من قبل</p>
+      <p class="st-invite-note">كل شخص يستطيع استخدام كود صديقه مرة واحدة فقط. يمكنك البحث عن شخص آخر عاديًا.</p>
+      <div class="st-wait-actions">
+        <button id="strangerCodeUsedQueue" class="gold" type="button">ابحث عن غريب</button>
+      </div>
+    </div>
+    <div class="stranger-wait hidden" id="strangerBannedPanel">
+    <p class="st-invite-title">الحساب موقوف</p>
+    <p class="st-invite-note" id="strangerBannedWhy">مخالفة قواعد «غريب».</p>
+    <p class="st-invite-note" id="strangerBannedUntil"></p>
+    <div class="st-wait-actions">
+      <button id="strangerBannedOk" class="gold" type="button">حسنًا</button>
+    </div>
+  </div>
+  <div class="stranger-wait hidden" id="strangerMissPanel">
+      <p>صديقك غير موجود الآن. هل نضعه في قائمة الانتظار؟</p>
+      <div class="st-wait-actions">
+        <button id="strangerMissWait" class="gold" type="button">انتظر</button>
+        <button id="strangerMissQueue" type="button">ابحث عن غريب</button>
+      </div>
+    </div>
+    <div class="stranger-typing hidden" id="strangerTyping"><span></span><span></span><span></span></div>
+  </div>
+  <div class="sticker-panel stranger-stickers hidden" id="strangerStickers">
+    <div class="sticker-grid" id="strangerStickerGrid"></div>
+  </div>
+  <div class="st-plus-menu hidden" id="strangerPlusMenu">
+    <button type="button" id="strangerPlusStickers">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5a8.5 8.5 0 1 0 0 17c.6 0 1.2-.1 1.8-.2l4.9-4.9c.1-.6.2-1.2.2-1.8A8.5 8.5 0 0 0 12 3.5z"/><path d="M8.6 9.6h.01M14.4 9.6h.01"/><path d="M9 13.6c.9.9 2.1 1.3 3.3 1.3"/></svg>
+      <span>ستيكرات</span>
+    </button>
+  </div>
+  <div class="st-rec hidden" id="strangerRec">
+    <span class="st-rec-dot" aria-hidden="true"></span>
+    <span class="st-rec-time" id="strangerRecTime">0:00</span>
+    <span class="st-rec-hint">جارٍ التسجيل…</span>
+    <button type="button" id="strangerRecCancel">إلغاء</button>
+    <button type="button" class="st-rec-send" id="strangerRecSend">إرسال</button>
+  </div>
+  <form class="stranger-composer" id="strangerForm" autocomplete="off">
+    <button type="button" class="st-open" id="strangerStickerBtn" aria-label="إضافة">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+    </button>
+    <input id="strangerInput" type="text" maxlength="1200" placeholder="اكتب..." dir="auto" autocomplete="off">
+    <button type="button" class="st-media" id="strangerImgBtn" aria-label="صورة">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><circle cx="8.4" cy="10" r="1.3"/><path d="M4 17.5l5-4.6 3.4 2.9 3.1-2.4 4.5 4.1"/></svg>
+      <span class="st-lock" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="9.5" rx="2.5"/><path d="M8.6 10.5V8.2a3.4 3.4 0 0 1 6.8 0v2.3"/></svg></span>
+    </button>
+    <button type="button" class="st-media" id="strangerVoiceBtn" aria-label="تسجيل صوتي">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0"/><path d="M12 18v3"/></svg>
+      <span class="st-lock" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="9.5" rx="2.5"/><path d="M8.6 10.5V8.2a3.4 3.4 0 0 1 6.8 0v2.3"/></svg></span>
+    </button>
+    <button type="submit" id="strangerSend" aria-label="إرسال">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12l16-8-6 8 6 8z"/></svg>
+    </button>
+  </form>
+  <input type="file" id="strangerImgInput" accept="image/*" hidden>
+</section>
+
+<div class="scrim" id="drawerScrim" aria-hidden="true"></div>
+<aside class="drawer" id="drawer" aria-hidden="true" aria-label="المحادثات">
+  <div class="drawer-head">
+    <h2>المحادثات</h2>
+    <button class="icon-btn" id="drawerClose" type="button" aria-label="إغلاق">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+    </button>
+  </div>
+  <button class="new-chat" id="newChatBtn" type="button">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+    <span>محادثة جديدة</span>
+  </button>
+  <button class="new-chat temp" id="tempChatBtn" type="button">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 12a8.5 8.5 0 1 1-3.1-6.6"/><path d="M20.5 4v4.4h-4.4"/></svg>
+    <span>دردشة مؤقتة</span>
+  </button>
+  <div class="conv-list" id="convList"></div>
+  <div class="conv-empty hidden" id="convEmpty">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 0 1-8 8H7l-3 2v-4.6A8 8 0 1 1 20 12z"/></svg>
+    <p>لا توجد محادثات محفوظة بعد.<br>بمجرد أن تتكلم ستظهر المحادثة هنا.</p>
+  </div>
+  <button class="drawer-report" id="drawerMyCodeBtn" type="button">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16v10H4z"/><path d="M8 12h.01M12 12h.01M16 12h.01"/></svg>
+    <span>كودي ورابط الدعوة</span>
+  </button>
+  <div class="conv-menu hidden" id="convMenu" role="menu">
+    <button type="button" data-act="rename">غيّر الاسم</button>
+    <button type="button" data-act="delete" class="danger">امسح المحادثة</button>
+  </div>
+</aside>
+
+<!-- ============ نوافذ صغيرة ============ -->
+<section class="dlg hidden" id="myCodeDlg" aria-hidden="true">
+  <div class="dlg-card">
+    <h3>كودك الشخصي</h3>
+    <p class="dlg-text">أي شخص يدخل هذا الكود سيتصل بك فورًا إذا كان التطبيق مفتوحًا. الكود دائم ولا ينتهي.</p>
+    <div class="st-invite-code" id="myCodeDlgCode" dir="ltr">…</div>
+    <p class="dlg-text" id="myCodeDlgMsg"></p>
+    <div class="dlg-actions">
+      <button class="ghost-btn" id="myCodeDlgClose" type="button">قفل</button>
+      <button class="primary-btn" id="myCodeDlgShare" type="button">أرسل الكود</button>
+    </div>
+    <button class="st-code-link" id="myCodeDlgCopy" type="button">انسخ الكود</button>
+  </div>
+</section>
+
+<section class="dlg hidden" id="codeDlg" aria-hidden="true">
+  <div class="dlg-card">
+    <h3>لديك كود؟</h3>
+    <p class="dlg-text">اكتب الكود الذي أرسله لك صديقك.</p>
+    <input id="codeInput" type="text" maxlength="8" dir="ltr" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCD2345">
+    <div class="dlg-actions">
+      <button class="ghost-btn" id="codeCancel" type="button">إلغاء</button>
+      <button class="primary-btn" id="codeGo" type="button">لنبدأ</button>
+    </div>
+  </div>
+</section>
+
+<section class="dlg hidden" id="renameDlg" aria-hidden="true">
+  <div class="dlg-card">
+    <h3>اسم المحادثة</h3>
+    <input id="renameInput" type="text" maxlength="60" dir="auto">
+    <div class="dlg-actions">
+      <button class="ghost-btn" id="renameCancel" type="button">إلغاء</button>
+      <button class="primary-btn" id="renameSave" type="button">احفظ</button>
+    </div>
+  </div>
+</section>
+
+<section class="dlg hidden" id="reportDlg" aria-hidden="true">
+  <div class="dlg-card report-card">
+    <h3>أبلغ عن الشخص الذي تتحدث معه</h3>
+    <p class="dlg-text">يصل البلاغ إلينا وحدنا، والطرف الآخر لا يعلم شيئًا.</p>
+    <div class="rep-reasons" id="reportReasons">
+      <button type="button" class="rep-chip" data-reason="ابتزاز">ابتزاز</button>
+      <button type="button" class="rep-chip" data-reason="سب وقذف">سب وقذف</button>
+      <button type="button" class="rep-chip" data-reason="تهديد أو إرهاب">تهديد أو إرهاب</button>
+      <button type="button" class="rep-chip" data-reason="محتوى إباحي">محتوى إباحي</button>
+      <button type="button" class="rep-chip" data-reason="تحرش أو طلب صور">تحرش أو طلب صور</button>
+      <button type="button" class="rep-chip" data-reason="سبام أو إعلانات">سبام أو إعلانات</button>
+      <button type="button" class="rep-chip" data-reason="غير ذلك">غير ذلك</button>
+    </div>
+    <textarea id="reportText" class="report-text" maxlength="600" rows="3" dir="auto" placeholder="تفاصيل (اختياري)"></textarea>
+    <label class="rep-share" id="reportShareWrap">
+      <input type="checkbox" id="reportShare" checked>
+      <span class="rep-share-txt">
+        <b>شارك آخر ٢٠ رسالة من المحادثة</b>
+        <i>يُرسل هذا كلام الطرف الآخر من جهازك إلى فريق المراجعة. إن لم تحدد، فسيُرسل البلاغ دون أي رسائل.</i>
+      </span>
+    </label>
+    <p class="rep-note hidden" id="reportNote"></p>
+    <div class="dlg-actions">
+      <button class="ghost-btn" id="reportCancel" type="button">إلغاء</button>
+      <button class="ghost-btn danger" id="reportSend" type="button">أرسل البلاغ</button>
+    </div>
+  </div>
+</section>
+
+<section class="dlg hidden" id="deleteDlg" aria-hidden="true">
+  <div class="dlg-card">
+    <h3>تمسح المحادثة؟</h3>
+    <p class="dlg-text">الكلام الذي فيها سيُحذف نهائيًا ولن يعود.</p>
+    <div class="dlg-actions">
+      <button class="ghost-btn" id="deleteCancel" type="button">لا</button>
+      <button class="ghost-btn danger" id="deleteOk" type="button">امسح</button>
+    </div>
+  </div>
+</section>
+
+<section class="dlg hidden" id="memClearDlg" aria-hidden="true">
+  <div class="dlg-card">
+    <h3>تمسح ذاكرتك؟</h3>
+    <p class="dlg-text">كل ما يتذكره ونيس عنك سيُحذف نهائيًا ولن يعود.</p>
+    <div class="dlg-actions">
+      <button class="ghost-btn" id="memClearCancel" type="button">لا</button>
+      <button class="ghost-btn danger" id="memClearOk" type="button">امسح</button>
+    </div>
+  </div>
+</section>
+
+<!-- ============ شاشة الإعدادات ============ -->
+<section class="screen" id="settingsScreen" aria-hidden="true">
+  <header class="screen-head">
+    <button class="icon-btn" id="settingsClose" type="button" aria-label="رجوع">
+      <svg class="ic-back" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
+    </button>
+    <h2>الإعدادات</h2>
+    <span class="head-spacer"></span>
+  </header>
+  <div class="screen-body">
+
+    <div class="card" id="linkCard">
+      <h3 id="linkTitle">اربط حسابك</h3>
+      <p class="hint" id="linkHint"></p>
+      <button class="ghost-btn" id="linkGoogleBtn" type="button">اربط بحساب جوجل</button>
+    </div>
+
+    <button class="card msg-row" id="openInbox" type="button">
+      <span class="msg-row-ic" aria-hidden="true">
+        <svg viewBox="0 0 24 24"><path d="M3.5 6.5h17v11h-17z"/><path d="m4 7 8 6 8-6"/></svg>
+        <span class="msg-badge hidden" id="msgBadge"></span>
+      </span>
+      <span class="msg-row-t">الرسائل</span>
+      <svg class="msg-row-arrow ic-fwd" viewBox="0 0 24 24" aria-hidden="true"><path d="m14 6-6 6 6 6"/></svg>
+    </button>
+
+    <div class="card hidden" id="accountCard">
+      <h3>حسابك</h3>
+      <p class="hint" id="accountEmail"></p>
+      <button class="ghost-btn" id="logoutBtn" type="button">تسجيل الخروج</button>
+      <button class="ghost-btn danger" id="deleteAccountBtn" type="button">امسح حسابي</button>
+    </div>
+
+    <div class="card hidden" id="inviteCard">
+      <h3>كود الدعوة</h3>
+      <p class="hint">كل صديق ينضم بكودك = سبعة أيام لك.</p>
+      <div class="invite-row">
+        <span class="invite-code" id="inviteCodeText" dir="ltr">—</span>
+        <button class="ghost-btn small" id="inviteShareBtn" type="button">شارك</button>
+      </div>
+      <p class="hint" id="inviteCount"></p>
+    </div>
+
+    <div class="card" id="nameCard">
+      <h3>اسم التطبيق</h3>
+      <p class="hint">سمّني كما تحب — الاسم يظهر أعلى الشاشة دائمًا.</p>
+      <div class="field">
+        <span>الاسم</span>
+        <input id="appNameInput" type="text" maxlength="30" autocomplete="off" spellcheck="false" placeholder="Wanees">
+      </div>
+      <button class="ghost-btn" id="appNameSave" type="button">احفظ الاسم</button>
+    </div>
+
+    <div class="card" id="profileCard">
+      <h3>بياناتك</h3>
+      <p class="hint">الاسم والسن والبلد — ونيس يتحدث بلغة بلدك.</p>
+      <p class="prof-summary" id="profileSummary"></p>
+      <button class="ghost-btn" id="profileEditBtn" type="button">عدّل بياناتك</button>
+    </div>
+
+    <div class="card" id="dialectCard">
+      <h3>لغة ونيس</h3>
+      <p class="hint">اختر اللغة أو اللهجة التي تحب أن يتحدث بها ونيس معك.</p>
+      <div class="seg" id="dialectSeg">
+        <button type="button" data-d="eg" class="on">مصري</button>
+        <button type="button" data-d="gulf">خليجي<span class="lk" aria-hidden="true"></span></button>
+        <button type="button" data-d="lev">شامي<span class="lk" aria-hidden="true"></span></button>
+        <button type="button" data-d="magh">مغربي<span class="lk" aria-hidden="true"></span></button>
+        <button type="button" data-d="iq">عراقي<span class="lk" aria-hidden="true"></span></button>
+      </div>
+      <p class="hint" id="dialectNote" style="margin-top:10px">لغتك مجانية دائمًا. اللغات واللهجات الأخرى في VIP.</p>
+      <div class="dialect-stale hidden" id="dialectStale">
+        <p class="hint" id="dialectStaleText"></p>
+        <button class="primary-btn" id="dialectVipBtn" type="button">أعد الاشتراك</button>
+      </div>
+    </div>
+
+    <div class="card" id="apptsCard">
+      <h3>مواعيدي</h3>
+      <p class="hint">المواعيد التي يتذكرها ونيس ويذكّرك بها.</p>
+      <button class="primary-btn push-btn hidden" id="pushBtn" type="button">تفعيل الإشعارات</button>
+      <p class="hint push-state hidden" id="pushState"></p>
+      <p class="hint push-dev hidden" id="pushDev"></p>
+      <div id="apptsList"></div>
+      <p class="hint hidden" id="apptsEmpty">لا توجد مواعيد بعد.</p>
+      <p class="hint hidden" id="pushHint">لتصلك التنبيهات والتذكيرات والتطبيق مغلق على الآيفون، أضف ونيس إلى الشاشة الرئيسية.</p>
+    </div>
+
+    <div class="card hidden" id="diagCard"></div>
+
+    <div class="card" id="memoryCard">
+      <h3>ذاكرتي</h3>
+      <p class="hint">ما يتذكره ونيس عنك.</p>
+      <div id="memoryLock" class="hidden">
+        <p class="hint">يتذكرك ونيس بين المحادثات — اسمك، وما تحبه، وما أخبرته عنه. في VIP.</p>
+        <button class="primary-btn" id="memoryVipBtn" type="button">عرض الباقات</button>
+      </div>
+      <div id="memoryBody">
+        <label class="set-toggle"><input type="checkbox" id="memoryToggle"><span>دع ونيس يتذكر</span></label>
+        <div id="memoryList"></div>
+        <button class="ghost-btn danger" id="memoryClearBtn" type="button">احذف كل شيء</button>
+      </div>
+    </div>
+
+    <div class="card" id="feedbackCard">
+      <h3>أخبرنا برأيك</h3>
+      <p class="hint">أي شيء يعجبك أو يضايقك — كلمة واحدة تكفي.</p>
+      <div class="stars" id="stars" role="group" aria-label="تقييم">
+        <button type="button" data-s="1" aria-label="نجمة ١">★</button>
+        <button type="button" data-s="2" aria-label="نجمة ٢">★</button>
+        <button type="button" data-s="3" aria-label="نجمة ٣">★</button>
+        <button type="button" data-s="4" aria-label="نجمة ٤">★</button>
+        <button type="button" data-s="5" aria-label="نجمة ٥">★</button>
+      </div>
+      <textarea id="feedbackText" rows="3" maxlength="600" placeholder="اكتب هنا..."></textarea>
+      <button class="ghost-btn" id="feedbackSend" type="button">أرسل</button>
+      <p class="feedback-ok hidden" id="feedbackOk">شكرًا 🤍 وصلتنا.</p>
+      <p class="fb-avg hidden" id="feedbackAvg"></p>
+      <div class="feedback-list hidden" id="feedbackList"></div>
+    </div>
+
+    <div class="card">
+      <h3>الصوت</h3>
+      <label class="switch">
+        <input type="checkbox" id="ttsToggle">
+        <span class="track"><span class="knob"></span></span>
+        <span class="switch-label">يقرأ ردوده بصوت</span>
+      </label>
+      <div class="field">
+        <span>صوت من؟</span>
+        <div class="seg" id="voiceGender">
+          <button type="button" data-g="m" class="on">رجل</button>
+          <button type="button" data-g="f">امرأة</button>
+        </div>
+      </div>
+      <button class="ghost-btn" id="testVoice" type="button">اختبر الصوت</button>
+    </div>
+
+    <div class="card" id="ringCard">
+      <h3>الرنة</h3>
+      <p class="hint">عندما يحين موعد تذكيرك، يرن عليك ونيس بنغمة تختارها. الرنة في VIP، والإشعار العادي للجميع.</p>
+      <div id="ringLock" class="hidden">
+        <p class="hint">الرنة في VIP.</p>
+        <button class="primary-btn" id="ringVipBtn" type="button">عرض الباقات</button>
+      </div>
+      <div id="ringBody">
+        <div class="tone-list" id="toneList">
+          <div class="tone-row" data-tone="bell"><span class="tone-name">جرس كلاسيكي</span><button class="tone-test" type="button" data-play="bell">استمع</button></div>
+          <div class="tone-row" data-tone="marimba"><span class="tone-name">ماريمبا</span><button class="tone-test" type="button" data-play="marimba">استمع</button></div>
+          <div class="tone-row" data-tone="calm"><span class="tone-name">هادئة</span><button class="tone-test" type="button" data-play="calm">استمع</button></div>
+          <div class="tone-row" data-tone="digital"><span class="tone-name">رقمية</span><button class="tone-test" type="button" data-play="digital">استمع</button></div>
+          <div class="tone-row" data-tone="custom"><span class="tone-name" id="customToneName">نغمتك</span><button class="tone-test" type="button" data-play="custom">استمع</button></div>
+        </div>
+        <label class="ghost-btn file-btn" id="toneFileBtn">
+          <span>اختر نغمة من هاتفك</span>
+          <input id="toneFile" type="file" accept="audio/*">
+        </label>
+        <p class="hint" id="toneHint">أقصى حجم ٢ ميجا.</p>
+      </div>
+      <div class="field" style="margin-top:12px">
+        <span>الإشعارات</span>
+        <button class="ghost-btn" id="notifBtn" type="button">فعّل الإشعارات</button>
+      </div>
+      <p class="hint" id="notifHint"></p>
+    </div>
+
+    <div class="card">
+      <h3>اللغة</h3>
+      <div class="field">
+        <span>لغة التطبيق</span>
+        <div class="seg" id="langSeg">
+          <button type="button" data-lang="ar" class="on" data-no-i18n>عربي</button>
+          <button type="button" data-lang="en" data-no-i18n>English</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>الشكل</h3>
+      <div class="field">
+        <span>وضع الشاشة</span>
+        <div class="seg" id="themeSeg">
+          <button type="button" data-t="dark" class="on">وضع داكن</button>
+          <button type="button" data-t="light">وضع فاتح</button>
+        </div>
+      </div>
+    </div>
+
+    <button class="card row-link" id="vipBtn" type="button">
+      <span>ونيس VIP</span>
+      <svg class="ic-fwd" viewBox="0 0 24 24" aria-hidden="true"><path d="m14 6-6 6 6 6"/></svg>
+    </button>
+
+    <button class="card row-link" id="aboutBtn" type="button">
+      <span>عن التطبيق</span>
+      <svg class="ic-fwd" viewBox="0 0 24 24" aria-hidden="true"><path d="m14 6-6 6 6 6"/></svg>
+    </button>
+
+    <div class="card support">
+      <h3>للاقتراحات والشكاوي</h3>
+      <a class="support-link" href="https://wa.me/201008189520?text=%D8%A7%D9%82%D8%AA%D8%B1%D8%A7%D8%AD%20%2F%20%D8%B4%D9%83%D9%88%D9%89%20%D8%A8%D8%AE%D8%B5%D9%88%D8%B5%20%D8%AA%D8%B7%D8%A8%D9%8A%D9%82%20%D9%88%D9%86%D9%8A%D8%B3%3A" target="_blank" rel="noopener">
+        <span class="s-label">واتساب</span>
+        <svg class="ci ci-wa" viewBox="0 0 24 24" aria-hidden="true"><path d="M12.04 2.5a9.4 9.4 0 0 0-8.1 14.2L2.5 21.5l4.9-1.4a9.4 9.4 0 1 0 4.64-17.6zm0 17.1a7.7 7.7 0 0 1-3.93-1.07l-.28-.17-2.9.83.8-2.82-.18-.29a7.7 7.7 0 1 1 6.49 3.52zm4.32-5.72c-.24-.12-1.42-.7-1.64-.78-.22-.08-.38-.12-.54.12-.16.24-.62.78-.76.94-.14.16-.28.18-.52.06a6.3 6.3 0 0 1-1.86-1.15 7 7 0 0 1-1.29-1.6c-.13-.24 0-.37.11-.49.11-.11.24-.28.36-.42.12-.14.16-.24.24-.4.08-.16.04-.3-.02-.42-.06-.12-.54-1.3-.74-1.78-.2-.47-.4-.4-.54-.4h-.46c-.16 0-.42.06-.64.3-.22.24-.84.82-.84 2s.86 2.32.98 2.48c.12.16 1.7 2.6 4.12 3.64.58.25 1.03.4 1.38.51.58.19 1.11.16 1.53.1.46-.07 1.42-.58 1.62-1.14.2-.56.2-1.04.14-1.14-.06-.1-.22-.16-.46-.28z"/></svg>
+        <span class="s-value">01008189520</span>
+      </a>
+    </div>
+
+  </div>
+</section>
+
+
+<!-- ============ شاشة الرنة ============ -->
+<section class="ring hidden" id="ringScreen" aria-hidden="true">
+  <div class="ring-card">
+    <div class="ring-ava" id="ringAva">W</div>
+    <p class="ring-who" id="ringWho">ونيس يرن عليك</p>
+    <p class="ring-text" id="ringText"></p>
+    <p class="ring-when" id="ringWhen"></p>
+    <div class="ring-actions">
+      <button class="ring-btn decline" id="ringDismiss" type="button">شكرًا</button>
+      <button class="ring-btn accept" id="ringAccept" type="button">رد</button>
+    </div>
+  </div>
+</section>
+
+<!-- ============ شيت VIP (بيتفتح من شارة VIP في أي مكان) ============ -->
+<section class="sheet hidden" id="vipSheet" aria-hidden="true">
+  <div class="sheet-card vip-sheet" id="vipSheetCard">
+    <div class="vs-grip" id="vipSheetGrip" aria-hidden="true"><span></span></div>
+    <div id="vipSheetBody"></div>
+  </div>
+</section>
+
+<!-- ============ شيت الرسالة الصوتية ============ -->
+<section class="sheet hidden" id="voiceSheet" aria-hidden="true">
+  <div class="sheet-card">
+    <div class="rec-head">
+      <span class="rec-dot"></span>
+      <span id="recTimer">0:00</span>
+    </div>
+    <div class="wave" id="wave"></div>
+    <p class="rec-hint" id="recHint">يسجّل... تحدّث عاديًا</p>
+    <div class="rec-actions">
+      <button class="ghost-btn" id="recCancel" type="button">إلغاء</button>
+      <button class="primary-btn" id="recSend" type="button">أرسل</button>
+    </div>
+  </div>
+</section>
+
+<!-- ============ شاشة المكالمة ============ -->
+<!-- ============ المكالمة الحية (Live) ============ -->
+<button class="live-pill hidden" id="livePill" type="button">
+  <span class="live-dot"></span>
+  <span>مكالمة جارية</span>
+  <span class="live-pill-t" id="livePillTimer">0:00</span>
+  <span class="live-pill-mute hidden" id="livePillMute">مكتوم</span>
+</button>
+
+<section class="screen live" id="liveScreen" aria-hidden="true">
+  <div class="live-top">
+    <div class="live-who">
+      <span class="live-avatar-wrap"><span class="live-frame" id="liveFrame" aria-hidden="true"></span><img src="icons/icon-192.png" alt="" class="live-avatar"></span>
+      <div>
+        <p class="live-name" id="liveName">Wanees<span class="vip-tag-mini hidden" id="liveVipTag">VIP</span></p>
+        <p class="live-state" id="liveState">يستمع إليك...</p>
+      </div>
+    </div>
+    <div class="live-top-end">
+      <p class="live-timer" id="liveTimer">0:00</p>
+      <button class="live-min" id="liveMute" type="button" aria-label="كتم الميكروفون">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/><path class="mute-slash" d="M4 4l16 16"/></svg>
+      </button>
+      <button class="live-min" id="liveMin" type="button" aria-label="تصغير المكالمة">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 10l6 6 6-6"/></svg>
+      </button>
+    </div>
+  </div>
+  <div class="live-transcript" id="liveTranscript"></div>
+  <div class="live-bottom">
+    <p class="live-muted-tag hidden" id="liveMutedTag">مكتوم</p>
+    <div class="live-level" id="liveLevel"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+    <button class="live-end" id="liveEnd" type="button" aria-label="إنهاء المكالمة">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 14c4-4 12-4 16 0l-2 3-4-2-2 2-2-2-4 2z"/></svg>
+      <span>إنهاء</span>
+    </button>
+    <p class="live-hint" id="liveHint">الميكروفون مفتوح دائمًا — تحدّث عاديًا</p>
+  </div>
+</section>
+
+<section class="call hidden" id="callScreen" aria-hidden="true">
+  <div class="call-top">
+    <p class="call-label">مكالمة مع <span id="callName">Wanees</span><span class="call-vip-tag hidden" id="callVipTag"></span></p>
+    <p class="call-timer" id="callTimer">0:00</p>
+  </div>
+  <div class="call-stage">
+    <div class="rings" id="callRings"><span></span><span></span><span></span></div>
+    <div class="call-avatar"><span class="call-frame" id="callFrame" aria-hidden="true"></span><img src="icons/icon-512.png" alt=""></div>
+  </div>
+  <p class="call-state" id="callState">يستمع إليك...</p>
+  <div class="call-transcript" id="callTranscript"></div>
+  <div class="call-actions">
+    <button class="call-btn mute" id="muteBtn" type="button" aria-label="كتم">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3M4 4l16 16"/></svg>
+    </button>
+    <button class="call-btn end" id="endCallBtn" type="button" aria-label="إغلاق">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 9.5c2.6 0 5 .6 7 1.7a1.6 1.6 0 0 1 .8 1.4v2.2a1.6 1.6 0 0 1-1.9 1.6l-2.3-.4a1.6 1.6 0 0 1-1.3-1.4l-.1-1.1a11 11 0 0 0-4.4 0l-.1 1.1a1.6 1.6 0 0 1-1.3 1.4l-2.3.4A1.6 1.6 0 0 1 4.2 15v-2.2c0-.6.3-1.1.8-1.4 2-1.1 4.4-1.7 7-1.7z"/></svg>
+    </button>
+    <button class="call-btn type" id="callTypeBtn" type="button" aria-label="اكتب بدل الكلام">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h10M4 17h7"/></svg>
+    </button>
+  </div>
+  <form class="call-type-row hidden" id="callTypeForm">
+    <input id="callTypeInput" placeholder="اكتب بدلًا من الكلام..." autocomplete="off">
+    <button class="send-btn" type="submit" aria-label="أرسل">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11.6 20 4l-7.4 16-1.9-6.2z"/></svg>
+    </button>
+  </form>
+  <p class="call-note" id="callNote">مكالمة صوتية بالتناوب: يستمع إليك، ثم يجيب بالصوت، ثم يستمع إليك مرة أخرى.</p>
+</section>
+
+<!-- ============ تسجيل الدخول بجوجل ============ -->
+<section class="screen auth" id="authScreen" aria-hidden="true">
+  <div class="auth-inner">
+    <img src="icons/icon-192.png" alt="" class="auth-avatar">
+    <h2 id="authTitle">أهلًا بك</h2>
+    <p class="auth-sub" id="authSub">ادخل بحساب جوجل وابدأ على الفور.</p>
+    <button class="gbtn" id="googleBtn" type="button">
+      <svg class="gicon" viewBox="0 0 48 48" aria-hidden="true">
+        <path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9 3.6l6.7-6.7C35.6 2.5 30.2 0 24 0 14.6 0 6.4 5.4 2.5 13.2l7.8 6.1C12.2 13.3 17.6 9.5 24 9.5z"/>
+        <path fill="#4285F4" d="M46.1 24.5c0-1.6-.1-2.8-.4-4.1H24v8.4h12.6c-.3 2.1-1.6 5.2-4.6 7.3l7.6 5.9c4.5-4.2 6.5-10.3 6.5-17.5z"/>
+        <path fill="#FBBC05" d="M10.3 28.7A14.6 14.6 0 0 1 9.5 24c0-1.6.3-3.2.8-4.7l-7.8-6.1A24 24 0 0 0 0 24c0 3.9.9 7.5 2.5 10.8l7.8-6.1z"/>
+        <path fill="#34A853" d="M24 48c6.2 0 11.5-2 15.3-5.6l-7.6-5.9c-2 1.4-4.7 2.4-7.7 2.4-6.4 0-11.8-3.8-13.7-9.1l-7.8 6.1C6.4 42.6 14.6 48 24 48z"/>
+      </svg>
+      <span>الدخول بجوجل</span>
+    </button>
+    <div class="invite-wrap" id="inviteWrap">
+      <label class="invite-label" for="inviteCodeInput">كود الدعوة <span class="invite-opt">(اختياري)</span></label>
+      <input id="inviteCodeInput" class="invite-input" type="text" maxlength="12" dir="ltr"
+             autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXXXX" data-no-i18n>
+      <p class="invite-hint">لديك كود من صديق؟ أدخله واحصل على سبعة أيام هدية. الكود للحسابات المرتبطة بجوجل.</p>
+    </div>
+    <button class="guest-link" id="guestBtn" type="button">أو حاول كضيف</button>
+    <p class="auth-msg" id="authMsg"></p>
+    <p class="auth-foot">للتواصل: <a href="https://wa.me/201008189520" target="_blank" rel="noopener">واتساب</a></p>
+  </div>
+</section>
+
+<!-- ============ الحساب محظور ============ -->
+<section class="screen ban" id="banScreen" aria-hidden="true">
+  <div class="ban-inner">
+    <div class="ban-icon" aria-hidden="true">
+      <svg viewBox="0 0 24 24"><path d="M12 3 4.5 6v5.6c0 4.4 3.1 8.3 7.5 9.4 4.4-1.1 7.5-5 7.5-9.4V6L12 3Z"/><path d="M12 9v4"/><path d="M12 16.2h.01"/></svg>
+    </div>
+    <h2>ممنوع من «غريب»</h2>
+    <p class="ban-scope">ونيس يعمل عادة — الحظر على «غريب» فقط.</p>
+    <p class="ban-reason" id="banReason">—</p>
+    <div class="ban-rows">
+      <div class="ban-row"><span>الحظر حتى</span><b id="banWhen">—</b></div>
+      <div class="ban-row" id="banLeftRow"><span>المتبقي</span><b id="banLeft">—</b></div>
+    </div>
+    <div class="ban-result hidden" id="banResult">
+      <p class="ban-result-title" id="banResultTitle"></p>
+      <p class="ban-result-text" id="banResultText"></p>
+    </div>
+    <div id="banAppealWrap">
+      <button class="gold ban-appeal-btn" id="banAppealBtn" type="button">تقديم طعن</button>
+    </div>
+    <button class="ban-link ban-back" id="banBackBtn" type="button">رجوع</button>
+    <div class="ban-form hidden" id="banAppealForm">
+      <textarea id="banAppealText" rows="4" maxlength="1000" placeholder="اكتب تفاصيل طعنك هنا."></textarea>
+      <button class="gold ban-appeal-btn" id="banAppealSend" type="button">إرسال</button>
+      <button class="ban-link" id="banAppealCancel" type="button">إلغاء</button>
+    </div>
+    <p class="ban-count" id="banCount"></p>
+    <p class="ban-note" id="banNote"></p>
+    <p class="auth-foot">للتواصل مع الدعم: <a href="https://wa.me/201008189520" target="_blank" rel="noopener">واتساب</a></p>
+  </div>
+</section>
+
+<!-- ============ صندوق الرسائل ============ -->
+<section class="screen inbox" id="inboxScreen" aria-hidden="true">
+  <header class="inbox-head">
+    <button class="icon-btn" id="inboxBack" type="button" aria-label="رجوع">
+      <svg class="ic-back" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
+    </button>
+    <h2>الرسائل</h2>
+    <button class="inbox-readall" id="inboxReadAll" type="button">تعليم الكل كمقروء</button>
+  </header>
+  <div class="inbox-list" id="inboxList"><p class="ad-note">جارٍ جلب الرسائل…</p></div>
+</section>
+
+<!-- ============ أول مرة: عرفني بنفسك ============ -->
+<section class="screen profile" id="profileGate" aria-hidden="true">
+  <div class="auth-inner">
+    <button class="icon-btn profile-back hidden" id="profileBack" type="button" aria-label="رجوع">
+      <svg class="ic-back" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
+    </button>
+    <img src="icons/icon-192.png" alt="" class="auth-avatar">
+    <h2>قبل أن نبدأ</h2>
+    <p class="auth-sub">عرّفني بنفسك سريعًا، ثم نبدأ على الفور.</p>
+    <div class="prof-form">
+      <label class="prof-field">
+        <span>الاسم</span>
+        <input id="profileName" type="text" maxlength="30" placeholder="اسمك" autocomplete="name">
+      </label>
+      <label class="prof-field">
+        <span>السن</span>
+        <input id="profileAge" type="number" min="5" max="99" inputmode="numeric" placeholder="مثال: ٢٤">
+      </label>
+      <div class="prof-field">
+        <span>البلد</span>
+        <button class="prof-country" id="profileCountryBtn" type="button">
+          <span class="pc-flag" id="profileCountryFlag">🇪🇬</span>
+          <span class="pc-name" id="profileCountryName">مصر</span>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 10l6 6 6-6"/></svg>
+        </button>
+      </div>
+      <div class="prof-field">
+        <span>ذكر أم أنثى؟</span>
+        <div class="prof-gender" id="profileGender">
+          <button type="button" data-g="male">ذكر</button>
+          <button type="button" data-g="female">أنثى</button>
+        </div>
+      </div>
+    </div>
+    <button class="prof-go" id="profileSave" type="button">لنبدأ</button>
+    <button class="guest-link" id="profileSkip" type="button">تخطي</button>
+    <p class="auth-msg" id="profileMsg"></p>
+  </div>
+</section>
+
+<!-- ============ ونيس VIP ============ -->
+<section class="screen" id="vipScreen" aria-hidden="true">
+  <header class="screen-head">
+    <button class="icon-btn" id="vipClose" type="button" aria-label="رجوع">
+      <svg class="ic-back" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
+    </button>
+    <h2>ونيس VIP</h2>
+    <span class="head-spacer"></span>
+  </header>
+  <div class="screen-body">
+    <div class="card vip-card">
+      <div class="vip-badge" id="vipBadge">VIP</div>
+      <h3 class="vip-title">ونيس VIP</h3>
+      <p class="vip-line">بلا أي حد للرسائل — تحدّث مع ونيس براحتك طوال اليوم.</p>
+      <p class="vip-line muted" id="vipFreeNote">بدون VIP لديك ٣٠ رسالة في اليوم على الشات.</p>
+    </div>
+
+    <div class="card hidden" id="vipActiveCard">
+      <h3>اشتراكك سارٍ</h3>
+      <p class="vip-line" id="vipActiveLine"></p>
+      <p class="vip-line muted">إذا انتهى الاشتراك، ستجد الباقات هنا مرة أخرى.</p>
+    </div>
+
+    <div id="vipBuyBox">
+      <div class="vip-plans" id="vipPlans">
+        <button class="vip-plan on" data-plan="m" type="button">
+          <span class="vp-name">شهر</span>
+          <span class="vp-price">١٠٠ جنيه</span>
+        </button>
+        <button class="vip-plan" data-plan="q" type="button">
+          <span class="vp-name">٣ شهور</span>
+          <span class="vp-price">٢٥٠ جنيه</span>
+          <span class="vp-save">وفّر ٥٠ جنيه</span>
+        </button>
+        <button class="vip-plan" data-plan="h" type="button">
+          <span class="vp-name">٦ شهور</span>
+          <span class="vp-price">٤٥٠ جنيه</span>
+          <span class="vp-save">وفّر ١٥٠ جنيه</span>
+        </button>
+        <button class="vip-plan best" data-plan="y" type="button">
+          <span class="vp-name">سنة</span>
+          <span class="vp-price">٨٥٠ جنيه</span>
+          <span class="vp-save">وفّر ٣٥٠ جنيه</span>
+        </button>
+      </div>
+
+      <div class="card">
+        <h3>كيف تشترك</h3>
+        <ol class="vip-steps">
+          <li>حوّل المبلغ على <b>فودافون كاش</b> على الرقم <b dir="ltr" class="vip-num">01008189520</b></li>
+          <li>التقط صورة أو لقطة شاشة للتحويل.</li>
+          <li>أرسلها لنا على واتساب على نفس الرقم.</li>
+        </ol>
+        <a class="primary-btn vip-wa" id="vipWa" href="#" target="_blank" rel="noopener">أرسل التحويل على واتساب</a>
+        <p class="vip-line muted">سيتم التفعيل يدويًا في أقرب وقت بعد مراجعة التحويل.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ عن التطبيق ============ -->
+<section class="screen" id="aboutScreen" aria-hidden="true">
+  <header class="screen-head">
+    <button class="icon-btn" id="aboutClose" type="button" aria-label="رجوع">
+      <svg class="ic-back" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
+    </button>
+    <h2>عن التطبيق</h2>
+    <span class="head-spacer"></span>
+  </header>
+  <div class="screen-body">
+    <div class="card about-head">
+      <img src="icons/icon-192.png" alt="" class="about-avatar">
+      <h3 id="aboutName">Wanees</h3>
+      <p class="about-ver" id="aboutVer"></p>
+      <p class="about-desc">ذكاء اصطناعي كامل يفهمك ويرد عليك بالصوت — صور، بحث، ومكالمات.</p>
+    </div>
+
+    <div class="card">
+      <h3>المطوّر</h3>
+      <p class="about-dev" dir="ltr" data-no-i18n>Saddam Awni</p>
+      <a class="support-link" href="https://wa.me/201008189520?text=%D8%A7%D9%82%D8%AA%D8%B1%D8%A7%D8%AD%20%2F%20%D8%B4%D9%83%D9%88%D9%89%20%D8%A8%D8%AE%D8%B5%D9%88%D8%B5%20%D8%AA%D8%B7%D8%A8%D9%8A%D9%82%20%D9%88%D9%86%D9%8A%D8%B3%3A" target="_blank" rel="noopener">
+        <span class="s-label">واتساب</span>
+        <svg class="ci ci-wa" viewBox="0 0 24 24" aria-hidden="true"><path d="M12.04 2.5a9.4 9.4 0 0 0-8.1 14.2L2.5 21.5l4.9-1.4a9.4 9.4 0 1 0 4.64-17.6zm0 17.1a7.7 7.7 0 0 1-3.93-1.07l-.28-.17-2.9.83.8-2.82-.18-.29a7.7 7.7 0 1 1 6.49 3.52zm4.32-5.72c-.24-.12-1.42-.7-1.64-.78-.22-.08-.38-.12-.54.12-.16.24-.62.78-.76.94-.14.16-.28.18-.52.06a6.3 6.3 0 0 1-1.86-1.15 7 7 0 0 1-1.29-1.6c-.13-.24 0-.37.11-.49.11-.11.24-.28.36-.42.12-.14.16-.24.24-.4.08-.16.04-.3-.02-.42-.06-.12-.54-1.3-.74-1.78-.2-.47-.4-.4-.54-.4h-.46c-.16 0-.42.06-.64.3-.22.24-.84.82-.84 2s.86 2.32.98 2.48c.12.16 1.7 2.6 4.12 3.64.58.25 1.03.4 1.38.51.58.19 1.11.16 1.53.1.46-.07 1.42-.58 1.62-1.14.2-.56.2-1.04.14-1.14-.06-.1-.22-.16-.46-.28z"/></svg>
+        <span class="s-value">01008189520</span>
+      </a>
+    </div>
+
+    <div class="card">
+      <h3>سجل التحديثات</h3>
+      <div class="changelog" id="changelog"></div>
+    </div>
+
+    <a class="card row-link" href="about.html">
+      <span>عن ونيس والمطوّر</span>
+      <svg class="ic-fwd" viewBox="0 0 24 24" aria-hidden="true"><path d="m14 6-6 6 6 6"/></svg>
+    </a>
+  </div>
+</section>
+
+<!-- ============ الترحيب ============ -->
+<section class="sheet hidden" id="welcomeSheet" aria-hidden="true">
+  <div class="sheet-card welcome">
+    <img src="icons/icon-192.png" alt="" class="welcome-avatar">
+    <h2 id="welcomeName">Wanees</h2>
+    <p>التطبيق غير متاح الآن. كلّمنا وسنعيده لك في أقرب وقت.</p>
+    <div class="welcome-actions">
+      <a class="primary-btn" href="https://wa.me/201008189520" target="_blank" rel="noopener">كلمنا على واتساب</a>
+    </div>
+  </div>
+</section>
+
+<div class="lightbox hidden" id="lightbox" aria-hidden="true">
+  <img id="lightboxImg" alt="">
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script src="assets/config.js?v=115"></script>
+<script src="assets/i18n.js?v=115"></script>
+<script src="assets/data.js?v=115"></script>
+<script src="assets/serverprompt.js?v=115"></script>
+<script src="assets/providers.js?v=115"></script>
+<script src="assets/stickers.js?v=115"></script>
+<script src="assets/prompt.js?v=115"></script>
+<script src="assets/convo.js?v=115"></script>
+<script src="assets/live.js?v=115"></script>
+<script src="assets/livecall.js?v=115"></script>
+<script src="assets/stranger.js?v=115"></script>
+<script src="assets/frames.js?v=115"></script>
+<script src="assets/app.js?v=115"></script>
+
+<!-- اختيار البلد -->
+<div class="country-sheet hidden" id="countrySheet" aria-hidden="true">
+  <div class="cs-inner">
+    <div class="cs-head">
+      <h3>اختر بلدك</h3>
+      <button class="icon-btn" id="countryClose" type="button" aria-label="قفل">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </div>
+    <input id="countrySearch" type="search" placeholder="ابحث عن البلد..." autocomplete="off">
+    <div class="cs-list" id="countryList"></div>
+  </div>
+</div>
+</body>
+</html>
