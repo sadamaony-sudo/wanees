@@ -2439,3 +2439,15 @@ html[data-theme="light"] .vip-mark.t-y{color:#2A1804;background:linear-gradient(
 .vip-plans{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .vip-plan{display:flex;flex-direction:column;gap:2px;align-items:flex-start}
 .vip-plan.best{border-color:rgba(243,173,84,.45)}
+
+/* ---------- أسعار الباقات: ممنوع أي قص ---------- */
+.sheet-card{overflow:visible}
+.vip-sheet{padding-inline:18px}
+.vs-plan{padding-inline:16px;gap:12px}
+.vs-plan .vp-l{min-width:0;overflow:visible}
+.vs-plan .vp-p{
+  flex:0 0 auto;overflow:visible;white-space:nowrap;text-overflow:clip;
+  margin:0;padding:0;direction:rtl;unicode-bidi:isolate;
+}
+.vs-plans{overflow:visible}
+.vip-plan .vp-price{overflow:visible;white-space:nowrap;text-overflow:clip}

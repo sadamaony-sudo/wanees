@@ -151,7 +151,7 @@
      ========================================================== */
 
   var APP_VERSION = "1.0";
-  var BUILD = 82;                    /* بيتزوّد مع كل زيب */
+  var BUILD = 83;                    /* بيتزوّد مع كل زيب */
 
   /* سجل التحديثات: الأحدث فوق. زوّد سطر واحد في الأول لكل تحديث. */
   /* سجل التحديثات: إدخال واحد نضيف — التطبيق لسه بيتعرض لأول مرة،
@@ -2929,7 +2929,7 @@
   var VIP_PLANS = {
     m: { name: "شهر", price: "١٠٠ جنيه", per: "١٠٠ جنيه", wa: "شهر — ١٠٠ جنيه", months: 1 },
     q: { name: "٣ شهور", price: "٢٥٠ جنيه", per: "٨٣ جنيه", wa: "٣ شهور — ٢٥٠ جنيه", months: 3 },
-    h: { name: "٦ شهور", price: "٥٠٠ جنيه", per: "٨٣ جنيه", wa: "٦ شهور — ٥٠٠ جنيه", months: 6 },
+    h: { name: "٦ شهور", price: "٤٥٠ جنيه", per: "٧٥ جنيه", wa: "٦ شهور — ٤٥٠ جنيه", months: 6 },
     y: { name: "سنة", price: "٨٥٠ جنيه", per: "٧١ جنيه", wa: "سنة — ٨٥٠ جنيه", months: 12, best: true }
   };
   var vipPlan = "m";
@@ -3324,27 +3324,10 @@
     try { return (window.WaneesI18n && window.WaneesI18n.t) ? window.WaneesI18n.t(s) : s; } catch (e) { return s; }
   }
 
-  /* المدة المتبقية بلغة الواجهة (العربي من banLeftText، الإنجليزي هنا) */
+  /* المدة المتبقية: نفس الدالة المشتركة */
   function vipLeftText(until) {
     if (!until) return "";
-    var ms = until - Date.now();
-    if (ms <= 0) return T18("خلص");
-    var en = false;
-    try { en = window.WaneesI18n && window.WaneesI18n.getLang && window.WaneesI18n.getLang() === "en"; } catch (e) {}
-    if (!en) return banLeftText(until);
-    var mins = Math.floor(ms / 60000), hours = Math.floor(mins / 60), days = Math.floor(hours / 24);
-    if (days >= 60) {
-      var y = Math.floor(days / 365), mo = Math.floor((days - y * 365) / 30), out = [];
-      if (y) out.push(y + (y > 1 ? " years" : " year"));
-      if (mo) out.push(mo + (mo > 1 ? " months" : " month"));
-      return out.join(" ") || (days + " days");
-    }
-    if (days > 0) {
-      var hh = hours % 24;
-      return days + (days > 1 ? " days" : " day") + (hh ? " " + hh + "h" : "");
-    }
-    if (hours > 0) return hours + (hours > 1 ? " hours" : " hour");
-    return Math.max(1, mins) + " min";
+    return formatRemaining(Number(until) - Date.now());
   }
 
   function paintVipSheet() {
@@ -5319,31 +5302,68 @@
     return arNum(n) + " " + (manyPlus || many);
   }
 
-  function banLeftText(until) {
-    if (!until) return "";
-    var ms = until - Date.now();
-    if (ms <= 0) return "خلص";
-    var mins = Math.floor(ms / 60000);
-    var hours = Math.floor(mins / 60);
-    var days = Math.floor(hours / 24);
-    var parts = [];
+  /* ============ عدّاد الوقت: دالة واحدة لكل مكان ============
+     شاشة الحظر، شيت VIP، وأي مدة في التطبيق بتمرق من هنا.
+       days   = floor(totalHours / 24)
+       hours  = totalHours % 24
+       minutes= floor(totalMs / 60000) % 60
+     فوق ٣٠ يوم بنعرض سنين وشهور بدل رقم كبير.
+     مفيش تنوين ومفيش تكرار (مفيش «يومان ويومان»). */
+  function formatRemaining(ms) {
+    ms = Number(ms) || 0;
+    var en = false;
+    try { en = window.WaneesI18n && window.WaneesI18n.getLang && window.WaneesI18n.getLang() === "en"; } catch (e) {}
+    if (ms <= 0) return en ? "Done" : "خلص";
 
-    /* مدة طويلة (حظر ٧ سنين مثلًا): بنعرضها سنين وشهور،
-       مش ٢٥٢٤ يوم — رقم مالوش معنى في وش المستخدم */
-    if (days >= 60) {
+    var totalMins = Math.floor(ms / 60000);
+    /* تقريب لأقرب ساعة: ٢ ساعة و٥٩ دقيقة تتقري «٣ ساعات» مش «ساعتان و٥٩ دقيقة» */
+    if (totalMins % 60 >= 55) totalMins += 60 - (totalMins % 60);
+    var totalHours = Math.floor(totalMins / 60);
+    var days = Math.floor(totalHours / 24);
+    var hours = totalHours % 24;
+    var mins = totalMins % 60;
+
+    /* وحدة واحدة بالعربي أو بالإنجليزي */
+    var U = {
+      day:   ["يوم واحد", "يومان", "أيام", "يوم", "day", "days"],
+      hour:  ["ساعة واحدة", "ساعتان", "ساعات", "ساعة", "hour", "hours"],
+      min:   ["دقيقة واحدة", "دقيقتان", "دقائق", "دقيقة", "minute", "minutes"],
+      month: ["شهر واحد", "شهران", "أشهر", "شهر", "month", "months"],
+      year:  ["سنة واحدة", "سنتان", "سنوات", "سنة", "year", "years"]
+    };
+    function cnt(n, u) {
+      var k = U[u];
+      if (en) return n === 1 ? ("1 " + k[4]) : (n + " " + k[5]);
+      return fushaCount(n, k[0], k[1], k[2], k[3]);
+    }
+    function join(a) { return a.join(en ? " " : " و"); }
+
+    /* مدة طويلة (فوق شهر): سنين وشهور بدل رقم كبير */
+    if (days > 30) {
       var years = Math.floor(days / 365);
       var months = Math.floor((days - years * 365) / 30);
-      if (years > 0) parts.push(fushaCount(years, "سنة واحدة", "سنتان", "سنوات", "سنة"));
-      if (months > 0 && parts.length < 2) parts.push(fushaCount(months, "شهر واحد", "شهران", "أشهر", "شهر"));
-      if (!parts.length) parts.push(fushaCount(days, "يوم واحد", "يومان", "أيام", "يوم"));
-      return parts.join(" و");
+      var parts = [];
+      if (years > 0) parts.push(cnt(years, "year"));
+      if (months > 0) parts.push(cnt(months, "month"));
+      if (!parts.length) parts.push(cnt(days, "day"));
+      return join(parts.slice(0, 2));
     }
+    if (days > 0) {
+      var out = [cnt(days, "day")];
+      if (hours > 0) out.push(cnt(hours, "hour"));
+      return join(out);
+    }
+    if (hours > 0) {
+      var o2 = [cnt(hours, "hour")];
+      if (hours < 3 && mins > 0) o2.push(cnt(mins, "min"));
+      return join(o2);
+    }
+    return cnt(Math.max(1, mins), "min");
+  }
 
-    if (days > 0) parts.push(fushaCount(days, "يوم واحد", "يومان", "أيام", "يوم"));
-    var hh = hours % 24;
-    if (hh > 0 && parts.length < 2) parts.push(fushaCount(hh, "ساعة واحدة", "ساعتان", "ساعات", "ساعة"));
-    if (!parts.length) parts.push(fushaCount(Math.max(1, mins), "دقيقة واحدة", "دقيقتان", "دقائق", "دقيقة"));
-    return parts.join(" و");
+  function banLeftText(until) {
+    if (!until) return "";
+    return formatRemaining(Number(until) - Date.now());
   }
 
   function paintBanLeft() {
