@@ -12,8 +12,8 @@ permissions:
   contents: write
 
 env:
-  APP_VERSION_CODE: "116"
-  APP_VERSION_NAME: "1.16"
+  APP_VERSION_CODE: "117"
+  APP_VERSION_NAME: "1.17"
 
 jobs:
   apk:
