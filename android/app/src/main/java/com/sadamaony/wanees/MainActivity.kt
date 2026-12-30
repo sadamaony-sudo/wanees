@@ -14,6 +14,7 @@ import android.webkit.CookieManager
 import android.webkit.JavascriptInterface
 import android.webkit.PermissionRequest
 import android.webkit.WebChromeClient
+import android.webkit.ValueCallback
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -31,6 +32,7 @@ class MainActivity : Activity() {
     private var authTokenPending = ""
     private var injectedOnce = false
     private var pendingAudio: PermissionRequest? = null
+    private var pendingFile: ValueCallback<Array<Uri>>? = null
     private lateinit var updateBtn: TextView
     private lateinit var diagLabel: TextView
     private var tickCount = 0
@@ -163,6 +165,31 @@ class MainActivity : Activity() {
             }
         }
         web.webChromeClient = object : WebChromeClient() {
+            override fun onShowFileChooser(
+                view: WebView?,
+                callback: ValueCallback<Array<Uri>>?,
+                params: FileChooserParams?
+            ): Boolean {
+                pendingFile?.onReceiveValue(null)
+                pendingFile = callback
+                val intent = try {
+                    params?.createIntent()
+                } catch (e: Exception) {
+                    null
+                } ?: Intent(Intent.ACTION_GET_CONTENT).apply {
+                    addCategory(Intent.CATEGORY_OPENABLE)
+                    type = "*/*"
+                }
+                return try {
+                    @Suppress("DEPRECATION")
+                    startActivityForResult(intent, REQ_FILE)
+                    true
+                } catch (e: Exception) {
+                    pendingFile = null
+                    false
+                }
+            }
+
             override fun onPermissionRequest(request: PermissionRequest?) {
                 if (request == null) return
                 if (!request.resources.contains(PermissionRequest.RESOURCE_AUDIO_CAPTURE)) {
@@ -347,6 +374,17 @@ class MainActivity : Activity() {
         }
     }
 
+    @Deprecated("startActivityForResult is still fine for the file picker")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode != REQ_FILE) return
+        val cb = pendingFile
+        pendingFile = null
+        if (cb == null) return
+        val uri = data?.data
+        cb.onReceiveValue(if (resultCode == RESULT_OK && uri != null) arrayOf(uri) else null)
+    }
+
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         if (requestCode != REQ_MIC) return
@@ -362,6 +400,7 @@ class MainActivity : Activity() {
 
     companion object {
         private const val REQ_MIC = 31
+        private const val REQ_FILE = 41
         private const val OUR_HOST = "sadamaony-sudo.github.io"
 
         /** التطبيق قدام المستخدم دلوقتي؟ الرنة بتفرق على الأساس ده. */
