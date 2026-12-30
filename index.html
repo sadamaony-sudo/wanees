@@ -16,7 +16,7 @@
 <link rel="apple-touch-icon" href="icons/apple-touch-icon-180.png">
 <script>try{if(localStorage.getItem("wanees_theme")==="light")document.documentElement.setAttribute("data-theme","light");}catch(e){}</script>
 <style>html{background:#0C0C18}html[data-theme="light"]{background:#FBF6EC}</style>
-<link rel="stylesheet" href="assets/styles.css?v=86">
+<link rel="stylesheet" href="assets/styles.css?v=87">
 </head>
 <body>
 
@@ -668,10 +668,11 @@
     <div class="ban-icon" aria-hidden="true">
       <svg viewBox="0 0 24 24"><path d="M12 3 4.5 6v5.6c0 4.4 3.1 8.3 7.5 9.4 4.4-1.1 7.5-5 7.5-9.4V6L12 3Z"/><path d="M12 9v4"/><path d="M12 16.2h.01"/></svg>
     </div>
-    <h2>حسابك محظور</h2>
+    <h2>ممنوع من «غريب»</h2>
+    <p class="ban-scope">ونيس شغال عادي — الحظر على «غريب» بس.</p>
     <p class="ban-reason" id="banReason">—</p>
     <div class="ban-rows">
-      <div class="ban-row"><span>مدة الحظر</span><b id="banWhen">—</b></div>
+      <div class="ban-row"><span>الحظر لحد</span><b id="banWhen">—</b></div>
       <div class="ban-row" id="banLeftRow"><span>المتبقي</span><b id="banLeft">—</b></div>
     </div>
     <div class="ban-result hidden" id="banResult">
@@ -681,6 +682,7 @@
     <div id="banAppealWrap">
       <button class="gold ban-appeal-btn" id="banAppealBtn" type="button">تقديم طعن</button>
     </div>
+    <button class="ban-link ban-back" id="banBackBtn" type="button">رجوع</button>
     <div class="ban-form hidden" id="banAppealForm">
       <textarea id="banAppealText" rows="4" maxlength="1000" placeholder="اكتب تفاصيل طعنك هنا."></textarea>
       <button class="gold ban-appeal-btn" id="banAppealSend" type="button">إرسال</button>
@@ -856,17 +858,17 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<script src="assets/config.js?v=86"></script>
-<script src="assets/i18n.js?v=86"></script>
-<script src="assets/data.js?v=86"></script>
-<script src="assets/providers.js?v=86"></script>
-<script src="assets/stickers.js?v=86"></script>
-<script src="assets/prompt.js?v=86"></script>
-<script src="assets/convo.js?v=86"></script>
-<script src="assets/live.js?v=86"></script>
-<script src="assets/livecall.js?v=86"></script>
-<script src="assets/stranger.js?v=86"></script>
-<script src="assets/app.js?v=86"></script>
+<script src="assets/config.js?v=87"></script>
+<script src="assets/i18n.js?v=87"></script>
+<script src="assets/data.js?v=87"></script>
+<script src="assets/providers.js?v=87"></script>
+<script src="assets/stickers.js?v=87"></script>
+<script src="assets/prompt.js?v=87"></script>
+<script src="assets/convo.js?v=87"></script>
+<script src="assets/live.js?v=87"></script>
+<script src="assets/livecall.js?v=87"></script>
+<script src="assets/stranger.js?v=87"></script>
+<script src="assets/app.js?v=87"></script>
 
 <!-- اختيار البلد -->
 <div class="country-sheet hidden" id="countrySheet" aria-hidden="true">
