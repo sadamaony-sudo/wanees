@@ -27,7 +27,7 @@
   };
 
   var KEY = "wanees_admin";
-  var BUILD = "61";
+  var BUILD = "62";
   var found = null;                            /* الحساب اللي في نتيجة البحث */
 
   function $(id) { return document.getElementById(id); }
@@ -355,7 +355,7 @@
   /* ---------- الإقلاع ---------- */
   function boot() {
     var bd = $("adBuild");
-    if (bd) bd.textContent = "نسخة ٦١";
+    if (bd) bd.textContent = "نسخة ٦٢";
     var s = session();
     if (s) {
       if (String(s.email || "").toLowerCase() !== CFG.owner.toLowerCase()) {

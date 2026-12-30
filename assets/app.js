@@ -151,7 +151,7 @@
      ========================================================== */
 
   var APP_VERSION = "1.0";
-  var BUILD = 61;                    /* بيتزوّد مع كل زيب */
+  var BUILD = 62;                    /* بيتزوّد مع كل زيب */
 
   /* سجل التحديثات: الأحدث فوق. زوّد سطر واحد في الأول لكل تحديث. */
   /* سجل التحديثات: إدخال واحد نضيف — التطبيق لسه بيتعرض لأول مرة،
@@ -690,7 +690,7 @@
     if (msg.chips && msg.chips.length) {
       html += '<div class="chips">' + msg.chips.map(function (c) {
         if (c.act) {
-          return '<button type="button" class="chip act" data-act="' + escapeHtml(c.act) +
+          return '<button type="button" class="chip act' + (c.muted ? " muted" : "") + '" data-act="' + escapeHtml(c.act) +
             '" data-text="' + escapeHtml(c.data || "") + '">' + escapeHtml(c.label) + "</button>";
         }
         return '<span class="chip' + (c.muted ? " muted" : "") + '">' + escapeHtml(c.label) + "</span>";
@@ -1533,14 +1533,26 @@
     }
     var msg;
     if (status === 429 && code.indexOf("limit_reached") >= 0) {
-      /* الكوتة خلصت: السيرفر بيبعت رسالته بنفسه، وبنقفل خانة الكتابة */
+      /* الكوتة خلصت: بنقفل خانة الكتابة، وبندعوه لـVIP مرة واحدة في اليوم */
       var q = quotaInfo();
-      quotaSave(q ? q.cap : 30);
+      var qcap = q ? q.cap : (Number(err && err.cap) || 30);
+      quotaSave(qcap);
       paintQuota();
-      var qmsg = (err && err.serverMessage) || "خلص حد رسايلك النهاردة. بكرة يرجع تاني.";
-      pushMessage({ role: "bot", text: qmsg, ts: Date.now(), chips: [] });
-      renderAll();
-      scrollToEnd(true);
+      if (!quotaNoticeShown()) {
+        quotaNoticeShown(true);
+        pushMessage({
+          role: "bot",
+          text: "خلصت الـ" + arNum(qcap) + " رسالة بتوع النهاردة.\n\n" +
+                "تقدر تشترك في VIP وتكمل على طول، أو تستنى لبكرة الصبح.",
+          ts: Date.now(),
+          chips: [
+            { label: "اشترك في VIP", act: "vip" },
+            { label: "بكرة", act: "quota-ok", muted: true }
+          ]
+        });
+        renderAll();
+        scrollToEnd(true);
+      }
       return;
     }
     if (status === 429 || code.indexOf("quota") >= 0 || code.indexOf("limit") >= 0) {
@@ -2974,7 +2986,8 @@
     if (vipActive()) return null;
     var sess = T.getSession && T.getSession();
     if (!sess) return null;
-    var cap = (sess.caps && sess.caps.chat != null) ? Number(sess.caps.chat) : Number(sess.chat_cap);
+    /* chat_cap هو رقم السيرفر للشات. caps.chat حاجة تانية (سقف عام) ومش بتاعة العداد. */
+    var cap = Number(sess.chat_cap);
     if (!isFinite(cap) || cap <= 0) return null;
     var used = 0;
     if (sess.usage && sess.usage.chat != null) used = Number(sess.usage.chat);
@@ -3005,6 +3018,17 @@
     } catch (e) {}
   }
 
+  /* رسالة الحد تظهر مرة واحدة في اليوم، وأي رسالة بعدها تتجاهل بهدوء */
+  function quotaNoticeShown(set) {
+    var key = "wanees_quota_notice";
+    var day = quotaDayKey();
+    var cur = "";
+    try { cur = localStorage.getItem(key) || ""; } catch (e) {}
+    if (set === true) { try { localStorage.setItem(key, day); } catch (e) {} return true; }
+    if (set === false) { try { localStorage.removeItem(key); } catch (e) {} return false; }
+    return cur === day;
+  }
+
   function paintQuota() {
     var el = $("quotaNote");
     if (!el) return;
@@ -3022,7 +3046,7 @@
       setComposerBlocked(false);
     } else {
       el.classList.add("off");
-      el.textContent = "خلصت رسايل النهاردة. بكرة الصبح بيرجع تاني.";
+      el.textContent = "خلصت رسايل النهاردة.";
       setComposerBlocked(true);
     }
   }
@@ -3054,6 +3078,12 @@
     var active = vipActive();
     var activeCard = $("vipActiveCard"), buyBox = $("vipBuyBox"), badge = $("vipBadge");
     var note = $("vipFreeNote");
+    if (note) {
+      var qc = quotaInfo();
+      note.textContent = qc
+        ? ("من غير VIP عندك " + arNum(qc.cap) + " رسالة في اليوم على الشات.")
+        : "من غير VIP عندك حد رسايل في اليوم على الشات.";
+    }
     if (activeCard) activeCard.classList.toggle("hidden", !active);
     if (buyBox) buyBox.classList.toggle("hidden", active);
     if (badge) badge.textContent = active ? "شغال" : "VIP";
@@ -5034,6 +5064,23 @@
       if (act && act.getAttribute("data-act") === "retry-chat") {
         act.disabled = true;
         retryChatLoad();
+        return;
+      }
+      if (act && act.getAttribute("data-act") === "vip") {
+        openVip();
+        return;
+      }
+      if (act && act.getAttribute("data-act") === "quota-ok") {
+        var box = act.closest ? act.closest(".msg") : null;
+        if (box) {
+          var idx = state.messages.length - 1;
+          /* بنشيل رسالة الحد من الشات (آخر رسالة بوت بنفس النص) */
+          for (var mi = state.messages.length - 1; mi >= 0; mi--) {
+            if (state.messages[mi].chips && state.messages[mi].chips.some(function (c) { return c.act === "quota-ok"; })) { idx = mi; break; }
+          }
+          if (idx >= 0) state.messages.splice(idx, 1);
+          renderAll();
+        }
         return;
       }
       if (act && act.getAttribute("data-act") === "device") {

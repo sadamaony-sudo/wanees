@@ -330,11 +330,10 @@
           if (searchErr && payload.onSearchError) payload.onSearchError(searchErr);
           var cap = parseInt(res.headers.get("x-chat-cap") || "0", 10);
           var used = parseInt(res.headers.get("x-chat-used") || "0", 10);
-          if (cap && session) {
-            session.caps = session.caps || {};
+          if (session) {
             session.usage = session.usage || {};
-            session.caps.chat = cap;
-            session.usage.chat = used;
+            if (cap > 0) session.chat_cap = cap;      /* نفس اسم الحقل اللي في رد الدخول */
+            if (isFinite(used) && used >= 0) session.usage.chat = used;
           }
           var ct = res.headers.get("content-type") || "";
           if (ct.indexOf("text/event-stream") >= 0 && res.body) {

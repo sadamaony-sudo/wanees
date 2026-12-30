@@ -2141,3 +2141,8 @@ html[data-theme="light"] .st-wave span.on{background:var(--amber)}
 .report-text:focus{border-color:rgba(243,173,84,.5)}
 #strangerReportBtn.off{opacity:.45}
 #strangerReportBtn:disabled{opacity:.45}
+.chip.act[data-act="vip"]{
+  background:linear-gradient(150deg, var(--amber-2), var(--amber-deep));
+  border-color:transparent;color:#2A1804;font-weight:800;padding:8px 14px;
+}
+.chip.act.muted{opacity:.75}
