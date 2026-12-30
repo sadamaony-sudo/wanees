@@ -200,8 +200,7 @@ class RingingActivity : Activity() {
         try { speech?.stop(); speech?.release() } catch (e: Exception) {}
         speech = null
         try { vib?.cancel() } catch (e: Exception) {}
-        val nm = getSystemService(android.app.NotificationManager::class.java)
-        try { nm.cancel(1002) } catch (e: Exception) {}
+        Notify.cancelRing(this)
     }
 
     private fun missed() {
@@ -252,7 +251,7 @@ class RingingActivity : Activity() {
         if (token.isEmpty() || text.isBlank()) return null
         var conn: HttpURLConnection? = null
         try {
-            conn = (URL("${ReminderService.BASE}/api/tts").openConnection() as HttpURLConnection).apply {
+            conn = (URL("${AlarmScheduler.BASE}/api/tts").openConnection() as HttpURLConnection).apply {
                 requestMethod = "POST"
                 doOutput = true
                 connectTimeout = 15000
