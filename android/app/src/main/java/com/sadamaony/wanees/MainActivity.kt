@@ -7,6 +7,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
 import android.net.Uri
+import android.webkit.WebResourceRequest
 import android.os.Build
 import android.os.Bundle
 import android.os.PowerManager
@@ -26,6 +27,8 @@ import android.widget.FrameLayout
 class MainActivity : Activity() {
 
     private lateinit var web: WebView
+    private var authTokenPending = ""
+    private var injectedOnce = false
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -57,14 +60,50 @@ class MainActivity : Activity() {
             override fun onPageFinished(view: WebView?, url: String?) {
                 super.onPageFinished(view, url)
                 view?.evaluateJavascript(WATCH_JS, null)
+                if (authTokenPending.isNotEmpty() && !injectedOnce) {
+                    injectedOnce = true
+                    val js = "(function(){try{if(!localStorage.getItem('wanees_session')){" +
+                        "localStorage.setItem('wanees_session',JSON.stringify({token:" + jsString(authTokenPending) + "}));" +
+                        "location.reload();}}catch(e){}})();"
+                    view?.evaluateJavascript(js, null)
+                }
+            }
+
+            override fun shouldOverrideUrlLoading(view: WebView?, req: WebResourceRequest?): Boolean {
+                val u = req?.url?.toString() ?: return false
+                if (u.contains("accounts.google.com")) {
+                    openInChrome()
+                    return true
+                }
+                return false
             }
         }
         web.webChromeClient = WebChromeClient()
-        web.loadUrl(SITE)
+
+        val fromLink = tokenFromLink(intent)
+        if (fromLink.isNotEmpty()) {
+            authTokenPending = fromLink
+            Prefs.setToken(this, fromLink)
+            web.loadUrl(appTokenUrl(fromLink))
+        } else {
+            web.loadUrl(SITE)
+        }
 
         askNotifications()
         ReminderService.start(this)
         askBattery()
+    }
+
+    override fun onNewIntent(intent: Intent?) {
+        super.onNewIntent(intent)
+        val t = tokenFromLink(intent)
+        if (t.isNotEmpty()) {
+            authTokenPending = t
+            injectedOnce = false
+            Prefs.setToken(this, t)
+            web.loadUrl(appTokenUrl(t))
+            ReminderService.start(this)
+        }
     }
 
     override fun onResume() {
@@ -115,6 +154,39 @@ class MainActivity : Activity() {
             )
         } catch (e: Exception) {
         }
+    }
+
+    /** wanees://auth?token=... — اللي بيرجع من تاب كروم بعد تسجيل الدخول بجوجل. */
+    private fun tokenFromLink(i: Intent?): String {
+        val d = i?.data ?: return ""
+        if (!"wanees".equals(d.scheme, true)) return ""
+        if (!"auth".equals(d.host, true)) return ""
+        return (d.getQueryParameter("token") ?: "").trim()
+    }
+
+    private fun appTokenUrl(token: String): String =
+        SITE + "?app_token=" + Uri.encode(token)
+
+    /** الدخول بجوجل مرفوض جوه الويب فيو، فبنفتحه في كروم نفسه. */
+    private fun openInChrome() {
+        try {
+            val i = Intent(Intent.ACTION_VIEW, Uri.parse(SITE + "?app_redirect=wanees&app_google=1"))
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            startActivity(i)
+        } catch (e: Exception) {
+        }
+    }
+
+    private fun jsString(s: String): String {
+        val sb = StringBuilder("\"")
+        for (c in s) {
+            when (c) {
+                '"' -> sb.append("\\\"")
+                '\\' -> sb.append("\\\\")
+                else -> if (c < ' ') sb.append(' ') else sb.append(c)
+            }
+        }
+        return sb.append('"').toString()
     }
 
     companion object {
