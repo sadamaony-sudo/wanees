@@ -71,6 +71,7 @@ class MainActivity : Activity() {
 
             override fun shouldOverrideUrlLoading(view: WebView?, req: WebResourceRequest?): Boolean {
                 val u = req?.url?.toString() ?: return false
+                if (req != null && !req.isForMainFrame) return false
                 if (u.contains("accounts.google.com")) {
                     openInChrome()
                     return true
