@@ -30,7 +30,7 @@
     appPath: "./"
   };
 
-  var BUILD = "70";
+  var BUILD = "71";
   var users = [];            /* آخر قايمة اتجابت */
   var filter = "all";
   var query = "";
@@ -418,6 +418,10 @@
           reportsN = Math.max(0, reportsN - 1);
           var pill = $("tabReportsN");
           if (pill) { pill.textContent = num(reportsN); pill.classList.toggle("hidden", !reportsN); }
+          if (!reportsN) {
+            var rbox = $("adReports");
+            if (rbox && !rbox.querySelector(".ad-rep")) rbox.innerHTML = '<p class="ad-note">مفيش بلاغات.</p>';
+          }
           toast("اتقفل البلاغ.");
         });
       } else {
@@ -457,7 +461,7 @@
 
   function boot() {
     var bd = $("adBuild");
-    if (bd) bd.textContent = "نسخة ٧٠";
+    if (bd) bd.textContent = "نسخة ٧١";
     if (!appSession()) {
       showGate("افتح التطبيق وسجّل دخول بحسابك الأول، وبعدها ارجع للصفحة دي.");
       return;

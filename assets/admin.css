@@ -161,7 +161,7 @@ a.ad-btn{display:block;text-align:center;text-decoration:none;box-sizing:border-
 
 /* رسالة صغيرة */
 .ad-toast{
-  position:fixed;inset-inline:16px;bottom:calc(18px + env(safe-area-inset-bottom,0px));
+  position:fixed;inset-inline:16px;max-width:420px;margin-inline:auto;bottom:calc(18px + env(safe-area-inset-bottom,0px));
   z-index:40;padding:11px 14px;border-radius:14px;text-align:center;
   background:#1B1B2E;border:1px solid rgba(243,173,84,.45);color:var(--amber-2);
   font-size:13px;font-weight:700;box-shadow:0 12px 30px rgba(0,0,0,.55);
