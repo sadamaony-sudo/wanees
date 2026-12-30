@@ -11,6 +11,10 @@ on:
 permissions:
   contents: write
 
+env:
+  APP_VERSION_CODE: "116"
+  APP_VERSION_NAME: "1.16"
+
 jobs:
   apk:
     runs-on: ubuntu-latest
@@ -53,8 +57,8 @@ jobs:
         id: build
         working-directory: android
         env:
-          VERSION_CODE: ${{ github.run_number }}
-          VERSION_NAME: 1.0.${{ github.run_number }}
+          VERSION_CODE: ${{ env.APP_VERSION_CODE }}
+          VERSION_NAME: ${{ env.APP_VERSION_NAME }}
         run: |
           set -o pipefail
           gradle assembleRelease --no-daemon --stacktrace 2>&1 | tee build.log
@@ -84,3 +88,14 @@ jobs:
           files: wanees.apk
           make_latest: true
           overwrite_files: true
+
+      - name: تحديث version.json
+        continue-on-error: true
+        run: |
+          printf '{"versionCode": %s, "versionName": "%s", "apk": "https://github.com/sadamaony-sudo/wanees/releases/latest/download/wanees.apk", "notes": "نسخة %s"}\n' \
+            "$APP_VERSION_CODE" "$APP_VERSION_NAME" "$APP_VERSION_NAME" > version.json
+          git config user.name "wanees-bot"
+          git config user.email "bot@users.noreply.github.com"
+          git add version.json
+          git commit -m "version.json: $APP_VERSION_CODE" || exit 0
+          git push || true
