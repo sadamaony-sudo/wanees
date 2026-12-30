@@ -9,7 +9,7 @@
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon-180.png">
 <link rel="stylesheet" href="assets/styles.css?v=112">
-<link rel="stylesheet" href="assets/admin.css?v=114">
+<link rel="stylesheet" href="assets/admin.css?v=132">
 </head>
 <body class="ad-body">
 
@@ -34,6 +34,7 @@
     <button class="ad-tab on" id="tabAccounts" type="button" role="tab">الحسابات</button>
     <button class="ad-tab" id="tabReports" type="button" role="tab">البلاغات <span id="tabReportsN" class="ad-tab-n hidden"></span></button>
     <button class="ad-tab" id="tabAppeals" type="button" role="tab">الطعون <span id="tabAppealsN" class="ad-tab-n hidden"></span></button>
+    <button class="ad-tab" id="tabWa" type="button" role="tab">واتساب <span id="tabWaN" class="ad-tab-n hidden"></span></button>
   </div>
 
   <!-- ============ تاب الحسابات ============ -->
@@ -104,6 +105,26 @@
     <div id="adAppeals" class="ad-reports"><p class="ad-note">بنجيب الطعون…</p></div>
   </section>
 
+  <!-- ============ تاب واتساب ============ -->
+  <section id="paneWa" class="ad-pane hidden">
+    <div class="ad-filters" id="waFilters">
+      <button class="ad-filter on" data-waf="all" type="button">الكل</button>
+      <button class="ad-filter" data-waf="needs" type="button">محتاج صدام</button>
+      <button class="ad-filter" data-waf="payment" type="button">دفع محتاج تفعيل</button>
+      <button class="ad-filter" data-waf="new" type="button">جديدة</button>
+      <button class="ad-filter" data-waf="closed" type="button">مقفولة</button>
+    </div>
+    <div class="ad-card">
+      <div class="ad-search">
+        <input id="waQ" type="search" placeholder="اسم أو رقم أو نص" autocomplete="off" autocapitalize="off" spellcheck="false">
+        <button id="waFind" class="ad-btn gold" type="button">دوّر</button>
+      </div>
+      <p id="waCount" class="ad-count"></p>
+      <p id="waMsg" class="ad-warn hidden"></p>
+    </div>
+    <div id="waList" class="ad-wa-list"><p class="ad-note">بنجيب المحادثات…</p></div>
+  </section>
+
   <p class="ad-foot">ونيس · <span id="adBuild"></span></p>
 </main>
 
@@ -160,7 +181,48 @@
   </div>
 </div>
 
+<!-- ورقة محادثة واتساب -->
+<div class="ad-sheet hidden" id="waSheet">
+  <div class="ad-sheet-card ad-wa-card">
+    <div class="ad-wa-head">
+      <b id="waWho">—</b>
+      <span id="waState" class="ad-wa-state"></span>
+    </div>
+    <div id="waMsgs" class="ad-wa-msgs"></div>
+    <p id="waSendMsg" class="ad-warn hidden"></p>
+    <div class="ad-sheet-acts ad-wa-acts">
+      <button id="waBack" class="ad-btn small" type="button">رجوع</button>
+      <button id="waLockBtn" class="ad-btn small" type="button">قفل</button>
+      <button id="waVipBtn" class="ad-btn gold small hidden" type="button">تفعيل VIP</button>
+    </div>
+    <div class="ad-wa-compose">
+      <textarea id="waReply" rows="2" maxlength="900" placeholder="اكتب الرد هنا…"></textarea>
+      <button id="waSend" class="ad-btn gold" type="button">إرسال</button>
+    </div>
+  </div>
+</div>
+
+<!-- ورقة تفعيل VIP من محادثة واتساب -->
+<div class="ad-sheet hidden" id="waVipSheet">
+  <div class="ad-sheet-card">
+    <h3>تفعيل VIP</h3>
+    <p class="ad-note" id="waVipWho">—</p>
+    <div class="ad-durs" id="waVipDurs">
+      <button class="ad-dur on" data-days="30" type="button">شهر</button>
+      <button class="ad-dur" data-days="90" type="button">٣ شهور</button>
+      <button class="ad-dur" data-days="180" type="button">٦ شهور</button>
+      <button class="ad-dur" data-days="365" type="button">سنة</button>
+    </div>
+    <p class="ad-field-label">مفيش حساب بالرقم؟ اكتب إيميل الحساب</p>
+    <input id="waVipEmail" class="ad-input" type="email" dir="ltr" autocomplete="off" placeholder="email@example.com">
+    <div class="ad-sheet-acts">
+      <button id="waVipCancel" class="ad-btn small" type="button">رجوع</button>
+      <button id="waVipGo" class="ad-btn gold small" type="button">فعّل</button>
+    </div>
+  </div>
+</div>
+
 <script src="assets/config.js?v=112"></script>
-<script src="assets/admin.js?v=114"></script>
+<script src="assets/admin.js?v=132"></script>
 </body>
 </html>
