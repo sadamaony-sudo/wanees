@@ -167,7 +167,7 @@
      ========================================================== */
 
   var APP_VERSION = "1.0";
-  var BUILD = 94;                    /* بيتزوّد مع كل زيب */
+  var BUILD = 95;                    /* بيتزوّد مع كل زيب */
 
   /* سجل التحديثات: الأحدث فوق. زوّد سطر واحد في الأول لكل تحديث. */
   /* سجل التحديثات: إدخال واحد نضيف — التطبيق لسه بيتعرض لأول مرة،
@@ -7451,6 +7451,14 @@
         if (document.visibilityState === "visible") { try { reg.update(); } catch (e) {} }
       });
 
+      /* نسخة جديدة مستنية (waiting): بنقولها خد السيطرة.
+         من غير ده الـSW القديم يفضل ماسك الصفحة للأبد والمستخدم
+         لازم يمسح التطبيق عشان يشوف أي تحديث. */
+      function askSkipWaiting(r) {
+        try { if (r && r.waiting) r.waiting.postMessage({ type: "SKIP_WAITING" }); } catch (e) {}
+      }
+      askSkipWaiting(reg);
+
       function reloadOnce(reason) {
         var seen = "";
         try { seen = sessionStorage.getItem(SW_RELOAD_KEY) || ""; } catch (e) {}
@@ -7463,7 +7471,9 @@
         var nw = reg.installing;
         if (!nw) return;
         nw.addEventListener("statechange", function () {
-          if (nw.state === "installed" && navigator.serviceWorker.controller) reloadOnce("installed");
+          if (nw.state !== "installed") return;
+          if (navigator.serviceWorker.controller) askSkipWaiting(reg);
+          else reloadOnce("installed");
         });
       });
     }).catch(function () {});
