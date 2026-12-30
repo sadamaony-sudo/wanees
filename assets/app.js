@@ -151,7 +151,7 @@
      ========================================================== */
 
   var APP_VERSION = "1.0";
-  var BUILD = 71;                    /* بيتزوّد مع كل زيب */
+  var BUILD = 72;                    /* بيتزوّد مع كل زيب */
 
   /* سجل التحديثات: الأحدث فوق. زوّد سطر واحد في الأول لكل تحديث. */
   /* سجل التحديثات: إدخال واحد نضيف — التطبيق لسه بيتعرض لأول مرة،
@@ -760,6 +760,7 @@
     } catch (e) { n = (state.settings && state.settings.name) || ""; }
     brand.textContent = n || "أهلاً";
     brand.setAttribute("dir", "auto");
+    paintVipBadge();
   }
 
   function normalizeName(raw) {
@@ -2937,6 +2938,34 @@
     return flag && !until;
   }
 
+  /* ===== علامة VIP =====
+     معيّن دهبي صغير جنب الاسم في الهيدر وفي «حسابك».
+     SVG مش إيموجي عشان يفضل حاد على أي مقاس.
+     مش بتظهر في «غريب»: الشاشة دي مجهولة ومفيش فيها اسم حد أصلاً. */
+  function vipBadgeHtml() {
+    return '<svg class="vip-mark" viewBox="0 0 16 16" aria-hidden="true" focusable="false">' +
+      '<path d="M8 .8 15.2 8 8 15.2.8 8Z" fill="currentColor"/>' +
+      '<path d="M8 3.7 12.3 8 8 12.3 3.7 8Z" fill="none" stroke="#0C0C18" stroke-opacity=".42" stroke-width="1.1"/>' +
+      '</svg>';
+  }
+
+  function paintVipBadge() {
+    var on = false;
+    try { on = vipActive(); } catch (e) { on = false; }
+    var brand = $("brandName");
+    if (brand) {
+      var old = brand.querySelector(".vip-mark");
+      if (old && old.parentNode) old.parentNode.removeChild(old);
+      if (on) brand.insertAdjacentHTML("beforeend", vipBadgeHtml());
+    }
+    var mail = $("accountEmail");
+    if (mail) {
+      var old2 = mail.querySelector(".vip-mark");
+      if (old2 && old2.parentNode) old2.parentNode.removeChild(old2);
+      if (on) mail.insertAdjacentHTML("beforeend", vipBadgeHtml());
+    }
+  }
+
   /* ===== كوتة الرسايل: ٣٠ في اليوم لغير المشتركين ===== */
   var QUOTA_KEY = "wanees_quota";
 
@@ -3188,6 +3217,7 @@
     if (sess && sess.user && !isGuest) {
       $("accountEmail").textContent = sess.user.email || "";
     }
+    paintVipBadge();
     if (sess) loadFeedback();
 
     $("appNameInput").value = appName();
@@ -4044,13 +4074,30 @@
     return { wrap: wrap, row: row, btn: btn, reacts: reacts };
   }
 
-  function strangerAdd(role, text, msgId) {
+  /* علامة VIP على الفقاعة: معيّن صغير على حرفها.
+     للطرف التاني بنعتمد على اللي جاي في الرسالة نفسها (meta.vip) —
+     مفيش أي سؤال للسيرفر عن حالة الطرف التاني، عشان المجهولية تفضل. */
+  function markBubbleVip(node, role, meta) {
+    if (!node) return;
+    var on = false;
+    if (role === "me") { try { on = vipActive(); } catch (e) { on = false; } }
+    else on = !!(meta && meta.vip);
+    if (!on) return;
+    node.classList.add("vip");
+    node.insertAdjacentHTML("beforeend", '<svg class="vip-mark bub" viewBox="0 0 16 16" aria-hidden="true" focusable="false">' +
+      '<path d="M8 .8 15.2 8 8 15.2.8 8Z" fill="currentColor"/>' +
+      '<path d="M8 3.7 12.3 8 8 12.3 3.7 8Z" fill="none" stroke="#0C0C18" stroke-opacity=".42" stroke-width="1.1"/>' +
+      '</svg>');
+  }
+
+  function strangerAdd(role, text, msgId, meta) {
     roomLogPush(role, text);
     var it = strangerItem(role, msgId);
     if (!it) return;
     var b = document.createElement("div");
     b.className = "st-msg " + (role === "me" ? "me" : "them");
     b.textContent = text;
+    markBubbleVip(b, role, meta);
     it.row.insertBefore(b, it.btn || null);
     var box = $("strangerChat");
     if (box) box.scrollTop = box.scrollHeight;
@@ -4248,6 +4295,7 @@
     scr.setAttribute("aria-hidden", "false");
     S.start({
       invite: pendingInviteCode || "",
+      vip: function () { try { return vipActive(); } catch (e) { return false; } },
       sys: strangerSys,
       add: strangerAdd,
       typing: strangerTyping,
@@ -4563,7 +4611,7 @@
     if (box) box.scrollTop = box.scrollHeight;
   }
 
-  function strangerMedia(role, mid, kind, url, mime) {
+  function strangerMedia(role, mid, kind, url, mime, meta) {
     if (!url) return;
     var it = stMediaItem(role, mid);
     if (!it || !it.row) return;
@@ -4586,6 +4634,7 @@
     var note = document.createElement("div");
     note.className = "st-media-note";
     if (role === "me") { note.textContent = "بيتبعت…"; b.appendChild(note); }
+    markBubbleVip(b, role, meta);
     var old = it.row.querySelector('[data-media="1"]');
     if (old && old.parentNode) old.parentNode.replaceChild(b, old);
     else it.row.insertBefore(b, it.btn || null);
@@ -5595,6 +5644,7 @@
                     saveSession(ss);
                     quotaResetIfNewDay();
                     paintQuota();
+                    paintVipBadge();
                   }
                 }
               } catch (e) {}
