@@ -29,6 +29,14 @@ class MainActivity : Activity() {
     private var authTokenPending = ""
     private var injectedOnce = false
     private var pendingAudio: PermissionRequest? = null
+    private lateinit var updateBtn: TextView
+    private val ui = android.os.Handler(android.os.Looper.getMainLooper())
+    private val updateTick = object : Runnable {
+        override fun run() {
+            refreshUpdate()
+            ui.postDelayed(this, 20_000L)
+        }
+    }
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -38,6 +46,25 @@ class MainActivity : Activity() {
         root.setBackgroundColor(BG)
         web = WebView(this)
         root.addView(web, FrameLayout.LayoutParams(-1, -1))
+        updateBtn = TextView(this)
+        updateBtn.visibility = View.GONE
+        updateBtn.textSize = 14f
+        updateBtn.gravity = android.view.Gravity.CENTER
+        updateBtn.setTextColor(Color.parseColor("#06251A"))
+        updateBtn.setTypeface(null, android.graphics.Typeface.BOLD)
+        updateBtn.setPadding(0, 14, 0, 14)
+        val ubg = android.graphics.drawable.GradientDrawable(
+            android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
+            intArrayOf(Color.parseColor("#FFD696"), Color.parseColor("#C4832F"))
+        )
+        ubg.cornerRadius = 14f * resources.displayMetrics.density
+        updateBtn.background = ubg
+        updateBtn.setOnClickListener { Updater.install(this) }
+        root.addView(updateBtn, FrameLayout.LayoutParams(-1, -2, android.view.Gravity.BOTTOM).apply {
+            leftMargin = (16 * resources.displayMetrics.density).toInt()
+            rightMargin = (16 * resources.displayMetrics.density).toInt()
+            bottomMargin = (18 * resources.displayMetrics.density).toInt()
+        })
         setContentView(root)
 
         web.setBackgroundColor(BG)
@@ -123,6 +150,7 @@ class MainActivity : Activity() {
         }
 
         Notify.ensure(this)
+        Updater.maybeCheck(this)
         if (!Prefs.flag(this, "setup_done")) {
             try { startActivity(Intent(this, SetupActivity::class.java)) } catch (e: Exception) {}
         }
@@ -144,6 +172,9 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         visible = true
+        Updater.maybeCheck(this)
+        ui.removeCallbacks(updateTick)
+        ui.post(updateTick)
         web.evaluateJavascript(WATCH_JS, null)
         AlarmScheduler.sync(this)
     }
@@ -151,6 +182,7 @@ class MainActivity : Activity() {
     override fun onPause() {
         super.onPause()
         visible = false
+        ui.removeCallbacks(updateTick)
     }
 
     @Deprecated("Android 13+ has predictive back, but this still works")
@@ -233,6 +265,20 @@ class MainActivity : Activity() {
             }
         }
         return sb.append('"').toString()
+    }
+
+    /** زرار التحديث بيظهر بس لما الملف يكون متحمّل وسليم. */
+    private fun refreshUpdate() {
+        try {
+            val name = Updater.pendingName(this)
+            if (name.isBlank()) {
+                updateBtn.visibility = View.GONE
+            } else {
+                updateBtn.text = "تحديث ونيس" + (if (name == "جديدة") "" else " — $name")
+                updateBtn.visibility = View.VISIBLE
+            }
+        } catch (e: Exception) {
+        }
     }
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
