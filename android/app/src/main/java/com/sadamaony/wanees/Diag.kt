@@ -32,6 +32,10 @@ object Diag {
         Prefs.setLong(ctx, K_NEXT, next)
     }
 
+    fun note(ctx: Context, msg: String) {
+        Prefs.setStr(ctx, "d_note", msg)
+    }
+
     fun line(ctx: Context): String {
         val last = Prefs.getLong(ctx, K_SYNC, 0L)
         if (last == 0L) {
@@ -47,6 +51,8 @@ object Diag {
         sb.append(" · مواعيد ").append(count)
         sb.append(" · منبّهات ").append(alarms)
         if (next > System.currentTimeMillis()) sb.append(" · أقرب ").append(fmt.format(Date(next)))
+        val note = Prefs.getStr(ctx, "d_note")
+        if (note.isNotEmpty()) sb.append(" · ").append(note)
         return sb.toString()
     }
 }
