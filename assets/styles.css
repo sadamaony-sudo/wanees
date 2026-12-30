@@ -2146,3 +2146,5 @@ html[data-theme="light"] .st-wave span.on{background:var(--amber)}
   border-color:transparent;color:#2A1804;font-weight:800;padding:8px 14px;
 }
 .chip.act.muted{opacity:.75}
+.stranger-icon-btn.off{opacity:.4}
+.stranger-icon-btn:disabled{opacity:.4}
