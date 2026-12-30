@@ -16,7 +16,7 @@
 <link rel="apple-touch-icon" href="icons/apple-touch-icon-180.png">
 <script>try{if(localStorage.getItem("wanees_theme")==="light")document.documentElement.setAttribute("data-theme","light");}catch(e){}</script>
 <style>html{background:#0C0C18}html[data-theme="light"]{background:#FBF6EC}</style>
-<link rel="stylesheet" href="assets/styles.css?v=74">
+<link rel="stylesheet" href="assets/styles.css?v=78">
 </head>
 <body>
 
@@ -102,18 +102,22 @@
 <!-- ============ المحادثات ============ -->
 <section class="screen stranger" id="strangerScreen" aria-hidden="true">
   <header class="stranger-head">
-    <button class="stranger-mini" id="strangerExit" type="button">إنهاء</button>
-    <button class="stranger-icon-btn" id="strangerShare" type="button" aria-label="شارك ونيس">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="17.5" cy="5.5" r="2.5"/><circle cx="6.5" cy="12" r="2.5"/><circle cx="17.5" cy="18.5" r="2.5"/><path d="M8.7 10.8 15.3 6.7M8.7 13.2l6.6 4.1"/></svg>
-    </button>
-    <button class="stranger-icon-btn" id="strangerReportTop" type="button" aria-label="بلّغ عن اللي بتتكلمه">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18"/><path d="M12 4h7l-2 4 2 4h-7"/></svg>
-    </button>
+    <div class="st-head-side st-head-start">
+      <button class="stranger-mini" id="strangerExit" type="button">إنهاء</button>
+      <button class="stranger-icon-btn" id="strangerShare" type="button" aria-label="شارك ونيس">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="17.5" cy="5.5" r="2.5"/><circle cx="6.5" cy="12" r="2.5"/><circle cx="17.5" cy="18.5" r="2.5"/><path d="M8.7 10.8 15.3 6.7M8.7 13.2l6.6 4.1"/></svg>
+      </button>
+      <button class="stranger-icon-btn" id="strangerReportTop" type="button" aria-label="بلّغ عن اللي بتتكلمه">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18"/><path d="M12 4h7l-2 4 2 4h-7"/></svg>
+      </button>
+    </div>
     <h2>غريب</h2>
-    <button class="stranger-next-btn" id="strangerNext" type="button">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h13l-3.2-3.2"/><path d="M20 16H7l3.2 3.2"/></svg>
-      <span>غريب تاني</span>
-    </button>
+    <div class="st-head-side st-head-end">
+      <button class="stranger-next-btn" id="strangerNext" type="button">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h13l-3.2-3.2"/><path d="M20 16H7l3.2 3.2"/></svg>
+        <span>غريب تاني</span>
+      </button>
+    </div>
   </header>
   <div class="stranger-body">
     <p class="st-country hidden" id="strangerCountry"></p>
@@ -338,7 +342,7 @@
 <section class="screen" id="settingsScreen" aria-hidden="true">
   <header class="screen-head">
     <button class="icon-btn" id="settingsClose" type="button" aria-label="رجوع">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
+      <svg class="ic-back" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
     </button>
     <h2>الإعدادات</h2>
     <span class="head-spacer"></span>
@@ -350,6 +354,15 @@
       <p class="hint" id="linkHint"></p>
       <button class="ghost-btn" id="linkGoogleBtn" type="button">اربط بحساب جوجل</button>
     </div>
+
+    <button class="card msg-row" id="openInbox" type="button">
+      <span class="msg-row-ic" aria-hidden="true">
+        <svg viewBox="0 0 24 24"><path d="M3.5 6.5h17v11h-17z"/><path d="m4 7 8 6 8-6"/></svg>
+        <span class="msg-badge hidden" id="msgBadge">٠</span>
+      </span>
+      <span class="msg-row-t">الرسائل</span>
+      <svg class="msg-row-arrow ic-fwd" viewBox="0 0 24 24" aria-hidden="true"><path d="m14 6-6 6 6 6"/></svg>
+    </button>
 
     <div class="card hidden" id="accountCard">
       <h3>حسابك</h3>
@@ -410,6 +423,17 @@
     </div>
 
     <div class="card">
+      <h3>اللغة</h3>
+      <div class="field">
+        <span>لغة التطبيق</span>
+        <div class="seg" id="langSeg">
+          <button type="button" data-lang="ar" class="on" data-no-i18n>عربي</button>
+          <button type="button" data-lang="en" data-no-i18n>English</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
       <h3>الشكل</h3>
       <div class="field">
         <span>وضع الشاشة</span>
@@ -422,12 +446,12 @@
 
     <button class="card row-link" id="vipBtn" type="button">
       <span>ونيس VIP</span>
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
+      <svg class="ic-fwd" viewBox="0 0 24 24" aria-hidden="true"><path d="m14 6-6 6 6 6"/></svg>
     </button>
 
     <button class="card row-link" id="aboutBtn" type="button">
       <span>عن التطبيق</span>
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
+      <svg class="ic-fwd" viewBox="0 0 24 24" aria-hidden="true"><path d="m14 6-6 6 6 6"/></svg>
     </button>
 
     <div class="card support">
@@ -580,11 +604,23 @@
   </div>
 </section>
 
+<!-- ============ صندوق الرسائل ============ -->
+<section class="screen inbox" id="inboxScreen" aria-hidden="true">
+  <header class="inbox-head">
+    <button class="icon-btn" id="inboxBack" type="button" aria-label="رجوع">
+      <svg class="ic-back" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
+    </button>
+    <h2>الرسائل</h2>
+    <button class="inbox-readall" id="inboxReadAll" type="button">تعليم الكل كمقروء</button>
+  </header>
+  <div class="inbox-list" id="inboxList"><p class="ad-note">بنجيب الرسائل…</p></div>
+</section>
+
 <!-- ============ أول مرة: عرفني بنفسك ============ -->
 <section class="screen profile" id="profileGate" aria-hidden="true">
   <div class="auth-inner">
     <button class="icon-btn profile-back hidden" id="profileBack" type="button" aria-label="رجوع">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
+      <svg class="ic-back" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
     </button>
     <img src="icons/icon-192.png" alt="" class="auth-avatar">
     <h2>قبل ما نبدأ</h2>
@@ -624,7 +660,7 @@
 <section class="screen" id="vipScreen" aria-hidden="true">
   <header class="screen-head">
     <button class="icon-btn" id="vipClose" type="button" aria-label="رجوع">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
+      <svg class="ic-back" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
     </button>
     <h2>ونيس VIP</h2>
     <span class="head-spacer"></span>
@@ -674,7 +710,7 @@
 <section class="screen" id="aboutScreen" aria-hidden="true">
   <header class="screen-head">
     <button class="icon-btn" id="aboutClose" type="button" aria-label="رجوع">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
+      <svg class="ic-back" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
     </button>
     <h2>عن التطبيق</h2>
     <span class="head-spacer"></span>
@@ -722,16 +758,17 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<script src="assets/config.js?v=74"></script>
-<script src="assets/data.js?v=74"></script>
-<script src="assets/providers.js?v=74"></script>
-<script src="assets/stickers.js?v=74"></script>
-<script src="assets/prompt.js?v=74"></script>
-<script src="assets/convo.js?v=74"></script>
-<script src="assets/live.js?v=74"></script>
-<script src="assets/livecall.js?v=74"></script>
-<script src="assets/stranger.js?v=74"></script>
-<script src="assets/app.js?v=74"></script>
+<script src="assets/config.js?v=78"></script>
+<script src="assets/i18n.js?v=78"></script>
+<script src="assets/data.js?v=78"></script>
+<script src="assets/providers.js?v=78"></script>
+<script src="assets/stickers.js?v=78"></script>
+<script src="assets/prompt.js?v=78"></script>
+<script src="assets/convo.js?v=78"></script>
+<script src="assets/live.js?v=78"></script>
+<script src="assets/livecall.js?v=78"></script>
+<script src="assets/stranger.js?v=78"></script>
+<script src="assets/app.js?v=78"></script>
 
 <!-- اختيار البلد -->
 <div class="country-sheet hidden" id="countrySheet" aria-hidden="true">
