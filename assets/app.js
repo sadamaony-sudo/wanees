@@ -151,7 +151,7 @@
      ========================================================== */
 
   var APP_VERSION = "1.0";
-  var BUILD = 63;                    /* بيتزوّد مع كل زيب */
+  var BUILD = 67;                    /* بيتزوّد مع كل زيب */
 
   /* سجل التحديثات: الأحدث فوق. زوّد سطر واحد في الأول لكل تحديث. */
   /* سجل التحديثات: إدخال واحد نضيف — التطبيق لسه بيتعرض لأول مرة،
@@ -2584,8 +2584,9 @@
     }).join("");
   }
 
+  /* زرار البلاغ في هيدر «غريب» نفسه: بيتفعّل بس لما يبقى فيه حد قدامك */
   function paintReportBtn() {
-    var b = $("strangerReportBtn");
+    var b = $("strangerReportTop");
     if (!b) return;
     var S = window.WaneesStranger;
     var live = !!(S && S.isRunning && S.isRunning() && S.peerId && S.peerId());
@@ -4759,6 +4760,7 @@
 
   /* ===== البلاغات ===== */
   var repReason = "";
+  var repLive = false;
 
   function openReport() {
     closeDrawer();
@@ -4767,6 +4769,7 @@
     var S = window.WaneesStranger;
     var peer = (S && S.peerId) ? S.peerId() : "";
     var live = !!(peer && S.isRunning && S.isRunning());
+    repLive = live;
     repReason = "";
     Array.prototype.forEach.call(document.querySelectorAll("#reportReasons .rep-chip"), function (b) {
       b.classList.remove("on");
@@ -4783,10 +4786,8 @@
       if (!live) note.textContent = "البلاغ عن حد بيتبعت وانت جوه محادثة «غريب» معاه.";
     }
     var sb = $("reportSend");
-    if (sb) {
-      sb.disabled = !live;
-      sb.textContent = live ? "ابعت البلاغ" : "مش متاح دلوقتي";
-    }
+    if (sb) sb.textContent = live ? "ابعت البلاغ" : "مش متاح دلوقتي";
+    paintReportSend();
     d.classList.remove("hidden");
     d.setAttribute("aria-hidden", "false");
   }
@@ -4804,6 +4805,19 @@
     Array.prototype.forEach.call(document.querySelectorAll("#reportReasons .rep-chip"), function (b) {
       b.classList.toggle("on", b === el);
     });
+    paintReportSend();
+  }
+
+  /* «غير ذلك» لازم معاها كلام. باقي الأسباب التفاصيل اختيارية. */
+  function paintReportSend() {
+    var ta = $("reportText");
+    var details = (ta && ta.value || "").trim();
+    var needText = repReason === "غير ذلك";
+    if (ta) ta.setAttribute("placeholder", needText ? "اكتب إيه اللي حصل" : "تفاصيل (اختياري)");
+    var sb = $("reportSend");
+    if (!sb) return;
+    var ready = repLive && !!repReason && (!needText || !!details);
+    sb.disabled = !ready;
   }
 
   /* آخر رسايل الغرفة — بتتفك على الجهاز، والسيرفر مش شايفها غير لو المستخدم شاركها */
@@ -4825,6 +4839,7 @@
     }
     if (!repReason) { toast("اختار سبب البلاغ الأول."); return; }
     var details = ($("reportText").value || "").trim();
+    if (repReason === "غير ذلك" && !details) { toast("اكتب إيه اللي حصل."); return; }
     var share = !!($("reportShare") && $("reportShare").checked);
     var shared = share ? roomLog.slice(-20) : null;
     var btn = $("reportSend");
@@ -5002,8 +5017,10 @@
       if (!ok) toast("مفيش حد متوصل دلوقتي.");
       toggleStrangerStickers(false);
     });
-    var r = $("strangerReportBtn");
+    var r = $("strangerReportTop");
     if (r) r.addEventListener("click", openReport);
+    var rt = $("reportText");
+    if (rt) rt.addEventListener("input", function () { paintReportSend(); });
     var rr = $("reportReasons");
     if (rr) rr.addEventListener("click", function (e) {
       var chip = e.target.closest ? e.target.closest(".rep-chip") : null;

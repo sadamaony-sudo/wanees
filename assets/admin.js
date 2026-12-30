@@ -4,63 +4,59 @@
    صفحة لوحدها (admin.html) لصاحب التطبيق: يدوّر على حساب،
    يفعّله شهر أو ٣ شهور أو يلغي، ويشوف المشتركين والأرقام.
 
-   الحماية الحقيقية على السيرفر. اللي هنا واجهة بس.
+   الدخول: مفيش OAuth هنا خالص. بناخد جلسة التطبيق نفسها
+   (نفس الـorigin، فالـlocalStorage مشترك). لو مفيش جلسة،
+   بنقول للمستخدم يفتح التطبيق ويسجّل دخول الأول.
+   الحماية الحقيقية على السيرفر.
    ============================================================ */
 (function () {
   "use strict";
 
   /* ==========================================================
      كل مسارات السيرفر في المكان الواحد ده.
-     السيرفر لسه بيظبط الأسماء النهائية — لما توصل، بنغيّر
-     القيم اللي تحت وبس. مفيش أي مسار مكتوب في أي مكان تاني.
      ========================================================== */
   var CFG = {
-    owner: "sadamaony@gmail.com",
     api: {
-      googleAuth: "/api/auth/google",          /* POST {id_token} → {token, expires_at, user} */
       stats: "/api/admin/stats",               /* GET → {users, linked, vip, chat_today, day} */
       users: "/api/admin/users",               /* GET ?q= → {ok, users:[{id,email,name,code,vip,vip_until,created,banned}]} */
       vip: "/api/admin/users/:id/vip",         /* POST {days} → 0 إلغاء، -1 دايم */
       vips: "/api/admin/vips"                  /* GET → {ok, count, vips:[{id,email,name,vip_until,active}]} */
     },
-    plans: { m: 30, q: 90, cancel: 0 }
+    plans: { m: 30, q: 90, cancel: 0 },
+    sessionKey: "wanees_session",
+    appPath: "./"
   };
 
-  var KEY = "wanees_admin";
-  var BUILD = "63";
+  var BUILD = "67";
   var found = null;                            /* الحساب اللي في نتيجة البحث */
 
   function $(id) { return document.getElementById(id); }
   function backend() {
     return (window.WANEES_CONFIG && window.WANEES_CONFIG.backend) || "";
   }
-  function clientId() {
-    return (window.WANEES_CONFIG && window.WANEES_CONFIG.googleClientId) || "";
-  }
 
-  /* ---------- الجلسة ---------- */
-  function session() {
+  /* ---------- جلسة التطبيق ---------- */
+  function appSession() {
     try {
-      var s = JSON.parse(localStorage.getItem(KEY) || "null");
+      var s = JSON.parse(localStorage.getItem(CFG.sessionKey) || "null");
       if (!s || !s.token) return null;
       if (s.expires_at && Number(s.expires_at) < Date.now()) return null;
       return s;
     } catch (e) { return null; }
-  }
-  function saveSession(s) {
-    try { localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) {}
-  }
-  function clearSession() {
-    try { localStorage.removeItem(KEY); } catch (e) {}
   }
 
   /* ---------- نداءات ---------- */
   function api(path, body, method) {
     var base = backend();
     if (!base) return Promise.reject(new Error("no-backend"));
-    var s = session();
+    var s = appSession();
+    if (!s) {
+      var e0 = new Error("no-session");
+      e0.status = 401;
+      return Promise.reject(e0);
+    }
     var opts = { method: method || (body ? "POST" : "GET"), headers: {} };
-    if (s && s.token) opts.headers.Authorization = "Bearer " + s.token;
+    opts.headers.Authorization = "Bearer " + s.token;
     if (body) {
       opts.headers["Content-Type"] = "application/json";
       opts.body = JSON.stringify(body);
@@ -83,120 +79,29 @@
   function errText(err) {
     var st = err && err.status;
     var code = String((err && (err.code || err.message)) || "");
-    if (st === 401) return "خلص وقت الدخول. اعمل دخول تاني.";
-    if (st === 403) return "مش مسموح.";
+    if (st === 401) return "محتاج تسجّل دخول في التطبيق الأول.";
+    if (st === 403) return "مش مسموح. الصفحة دي لحساب صاحب التطبيق بس.";
     if (st === 404 || st === 501) return "الخدمة دي لسه مش متظبطة على السيرفر.";
     if (st === 429) return "عملت حاجات كتير ورا بعض. استنى شوية وجرّب.";
     if (code === "no-backend") return "مفيش سيرفر متظبط.";
     return "حصلت مشكلة. جرّب تاني.";
   }
 
-  /* ---------- دخول جوجل ---------- */
-  function randomStr(n) {
-    var a = new Uint8Array(n);
-    try { window.crypto.getRandomValues(a); } catch (e) {}
-    var out = "";
-    for (var i = 0; i < a.length; i++) out += ("0" + (a[i] % 36).toString(36)).slice(-1);
-    return out || String(Math.random()).slice(2, 2 + n);
-  }
-
-  /* جوجل مسجّل عليها عنوان التطبيق بس (/wanees/)، مش admin.html.
-     فبنروح بيه، والتطبيق نفسه بيرجّعنا هنا بالتوكن (admin_return). */
-  function appRoot() {
-    var p = location.pathname.replace(/[^/]*$/i, "");
-    if (p.slice(-1) !== "/") p += "/";
-    return location.origin + p;
-  }
-
-  function googleUrl() {
-    var cid = clientId();
-    if (!cid) return "";
-    var state = randomStr(16), nonce = randomStr(16);
-    try {
-      sessionStorage.setItem("wanees_admin_state", state);
-      sessionStorage.setItem("wanees_admin_nonce", nonce);
-      localStorage.setItem("admin_return", "1");
-    } catch (e) {}
-    var redirect = appRoot();
-    var q = [
-      "client_id=" + encodeURIComponent(cid),
-      "redirect_uri=" + encodeURIComponent(redirect),
-      "response_type=id_token",
-      "scope=" + encodeURIComponent("openid email profile"),
-      "nonce=" + encodeURIComponent(nonce),
-      "state=" + encodeURIComponent(state),
-      "prompt=select_account"
-    ];
-    return "https://accounts.google.com/o/oauth2/v2/auth?" + q.join("&");
-  }
-
-  function gateMsg(t) {
+  /* ---------- البوابة ---------- */
+  function showGate(msg) {
+    $("adMain").classList.add("hidden");
+    $("adOut").classList.add("hidden");
+    $("adGate").classList.remove("hidden");
     var el = $("adGateMsg");
-    if (el) el.textContent = t || "";
+    if (el) el.textContent = msg || "";
   }
 
-  function readHash() {
-    var h = String(location.hash || "").replace(/^#/, "");
-    if (!h || h.indexOf("id_token=") < 0) return false;
-    var parts = {}, list = h.split("&");
-    for (var i = 0; i < list.length; i++) {
-      var kv = list[i].split("=");
-      if (!kv[0]) continue;
-      parts[decodeURIComponent(kv[0])] = decodeURIComponent(kv[1] || "");
-    }
-    try { history.replaceState(null, "", location.pathname + location.search); } catch (e) {}
-    if (parts.error) { gateMsg("الدخول اتلغى."); return true; }
-    var want = "";
-    try { want = sessionStorage.getItem("wanees_admin_state") || ""; } catch (e) {}
-    if (want && parts.state && want !== parts.state) {
-      gateMsg("الدخول مش مظبوط. جرّب تاني.");
-      return true;
-    }
-    if (!parts.id_token) { gateMsg("الدخول مكتملش. جرّب تاني."); return true; }
-    signIn(parts.id_token);
-    return true;
-  }
-
-  function signIn(idToken) {
-    gateMsg("");
-    var btn = $("adGoogle");
-    if (btn) { btn.disabled = true; btn.textContent = "بندخّلك..."; }
-    api(CFG.api.googleAuth, { id_token: idToken }).then(function (s) {
-      var email = String((s && s.user && s.user.email) || "").toLowerCase();
-      if (email !== CFG.owner.toLowerCase()) {
-        clearSession();
-        gateMsg("مش مسموح. الصفحة دي لحساب صاحب التطبيق بس.");
-        return;
-      }
-      saveSession({
-        token: s.token,
-        expires_at: s.expires_at || 0,
-        email: email,
-        name: (s.user && s.user.name) || ""
-      });
-      openPanel();
-    }).catch(function (err) {
-      gateMsg(errText(err));
-    }).then(function () {
-      if (btn) { btn.disabled = false; btn.textContent = "الدخول بحساب جوجل"; }
-    });
-  }
-
-  /* ---------- اللوحة ---------- */
   function openPanel() {
     $("adGate").classList.add("hidden");
     $("adMain").classList.remove("hidden");
     $("adOut").classList.remove("hidden");
     loadStats();
     loadSubs();
-  }
-
-  function closePanel() {
-    clearSession();
-    $("adMain").classList.add("hidden");
-    $("adGate").classList.remove("hidden");
-    $("adOut").classList.add("hidden");
-    gateMsg("");
   }
 
   function num(v) {
@@ -211,6 +116,13 @@
     } catch (e) { return new Date(n).toLocaleDateString(); }
   }
 
+  function esc(s) {
+    return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
+      return ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c];
+    });
+  }
+
+  /* ---------- الأرقام ---------- */
   function loadStats() {
     api(CFG.api.stats).then(function (j) {
       $("stUsers").textContent = num(j.users != null ? j.users : j.total);
@@ -220,7 +132,7 @@
       $("stUsers").textContent = "—";
       $("stLinked").textContent = "—";
       $("stVip").textContent = "—";
-      if (err && (err.status === 401)) closePanel();
+      if (err && (err.status === 401 || err.status === 403)) showGate(errText(err));
     });
   }
 
@@ -253,6 +165,28 @@
     $("adUntil").textContent = u.vip ? (u.until ? ("لحد " + dateText(u.until)) : "بلا نهاية") : "—";
   }
 
+  /* أكتر من نتيجة: قايمة صغيرة يختار منها */
+  function paintHits(list) {
+    var box = $("adHits");
+    if (!box) return;
+    if (!list || !list.length) { box.innerHTML = ""; box.classList.add("hidden"); return; }
+    box.classList.remove("hidden");
+    box.innerHTML = list.slice(0, 12).map(function (u, i) {
+      return '<button class="ad-hit" type="button" data-i="' + i + '">' +
+        "<b>" + esc(u.name || "بدون اسم") + "</b>" +
+        "<span>" + esc(u.email || u.code || u.id) + "</span>" +
+        (u.vip ? '<i class="ad-badge on">مشترك</i>' : "") +
+        "</button>";
+    }).join("");
+    Array.prototype.forEach.call(box.querySelectorAll(".ad-hit"), function (b2) {
+      b2.addEventListener("click", function () {
+        var idx = Number(b2.getAttribute("data-i")) || 0;
+        paintUser(list[idx]);
+        paintHits([]);
+      });
+    });
+  }
+
   function find() {
     var q = String(($("adQ").value || "")).trim();
     var msg = $("adSearchMsg");
@@ -275,31 +209,9 @@
     }).catch(function (err) {
       paintUser(null);
       msg.textContent = errText(err);
-      if (err && err.status === 401) closePanel();
+      if (err && (err.status === 401 || err.status === 403)) showGate(errText(err));
     }).then(function () {
       if (btn) btn.disabled = false;
-    });
-  }
-
-  /* أكتر من نتيجة: قايمة صغيرة يختار منها */
-  function paintHits(list) {
-    var box = $("adHits");
-    if (!box) return;
-    if (!list || !list.length) { box.innerHTML = ""; box.classList.add("hidden"); return; }
-    box.classList.remove("hidden");
-    box.innerHTML = list.slice(0, 12).map(function (u, i) {
-      return '<button class="ad-hit" type="button" data-i="' + i + '">' +
-        "<b>" + esc(u.name || "بدون اسم") + "</b>" +
-        "<span>" + esc(u.email || u.code || u.id) + "</span>" +
-        (u.vip ? '<i class="ad-badge on">مشترك</i>' : "") +
-        "</button>";
-    }).join("");
-    Array.prototype.forEach.call(box.querySelectorAll(".ad-hit"), function (b2) {
-      b2.addEventListener("click", function () {
-        var idx = Number(b2.getAttribute("data-i")) || 0;
-        paintUser(list[idx]);
-        paintHits([]);
-      });
     });
   }
 
@@ -328,7 +240,7 @@
       loadSubs();
     }).catch(function (err) {
       ok.textContent = errText(err);
-      if (err && err.status === 401) closePanel();
+      if (err && (err.status === 401 || err.status === 403)) showGate(errText(err));
     }).then(function () {
       Array.prototype.forEach.call(btns, function (b) { b.disabled = false; });
     });
@@ -351,42 +263,12 @@
       }).join("");
     }).catch(function (err) {
       box.innerHTML = '<p class="ad-note">' + esc(errText(err)) + "</p>";
-      if (err && err.status === 401) closePanel();
-    });
-  }
-
-  function esc(s) {
-    return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
-      return ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c];
+      if (err && (err.status === 401 || err.status === 403)) showGate(errText(err));
     });
   }
 
   /* ---------- الإقلاع ---------- */
-  function boot() {
-    var bd = $("adBuild");
-    if (bd) bd.textContent = "نسخة ٦٣";
-    var s = session();
-    if (s) {
-      if (String(s.email || "").toLowerCase() !== CFG.owner.toLowerCase()) {
-        clearSession();
-        gateMsg("مش مسموح. الصفحة دي لحساب صاحب التطبيق بس.");
-        return;
-      }
-      openPanel();
-      return;
-    }
-    if (readHash()) return;
-  }
-
-  /* نفس الربط لازم يتعمل لو الدخول جاي من الجلسة */
   function wire() {
-    var g = $("adGoogle");
-    if (g) g.addEventListener("click", function () {
-      var url = googleUrl();
-      if (!url) { gateMsg("الربط بجوجل مش متظبط."); return; }
-      location.href = url;
-    });
-    $("adOut").addEventListener("click", closePanel);
     $("adFind").addEventListener("click", find);
     $("adQ").addEventListener("keydown", function (e) {
       if (e.key === "Enter") { e.preventDefault(); find(); }
@@ -394,6 +276,22 @@
     document.querySelectorAll(".ad-btn.act").forEach(function (b) {
       b.addEventListener("click", function () { act(b.getAttribute("data-plan")); });
     });
+    var out = $("adOut");
+    if (out) out.addEventListener("click", function () {
+      showGate("اقفل الصفحة دي وارجع للتطبيق.");
+    });
+  }
+
+  function boot() {
+    var bd = $("adBuild");
+    if (bd) bd.textContent = "نسخة ٦٧";
+    var link = $("adOpenApp");
+    if (link) link.setAttribute("href", CFG.appPath);
+    if (!appSession()) {
+      showGate("افتح التطبيق وسجّل دخول بحسابك الأول، وبعدها ارجع للصفحة دي.");
+      return;
+    }
+    openPanel();
   }
 
   if (document.readyState === "loading") {
