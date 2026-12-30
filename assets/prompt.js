@@ -400,6 +400,58 @@
   var MARKER_RE = /\[\[\s*(IMAGE|WEATHER|REMIND|SONG|VIDEO|PLACES|LOC|ESCALATE|SEARCH)\s*:?\s*([\s\S]*?)\]\]/gi;
   var STICKER_RE = /\[\s*ستيكر\s*([^\]\n]{0,12})\]/g;
 
+  /* ---------------- شبكة أمان اللينكات ----------------
+     مفيش بوت تيليجرام ولا رابط اشتراك في ونيس. لو الموديل كتب لينك، بنشيل
+     اللينك نفسه، وبعدها نشيل الجملة بس لو بقت فاضية أو معلّقة. الكلام
+     العادي (أرقام، أسعار، جمل عربية) مابيتلمسش. ولو مفيش لينك أصلًا،
+     النص بيرجع زي ما هو بالحرف من غير أي لمسة. */
+  var LINK_RE = /(https?:\/\/|www\.|t\.me\/|wa\.me\/|@[A-Za-z0-9_]{3,}|\/[A-Za-z][A-Za-z0-9_]*)/i;
+  var LINK_TOKEN_RE = /https?:\/\/\S+|www\.\S+|\b(?:t|telegram)\.me\/\S*|\bwa\.me\/\S*|@[A-Za-z0-9_]{3,}|\/[A-Za-z][A-Za-z0-9_]*/gi;
+  var DANGLING_RE = /(?:^|\s)(على|علي|في|من|إلى|الى|أو|او|و|بـ|لـ|عن|مع|ب|ل)$/;
+
+  function tidyEnd(t) {
+    var out = String(t || "").replace(/\s+$/, "").replace(/[،؛]+$/, "").trim();
+    var guard = 0;
+    while (guard++ < 6 && DANGLING_RE.test(out)) {
+      out = out.replace(DANGLING_RE, "").replace(/\s+$/, "").replace(/[،؛]+$/, "").trim();
+    }
+    return out;
+  }
+
+  function stripLinks(text) {
+    var src = String(text || "");
+    if (!LINK_RE.test(src)) return src;          /* مفيش لينك: ممنوع نلمس حرف */
+    /* بنعلّم مكان اللينك بعلامة مالهاش فواصل، عشان التقسيم لجُمل
+       ما يقطعش اللينك نفسه (اللينكات فيها نقط) */
+    var SENT = "\u0001";
+    /* لو اللينك خد معاه علامة آخر الجملة (نقطة مثلًا) بنرجّعها مكانها */
+    var marked = src.replace(LINK_TOKEN_RE, function (m) {
+      var tail = (String(m).match(/[،.؟!؛]+$/) || [""])[0];
+      return " " + SENT + tail + " ";
+    });
+    var parts = marked.split(/([،.؟!؛\n])/);
+    var out = "";
+    for (var i = 0; i < parts.length; i += 2) {
+      var body = parts[i] || "";
+      var sep = parts[i + 1] || "";
+      if (body.indexOf(SENT) < 0) { out += body + sep; continue; }
+      var cleaned = body.split(SENT).join(" ").replace(/[ \t]{2,}/g, " ").trim();
+      cleaned = tidyEnd(cleaned);
+      var words = cleaned.split(/\s+/).filter(function (w) { return w && !/^[،.؟!؛]+$/.test(w); });
+      if (words.length < 2) continue;            /* الجملة كانت لينك وبس: ترمى */
+      /* اللينك ممكن يكون خد معاه علامة آخر الجملة (النقطة جزء من اللينك)،
+         فلو مفيش فاصل بنحط نقطة عشان الجمل ما تلزقش في اللي بعدها */
+      if (!sep && i + 2 < parts.length) sep = ". ";
+      out += " " + cleaned + sep;
+    }
+    out = out.replace(/[ \t]{2,}/g, " ")
+      .replace(/([،.؟!؛])\s*([،.؟!؛])/g, "$1")
+      .replace(/\n{3,}/g, "\n\n")
+      .trim();
+    out = tidyEnd(out);
+    return out || "معلش، مفهمتش. قوللي تاني.";
+  }
+
   function parseReply(raw) {
     var out = { text: String(raw || ""), sticker: "", markers: {} };
     out.text = out.text.replace(MARKER_RE, function (m, kind, body) {
@@ -418,6 +470,8 @@
     });
     // سطر [[ESCALATE]] من غير نقطتين
     out.text = out.text.replace(/\[\[\s*ESCALATE\s*\]\]/gi, "");
+    /* شبكة أمان ضد اللينكات المخترعة — جملة جملة، مش قص لآخر الرد */
+    out.text = stripLinks(out.text);
     out.text = out.text.replace(/[ \t]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
     return out;
   }

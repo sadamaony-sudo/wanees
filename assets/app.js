@@ -167,7 +167,7 @@
      ========================================================== */
 
   var APP_VERSION = "1.0";
-  var BUILD = 91;                    /* بيتزوّد مع كل زيب */
+  var BUILD = 93;                    /* بيتزوّد مع كل زيب */
 
   /* سجل التحديثات: الأحدث فوق. زوّد سطر واحد في الأول لكل تحديث. */
   /* سجل التحديثات: إدخال واحد نضيف — التطبيق لسه بيتعرض لأول مرة،
@@ -3614,6 +3614,19 @@
   /* ===== تحديث حالة VIP من السيرفر من غير إعادة تحميل =====
      اللوحة بتفعّل الاشتراك يدوي، فلازم التطبيق المفتوح يعرف فورًا. */
   var vipRefreshedAt = 0;
+  var vipTimer = null;
+
+  /* بانر التفعيل: مرة واحدة لكل اشتراك */
+  function showVipActivated() {
+    var stamp = String(vipUntilMs() || "forever");
+    var key = "wanees_vip_notice";
+    var seen = "";
+    try { seen = localStorage.getItem(key) || ""; } catch (e) {}
+    if (seen === stamp) return;
+    try { localStorage.setItem(key, stamp); } catch (e) {}
+    try { chatNotice("🎉 تهانينا! تم تفعيل خدمة VIP"); } catch (e) {}
+    try { toast("🎉 تم تفعيل VIP"); } catch (e) {}
+  }
 
   function paintVipSurfaces() {
     try { paintVipBadge(); } catch (e) {}
@@ -3647,6 +3660,18 @@
       saveSession(sess);
       paintVipSurfaces();
       try { quotaResetIfNewDay(); paintQuota(); } catch (e) {}
+      /* شارة الإنبوكس بتتحدّث في نفس الدورة */
+      try {
+        if (j.unread_messages != null) paintMsgBadge(j.unread_messages);
+      } catch (e) {}
+      /* الرسائل الجديدة تظهر لو الشاشة مفتوحة */
+      try { if (typeof inboxOpen !== "undefined" && inboxOpen) loadInbox(); } catch (e) {}
+      /* اتفتح الاشتراك دلوقتي؟ بانر مرة واحدة، مربوط بتاريخ الانتهاء */
+      try {
+        var was = before.indexOf("|") >= 0 ? before : "";
+        var wasVip = was.split("|")[1] === "true" || Number(was.split("|")[0]) > Date.now();
+        if (!wasVip && vipActive()) showVipActivated();
+      } catch (e) {}
       return before !== (vipUntilMs() + "|" + (sess.vip === true));
     }).catch(function () { return false; });
   }
@@ -7011,8 +7036,12 @@
         setTimeout(reminderTick, 2500);
         /* VIP: أول ما اللوحة تفعّله، التطبيق المفتوح يعرف من غير reload */
         setTimeout(function () { refreshVip(true); }, 1800);
+        /* كل ٦٠ ثانية والتطبيق ظاهر، والعداد بيقف وهو في الخلفية */
         try {
-          setInterval(function () { refreshVip(false); }, 5 * 60 * 1000);
+          if (vipTimer) clearInterval(vipTimer);
+          vipTimer = setInterval(function () {
+            if (!document.hidden) refreshVip(true);
+          }, 60 * 1000);
         } catch (e) {}
         try { setInterval(reminderTick, 20000); } catch (e) {}
         document.addEventListener("visibilitychange", function () {
@@ -7020,7 +7049,8 @@
           try { reminderTick(); } catch (e) {}
           try { refreshVip(true); } catch (e) {}
         });
-        window.addEventListener("focus", function () { try { refreshVip(false); } catch (e) {} });
+        window.addEventListener("focus", function () { try { refreshVip(true); } catch (e) {} });
+        window.addEventListener("pageshow", function () { try { refreshVip(true); } catch (e) {} });
         /* بعد ما الجلسة تتحمّل: السماح ٩٠ يوم بيتحسب من فريم السيرفر */
         setTimeout(function () { try { memoryGrace(); renderMemory(); } catch (e) {} }, 4000);
 
