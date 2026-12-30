@@ -167,7 +167,7 @@
      ========================================================== */
 
   var APP_VERSION = "1.0";
-  var BUILD = 104;                    /* بيتزوّد مع كل زيب */
+  var BUILD = 105;                    /* بيتزوّد مع كل زيب */
 
   /* سجل التحديثات: الأحدث فوق. زوّد سطر واحد في الأول لكل تحديث. */
   /* سجل التحديثات: إدخال واحد نضيف — التطبيق لسه بيتعرض لأول مرة،
@@ -4236,6 +4236,94 @@
     paintPushUI();
     return false;
   }
+  /* ===== ١٠٥: مزامنة الاشتراك مع السيرفر =====
+     كل اشتراك جديد (أو قديم موجود) لازم يتبعت للسيرفر. من غير كده السيرفر
+     بيفضل شايل endpoint ميت وFCM يقبل الرسالة ويرميها. */
+  var pushSync = { tail: "", ok: null, at: 0 };
+  var syncBusy = false, syncLastAt = 0, syncLastTail = "";
+  try {
+    var _ps = JSON.parse(localStorage.getItem("wanees_push_sync") || "null");
+    if (_ps && typeof _ps === "object") {
+      pushSync = { tail: _ps.tail || "", ok: (_ps.ok === true ? true : (_ps.ok === false ? false : null)), at: Number(_ps.at) || 0 };
+    }
+  } catch (e0) {}
+  function endpointTail(ep) { return String(ep || "").slice(-8); }
+  function saveSync(o) {
+    pushSync = o;
+    try { localStorage.setItem("wanees_push_sync", JSON.stringify(o)); } catch (e) {}
+  }
+  /* بيبعت الاشتراك للسيرفر — نجاح الكود 2xx وبس، مفيش أي قراءة من الرد */
+  function postSubscription(sub) {
+    if (!sub || !sub.endpoint) return Promise.resolve(false);
+    var j = {};
+    try { j = sub.toJSON ? sub.toJSON() : {}; } catch (e) { j = {}; }
+    var body = { endpoint: sub.endpoint, keys: (j && j.keys) || {} };
+    pushLog("POST /api/push/subscribe — tail:", endpointTail(sub.endpoint));
+    return apiPost("/api/push/subscribe", body).then(function (res) {
+      if (res === null) {
+        saveSync({ tail: endpointTail(sub.endpoint), ok: false, at: Date.now() });
+        pushState = "failed"; pushErr = "POST /api/push/subscribe failed (non-2xx)";
+        try { localStorage.setItem(PUSH_ON_KEY, "0"); } catch (e) {}
+        pushLog("POST failed (non-2xx)");
+        paintPushUI();
+        return false;
+      }
+      pushBusy = false; pushTried = true; pushState = "on"; pushErr = "";
+      saveSync({ tail: endpointTail(sub.endpoint), ok: true, at: Date.now() });
+      try { localStorage.setItem(PUSH_ON_KEY, "1"); } catch (e) {}
+      pushLog("POST ok — subscription registered on the server");
+      paintPushUI();
+      return true;
+    }).catch(function (e) {
+      saveSync({ tail: endpointTail(sub.endpoint), ok: false, at: Date.now() });
+      pushState = "failed"; pushErr = "POST threw: " + (e && e.message);
+      try { localStorage.setItem(PUSH_ON_KEY, "0"); } catch (e2) {}
+      pushLog("POST threw:", e && e.message);
+      paintPushUI();
+      return false;
+    });
+  }
+  /* اشتراك قديم بمفتاح مختلف: بنبلّغ السيرفر بيه الأول، وبعدين بنفكّه */
+  function dropStaleSubscription(sub) {
+    var ep = sub && sub.endpoint;
+    pushLog("stale subscription — tail:", endpointTail(ep));
+    return apiPost("/api/push/unsubscribe", { endpoint: ep }).catch(function () { return null; }).then(function () {
+      return sub.unsubscribe().catch(function () {});
+    }).then(function () {
+      saveSync({ tail: endpointTail(ep), ok: false, at: Date.now() });
+      return null;
+    });
+  }
+  /* في كل فتح للتطبيق: لو فيه اشتراك موجود، ابعته للسيرفر تاني (idempotent) */
+  function syncPushExisting() {
+    if (!pushSupported()) return Promise.resolve(false);
+    if (!apiToken()) return Promise.resolve(false);
+    if (syncBusy) return Promise.resolve(false);
+    syncBusy = true;
+    return navigator.serviceWorker.ready.then(function (reg) {
+      if (!reg || !reg.pushManager) { syncBusy = false; return false; }
+      return reg.pushManager.getSubscription().then(function (sub) {
+        if (!sub || !sub.endpoint) { syncBusy = false; pushLog("sync: no subscription on this device"); return false; }
+        syncLastTail = endpointTail(sub.endpoint);
+        /* لو نفس الاشتراك اتسجل على السيرفر من دقايق في نفس الفتح، مش بنكرر */
+        if (pushSync.ok === true && pushSync.tail === syncLastTail && (Date.now() - pushSync.at) < 60000) {
+          syncBusy = false;
+          pushLog("sync: already registered this session — skipped");
+          return true;
+        }
+        pushLog("sync: sending existing subscription — tail:", syncLastTail);
+        return postSubscription(sub).then(function (ok) {
+          syncBusy = false; syncLastAt = Date.now();
+          return ok;
+        });
+      });
+    }).catch(function (e) {
+      syncBusy = false;
+      pushLog("sync failed:", e && e.message);
+      return false;
+    });
+  }
+
   /* ask=true بيتنادى من دوسة المستخدم على الزر بس */
   function ensurePush(ask) {
     pushLog("start", { ask: !!ask, perm: permOf(), supported: pushSupported(), busy: pushBusy, tried: pushTried });
@@ -4271,7 +4359,7 @@
           if (!reg || !reg.pushManager) throw new Error("registration has no pushManager");
           return reg.pushManager.getSubscription().then(function (sub) {
             if (sub && sameKey(sub, u8)) { pushLog("existing subscription matches the server key — reused"); return sub; }
-            if (sub) { pushLog("existing subscription has a different key — dropping it"); return sub.unsubscribe().then(function () { return null; }); }
+            if (sub) { pushLog("existing subscription has a different key — dropping it"); return dropStaleSubscription(sub); }
             return null;
           }).then(function (sub) {
             if (sub) return sub;
@@ -4281,14 +4369,10 @@
         });
       }).then(function (sub) {
         if (!sub) throw new Error("subscribe() returned nothing");
-        pushLog("subscribed:", sub.endpoint);
-        var j = sub.toJSON ? sub.toJSON() : {};
-        return apiPost("/api/push/subscribe", { endpoint: sub.endpoint, keys: j.keys || {} }).then(function (res) {
-          if (res === null) throw new Error("POST /api/push/subscribe failed (non-2xx)");
-          pushBusy = false; pushTried = true; pushState = "on"; pushErr = "";
-          try { localStorage.setItem(PUSH_ON_KEY, "1"); } catch (e) {}
-          pushLog("subscribed and registered on the server");
-          paintPushUI();
+        pushLog("subscribed — tail:", endpointTail(sub.endpoint));
+        /* كل اشتراك ناجح بيتبعت للسيرفر على طول، حتى لو كان موجود من قبل */
+        return postSubscription(sub).then(function (ok) {
+          if (!ok) throw new Error("POST /api/push/subscribe failed (non-2xx)");
           return true;
         });
       });
@@ -4317,6 +4401,9 @@
     row("pushState", pushState, pushState === "on" ? "diag-ok" : (pushState === "failed" ? "diag-bad" : ""));
     row("pushErr", pushErr || "-");
     row("localStorage push_on", (function () { try { return localStorage.getItem(PUSH_ON_KEY) || "-"; } catch (e) { return "?"; } })());
+    row("last sync tail", pushSync.tail || "-", pushSync.tail ? "" : "");
+    row("last sync ok", pushSync.ok === null ? "-" : (pushSync.ok ? "yes" : "no"), pushSync.ok === true ? "diag-ok" : (pushSync.ok === false ? "diag-bad" : ""));
+    row("last sync at", pushSync.at ? new Date(pushSync.at).toLocaleTimeString(uiLoc()) : "-");
     card.innerHTML = '<h3>تشخيص الإشعارات</h3>' +
       '<div class="diag-list" id="diagBase">' + rows.join("") + '</div>' +
       '<div class="diag-list" id="diagLive"></div>' +
@@ -7990,7 +8077,12 @@
         setTimeout(function () {
           try { loadAppointments(false); } catch (e) {}
           try { checkDueAppointments(); } catch (e) {}
-          try { ensurePush(false); } catch (e) {}
+          /* ١٠٥: الاشتراك الموجود بيتبعت للسيرفر تاني في كل فتح.
+             المزامنة بعد ما ensurePush يخلص عشان مفيش اشتراك ميت يتبعت قبل ما يتشال. */
+          try {
+            ensurePush(false).then(function () { try { syncPushExisting(); } catch (e) {} })
+              .catch(function () { try { syncPushExisting(); } catch (e) {} });
+          } catch (e) {}
           try { paintPushUI(); } catch (e) {}
         }, 2600);
         document.addEventListener("visibilitychange", function () {
@@ -7999,6 +8091,8 @@
           try { reminderTick(); } catch (e) {}
           try { refreshVip(true); } catch (e) {}
           try { checkDueAppointments(); } catch (e) {}
+          /* ١٠٥: رجوع التطبيق للشاشة بعد فترة = مزامنة تانية للاشتراك */
+          try { if (Date.now() - syncLastAt > 5 * 60 * 1000) syncPushExisting(); } catch (e) {}
         });
         window.addEventListener("focus", function () {
           try { armReminderTimers(); } catch (e) {}
