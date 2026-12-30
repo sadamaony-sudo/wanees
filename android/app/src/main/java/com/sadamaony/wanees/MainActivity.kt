@@ -109,10 +109,11 @@ class MainActivity : Activity() {
             web.loadUrl(SITE)
         }
 
+        Notify.ensure(this)
         if (!Prefs.flag(this, "setup_done")) {
             try { startActivity(Intent(this, SetupActivity::class.java)) } catch (e: Exception) {}
         }
-        ReminderService.start(this)
+        AlarmScheduler.sync(this)
     }
 
     override fun onNewIntent(intent: Intent?) {
@@ -123,7 +124,7 @@ class MainActivity : Activity() {
             injectedOnce = false
             Prefs.setToken(this, t)
             web.loadUrl(appTokenUrl(t))
-            ReminderService.start(this)
+            AlarmScheduler.sync(this)
         }
     }
 
@@ -131,7 +132,7 @@ class MainActivity : Activity() {
         super.onResume()
         visible = true
         web.evaluateJavascript(WATCH_JS, null)
-        ReminderService.start(this)
+        AlarmScheduler.sync(this)
     }
 
     override fun onPause() {
@@ -146,6 +147,12 @@ class MainActivity : Activity() {
 
     /** الويب فيو بيبعت التوكن هنا أول ما الصفحة تحمّله — من غير ما المستخدم ينسخ حاجة. */
     inner class Bridge {
+        /** الموقع بيقول للتطبيق: في موعد اتضاف/اتلغى — اضبط المنبّهات. */
+        @JavascriptInterface
+        fun syncNow() {
+            runOnUiThread { AlarmScheduler.sync(this@MainActivity) }
+        }
+
         @JavascriptInterface
         fun setToken(token: String?, exp: String?) {
             val t = (token ?: "").trim()
@@ -153,7 +160,7 @@ class MainActivity : Activity() {
             runOnUiThread {
                 if (Prefs.token(this@MainActivity) != t) {
                     Prefs.setToken(this@MainActivity, t)
-                    ReminderService.start(this@MainActivity)
+                    AlarmScheduler.sync(this@MainActivity)
                 }
             }
         }
