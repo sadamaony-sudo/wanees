@@ -3,7 +3,14 @@
    ------------------------------------------------------------
    جدول واحد لكل نصوص الواجهة. المفاتيح هي النص العربي نفسه،
    فالترجمة بتمسك النص في أي مكان بيظهر فيه — ستاتيك أو متولّد.
-   الاسم «ونيس / Wanees» وأرقام الموبايل مش مترجمين.
+
+   القاعدة المهمة: **الأصل العربي هو المرجع**. أول ما بنشوف نص
+   عربي بنحفظه على العُقدة نفسها (WeakMap)، والتبديل بيرجّع من
+   الأصل ده الأول وبعدين يطبّق لغة الهدف — فالرجوع من إنجليزي
+   لعربي بيرجّع العربي بالظبط، مش بيسيب خليط.
+   المحتوى اللي مش بتاع الواجهة (رسايل الشات، أسماء، عناوين
+   محادثات) عليه data-no-i18n ومش بيترجم خالص.
+   الاسم «Wanees» وأرقام الموبايل مش مترجمين.
    ============================================================ */
 (function () {
   "use strict";
@@ -176,7 +183,7 @@
  "عن Wanees": "About Wanees",
  "مكالمة": "Call",
  "صورة": "Image",
- "اكتب اللي في نفسك...": "What's on your mind…",
+ "اكتب اللي في نفسك...": "Say anything…",
  "ستيكر": "Sticker",
  "رسالة صوتية": "Voice message",
  "شارك ونيس": "Share Wanees",
@@ -224,6 +231,18 @@
 };
 
   /* إضافات: نصوص ظهرت بعد أول جولة */
+  var EXTRA2 = {
+    "مش قادر أجيب المحادثة دلوقتي.": "Couldn't load the conversation right now.",
+    "الرسايل وصلت لحدها دلوقتي، فمش قادر أجيب المحادثة. جرّب تاني بعد شوية.": "You've hit today's message limit, so I can't load the conversation. Try again in a while.",
+    "السيرفر مشغول دلوقتي، فمش قادر أجيب المحادثة. جرّب تاني بعد لحظات.": "The server is busy, so I can't load the conversation. Try again in a moment.",
+    "النت واقف عندك، فمش قادر أجيب المحادثة. رجّعه وجرّب تاني.": "You're offline, so I can't load the conversation. Reconnect and try again.",
+    "نأسف على الإزعاج، وقد تم رفع الحظر عن حسابك.": "Sorry for the trouble — your ban has been lifted.",
+    "لغة التطبيق": "App language",
+    "بلّغ عن اللي بتتكلمه": "Report this person",
+    "بياناتك": "Your details",
+  };
+  for (var _k2 in EXTRA2) { if (Object.prototype.hasOwnProperty.call(EXTRA2, _k2) && !Object.prototype.hasOwnProperty.call(DICT, _k2)) DICT[_k2] = EXTRA2[_k2]; }
+
   var EXTRA = {
     "الاتصال قطع. جرّب تاني.": "Connection lost. Try again.",
     "بيتبعت…": "Sending…",
@@ -255,38 +274,76 @@
     "ونيس": "Wanees",
     "ونيس VIP": "Wanees VIP",
     "اللي يقعد معاك": "With you",
-    "اكتب اللي في نفسك...": "What's on your mind…",
+    "اكتب اللي في نفسك...": "Say anything…",
     "الشرق": "East"
   };
   for (var _k in EXTRA) { if (Object.prototype.hasOwnProperty.call(EXTRA, _k) && !Object.prototype.hasOwnProperty.call(DICT, _k)) DICT[_k] = EXTRA[_k]; }
 
-  var PATTERNS = [
-    { re: new RegExp("^حسابك مربوط بـ (.+)\\. بياناتك ومحادثاتك معاك على أي جهاز\\.$"), en: "Linked to %s. Your data and chats follow you on any device." }
-  ];
-  PATTERNS = PATTERNS.concat([
-    { re: new RegExp("^حسابك مربوط بـ (.+)\\. بياناتك ومحادثاتك معاك على أي جهاز\\.$"), en: "Linked to %s. Your data and chats follow you on any device." },
-    { re: new RegExp("^حسابك مربوط بـ (.+)$"), en: "Linked to %s." }
-  ]);
+  /* ================= الميكانيكا ================= */
 
+  /* نماذج فيها متغيّر (%s) — بتشتغل في الاتجاهين */
+  var PATTERNS = [
+    { ar: "حسابك مربوط بـ %s. بياناتك ومحادثاتك معاك على أي جهاز.",
+      en: "Linked to %s. Your data and chats follow you on any device." },
+    { ar: "حسابك مربوط بـ %s", en: "Linked to %s." }
+  ];
+  function esc(s) { return String(s).replace(/[.*+?^${}()|[\]\\]/g, "\\$&"); }
+  function tplRe(tpl) { return new RegExp("^" + esc(tpl).replace(/%s/g, "(.+?)") + "$"); }
+  for (var _p = 0; _p < PATTERNS.length; _p++) {
+    PATTERNS[_p].reAr = tplRe(PATTERNS[_p].ar);
+    PATTERNS[_p].reEn = tplRe(PATTERNS[_p].en);
+  }
+
+  /* جدول عكسي إنجليزي → عربي. أسماء التطبيق مستثناة (بتفضل لاتيني). */
+  var BRAND = { "Wanees": 1, "Wanees VIP": 1, "About Wanees": 1 };
+  var REV = {};
+  (function () {
+    for (var k in DICT) {
+      if (!Object.prototype.hasOwnProperty.call(DICT, k)) continue;
+      var v = DICT[k];
+      if (!v || BRAND[v] || Object.prototype.hasOwnProperty.call(REV, v)) continue;
+      REV[v] = k;
+    }
+  })();
 
   var ATTRS = ["placeholder", "aria-label", "title"];
+  var AR = /[\u0600-\u06FF]/;
 
   function norm(s) { return String(s == null ? "" : s).replace(/\s+/g, " ").trim(); }
+  function fill(tpl, m) {
+    var out = tpl;
+    for (var j = 1; j < m.length; j++) out = out.replace("%s", m[j]);
+    return out;
+  }
 
-  /* النص العربي → الإنجليزي. null لو مفيش ترجمة. */
+  /* عربي → إنجليزي. null لو مفيش ترجمة. */
   function toEn(s) {
     var k = norm(s);
     if (!k) return null;
     if (Object.prototype.hasOwnProperty.call(DICT, k)) return DICT[k];
     for (var i = 0; i < PATTERNS.length; i++) {
-      var m = k.match(PATTERNS[i].re);
-      if (m) {
-        var out = PATTERNS[i].en;
-        for (var j = 1; j < m.length; j++) out = out.replace("%s", m[j]);
-        return out;
-      }
+      var m = k.match(PATTERNS[i].reAr);
+      if (m) return fill(PATTERNS[i].en, m);
     }
     return null;
+  }
+
+  /* إنجليزي → عربي. null لو مفيش ترجمة أو كان اسم التطبيق. */
+  function toAr(s) {
+    var k = norm(s);
+    if (!k || BRAND[k]) return null;
+    if (Object.prototype.hasOwnProperty.call(REV, k)) return REV[k];
+    for (var i = 0; i < PATTERNS.length; i++) {
+      var m = k.match(PATTERNS[i].reEn);
+      if (m) return fill(PATTERNS[i].ar, m);
+    }
+    return null;
+  }
+
+  /* النص باللغة الحالية — للكود اللي بيبني نصوص بنفسه */
+  function t(s) {
+    if (lang !== "en") return s;
+    return toEn(s) || s;
   }
 
   function skip(node) {
@@ -297,23 +354,48 @@
     return tag === "SCRIPT" || tag === "STYLE" || tag === "TEXTAREA";
   }
 
+  function rec(tn) {
+    if (!store) return null;
+    var r = store.get(tn);
+    if (!r) { r = { ar: null, en: null }; store.set(tn, r); }
+    return r;
+  }
+
   function trNode(tn) {
     if (!tn || tn.nodeType !== 3 || skip(tn)) return;
     var cur = tn.nodeValue;
-    if (!cur || !/[\u0600-\u06FF]/.test(cur)) return;
-    var rec = store ? store.get(tn) : null;
-    var k = norm(cur);
+    if (!cur) return;
+    var hasAr = AR.test(cur);
+    var r = store ? store.get(tn) : null;
+
     if (lang === "en") {
-      if (rec && rec.en && norm(cur) === norm(rec.en)) return;
-      var en = toEn(k);
-      if (en == null) return;
-      if (!rec) { rec = { ar: cur, en: null }; if (store) store.set(tn, rec); }
-      else { rec.ar = cur; }
-      rec.en = cur.replace(k, en);
-      tn.nodeValue = rec.en;
-    } else if (rec && rec.en && norm(cur) === norm(rec.en)) {
-      tn.nodeValue = rec.ar;
+      if (!hasAr) {
+        /* إنجليزي أصلاً: بنحفظ الأصل العربي لو نقدر نعرفه */
+        if (!r) {
+          var back = toAr(cur);
+          if (back != null) store.set(tn, { ar: back, en: cur });
+        }
+        return;
+      }
+      if (r && r.en && norm(cur) === norm(r.en)) return;
+      var en = toEn(cur);
+      if (en == null) { if (!r) rec(tn).ar = cur; else r.ar = cur; return; }
+      r = r || rec(tn);
+      r.ar = cur;
+      r.en = cur.replace(norm(cur), en);
+      tn.nodeValue = r.en;
+      return;
     }
+
+    /* عربي: الأصل بيفضل هو المرجع */
+    if (hasAr) {
+      if (!r) rec(tn).ar = cur;
+      else if (norm(r.ar) !== norm(cur)) r.ar = cur;
+      return;
+    }
+    /* نص إنجليزي واحنا في العربي: بنرجّع الأصل */
+    var ar = (r && r.ar) ? r.ar : toAr(cur);
+    if (ar != null && ar !== cur) tn.nodeValue = ar;
   }
 
   function trAttrs(root) {
@@ -327,12 +409,20 @@
         var key = "data-ar-" + name;
         var orig = el.getAttribute(key);
         var val = el.getAttribute(name) || "";
+        var hasAr = AR.test(val);
         if (lang === "en") {
-          if (orig == null) { orig = val; el.setAttribute(key, orig); }
+          if (orig == null) {
+            if (hasAr) orig = val;
+            else { orig = toAr(val); if (orig == null) continue; }
+            el.setAttribute(key, orig);
+          }
           var en = toEn(orig);
-          if (en != null) el.setAttribute(name, en);
+          if (en != null && el.getAttribute(name) !== en) el.setAttribute(name, en);
         } else if (orig != null) {
-          el.setAttribute(name, orig);
+          if (el.getAttribute(name) !== orig) el.setAttribute(name, orig);
+        } else if (!hasAr) {
+          var ar2 = toAr(val);
+          if (ar2 != null) el.setAttribute(name, ar2);
         }
       }
     }
@@ -381,23 +471,28 @@
     lang = saved === "en" ? "en" : "ar";
     applyDir();
     if (lang === "en") { busy = true; try { walk(document.body); } catch (e) {} busy = false; }
-    /* أي نص جديد بيتحط في الصفحة بيترجم لوحده */
+    /* أي نص جديد بيتحط في الصفحة بيتظبط لوحده — في اللغتين */
     try {
       var obs = new MutationObserver(function (muts) {
-        if (lang !== "en" || busy) return;
+        if (busy) return;
         busy = true;
-        for (var i = 0; i < muts.length; i++) {
-          var m = muts[i];
-          if (m.type === "characterData") trNode(m.target);
-          else for (var j = 0; j < m.addedNodes.length; j++) walk(m.addedNodes[j]);
-        }
+        try {
+          for (var i = 0; i < muts.length; i++) {
+            var m = muts[i];
+            if (m.type === "characterData") trNode(m.target);
+            else for (var j = 0; j < m.addedNodes.length; j++) walk(m.addedNodes[j]);
+          }
+        } catch (e) {}
         busy = false;
       });
       obs.observe(document.body, { childList: true, subtree: true, characterData: true });
     } catch (e) {}
   }
 
-  window.WaneesI18n = { setLang: setLang, getLang: getLang, t: toEn, walk: walk };
+  window.WaneesI18n = {
+    setLang: setLang, getLang: getLang, t: t,
+    toEn: toEn, toAr: toAr, walk: walk
+  };
 
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot);
   else boot();

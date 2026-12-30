@@ -151,7 +151,7 @@
      ========================================================== */
 
   var APP_VERSION = "1.0";
-  var BUILD = 78;                    /* بيتزوّد مع كل زيب */
+  var BUILD = 79;                    /* بيتزوّد مع كل زيب */
 
   /* سجل التحديثات: الأحدث فوق. زوّد سطر واحد في الأول لكل تحديث. */
   /* سجل التحديثات: إدخال واحد نضيف — التطبيق لسه بيتعرض لأول مرة،
@@ -706,6 +706,9 @@
     var onlySticker = STICKER_ONLY.test(msg.text || "") || (!!msg.stickerId && !(msg.text || "").trim());
     wrap.className = "msg " + (msg.role === "user" ? "user" : "bot") + (onlySticker ? " sticker-only" : "");
     if (msg.id) wrap.setAttribute("data-id", msg.id);
+    /* كلام الشات محتوى مش واجهة: ميتترجمش مهما كانت اللغة.
+       بس التنبيهات اللي التطبيق نفسه بيكتبها (msg.local) بتترجم عادي. */
+    if (!msg.local) wrap.setAttribute("data-no-i18n", "");
     var b = document.createElement("div");
     b.className = "bubble";
     b.innerHTML = bubbleInner(msg);
@@ -877,8 +880,12 @@
   function renderGreeting() {
     var wrap = document.createElement("div");
     wrap.className = "msg bot";
-    wrap.innerHTML = '<div class="bubble">أهلاً بيك 🤍 أنا ' + escapeHtml(appName()) + '. ' +
-      'قولي إيه اللي في نفسك، وأنا سامعك.</div>';
+    wrap.setAttribute("data-no-i18n", "");
+    var en = false;
+    try { en = window.WaneesI18n && window.WaneesI18n.getLang && window.WaneesI18n.getLang() === "en"; } catch (e) {}
+    wrap.innerHTML = '<div class="bubble">' + (en
+      ? ("Hey 🤍 I'm " + escapeHtml(appName()) + ". Tell me what's on your mind — I'm listening.")
+      : ("أهلاً بيك 🤍 أنا " + escapeHtml(appName()) + ". قولي إيه اللي في نفسك، وأنا سامعك.")) + "</div>";
     els.messages.appendChild(wrap);
   }
 
@@ -1346,6 +1353,7 @@
         showTyping(false);
         streamNode = document.createElement("div");
         streamNode.className = "msg bot";
+        streamNode.setAttribute("data-no-i18n", "");
         streamNode.innerHTML = '<div class="bubble"></div>';
         els.messages.appendChild(streamNode);
         streamBubble = streamNode.querySelector(".bubble");
@@ -2572,10 +2580,12 @@
     }
     empty.classList.add("hidden");
     box.classList.remove("hidden");
+    var enList = false;
+    try { enList = window.WaneesI18n && window.WaneesI18n.getLang && window.WaneesI18n.getLang() === "en"; } catch (e) {}
     box.innerHTML = rows.map(function (r) {
-      var t = r.title || "محادثة";
+      var t = r.title || (enList ? "Chat" : "محادثة");
       var cur = r.id === state.convId ? " current" : "";
-      return '<div class="conv-row' + cur + '" data-id="' + escapeHtml(r.id) + '">' +
+      return '<div class="conv-row' + cur + '" data-id="' + escapeHtml(r.id) + '" data-no-i18n>' +
         '<button class="conv-open" type="button">' +
           '<span class="conv-title">' + escapeHtml(t) + "</span>" +
           '<span class="conv-time">' + escapeHtml(relTime(r.updated_at)) + "</span>" +
@@ -2950,7 +2960,9 @@
     if (!b) return;
     var k = Math.max(0, Number(n) || 0);
     if (!k) { b.classList.add("hidden"); b.textContent = ""; return; }
-    b.textContent = k > 9 ? "٩+" : arNum(k);
+    var en = false;
+    try { en = window.WaneesI18n && window.WaneesI18n.getLang && window.WaneesI18n.getLang() === "en"; } catch (e) {}
+    b.textContent = en ? (k > 9 ? "9+" : String(k)) : (k > 9 ? "٩+" : arNum(k));
     b.classList.remove("hidden");
   }
 
@@ -3195,6 +3207,7 @@
     els.input.disabled = !!on;
     els.sendBtn.disabled = !!on;
     try {
+      /* t() بقت بتعتمد على اللغة الحالية: عربي في العربي وإنجليزي في الإنجليزي */
       var T18 = (window.WaneesI18n && window.WaneesI18n.t) || null;
       var phOn = "خلصت رسايل النهاردة", phOff = "اكتب اللي في نفسك...";
       if (T18) { phOn = T18(phOn) || phOn; phOff = T18(phOff) || phOff; }
@@ -3409,6 +3422,7 @@
       /* النصوص اللي بتتولد في الكود بنعيد رسمها باللغة الجديدة */
       try { paintQuota(); } catch (e) {}
       try { paintVipBadge(); } catch (e) {}
+      try { paintMsgBadge(unreadCount()); } catch (e) {}
       try { if (inboxOpen) paintInbox(); } catch (e) {}
       try { fillProfileSummary(); } catch (e) {}
     });
@@ -4278,6 +4292,7 @@
     if (!it) return;
     var b = document.createElement("div");
     b.className = "st-msg " + (role === "me" ? "me" : "them");
+    b.setAttribute("data-no-i18n", "");
     b.textContent = text;
     markBubbleVip(b, role, meta);
     it.row.insertBefore(b, it.btn || null);
@@ -5137,7 +5152,7 @@
         txt.textContent = line;
       }
       if (exhausted) {
-        wrap.innerHTML = '<p class="ban-pending">' + (banInfo.exhaustedMsg || "لقد استنفدت عدد الطعون المتاحة.") + "</p>";
+        wrap.innerHTML = '<p class="ban-pending">' + escapeHtml(banInfo.exhaustedMsg || "لقد استنفدت عدد الطعون المتاحة.") + "</p>";
         $("banAppealForm").classList.add("hidden");
         return;
       }
@@ -5155,13 +5170,14 @@
     }
 
     if (banInfo.appealPending || st === "open") {
-      wrap.innerHTML = '<p class="ban-pending">' + (banInfo.appealMsg || (ap && ap.message) || "لقد استلمنا طعنك، وسنراجعه في أقرب وقت.") + "</p>";
+      wrap.innerHTML = '<p class="ban-pending">' + escapeHtml(banInfo.appealMsg || (ap && ap.message) || "لقد استلمنا طعنك، وسنراجعه في أقرب وقت.") + "</p>";
       $("banAppealForm").classList.add("hidden");
     } else if (exhausted) {
-      wrap.innerHTML = '<p class="ban-pending">' + (banInfo.exhaustedMsg || "لقد استنفدت عدد الطعون المتاحة.") + "</p>";
+      wrap.innerHTML = '<p class="ban-pending">' + escapeHtml(banInfo.exhaustedMsg || "لقد استنفدت عدد الطعون المتاحة.") + "</p>";
       $("banAppealForm").classList.add("hidden");
     } else if (banInfo.canAppeal === false) {
-      wrap.innerHTML = "";
+      /* السيرفر قال مفيش طعن تاني: بنعرض نصه هو، مش مساحة فاضية */
+      wrap.innerHTML = '<p class="ban-pending">' + escapeHtml(banInfo.exhaustedMsg || "لقد استنفدت عدد الطعون المتاحة.") + "</p>";
       $("banAppealForm").classList.add("hidden");
     } else if (!wrap.querySelector("#banAppealBtn")) {
       wrap.innerHTML = '<button class="gold ban-appeal-btn" id="banAppealBtn" type="button">تقديم طعن</button>';
@@ -5214,6 +5230,7 @@
       var t = $("banAppealText");
       if (t) { t.value = ""; try { t.focus(); } catch (e) {} }
       $("banNote").textContent = "";
+      $("banNote").classList.remove("ok");
     });
   }
 
@@ -5233,19 +5250,26 @@
       send.disabled = true;
       $("banNote").textContent = "جارٍ الإرسال…";
       T.appeal.send(text).then(function (res) {
+        /* نص السيرفر هو اللي بيتعرض — مفيش نسخة عربي من عندنا */
+        var srvMsg = String((res && res.message) || "");
         banInfo.appealPending = true;
-        banInfo.appeal = { status: "open", resolution: "", resolvedAt: 0, canAppealAgainAt: 0, message: "" };
+        banInfo.appeal = { status: "open", resolution: "", resolvedAt: 0, canAppealAgainAt: 0, message: srvMsg };
         banInfo.appealCount = Number(banInfo.appealCount || 0) + 1;
-        if (res && res.message) banInfo.appealMsg = String(res.message);
+        if (srvMsg) banInfo.appealMsg = srvMsg;
         if (res && res.appeal_count != null) banInfo.appealCount = Number(res.appeal_count) || banInfo.appealCount;
+        if (res && res.appeal_limit != null) banInfo.appealLimit = Number(res.appeal_limit) || banInfo.appealLimit;
         saveBan(banInfo);
         paintAppealState();
-        $("banNote").textContent = "";
+        /* تأكيد صريح تحت الزرار كمان، بلون هادي */
+        $("banNote").textContent = srvMsg;
+        $("banNote").classList.add("ok");
       }).catch(function (err) {
         var code = String((err && (err.code || err.message)) || "");
         if (code.indexOf("appeal_limit_reached") >= 0) {
           var pl = (err && err.payload) || {};
           banInfo.appealExhausted = true;
+          banInfo.appealPending = false;
+          banInfo.canAppeal = false;
           if (pl.message) banInfo.exhaustedMsg = String(pl.message);
           if (pl.appeal_count != null) banInfo.appealCount = Number(pl.appeal_count) || banInfo.appealCount;
           if (pl.appeal_limit != null) banInfo.appealLimit = Number(pl.appeal_limit) || banInfo.appealLimit;
@@ -5262,8 +5286,10 @@
           return;
         }
         if (code.indexOf("not_banned") >= 0) {
+          var nbMsg = (err && err.payload && err.payload.message) || "";
+          saveBan({});
           hideBanScreen();
-          try { showAuth("نأسف على الإزعاج، وقد تم رفع الحظر عن حسابك."); } catch (e) {}
+          try { showAuth(nbMsg || "نأسف على الإزعاج، وقد تم رفع الحظر عن حسابك."); } catch (e) {}
           return;
         }
         if ((err && err.status === 429) || code.indexOf("appeal_pending") >= 0) {
@@ -5930,10 +5956,12 @@
     if (!p) { var en0 = false; try { en0 = window.WaneesI18n && window.WaneesI18n.getLang && window.WaneesI18n.getLang() === "en"; } catch (e) {} el.textContent = en0 ? "No details yet." : "لسه مفيش بيانات."; return; }
     var en = false;
     try { en = window.WaneesI18n && window.WaneesI18n.getLang && window.WaneesI18n.getLang() === "en"; } catch (e) {}
+    /* الترتيب زي ما اتطلب بالظبط:
+       عربي: الاسم · النوع · السن · البلد   |   إنجليزي: Name · Gender · Age · Country */
     var bits = [];
     if (p.name) bits.push(p.name);
-    if (p.age) bits.push(en ? String(p.age) : (p.age + " سنة"));
     if (p.gender) bits.push(p.gender === "female" ? (en ? "Female" : "أنثى") : (en ? "Male" : "ذكر"));
+    if (p.age) bits.push(en ? String(p.age) : (p.age + " سنة"));
     if (p.country) bits.push(flagOf(p.country) + " " + (en ? enCountryName(p.country) : (countryName(p.country) || p.country)));
     el.textContent = bits.length ? bits.join(" · ") : (en ? "No details yet." : "لسه مفيش بيانات.");
   }
