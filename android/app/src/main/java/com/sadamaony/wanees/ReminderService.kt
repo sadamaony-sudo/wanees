@@ -79,6 +79,14 @@ class ReminderService : Service() {
             }
         )
 
+        /* التطبيق قدام المستخدم ساعتها: إشعار عادي، مفيش رنة ولا شاشة مكالمة */
+        nm.createNotificationChannel(
+            NotificationChannel(CH_DUE, "تذكيرات ونيس", NotificationManager.IMPORTANCE_DEFAULT).apply {
+                enableVibration(false)
+                setShowBadge(true)
+            }
+        )
+
         /* لو أندرويد رفض شاشة الرنة: إشعار عالي الأهمية بصوت واهتزاز */
         val attrs = AudioAttributes.Builder()
             .setUsage(AudioAttributes.USAGE_ALARM)
@@ -100,7 +108,9 @@ class ReminderService : Service() {
             .setContentTitle("Wanees")
             .setContentText("مستني ميعادك — هيرنّ في وقته")
             .setOngoing(true)
-            .setContentIntent(RingingActivity.pending(this, ""))
+            .setOnlyAlertOnce(true)
+            .setSilent(true)
+            .setContentIntent(mainPending())
             .build()
         if (Build.VERSION.SDK_INT >= 34) {
             startForeground(NOTIF_SERVICE, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
@@ -176,6 +186,22 @@ class ReminderService : Service() {
 
     private fun ring(text: String) {
         val nm = getSystemService(NotificationManager::class.java)
+
+        /* التطبيق مفتوح قدامه؟ يبقى إشعار عادي وبس — مفيش رنة ولا شاشة مكالمة. */
+        if (MainActivity.visible) {
+            val open = mainPending()
+            val n = Notification.Builder(this, CH_DUE)
+                .setSmallIcon(android.R.drawable.ic_popup_reminder)
+                .setContentTitle(text)
+                .setContentText("موعدك الآن")
+                .setContentIntent(open)
+                .setAutoCancel(true)
+                .setOnlyAlertOnce(true)
+                .build()
+            nm.notify(NOTIF_RING, n)
+            return
+        }
+
         val pi = RingingActivity.pending(this, text)
         val canFsi = if (Build.VERSION.SDK_INT >= 34) nm.canUseFullScreenIntent() else true
         val n = Notification.Builder(this, if (canFsi) CH_RING else CH_RING_LOUD)
@@ -193,6 +219,11 @@ class ReminderService : Service() {
         } catch (e: Exception) {
         }
     }
+
+    private fun mainPending(): PendingIntent = PendingIntent.getActivity(
+        this, 5, Intent(this, MainActivity::class.java),
+        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+    )
 
     private fun warnAuth() {
         if (warned) return
@@ -217,6 +248,7 @@ class ReminderService : Service() {
         private const val CH_SERVICE = "wanees_service"
         private const val CH_RING = "wanees_ring"
         private const val CH_RING_LOUD = "wanees_ring_loud"
+        private const val CH_DUE = "wanees_due"
         private const val NOTIF_SERVICE = 1001
         private const val NOTIF_RING = 1002
         private const val NOTIF_AUTH = 1003
