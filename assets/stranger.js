@@ -351,18 +351,24 @@ window.WaneesStranger = (function () {
     return "";
   }
 
-  function handleEnc(enc, vip) {
+  function tierOf(m) {
+    var t = m && (m.vipTier || m.vip_tier || (m.payload && (m.payload.vipTier || m.payload.vip_tier)));
+    t = String(t || "").toLowerCase();
+    return (t === "m" || t === "q" || t === "y") ? t : "";
+  }
+
+  function handleEnc(enc, vip, vipTier) {
     decryptStr(enc).then(function (obj) {
       if (!obj || !obj.t) return;
       if (obj.t === "batch" && obj.items && obj.items.length) {
         /* أكتر من حاجة في فريم واحد: بنعرضهم بالترتيب */
         for (var i = 0; i < obj.items.length && i < 20; i++) {
           var it = obj.items[i];
-          if (it && it.t) { it.id = it.id || nextId(); renderOp(it, "them", vip); }
+          if (it && it.t) { it.id = it.id || nextId(); renderOp(it, "them", vip, vipTier); }
         }
       } else {
         obj.id = obj.id || nextId();
-        renderOp(obj, "them", vip);
+        renderOp(obj, "them", vip, vipTier);
       }
       if (ui.typing) ui.typing(false);
     }).catch(function () { /* فشل الفك: بنتجاهل الرسالة */ });
@@ -436,7 +442,7 @@ window.WaneesStranger = (function () {
         if (pendingEnc.length < 40) pendingEnc.push(enc);
         return;
       }
-      handleEnc(enc, pl.vip ? 1 : 0);
+      handleEnc(enc, pl.vip ? 1 : 0, tierOf(pl));
       return;
     }
     if (t === "banned") {
@@ -743,13 +749,14 @@ window.WaneesStranger = (function () {
      بتتبعت في فريم واحد مش اتنين. وحاجة واحدة بتتبعت زي ما هي. */
   var outQ = [], flushTimer = null, FLUSH_MS = 90;
 
-  function renderOp(op, side, vip) {
+  function renderOp(op, side, vip, vipTier) {
     if (!op) return;
     /* vip: السيرفر بيحطها في غلاف الفريم لو المُرسل مشترك — مفيش أي اعتماد
        على حاجة الكلاينت بيبعتها. */
     var v = !!vip;
+    var tier = (vipTier === "m" || vipTier === "q" || vipTier === "y") ? vipTier : (v ? "m" : "");
     if (op.t === "text" && op.text && ui.add) {
-      ui.add(side, String(op.text).slice(0, 1200), op.id, { vip: v });
+      ui.add(side, String(op.text).slice(0, 1200), op.id, { vip: v, tier: tier });
     } else if (op.t === "sticker" && op.sticker) {
       var ps = parseSticker(op.sticker);
       if (ps && ui.sticker) ui.sticker(ps.pack, ps.id, op.id, side);
@@ -861,7 +868,10 @@ window.WaneesStranger = (function () {
     var fid = mediaId();
     var preview = "";
     try { preview = URL.createObjectURL(blob); } catch (e) { preview = ""; }
-    if (ui.media) ui.media("me", fid, k, preview, mime, { vip: !!(ui && ui.vip && ui.vip()) });
+    if (ui.media) ui.media("me", fid, k, preview, mime, {
+      vip: !!(ui && ui.vip && ui.vip()),
+      tier: (ui && ui.vipTier && ui.vipTier()) || ""
+    });
     return bytesOf(blob).then(function (bytes) {
       if (!bytes.length) throw new Error("empty");
       if (bytes.length > MEDIA_MAX) throw new Error("big");
@@ -902,10 +912,11 @@ window.WaneesStranger = (function () {
     if (!fid || !(n > 0 && n <= 4000) || !(i >= 0 && i < n)) return;
     var e = inMedia[fid];
     if (!e) {
-      e = inMedia[fid] = { kind: pl.kind === "voice" ? "voice" : "img", n: n, parts: new Array(n), got: 0, mime: mediaMime[fid] || "", vip: 0 };
+      e = inMedia[fid] = { kind: pl.kind === "voice" ? "voice" : "img", n: n, parts: new Array(n), got: 0, mime: mediaMime[fid] || "", vip: 0, tier: "" };
       if (ui.mediaStart) ui.mediaStart("them", fid, e.kind);
     }
     if (pl.vip) e.vip = 1;
+    if (!e.tier) e.tier = tierOf(pl);
     if (e.parts[i]) return;
     var part;
     try { part = unb64(pl.c); } catch (err) { return; }
@@ -930,7 +941,7 @@ window.WaneesStranger = (function () {
       if (!blob || !blob.size) return;
       var url = "";
       try { url = URL.createObjectURL(blob); } catch (err) { return; }
-      if (ui.media) ui.media("them", fid, e.kind, url, mime, { vip: !!e.vip });
+      if (ui.media) ui.media("them", fid, e.kind, url, mime, { vip: !!e.vip, tier: e.tier || "" });
     }).catch(function () { if (ui.progressIn) ui.progressIn(fid, 0, 0, "bad"); });
   }
 

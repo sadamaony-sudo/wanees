@@ -1086,6 +1086,7 @@
               chat_used: (j && j.chat_used != null) ? Number(j.chat_used) : null,
               vip: !!(j && j.vip === true),
               vip_until: (j && j.vip_until) || null,
+              vip_tier: (j && (j.vip_tier === "m" || j.vip_tier === "q" || j.vip_tier === "y")) ? j.vip_tier : null,
               appeal_notice: (j && j.appeal_notice && typeof j.appeal_notice === "object") ? j.appeal_notice : null,
               unread_messages: (j && j.unread_messages != null) ? Number(j.unread_messages) : null
             };

@@ -105,7 +105,7 @@ input,textarea,select{font:inherit;color:inherit}
   font-size:9px;line-height:1;font-weight:600;letter-spacing:.4px;
   padding:2px 4px;border-radius:3px;
   color:#D9A45E;background:rgba(243,173,84,.12);
-  border:.5px solid rgba(243,173,84,.45);
+  border:0;
   margin-inline-start:6px;direction:ltr;unicode-bidi:isolate;
   font-family:inherit;text-transform:uppercase;
 }
@@ -2357,3 +2357,85 @@ html[dir="rtl"] .who p{font-size:11.5px}
   html[dir="rtl"] .who p{font-size:10.5px}
   html[dir="rtl"] .icon-btn{width:36px;height:36px}
 }
+
+/* ================= شارة VIP: تلات درجات =================
+   كلمة VIP زي ما هي، نفس الحجم ونفس المكان — الفرق في التشطيب بس.
+   مفيش border حقيقي في أي درجة (كان بيزحزح المقاس ١px)؛ الإطار
+   معمول بـbox-shadow داخلي عشان الصف ميتكسرش. */
+.vip-mark.t-m{color:#D9A45E;background:rgba(243,173,84,.12);box-shadow:none}
+
+/* ٣ شهور: إطار ذهبي رفيع + تدرّج خفيف + نص أفتح سنة */
+.vip-mark.t-q{
+  color:#E8BA80;
+  background:linear-gradient(180deg,rgba(243,173,84,.12),rgba(243,173,84,.18));
+  box-shadow:inset 0 0 0 1px rgba(243,173,84,.55);
+}
+
+/* سنة: تدرّج ذهبي كامل، النص غامق فوقه، ولمعة خفيفة جدًا */
+.vip-mark.t-y{
+  color:#241403;
+  font-weight:800;
+  background:linear-gradient(158deg,#F8DCA4 0%,#E9B463 52%,#F5CC86 100%);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.5), 0 1px 2px rgba(0,0,0,.25);
+}
+
+/* على فقاعات «غريب»: نفس الدرجات، والخلفية الغامقة للوسائط بترجع للدرجة الأولى بس */
+.st-msg .vip-mark.bub.t-m{background:rgba(243,173,84,.12)}
+.st-msg.media .vip-mark.bub.t-m{background:rgba(12,12,24,.62)}
+.st-msg.media .vip-mark.bub.t-q{background:linear-gradient(180deg,rgba(243,173,84,.55),rgba(243,173,84,.7));color:#1A1004}
+.st-msg.media .vip-mark.bub.t-y{background:linear-gradient(158deg,#F8DCA4 0%,#E9B463 52%,#F5CC86 100%);color:#241403}
+
+/* الوضع الفاتح: النص الغامق يفضل مقروء */
+html[data-theme="light"] .vip-mark.t-m{color:#A9651A;background:rgba(224,162,74,.14)}
+html[data-theme="light"] .vip-mark.t-q{color:#96560F;background:linear-gradient(180deg,rgba(224,162,74,.14),rgba(224,162,74,.22));box-shadow:inset 0 0 0 1px rgba(190,126,40,.55)}
+html[data-theme="light"] .vip-mark.t-y{color:#2A1804;background:linear-gradient(158deg,#F2CE8C 0%,#DDAA5C 52%,#EFC27C 100%)}
+
+/* ================= شيت VIP ================= */
+.vip-sheet{padding:10px 18px 20px;touch-action:none}
+.vs-grip{display:flex;justify-content:center;padding:4px 0 10px;cursor:grab}
+.vs-grip span{width:44px;height:4px;border-radius:999px;background:rgba(255,255,255,.18)}
+.vs-title{margin:0 0 4px;font-size:19px;font-weight:800;color:var(--ivory);display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.vs-sub{margin:0 0 14px;font-size:13.5px;line-height:1.7;color:var(--muted)}
+.vs-plans{display:flex;flex-direction:column;gap:9px;margin:0 0 14px}
+.vs-plan{
+  display:flex;align-items:center;justify-content:space-between;gap:10px;
+  background:rgba(255,255,255,.04);border:1px solid var(--line-soft);border-radius:16px;
+  padding:13px 14px;cursor:pointer;transition:border-color .14s,background .14s;
+}
+.vs-plan.on{background:rgba(243,173,84,.13);border-color:rgba(243,173,84,.55)}
+.vs-plan .vp-n{font-size:14.5px;font-weight:800;color:var(--text)}
+.vs-plan .vp-p{font-size:15px;font-weight:800;color:var(--amber-2);white-space:nowrap}
+.vs-plan .vp-soon{font-size:12px;font-weight:700;color:var(--muted-2)}
+.vs-pay{margin:0 0 6px;font-size:13px;line-height:1.8;color:var(--muted)}
+.vs-pay b{color:var(--ivory);direction:ltr;unicode-bidi:isolate;display:inline-block}
+.vs-feats{list-style:none;margin:2px 0 14px;padding:0;display:flex;flex-direction:column;gap:9px}
+.vs-feats li{display:flex;gap:9px;align-items:flex-start;font-size:13.5px;line-height:1.6;color:var(--text)}
+.vs-feats li .vs-tick{flex:0 0 auto;width:18px;height:18px;border-radius:50%;display:grid;place-items:center;
+  background:rgba(243,173,84,.16);color:var(--amber);font-size:11px;font-weight:900;margin-top:1px}
+.vs-left{margin:0 0 12px;font-size:13px;color:var(--amber-2);font-weight:700}
+.vs-warn{margin:0 0 12px;font-size:12.5px;line-height:1.7;color:var(--amber-2);
+  background:rgba(243,173,84,.1);border:1px solid rgba(243,173,84,.28);border-radius:12px;padding:9px 11px}
+.vs-actions{display:flex;flex-direction:column;gap:8px}
+.vs-btn{width:100%;border:0;border-radius:16px;padding:14px;font:inherit;font-size:15px;font-weight:800;cursor:pointer}
+.vs-btn.gold{background:linear-gradient(180deg,#F7C879,#E5A34B);color:#241403}
+.vs-btn.ghost{background:rgba(255,255,255,.06);color:var(--text)}
+.vs-close{position:absolute;inset-inline-end:14px;top:12px}
+.vip-mark{cursor:pointer}
+.vip-mark:focus-visible{outline:2px solid var(--amber);outline-offset:2px}
+
+/* ================= باقات VIP: ٤ باقات + السعر في الشهر ================= */
+.vs-plan .vp-l{display:flex;flex-direction:column;gap:3px;min-width:0;text-align:start}
+.vs-plan .vp-n{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.vs-plan .vp-per{font-size:11.5px;color:var(--muted-2);font-weight:600}
+.vs-plan .vp-best{
+  font-size:9.5px;font-weight:800;letter-spacing:.2px;padding:2px 6px;border-radius:999px;
+  color:#241403;background:linear-gradient(158deg,#F8DCA4,#E9B463);
+}
+/* السنة: الباقة المميزة — خلفية أدفأ وإطار ذهبي خفيف */
+.vs-plan.best{border-color:rgba(243,173,84,.4);background:linear-gradient(180deg,rgba(243,173,84,.09),rgba(243,173,84,.05))}
+.vs-plan.best.on{border-color:rgba(243,173,84,.7);background:linear-gradient(180deg,rgba(243,173,84,.18),rgba(243,173,84,.1))}
+.vs-plan.on .vp-p{color:#F3C77E}
+/* شاشة VIP في الإعدادات: ٤ باقات في شبكة */
+.vip-plans{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.vip-plan{display:flex;flex-direction:column;gap:2px;align-items:flex-start}
+.vip-plan.best{border-color:rgba(243,173,84,.45)}

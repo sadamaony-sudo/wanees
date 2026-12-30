@@ -151,7 +151,7 @@
      ========================================================== */
 
   var APP_VERSION = "1.0";
-  var BUILD = 81;                    /* بيتزوّد مع كل زيب */
+  var BUILD = 82;                    /* بيتزوّد مع كل زيب */
 
   /* سجل التحديثات: الأحدث فوق. زوّد سطر واحد في الأول لكل تحديث. */
   /* سجل التحديثات: إدخال واحد نضيف — التطبيق لسه بيتعرض لأول مرة،
@@ -2925,9 +2925,12 @@
   /* ================= ونيس VIP ================= */
   var VIP_NUMBER = "201008189520";
   var VIP_NUMBER_AR = "01008189520";
+  /* الأسعار النهائية من صدام — بالجنيه المصري */
   var VIP_PLANS = {
-    m: { name: "شهر", price: "١٠٠ جنيه", wa: "شهر — ١٠٠ جنيه" },
-    q: { name: "٣ شهور", price: "٢٥٠ جنيه", wa: "٣ شهور — ٢٥٠ جنيه" }
+    m: { name: "شهر", price: "١٠٠ جنيه", per: "١٠٠ جنيه", wa: "شهر — ١٠٠ جنيه", months: 1 },
+    q: { name: "٣ شهور", price: "٢٥٠ جنيه", per: "٨٣ جنيه", wa: "٣ شهور — ٢٥٠ جنيه", months: 3 },
+    h: { name: "٦ شهور", price: "٥٠٠ جنيه", per: "٨٣ جنيه", wa: "٦ شهور — ٥٠٠ جنيه", months: 6 },
+    y: { name: "سنة", price: "٨٥٠ جنيه", per: "٧١ جنيه", wa: "سنة — ٨٥٠ جنيه", months: 12, best: true }
   };
   var vipPlan = "m";
 
@@ -2939,6 +2942,23 @@
     if (typeof v === "number") return v > 1e12 ? v : v * 1000;
     var t = Date.parse(String(v));
     return isFinite(t) ? t : 0;
+  }
+
+  /* درجة الشارة: m شهر · q ٣ شهور · y سنة أو أكتر.
+     السيرفر بيبعتها في vip_tier؛ ولو مش موجودة بنحسبها من vip_until. */
+  function vipTierNow() {
+    var sess = T.getSession && T.getSession();
+    if (!sess) return "";
+    var raw = sess.vip_tier || (sess.user && sess.user.vip_tier) || "";
+    raw = String(raw || "").toLowerCase();
+    if (!vipActive()) return "";
+    if (raw === "m" || raw === "q" || raw === "y") return raw;
+    var until = vipUntilMs();
+    if (!until) return "y";                       /* بلا نهاية = أعلى درجة */
+    var days = (until - Date.now()) / 86400000;
+    if (days < 60) return "m";
+    if (days < 400) return "q";
+    return "y";
   }
 
   /* vip:true من غير vip_until = اشتراك بلا نهاية */
@@ -3084,8 +3104,9 @@
   /* ===== علامة VIP =====
      شارة صغيرة مكتوب فيها VIP جنب الاسم في الهيدر وفي «حسابك»،
      ونسخة أصغر منها على فقاعات «غريب». */
-  function vipBadgeHtml() {
-    return '<span class="vip-mark" dir="ltr" aria-label="VIP">VIP</span>';
+  function vipBadgeHtml(tier) {
+    var t = tier || vipTierNow() || "m";
+    return '<span class="vip-mark t-' + t + '" dir="ltr" role="button" tabindex="0" aria-label="VIP">VIP</span>';
   }
 
   /* ===== بانر نتيجة الطعن (حظر اتفك) ===== */
@@ -3274,6 +3295,204 @@
     return "https://wa.me/" + VIP_NUMBER + "?text=" + encodeURIComponent(lines.join("\n"));
   }
 
+  /* ================= شيت VIP =================
+     بيتفتح من أي شارة VIP. مشترك: المميزات والمدة. غير مشترك: الباقات والدفع. */
+  var vipSheetOpen = false;
+
+  function vipPlanLine(key) {
+    var P = VIP_PLANS[key];
+    return P ? (P.name + " — " + P.price) : "";
+  }
+
+  function vipWaLinkFor(key) {
+    var plan = VIP_PLANS[key] || VIP_PLANS.m;
+    var sess = T.getSession && T.getSession();
+    var email = (sess && sess.user && sess.user.email) || "";
+    var p = loadProfile() || {};
+    var name = (p && p.name) || (state.settings && state.settings.name) || "";
+    var lines = [
+      T18("عايز أشترك في ونيس VIP."),
+      T18("الباقة") + ": " + plan.wa,
+      name ? (T18("الاسم") + ": " + name) : "",
+      email ? (T18("الإيميل") + ": " + email) : T18("الحساب: ضيف (هبعت صورة التحويل)"),
+      T18("مرفق صورة التحويل على فودافون كاش.")
+    ].filter(Boolean);
+    return "https://wa.me/" + VIP_NUMBER + "?text=" + encodeURIComponent(lines.join("\n"));
+  }
+
+  function T18(s) {
+    try { return (window.WaneesI18n && window.WaneesI18n.t) ? window.WaneesI18n.t(s) : s; } catch (e) { return s; }
+  }
+
+  /* المدة المتبقية بلغة الواجهة (العربي من banLeftText، الإنجليزي هنا) */
+  function vipLeftText(until) {
+    if (!until) return "";
+    var ms = until - Date.now();
+    if (ms <= 0) return T18("خلص");
+    var en = false;
+    try { en = window.WaneesI18n && window.WaneesI18n.getLang && window.WaneesI18n.getLang() === "en"; } catch (e) {}
+    if (!en) return banLeftText(until);
+    var mins = Math.floor(ms / 60000), hours = Math.floor(mins / 60), days = Math.floor(hours / 24);
+    if (days >= 60) {
+      var y = Math.floor(days / 365), mo = Math.floor((days - y * 365) / 30), out = [];
+      if (y) out.push(y + (y > 1 ? " years" : " year"));
+      if (mo) out.push(mo + (mo > 1 ? " months" : " month"));
+      return out.join(" ") || (days + " days");
+    }
+    if (days > 0) {
+      var hh = hours % 24;
+      return days + (days > 1 ? " days" : " day") + (hh ? " " + hh + "h" : "");
+    }
+    if (hours > 0) return hours + (hours > 1 ? " hours" : " hour");
+    return Math.max(1, mins) + " min";
+  }
+
+  function paintVipSheet() {
+    var body = $("vipSheetBody");
+    if (!body) return;
+    var active = vipActive();
+    var tier = vipTierNow();
+    var until = vipUntilMs();
+    var html = "";
+
+    if (!active) {
+      html += '<h3 class="vs-title">' + escapeHtml(T18("اشترك في VIP")) + "</h3>";
+      html += '<p class="vs-sub">' + escapeHtml(T18("من غير أي حد للرسايل — اتكلم مع ونيس براحتك طول اليوم.")) + "</p>";
+      var order = ["m", "q", "h", "y"];
+      html += '<div class="vs-plans">';
+      for (var pi = 0; pi < order.length; pi++) {
+        var key = order[pi], P = VIP_PLANS[key];
+        html += '<button class="vs-plan' + (key === "m" ? " on" : "") + (P.best ? " best" : "") + '" type="button" data-plan="' + key + '">' +
+          '<span class="vp-l"><span class="vp-n">' + escapeHtml(T18(P.name)) + (P.best ? '<span class="vp-best">' + escapeHtml(T18("الأفضل قيمة")) + "</span>" : "") + "</span>" +
+          '<span class="vp-per">' + escapeHtml(T18("في الشهر") + " ≈ " + T18(P.per)) + "</span></span>" +
+          '<span class="vp-p">' + escapeHtml(T18(P.price)) + "</span></button>";
+      }
+      html += "</div>";
+      html += '<p class="vs-pay">' + escapeHtml(T18("حوّل المبلغ على")) + " <b>" + escapeHtml(T18("فودافون كاش")) + "</b> " + escapeHtml(T18("على الرقم")) + " <b dir=\"ltr\">" + VIP_NUMBER_AR + "</b></p>";
+      html += '<p class="vs-pay">' + escapeHtml(T18("ابعتها لنا على واتساب على نفس الرقم.")) + "</p>";
+      html += '<div class="vs-actions">' +
+        '<button class="vs-btn gold" id="vipSheetBuy" type="button">' + escapeHtml(T18("اشترك")) + "</button>" +
+        '<button class="vs-btn ghost" id="vipSheetCloseBtn" type="button">' + escapeHtml(T18("بعدين")) + "</button>" +
+        "</div>";
+    } else {
+      html += '<h3 class="vs-title">' + escapeHtml(T18("أنت بالفعل مشترك في VIP")) + vipBadgeHtml(tier) + "</h3>";
+      if (until) {
+        html += '<p class="vs-left">' + escapeHtml(T18("المدة المتبقية") + ": " + vipLeftText(until)) + "</p>";
+      } else {
+        html += '<p class="vs-left">' + escapeHtml(T18("اشتراكك شغال")) + "</p>";
+      }
+      html += '<ul class="vs-feats">' +
+        '<li><span class="vs-tick">✓</span><span>' + escapeHtml(T18("من غير أي حد للرسايل — اتكلم مع ونيس براحتك طول اليوم.")) + "</span></li>" +
+        '<li><span class="vs-tick">✓</span><span>' + escapeHtml(T18("الصور والتسجيلات الصوتية جوه «غريب».")) + "</span></li>" +
+        '<li><span class="vs-tick">✓</span><span>' + escapeHtml(T18("شارة VIP حسب مدة الاشتراك.")) + "</span></li>" +
+        "</ul>";
+      if (until && (until - Date.now()) < 7 * 86400000) {
+        html += '<p class="vs-warn">' + escapeHtml(T18("اشتراكك بينتهي في") + " " + vipDateText(until) + " — " + T18("تحب تجدده؟")) + "</p>";
+      }
+      html += '<div class="vs-actions">' +
+        (until && (until - Date.now()) < 7 * 86400000
+          ? '<button class="vs-btn gold" id="vipSheetBuy" type="button">' + escapeHtml(T18("جدّد الاشتراك")) + "</button>"
+          : "") +
+        '<button class="vs-btn ghost" id="vipSheetCloseBtn" type="button">' + escapeHtml(T18("تمام")) + "</button>" +
+        "</div>";
+    }
+    body.innerHTML = html;
+
+    var plan = body.querySelector(".vs-plan.on");
+    Array.prototype.forEach.call(body.querySelectorAll(".vs-plan"), function (b) {
+      b.addEventListener("click", function () {
+        Array.prototype.forEach.call(body.querySelectorAll(".vs-plan"), function (x) { x.classList.toggle("on", x === b); });
+        plan = b;
+      });
+    });
+    var buy = $("vipSheetBuy");
+    if (buy) buy.addEventListener("click", function () {
+      var key = plan ? (plan.getAttribute("data-plan") || "m") : "m";
+      try { window.open(vipWaLinkFor(key), "_blank"); } catch (e) {}
+    });
+    var cl = $("vipSheetCloseBtn");
+    if (cl) cl.addEventListener("click", closeVipSheet);
+  }
+
+  function openVipSheet() {
+    var sh = $("vipSheet");
+    if (!sh) return;
+    paintVipSheet();
+    vipSheetOpen = true;
+    sh.classList.remove("hidden");
+    sh.setAttribute("aria-hidden", "false");
+    var card = $("vipSheetCard");
+    if (card) card.style.transform = "";
+  }
+
+  function closeVipSheet() {
+    var sh = $("vipSheet");
+    if (!sh) return;
+    vipSheetOpen = false;
+    sh.classList.add("hidden");
+    sh.setAttribute("aria-hidden", "true");
+    var card = $("vipSheetCard");
+    if (card) card.style.transform = "";
+  }
+
+  function bindVipSheet() {
+    var sh = $("vipSheet");
+    if (!sh) return;
+    /* الضغط بره الشيت بيقفله */
+    sh.addEventListener("click", function (e) { if (e.target === sh) closeVipSheet(); });
+    /* السحب لتحت بيقفله */
+    var card = $("vipSheetCard"), grip = $("vipSheetGrip");
+    var startY = 0, dy = 0, dragging = false;
+    function down(e) {
+      dragging = true; dy = 0;
+      startY = (e.touches ? e.touches[0].clientY : e.clientY);
+      card.style.transition = "none";
+    }
+    function move(e) {
+      if (!dragging) return;
+      var y = (e.touches ? e.touches[0].clientY : e.clientY);
+      dy = Math.max(0, y - startY);
+      card.style.transform = "translateY(" + dy + "px)";
+    }
+    function up() {
+      if (!dragging) return;
+      dragging = false;
+      card.style.transition = "transform .2s ease";
+      if (dy > 90) { card.style.transform = "translateY(110%)"; setTimeout(closeVipSheet, 160); }
+      else card.style.transform = "";
+    }
+    [grip, card].forEach(function (el) {
+      if (!el) return;
+      el.addEventListener("touchstart", down, { passive: true });
+      el.addEventListener("touchmove", move, { passive: true });
+      el.addEventListener("touchend", up);
+      el.addEventListener("mousedown", down);
+    });
+    document.addEventListener("mousemove", move);
+    document.addEventListener("mouseup", up);
+
+    /* أي شارة VIP في أي مكان = لينك للشيت */
+    document.addEventListener("click", function (e) {
+      var m = e.target.closest ? e.target.closest(".vip-mark") : null;
+      if (!m) return;
+      if (m.closest("#vipSheet")) return;
+      e.preventDefault();
+      e.stopPropagation();
+      openVipSheet();
+    }, true);
+    document.addEventListener("keydown", function (e) {
+      if (e.key !== "Enter" && e.key !== " " && e.key !== "Spacebar") return;
+      var m = e.target.closest ? e.target.closest(".vip-mark") : null;
+      if (!m || m.closest("#vipSheet")) return;
+      e.preventDefault();
+      openVipSheet();
+    });
+    /* الشيت بيتكلم بلغة الواجهة */
+    document.addEventListener("wanees:lang", function () {
+      if (vipSheetOpen) { try { paintVipSheet(); } catch (e) {} }
+    });
+  }
+
   function paintVip() {
     var until = vipUntilMs();
     var active = vipActive();
@@ -3429,6 +3648,7 @@
   }
 
   function bindSettings() {
+    try { bindVipSheet(); } catch (e) {}
     $("appNameSave").addEventListener("click", function () {
       var name = normalizeName($("appNameInput").value);
       if (!name) {
@@ -4278,12 +4498,18 @@
      مفيش أي سؤال للسيرفر عن حالة الطرف التاني، عشان المجهولية تفضل. */
   function markBubbleVip(node, role, meta) {
     if (!node) return;
-    var on = false;
-    if (role === "me") { try { on = vipActive(); } catch (e) { on = false; } }
-    else on = !!(meta && meta.vip);
+    var on = false, tier = "";
+    if (role === "me") {
+      try { on = vipActive(); } catch (e) { on = false; }
+      try { tier = vipTierNow(); } catch (e) { tier = ""; }
+    } else {
+      on = !!(meta && meta.vip);
+      tier = (meta && (meta.tier === "m" || meta.tier === "q" || meta.tier === "y")) ? meta.tier : "";
+      if (on && !tier) tier = "m";
+    }
     if (!on) return;
     node.classList.add("vip");
-    node.insertAdjacentHTML("beforeend", '<span class="vip-mark bub" dir="ltr" aria-label="VIP">VIP</span>');
+    node.insertAdjacentHTML("beforeend", '<span class="vip-mark bub t-' + (tier || "m") + '" dir="ltr" role="button" tabindex="0" aria-label="VIP">VIP</span>');
   }
 
   function strangerAdd(role, text, msgId, meta) {
@@ -4493,6 +4719,7 @@
     S.start({
       invite: pendingInviteCode || "",
       vip: function () { try { return vipActive(); } catch (e) { return false; } },
+      vipTier: function () { try { return vipTierNow(); } catch (e) { return ""; } },
       sys: strangerSys,
       add: strangerAdd,
       typing: strangerTyping,
@@ -6211,6 +6438,7 @@
                     ss.chat_used = remote.chat_used;
                     ss.vip = remote.vip === true;
                     if (remote.vip_until !== undefined) ss.vip_until = remote.vip_until;
+                    if (remote.vip_tier !== undefined) ss.vip_tier = remote.vip_tier || "";
                     saveSession(ss);
                     quotaResetIfNewDay();
                     paintQuota();
