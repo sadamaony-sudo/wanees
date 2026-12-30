@@ -6,7 +6,7 @@
      أكتر من ٤ ثواني بنعرض النسخة المحفوظة (فالتطبيق بيفتح أوفلاين عادي).
    - الأيقونات والصور والخطوط: من الكاش الأول (أسرع ومش بتتغير). */
 
-var CACHE = "wanees-v93";
+var CACHE = "wanees-v94";
 var NET_TIMEOUT = 4000;   /* لو النت اتأخر أكتر من كده بنعرض المحفوظ */
 
 var SHELL = [
@@ -139,4 +139,28 @@ self.addEventListener("fetch", function (e) {
   if (url.origin !== location.origin) return;
 
   e.respondWith(isAppCode(req, url) ? networkFirst(req) : cacheFirst(req));
+});
+
+/* إشعار التذكير من الـservice worker: بيوصل والتطبيق في الخلفية
+   أو الشاشة مقفولة. الصفحة بتبعت {type:"notify"}، أو بتستخدم
+   registration.showNotification مباشرة. */
+self.addEventListener("message", function (e) {
+  var d = (e && e.data) || {};
+  if (d.type !== "notify") return;
+  e.waitUntil(self.registration.showNotification(d.title || "ونيس", {
+    body: d.body || "",
+    icon: "./icons/icon-192.png",
+    badge: "./icons/icon-192.png",
+    tag: d.tag || "wanees-reminder",
+    renotify: true,
+    data: { url: "./" }
+  }));
+});
+
+self.addEventListener("notificationclick", function (e) {
+  e.notification.close();
+  e.waitUntil(self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(function (list) {
+    for (var i = 0; i < list.length; i++) { if ("focus" in list[i]) return list[i].focus(); }
+    if (self.clients.openWindow) return self.clients.openWindow("./");
+  }));
 });
