@@ -167,7 +167,7 @@
      ========================================================== */
 
   var APP_VERSION = "1.0";
-  var BUILD = 109;                    /* بيتزوّد مع كل زيب */
+  var BUILD = 111;                    /* بيتزوّد مع كل زيب */
 
   /* سجل التحديثات: الأحدث فوق. زوّد سطر واحد في الأول لكل تحديث. */
   /* سجل التحديثات: إدخال واحد نضيف — التطبيق لسه بيتعرض لأول مرة،
@@ -179,8 +179,8 @@
         ["تم التحديث:", "٣٠ ديسمبر ٢٠٢٦"]
       ],
       lines: [
-        "ونيس بيتعرّف صح في «عن التطبيق»: ذكاء اصطناعي كامل، مش مساعد بمجال واحد.",
-        "الإشعارات والتذكيرات: بتنبهك في ميعادك حتى والتطبيق مقفول."
+        "ونيس بيتعرّف بشكل صحيح في «عن التطبيق»: ذكاء اصطناعي كامل، لا مساعد بمجال واحد.",
+        "الإشعارات والتذكيرات: تنبهك في موعدك حتى والتطبيق مغلق."
       ]
     },
     {
@@ -191,7 +191,7 @@
         ["تم النشر:", "٣٠ ديسمبر ٢٠٢٦"]
       ],
       lines: [
-        "شات ذكي بالمصري، بيرد عليك في أي وقت.",
+        "محادثة ذكية باللهجة المصرية، ترد عليك في أي وقت.",
         "مكالمات صوتية مع ونيس.",
         "ستيكرات بشخصيتين.",
         "قسم «غريب»: محادثة مع شخص لا تعرفه.",
@@ -456,6 +456,67 @@
   /* لما نرجع من جوجل: بنشيل التوكن من العنوان ونكمّل الدخول */
   var LINK_PENDING_KEY = "wanees_link_pending";
 
+  /* ===== ١١٠: تسليم الجلسة بين تطبيق أندرويد والويب =====
+     جوجل بيرفض OAuth جوه WebView، فالتطبيق بيفتح الصفحة في متصفح حقيقي،
+     وبياخد الجلسة منه على شكل `wanees://auth?token=...`.
+     العلم بيتخزن قبل التحويل لأن الرجوع من جوجل بيبقى على اللينك من غير query. */
+  var APP_REDIRECT_KEY = "wanees_app_redirect";
+  var APP_REDIRECT_MAX = 30 * 60 * 1000;   /* بعد نص ساعة بنعتبره قديم */
+  var appGoogleFlag = false;
+
+  function qsHas(re) {
+    try { return re.test(String(location.search || "")); } catch (e) { return false; }
+  }
+  function appRedirectOn() {
+    try {
+      var v = Number(localStorage.getItem(APP_REDIRECT_KEY) || 0);
+      if (!v) return false;
+      if (Date.now() - v > APP_REDIRECT_MAX) { localStorage.removeItem(APP_REDIRECT_KEY); return false; }
+      return true;
+    } catch (e) { return false; }
+  }
+  function handOffToApp(token) {
+    try { localStorage.removeItem(APP_REDIRECT_KEY); } catch (e) {}
+    if (!token) return;
+    try { location.href = "wanees://auth?token=" + encodeURIComponent(String(token)); } catch (e) {}
+  }
+  function stripAppParams() {
+    try {
+      if (!history.replaceState) return;
+      var qs = String(location.search || "").replace(/^\?/, "");
+      if (!qs) return;
+      var keep = qs.split("&").filter(function (kv) {
+        var k = kv.split("=")[0];
+        return k && k !== "app_token" && k !== "app_google" && k !== "app_redirect";
+      }).join("&");
+      history.replaceState(null, "", location.pathname + (keep ? ("?" + keep) : "") + (location.hash || ""));
+    } catch (e) {}
+  }
+  /* بتتنادى مرة واحدة قبل الإقلاع: بتخزّن علم التسليم، وبتقبل توكن جاهز */
+  function captureAppHandoff() {
+    if (qsHas(/[?&]app_redirect=wanees(?:&|$)/)) {
+      try { localStorage.setItem(APP_REDIRECT_KEY, String(Date.now())); } catch (e) {}
+    }
+    appGoogleFlag = qsHas(/[?&]app_google=1(?:&|$)/);
+    var tok = "";
+    try {
+      var m = /[?&]app_token=([^&]+)/.exec(String(location.search || ""));
+      if (m && m[1]) tok = decodeURIComponent(m[1]);
+    } catch (e) { tok = ""; }
+    if (tok) {
+      var cur = null;
+      try { cur = loadSession(); } catch (e) { cur = null; }
+      /* جلسة سليمة موجودة؟ التوكن الجاي بيتجاهل */
+      if (!cur) {
+        /* نفس شكل جلسة جوجل: توكن + مستخدم. الباقي (المستخدم، الكوتة، VIP،
+           وهل هو ضيف) بيتجاب من /api/me في refreshVip. */
+        saveSession({ token: tok, expires_at: 0, user: {} });
+        setTimeout(function () { try { refreshVip(true); } catch (e) {} }, 400);
+      }
+    }
+    if (tok || appGoogleFlag || qsHas(/[?&]app_redirect=/)) stripAppParams();
+  }
+
   /* رسالة عربية واضحة لأخطاء جوجل بدل «حصل خطأ» */
   function oauthErrorText(code) {
     var e = String(code || "");
@@ -512,6 +573,7 @@
   }
 
   var pendingInviteMsg = "";
+  var appRedirected = false;
 
   /* سبب رفض كود الدعوة — فصحى، ومن غير ما يمنع الدخول */
   function inviteRejectText(code) {
@@ -569,12 +631,19 @@
       saveSession(sess);
       applyTransportConfig();
       applyConvoAdapter();
+      /* ١١٠: لو الصفحة اتفتحت للتطبيق، بنسلّم التوكن ونقف هنا */
+      if (appRedirectOn()) {
+        appRedirected = true;
+        handOffToApp(sess && sess.token);
+        return Promise.resolve();
+      }
       hideAuth();
       state.settings.onboarded = true;
       saveSettings();
       $("guestNudge").classList.add("hidden");
       return openLatestOrNew();
     }).then(function () {
+      if (appRedirected) return;
       fillSettingsForm();
       refreshConversations();
       try {
@@ -853,7 +922,7 @@
     state.memoryOn = !!on;
     kvSet("memory_on", state.memoryOn);
     renderMemory();
-    if (state.memoryOn) toast("تمام، هبدأ أفتكر");
+    if (state.memoryOn) toast("حسنًا، سأبدأ التذكر");
     else toast("قفلت الذاكرة");
   }
 
@@ -1478,7 +1547,7 @@
     calm: "assets/tones/calm.mp3",
     digital: "assets/tones/digital.mp3"
   };
-  var TONE_NAMES = { bell: "جرس كلاسيكي", marimba: "ماريمبا", calm: "هادية", digital: "رقمية", custom: "نغمتك" };
+  var TONE_NAMES = { bell: "جرس كلاسيكي", marimba: "ماريمبا", calm: "هادئة", digital: "رقمية", custom: "نغمتك" };
   var TONE_MAX_BYTES = 2 * 1024 * 1024;
 
   var ringAudio = null;
@@ -1862,7 +1931,7 @@
     "love": "حب", "love-eyes": "عيون حب", "kiss": "بوسة",
     "sad": "زعل", "cry": "عياط", "angry": "غضب", "annoyed": "ضيق",
     "shocked": "صدمة", "confused": "حيرة", "think": "تفكير", "smug": "شماتة",
-    "side-eye": "نظرة من تحت لتحت", "clap": "تصفيق", "thumbs-up": "تمام",
+    "side-eye": "نظرة من تحت لتحت", "clap": "تصفيق", "thumbs-up": "حسنًا",
     "no": "لا", "ok": "موافقة", "sleep": "نوم", "coffee": "قهوة",
     "fire": "حماس", "facepalm": "كف على الوش", "scared": "خوف"
   };
@@ -2152,7 +2221,7 @@
       text = "عذرًا، انقطع الرد. حاول إرسالها مرة أخرى 🙏";
     }
 
-    // حماية البوت: مفيش شتيمة في "قول ورايا"
+    // حماية البوت: مفيش شتيمة في "ردّد بعدي"
     if (ctx && P.isRepeatRequest(ctx.source) && P.hasProfanity(text)) {
       text = P.refuseRepeat;
     }
@@ -2224,9 +2293,9 @@
     } else if (!navigator.onLine) {
       msg = "الإنترنت متوقف لديك. أعد تشغيله وحاول مرة أخرى 🙏";
     } else {
-      msg = "في مشكلة في الاتصال. حاول مرة أخرى بعد شوية 🙏";
+      msg = "حدثت مشكلة في الاتصال. حاول مرة أخرى بعد قليل 🙏";
     }
-    msg += "\n\nلو المشكلة كملت، قولنا من الإعدادات.";
+    msg += "\n\nإذا استمرت المشكلة، أخبرنا من الإعدادات.";
     var botMsg = { role: "bot", text: msg, ts: Date.now(), chips: [] };
     pushMessage(botMsg);
     renderAll();
@@ -2239,7 +2308,7 @@
       var name = m[1].trim();
       if (name && name !== state.settings.name) {
         saveUserName(name);
-        toast("تمام، هسألك " + name);
+        toast("حسنًا، سأسألك " + name);
       }
     }
   }
@@ -3100,7 +3169,7 @@
       $("callTimer").textContent = fmtLen(Date.now() - call.startedAt);
     }, 500);
 
-    callState("بيسمعك...", "listening");
+    callState("يستمع إليك...", "listening");
     callLine("ألو، " + appName() + " معك. تحدّث براحتك 🤍", "them");
     speak("ألو، " + appName() + " معك. تحدّث براحتك.").then(function () {
       if (call.active && !call.muted) callStartSegment();
@@ -3778,7 +3847,7 @@
     saveSettings();
     paintDialects();
     var nm = LANG_NAMES[code] || { ar: "المصرية" };
-    toast(T18("تمام، سأتحدث بـ") + nm.ar);
+    toast(T18("حسنًا، سأتحدث بـ") + nm.ar);
   }
 
   function paintDialects() {
@@ -4093,7 +4162,34 @@
       if (j.chat_cap != null) sess.chat_cap = j.chat_cap;
       if (j.chat_day) sess.chat_day = j.chat_day;
       if (j.chat_used != null) sess.chat_used = j.chat_used;
+      /* ١١٠: بيانات المستخدم من السيرفر — و«ضيف» كمان.
+         العيب القديم: علامة الضيف كانت بتتحفظ مرة وبس، فاللي بدأ ضيف
+         وربط جوجل بعدها كان بيفضل ضيف للأبد لحد ما يمسح التخزين. */
+      var u0 = sess.user || {};
+      if (u && typeof u === "object") {
+        sess.user = {
+          id: (u.id !== undefined ? u.id : u0.id),
+          email: (u.email !== undefined ? u.email : u0.email),
+          country: (u.country !== undefined ? u.country : u0.country),
+          guest: u0.guest
+        };
+      }
+      var guestFlag = null;
+      if (j.guest !== undefined) guestFlag = (j.guest === true);
+      else if (u && u.guest !== undefined) guestFlag = (u.guest === true);
+      else if (u && u.email) guestFlag = false;
+      var wasGuest = sess.guest === true;
+      if (guestFlag !== null) {
+        sess.guest = guestFlag;
+        if (!sess.user) sess.user = {};
+        sess.user.guest = guestFlag;
+      }
       saveSession(sess);
+      if (wasGuest && sess.guest === false) {
+        /* بقى حساب مربوط: بنحدّث كارت الحساب والتنبيه فورًا */
+        try { maybeNudgeGuest(); } catch (e) {}
+        try { if ($("settingsScreen") && $("settingsScreen").classList.contains("open")) fillSettingsForm(); } catch (e) {}
+      }
       paintVipSurfaces();
       try { quotaResetIfNewDay(); paintQuota(); } catch (e) {}
       /* شارة الإنبوكس بتتحدّث في نفس الدورة */
@@ -4500,7 +4596,7 @@
             else prow("آخر push وصل", "لا شيء", "diag-bad");
             if (o.ok === true) prow("آخر عرض إشعار", "resolved", "diag-ok");
             else if (o.ok === false) prow("آخر عرض إشعار", "rejected: " + (o.err || "?"), "diag-bad");
-            else prow("آخر عرض إشعار", "لسه (الـpush وصل والعرض ما خلصش)", "diag-bad");
+            else prow("آخر عرض إشعار", "لم يكتمل بعد (وصل الـpush والعرض لم ينتهِ)", "diag-bad");
             if (o.title) prow("آخر عنوان", o.title);
           });
         }).catch(function (e) { prow("آخر push وصل", "error: " + (e && e.message), "diag-bad"); });
@@ -4510,11 +4606,11 @@
     /* زر الإشعار المباشر: showNotification من الصفحة نفسها، مفيش push خالص */
     var db = $("diagDirectBtn"), dnote = $("diagDirectNote");
     if (db) db.addEventListener("click", function () {
-      if (dnote) dnote.textContent = "بيتبعت…";
+      if (dnote) dnote.textContent = "جارٍ الإرسال…";
       var t0 = Date.now();
       try {
         navigator.serviceWorker.ready.then(function (reg) {
-          if (!reg || !reg.showNotification) { if (dnote) dnote.textContent = "مفيش registration أو showNotification"; return; }
+          if (!reg || !reg.showNotification) { if (dnote) dnote.textContent = "لا يوجد registration أو showNotification"; return; }
           reg.showNotification("ونيس", {
             body: "إشعار مباشر من غير سيرفر — اختبار العرض.",
             tag: "wanees-direct",
@@ -4522,7 +4618,7 @@
             badge: "icons/icon-192.png",
             data: { url: "./" }
           }).then(function () {
-            if (dnote) dnote.textContent = "resolved ✓ (" + (Date.now() - t0) + "ms) — لو مش ظاهر على الشاشة، المشكلة في إعدادات إشعارات كروم أو النظام.";
+            if (dnote) dnote.textContent = "resolved ✓ (" + (Date.now() - t0) + "ms) — إن لم يظهر على الشاشة فالمشكلة في إعدادات إشعارات كروم أو النظام.";
           }).catch(function (e) {
             if (dnote) dnote.textContent = "rejected: " + ((e && e.name ? e.name + ": " : "") + (e && e.message || e));
           });
@@ -4534,8 +4630,8 @@
 
     var tb = $("diagTestBtn"), note = $("diagTestNote");
     if (tb) tb.addEventListener("click", function () {
-      notifyFromSW("ونيس", "إشعار تجريبي — لو ظهر يبقى العرض شغال.", "wanees-test");
-      if (note) note.textContent = "اتبعت — لو مش ظاهر، الإذن أو إعدادات النظام واقفة.";
+      notifyFromSW("ونيس", "إشعار تجريبي — إن ظهر فالعرض يعمل.", "wanees-test");
+      if (note) note.textContent = "أُرسل — إن لم يظهر فالإذن أو إعدادات النظام تمنعه.";
     });
   }
 
@@ -4871,7 +4967,7 @@
     var p = loadProfile() || {};
     var name = (p && p.name) || (state.settings && state.settings.name) || "";
     var lines = [
-      "عايز أشترك في ونيس VIP.",
+      "أرغب في الاشتراك في ونيس VIP.",
       "الباقة: " + plan.wa,
       name ? ("الاسم: " + name) : "",
       email ? ("الإيميل: " + email) : "الحساب: ضيف (هبعت صورة التحويل)",
@@ -4896,7 +4992,7 @@
     var p = loadProfile() || {};
     var name = (p && p.name) || (state.settings && state.settings.name) || "";
     var lines = [
-      T18("عايز أشترك في ونيس VIP."),
+      T18("أرغب في الاشتراك في ونيس VIP."),
       T18("الباقة") + ": " + plan.wa,
       name ? (T18("الاسم") + ": " + name) : "",
       email ? (T18("الإيميل") + ": " + email) : T18("الحساب: ضيف (هبعت صورة التحويل)"),
@@ -4937,31 +5033,31 @@
       }
       html += "</div>";
       html += '<p class="vs-pay">' + escapeHtml(T18("حوّل المبلغ على")) + " <b>" + escapeHtml(T18("فودافون كاش")) + "</b> " + escapeHtml(T18("على الرقم")) + " <b dir=\"ltr\">" + VIP_NUMBER_AR + "</b></p>";
-      html += '<p class="vs-pay">' + escapeHtml(T18("ابعتها لنا على واتساب على نفس الرقم.")) + "</p>";
+      html += '<p class="vs-pay">' + escapeHtml(T18("أرسلها لنا على واتساب على نفس الرقم.")) + "</p>";
       html += '<div class="vs-actions">' +
         '<button class="vs-btn gold" id="vipSheetBuy" type="button">' + escapeHtml(T18("اشترك")) + "</button>" +
-        '<button class="vs-btn ghost" id="vipSheetCloseBtn" type="button">' + escapeHtml(T18("بعدين")) + "</button>" +
+        '<button class="vs-btn ghost" id="vipSheetCloseBtn" type="button">' + escapeHtml(T18("لاحقًا")) + "</button>" +
         "</div>";
     } else {
       html += '<h3 class="vs-title">' + escapeHtml(T18("أنت بالفعل مشترك في VIP")) + vipBadgeHtml(tier) + "</h3>";
       if (until) {
         html += '<p class="vs-left">' + escapeHtml(T18("المدة المتبقية") + ": " + vipLeftText(until)) + "</p>";
       } else {
-        html += '<p class="vs-left">' + escapeHtml(T18("اشتراكك شغال")) + "</p>";
+        html += '<p class="vs-left">' + escapeHtml(T18("اشتراكك سارٍ")) + "</p>";
       }
       html += '<ul class="vs-feats">' +
         '<li><span class="vs-tick">✓</span><span>' + escapeHtml(T18("بلا أي حد للرسائل — تحدّث مع ونيس براحتك طوال اليوم.")) + "</span></li>" +
-        '<li><span class="vs-tick">✓</span><span>' + escapeHtml(T18("الصور والتسجيلات الصوتية جوه «غريب».")) + "</span></li>" +
+        '<li><span class="vs-tick">✓</span><span>' + escapeHtml(T18("الصور والتسجيلات الصوتية داخل «غريب».")) + "</span></li>" +
         '<li><span class="vs-tick">✓</span><span>' + escapeHtml(T18("شارة VIP حسب مدة الاشتراك.")) + "</span></li>" +
         "</ul>";
       if (until && (until - Date.now()) < 7 * 86400000) {
-        html += '<p class="vs-warn">' + escapeHtml(T18("اشتراكك بينتهي في") + " " + vipDateText(until) + " — " + T18("تحب تجدده؟")) + "</p>";
+        html += '<p class="vs-warn">' + escapeHtml(T18("اشتراكك ينتهي في") + " " + vipDateText(until) + " — " + T18("تحب تجدده؟")) + "</p>";
       }
       html += '<div class="vs-actions">' +
         (until && (until - Date.now()) < 7 * 86400000
           ? '<button class="vs-btn gold" id="vipSheetBuy" type="button">' + escapeHtml(T18("جدّد الاشتراك")) + "</button>"
           : "") +
-        '<button class="vs-btn ghost" id="vipSheetCloseBtn" type="button">' + escapeHtml(T18("تمام")) + "</button>" +
+        '<button class="vs-btn ghost" id="vipSheetCloseBtn" type="button">' + escapeHtml(T18("حسنًا")) + "</button>" +
         "</div>";
     }
     body.innerHTML = html;
@@ -5071,8 +5167,8 @@
       /* ١٠٨: النص بيتكوّن من أجزاء مترجمة — قبل كده كان عربي دايمًا، وفي الوضع
          الإنجليزي كان بيتقلب لأن الصندوق LTR والنص عربي. */
       note.textContent = qc
-        ? (T18("من غير VIP عندك") + " " + arNum(qc.cap) + " " + T18("رسالة في اليوم على الشات."))
-        : T18("من غير VIP عندك حد رسايل في اليوم على الشات.");
+        ? (T18("بدون VIP لديك") + " " + arNum(qc.cap) + " " + T18("رسالة في اليوم على الشات."))
+        : T18("بدون VIP لديك حد للرسائل في اليوم على الشات.");
     }
     if (activeCard) activeCard.classList.toggle("hidden", !active);
     if (buyBox) buyBox.classList.toggle("hidden", active);
@@ -5239,7 +5335,7 @@
       }
       applyAppName(name, false, true);
       paintHeaderName();
-      toast("تمام، أصبح الاسم " + name + ".");
+      toast("حسنًا، أصبح الاسم " + name + ".");
     });
     $("appNameInput").addEventListener("keydown", function (e) {
       if (e.key === "Enter") { e.preventDefault(); $("appNameSave").click(); }
@@ -5382,7 +5478,7 @@
   function sendFeedback() {
     var text = ($("feedbackText").value || "").trim();
     if (text.length < 2) {
-      toast("اكتب كلمة الأول وبعدين ابعت.");
+      toast("اكتب كلمة أولًا ثم أرسل.");
       return;
     }
     var btn = $("feedbackSend");
@@ -5459,7 +5555,7 @@
     var ok = window.confirm("سنحذف كل شيء على الجهاز. ولحذف الحساب من عندنا، تواصل معنا على واتساب. هل نكمل؟");
     if (!ok) return;
     var wa = "https://wa.me/201008189520?text=" +
-      encodeURIComponent("عايز أمسح حسابي" + (email ? ": " + email : ""));
+      encodeURIComponent("أرغب في حذف حسابي" + (email ? ": " + email : ""));
     saveSession(null);
     state.messages = [];
     state.memory = [];
@@ -5556,8 +5652,8 @@
     q = Math.round(q);
     if (q === 1) return "هناك شخص يبحث الآن";
     if (q === 2) return "هناك شخصان يبحثان الآن";
-    if (q <= 10) return "فيه " + arDigits(q) + " بيدوروا الآن";
-    return "فيه " + arDigits(q) + " واحد بيدوروا الآن";
+    if (q <= 10) return "يوجد " + arDigits(q) + " يبحثون الآن";
+    return "يوجد " + arDigits(q) + " واحد يبحث الآن";
   }
 
   /* السيرفر بيقول كام واحد في الطابور */
@@ -5572,7 +5668,7 @@
         paintWaitMsg();
         return;
       }
-      waitText = "بندور على صاحبك...";
+      waitText = "جارٍ البحث عن صاحبك...";
       paintWaitMsg();
       return;
     }
@@ -5718,7 +5814,7 @@
     if (!sess || !sess.token) { showAuth(pendingAuthMsg || ""); return; }
     var btn = $("strangerInviteBtn");
     if (btn) { btn.disabled = true; btn.textContent = "بنجهز الكود..."; }
-    var restore = function () { if (btn) { btn.disabled = false; btn.textContent = "اعزم صاحبك"; } };
+    var restore = function () { if (btn) { btn.disabled = false; btn.textContent = "دعوة صديق"; } };
     S.requestInvite().then(function (res) {
       inviteCode = res.code;
       inviteHost = true;
@@ -5742,7 +5838,7 @@
 
   function inviteShare() {
     if (!inviteCode) return;
-    shareOrCopy("لنتحدث على ونيس:", inviteUrl(), "تم نسخ الرابط. ابعته لصاحبك.");
+    shareOrCopy("لنتحدث على ونيس:", inviteUrl(), "تم نسخ الرابط. أرسله لصديقك.");
   }
 
   function inviteCopy() {
@@ -5795,7 +5891,7 @@
     if (!myCode) { toast("الكود في الطريق."); return; }
     var S = window.WaneesStranger;
     var url = (S && S.inviteLink) ? S.inviteLink(myCode) : "";
-    shareOrCopy("لنتحدث على ونيس:", url, "تم نسخ الرابط. ابعته لصاحبك.");
+    shareOrCopy("لنتحدث على ونيس:", url, "تم نسخ الرابط. أرسله لصديقك.");
   }
 
   /* كودي الشخصي (دايم) */
@@ -5831,7 +5927,7 @@
     if (!myCode) return;
     var S = window.WaneesStranger;
     var url = (S && S.inviteLink) ? S.inviteLink(myCode) : "";
-    shareOrCopy("لنتحدث على ونيس:", url, "تم نسخ الرابط. ابعته لصاحبك.");
+    shareOrCopy("لنتحدث على ونيس:", url, "تم نسخ الرابط. أرسله لصديقك.");
   }
 
   function myCodeBack() {
@@ -6034,7 +6130,7 @@
     inviteWaitSeen = false;
     codeFailed = false;
     joinAt = Date.now();
-    waitText = "بندور على صاحبك...";
+    waitText = "جارٍ البحث عن صاحبك...";
     hideWaitCode();
     if (!strangerOpen) {
       pendingInviteCode = c;
@@ -6524,7 +6620,7 @@
     var mode = $("strangerMode");
     if (mode) {
       mode.textContent = locked
-        ? "محادثة — الصور والرسايل الصوتية في VIP"
+        ? "محادثة — الصور والرسائل الصوتية في VIP"
         : "محادثة";
     }
     [["strangerImgBtn", "صورة"], ["strangerVoiceBtn", "تسجيل صوتي"]].forEach(function (pair) {
@@ -6753,7 +6849,7 @@
     }
     var note = document.createElement("div");
     note.className = "st-media-note";
-    if (role === "me") { note.textContent = "بيتبعت…"; b.appendChild(note); }
+    if (role === "me") { note.textContent = "جارٍ الإرسال…"; b.appendChild(note); }
     markBubbleVip(b, role, meta);
     var old = it.row.querySelector('[data-media="1"]');
     if (old && old.parentNode) old.parentNode.replaceChild(b, old);
@@ -6891,7 +6987,7 @@
       setTimeout(function () { if (note.parentNode) note.textContent = ""; }, 1800);
       return;
     }
-    note.textContent = total > 1 ? ("بيتبعت… " + Math.round((done / total) * 100) + "%") : "بيتبعت…";
+    note.textContent = total > 1 ? ("جارٍ الإرسال… " + Math.round((done / total) * 100) + "%") : "جارٍ الإرسال…";
   }
 
   /* ===== وقف الحساب ===== */
@@ -7332,10 +7428,10 @@
     var note = $("reportNote");
     if (note) {
       note.classList.toggle("hidden", live);
-      if (!live) note.textContent = "البلاغ عن حد بيتبعت وانت جوه محادثة «غريب» معاه.";
+      if (!live) note.textContent = "يُرسل البلاغ عن شخص من داخل محادثة «غريب» معه.";
     }
     var sb = $("reportSend");
-    if (sb) sb.textContent = live ? "ابعت البلاغ" : "غير متاح الآن";
+    if (sb) sb.textContent = live ? "أرسل البلاغ" : "غير متاح الآن";
     paintReportSend();
     d.classList.remove("hidden");
     d.setAttribute("aria-hidden", "false");
@@ -7383,7 +7479,7 @@
     var S = window.WaneesStranger;
     var peer = (S && S.peerId) ? S.peerId() : "";
     if (!peer || !S.isRunning || !S.isRunning()) {
-      toast("البلاغ عن حد بيتبعت من جوه محادثة «غريب».");
+      toast("يُرسل البلاغ عن شخص من داخل محادثة «غريب».");
       return;
     }
     if (!repReason) { toast("اختار سبب البلاغ الأول."); return; }
@@ -7396,7 +7492,7 @@
     T.report.send({ reported_id: peer, reason: repReason, details: details, shared_messages: shared }).then(function () {
       if (btn) btn.disabled = false;
       closeReport();
-      toast("تم البلاغ. هنراجع الحساب.");
+      toast("تم إرسال البلاغ. سنراجع الحساب.");
       setTimeout(function () {
         if (window.WaneesStranger && window.WaneesStranger.isRunning()) strangerAnother();
       }, 900);
@@ -7792,7 +7888,7 @@
   function paintCountry() {
     var f = $("profileCountryFlag"), n = $("profileCountryName");
     if (f) f.textContent = flagOf(countryPick);
-    if (n) n.textContent = countryName(countryPick) || "اختار بلدك";
+    if (n) n.textContent = countryName(countryPick) || "اختر بلدك";
   }
   function buildCountryList(filter) {
     var box = $("countryList");
@@ -8321,6 +8417,10 @@
         if (T.hasBackend()) {
           var sess = loadSession();
           T.setSession(sess || null);
+          /* ١١٠: app_google=1 ومفيش جلسة → نبدأ الدخول بجوجل على طول */
+          if (!sess && appGoogleFlag) {
+            setTimeout(function () { try { startGoogleSignIn(); } catch (e) {} }, 400);
+          }
           quotaResetIfNewDay();
           paintQuota();
           /* أي 401 من أي نداء = الجلسة خلصت */
@@ -8537,7 +8637,7 @@
         callLine("ألو، " + appName() + " معك. تحدّث براحتك 🤍", "them");
         callLine("لا أستطيع النوم منذ عدة أيام", "me");
         callLine("ما الذي يشغل بالك أكثر الآن؟", "them");
-        callState("بيسمعك...", "listening");
+        callState("يستمع إليك...", "listening");
       }
     }
     openPendingInvite();
@@ -8562,7 +8662,7 @@
     inviteWaitSeen = false;
     codeFailed = false;
     joinAt = Date.now();
-    waitText = "بندور على صاحبك...";
+    waitText = "جارٍ البحث عن صاحبك...";
     hideWaitCode();
     openStranger();
     if (strangerOpen) {
@@ -8647,6 +8747,10 @@
     startRecording: startRecording,
     stopRecording: stopRecording
   };
+
+  /* ١١٠: التسليم لازم يتقرا قبل الإقلاع — الجلسة الجاية من التطبيق
+     لازم تكون موجودة قبل ما boot يقرر إن مفيش حساب */
+  try { captureAppHandoff(); } catch (e) {}
 
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", boot);

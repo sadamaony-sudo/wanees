@@ -32,7 +32,7 @@
     appPath: "./"
   };
 
-  var BUILD = "109";
+  var BUILD = "111";
   var users = [];            /* آخر قايمة اتجابت */
   var filter = "all";
   var query = "";
@@ -84,10 +84,10 @@
   function errText(err) {
     var st = err && err.status;
     var code = String((err && err.code) || "");
-    if (st === 401) return "محتاج تسجّل دخول في التطبيق الأول.";
+    if (st === 401) return "يجب تسجيل الدخول في التطبيق أولًا.";
     if (st === 403) return "غير مسموح. هذه الصفحة لحساب صاحب التطبيق فقط.";
     if (st === 404 || st === 501) return "هذه الخدمة لم تُضبط على الخادم بعد.";
-    if (st === 429) return "عملت حاجات كتير ورا بعض. انتظر شوية وحاول.";
+    if (st === 429) return "نفّذت عمليات كثيرة متتابعة. انتظر قليلًا ثم حاول.";
     if (code === "no-backend") return "لا يوجد خادم مضبوط.";
     return "حصلت مشكلة. حاول مرة أخرى.";
   }
@@ -353,8 +353,8 @@
     $("vipConfirm").disabled = true;
     api(CFG.api.vip.replace(":id", encodeURIComponent(id)), { days: days }).then(function () {
       closeVipSheet();
-      var label = days === 0 ? "اتشال الاشتراك."
-        : (days === 30 ? "اتفعّل شهر." : (days === 90 ? "اتفعّل ٣ شهور." : (days === 365 ? "اتفعّل سنة." : "اتفعّل بلا نهاية.")));
+      var label = days === 0 ? "تم إلغاء الاشتراك."
+        : (days === 30 ? "تم التفعيل شهرًا." : (days === 90 ? "تم التفعيل ٣ شهور." : (days === 365 ? "تم التفعيل سنة." : "تم التفعيل بلا نهاية.")));
       toast(label);
       loadUsers();
       loadStats();
@@ -365,9 +365,9 @@
 
   /* «هيفك إمتى» بنفس منطق التطبيق */
   function banLine(u) {
-    var why = u.banReason || "من غير سبب مكتوب";
+    var why = u.banReason || "دون سبب مكتوب";
     if (!u.bannedUntil) return why + " · " + timeText((u.bannedAt || u.banned_at || Date.now()) + 7 * 365 * 86400000);
-    return why + " · هيفك " + timeText(u.bannedUntil);
+    return why + " · يُفكّ " + timeText(u.bannedUntil);
   }
 
   function openBanSheet(u) {
@@ -401,7 +401,7 @@
         : (banDays === 30 ? "٣٠ يوم"
         : (banDays === 90 ? "٣ شهور"
         : (banDays === 365 ? "سنة" : num(banDays) + " يوم")))));
-      toast("اتحظر: " + label + ".");
+      toast("تم الحظر: " + label + ".");
       loadUsers();
       loadStats();
     }).catch(function (err) {
@@ -438,7 +438,7 @@
           '<div class="ad-appeal-txt">' + esc(String(a.message || a.text || "—")) + "</div>" +
           '<div class="ad-meta">' +
             "<span>سبب الحظر: <i>" + esc(a.ban_reason || "—") + "</i></span>" +
-            "<span>هيفك: <i>" + esc(timeText(until || ((ts(a.banned_at != null ? a.banned_at : a.bannedAt) || Date.now()) + 7 * 365 * 86400000))) + "</i></span>" +
+            "<span>يُفكّ: <i>" + esc(timeText(until || ((ts(a.banned_at != null ? a.banned_at : a.bannedAt) || Date.now()) + 7 * 365 * 86400000))) + "</i></span>" +
             "<span>محظور من: <i>" + esc(a.banned_at != null ? dateText(a.banned_at) : "—") + "</i></span>" +
           "</div>" +
           '<div class="ad-acts">' +
@@ -462,13 +462,13 @@
       return api(path, null, "POST").then(function () {
         loadUsers();
         loadStats();
-        return bannedNow ? "اتفك الحظر." : "اتحظر.";
+        return bannedNow ? "تم فك الحظر." : "تم الحظر.";
       });
     } else {
       var days = act === "forever" ? CFG.plans.forever : CFG.plans.m;
       path = CFG.api.vip.replace(":id", encodeURIComponent(id));
       body = { days: days };
-      done = act === "forever" ? "اتفعّل بلا نهاية." : "اتفعّل ٣٠ يوم.";
+      done = act === "forever" ? "تم التفعيل بلا نهاية." : "تم التفعيل ٣٠ يومًا.";
     }
     return api(path, body).then(function () {
       return true;
@@ -528,7 +528,7 @@
           var shown = msgs.items.slice(-20);
           var head = shown.length < msgs.items.length
             ? ("آخر " + num(shown.length) + " من " + num(msgs.items.length) + " رسالة")
-            : ("الرسايل المشتركة (" + num(msgs.items.length) + ")");
+            : ("الرسائل المشتركة (" + num(msgs.items.length) + ")");
           msgsHtml = '<details class="ad-msgs"><summary>' + head + "</summary>" +
             shown.map(function (m) {
               var who = m.from === "me" ? "المُبلِّغ" : (m.from === "them" ? "الطرف التاني" : "");
@@ -537,7 +537,7 @@
             }).join("") + "</details>";
         } else if (msgs.raw) {
           /* السيرفر بيرجّع نص مش JSON صالح: بنعرضه زي ما هو */
-          msgsHtml = '<details class="ad-msgs"><summary>الرسايل المشتركة</summary>' +
+          msgsHtml = '<details class="ad-msgs"><summary>الرسائل المشتركة</summary>' +
             '<div class="ad-msg">' + esc(msgs.raw) + "</div></details>";
         }
         return '<div class="ad-rep" data-id="' + esc(r.id || "") + '" data-uid="' + esc(who.id || r.reported_id || "") + '">' +
@@ -658,7 +658,7 @@
           var box = $("adAppeals");
           if (box && !box.querySelector(".ad-appeal")) box.innerHTML = '<p class="ad-note">لا توجد طعون.</p>';
         }
-        toast(act === "unban" ? "اتفك الحظر." : "اترفض الطعن.");
+        toast(act === "unban" ? "تم فك الحظر." : "تم رفض الطعن.");
         loadStats();
         loadUsers();
       }).catch(function (err) {
@@ -747,7 +747,7 @@
             var rbox = $("adReports");
             if (rbox && !rbox.querySelector(".ad-rep")) rbox.innerHTML = '<p class="ad-note">لا توجد بلاغات.</p>';
           }
-          toast("اتقفل البلاغ.");
+          toast("تم إغلاق البلاغ.");
         });
       } else {
         /* نفس ورقة المدة والسبب زي زرار الصف — قبل كده كان بيبعت
@@ -792,7 +792,7 @@
 
   function boot() {
     var bd = $("adBuild");
-    if (bd) bd.textContent = "نسخة ١٠٩";
+    if (bd) bd.textContent = "نسخة ١١١";
     if (!appSession()) {
       showGate("افتح التطبيق وسجّل الدخول بحسابك أولًا، ثم ارجع إلى هذه الصفحة.");
       return;
