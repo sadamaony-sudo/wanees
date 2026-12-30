@@ -167,7 +167,7 @@
      ========================================================== */
 
   var APP_VERSION = "1.0";
-  var BUILD = 93;                    /* بيتزوّد مع كل زيب */
+  var BUILD = 94;                    /* بيتزوّد مع كل زيب */
 
   /* سجل التحديثات: الأحدث فوق. زوّد سطر واحد في الأول لكل تحديث. */
   /* سجل التحديثات: إدخال واحد نضيف — التطبيق لسه بيتعرض لأول مرة،
@@ -1250,16 +1250,129 @@
     return s.length >= 3 ? s : String(t || "").trim();
   }
 
+  /* ==========================================================
+     دقة ميعاد الرنة
+     ----------------------------------------------------------
+     وقت التذكير بيتخزن milliseconds بالوقت المحلي للجهاز.
+     «2026-12-30T11:03» من غير Z ولا offset = ١١:٠٣ محلي (مش UTC).
+     ========================================================== */
+  function latinDigits(s) {
+    return String(s == null ? "" : s)
+      .replace(/[\u0660-\u0669]/g, function (d) { return String(d.charCodeAt(0) - 0x0660); })
+      .replace(/[\u06F0-\u06F9]/g, function (d) { return String(d.charCodeAt(0) - 0x06F0); });
+  }
+  function pad2(n) { n = String(n); return n.length < 2 ? "0" + n : n; }
+
+  function parseReminderAt(raw) {
+    var s = latinDigits(raw).replace(/[\u200e\u200f]/g, "").trim();
+    if (!s) return NaN;
+    if (/^\d{10}$/.test(s)) return Number(s) * 1000;
+    if (/^\d{13}$/.test(s)) return Number(s);
+    /* تاريخ من غير وقت: بالوقت المحلي، مش UTC */
+    if (/^\d{4}-\d{1,2}-\d{1,2}$/.test(s)) {
+      var dm = s.split("-");
+      return new Date(Number(dm[0]), Number(dm[1]) - 1, Number(dm[2]), 0, 0, 0, 0).getTime();
+    }
+    /* «ساعة:دقيقة» لوحدها: النهاردة، ولو عدّت يبقى بكرة */
+    var hm = s.match(/^(\d{1,2}):(\d{2})$/);
+    if (hm) {
+      var d0 = new Date();
+      d0.setHours(Number(hm[1]), Number(hm[2]), 0, 0);
+      var t0 = d0.getTime();
+      if (t0 < Date.now() - 60000) t0 += 86400000;
+      return t0;
+    }
+    /* YYYY-MM-DD HH:MM → ISO محلي */
+    s = s.replace(/^(\d{4})-(\d{1,2})-(\d{1,2})[ T](\d{1,2}):(\d{2})/,
+      function (m, y, mo, d, h, mi) { return y + "-" + pad2(mo) + "-" + pad2(d) + "T" + pad2(h) + ":" + mi; });
+    /* لو فيه Z أو offset صريح، new Date بتحترمه وتحوّله للوقت المحلي */
+    var t = new Date(s).getTime();
+    return isNaN(t) ? NaN : t;
+  }
+
+  /* milliseconds الميعاد لأي تذكير */
+  function reminderAtMs(r) {
+    if (!r) return NaN;
+    if (typeof r.at_ms === "number" && isFinite(r.at_ms) && r.at_ms > 0) return r.at_ms;
+    return parseReminderAt(r.at);
+  }
+
+  var reminderLog = [];
+  function rlog(o) {
+    try {
+      reminderLog.push(o);
+      if (reminderLog.length > 60) reminderLog.shift();
+      window.__reminderLog = reminderLog;
+      if (window.console && console.info) console.info("[reminder] " + JSON.stringify(o));
+    } catch (e) {}
+  }
+
+  var reminderTimers = [];
+  function clearReminderTimers() {
+    for (var i = 0; i < reminderTimers.length; i++) { try { clearTimeout(reminderTimers[i]); } catch (e) {} }
+    reminderTimers = [];
+  }
+  /* setTimeout على الميعاد نفسه: الرنة في الثانية، والـtick شبكة أمان */
+  function armReminderTimers() {
+    clearReminderTimers();
+    if (!state.reminders || !state.reminders.length) return;
+    var now = Date.now();
+    for (var i = 0; i < state.reminders.length; i++) {
+      var r = state.reminders[i];
+      if (!r || r.fired) continue;
+      var at = reminderAtMs(r);
+      if (isNaN(at) || !at) continue;
+      var d = at - now;
+      if (d > 2140000000) continue;          /* أبعد من ٢٤ يوم: الـtick هيلحقه */
+      if (d < 0) d = 0;
+      reminderTimers.push(setTimeout(function () { try { reminderTick(); } catch (e) {} }, d));
+    }
+  }
+
+  var reminderBeat = null, reminderFallback = null;
+  function startReminderHeartbeat() {
+    if (!reminderBeat) {
+      try {
+        var src = "var t=setInterval(function(){postMessage(1);},1000);";
+        reminderBeat = new Worker(URL.createObjectURL(new Blob([src], { type: "text/javascript" })));
+        reminderBeat.onmessage = function () { try { reminderTick(); } catch (e) {} };
+      } catch (e) { reminderBeat = null; }
+    }
+    try {
+      if (!reminderFallback) reminderFallback = setInterval(function () { try { reminderTick(); } catch (e) {} }, 1000);
+    } catch (e) {}
+  }
+
+  /* إشعار من الـservice worker: بيوصل والتطبيق في الخلفية أو الشاشة مقفولة */
+  function notifyFromSW(title, body, tag) {
+    var opt = {
+      body: body || "", icon: "icons/icon-192.png", badge: "icons/icon-192.png",
+      tag: tag || "wanees-reminder", renotify: true, data: { url: "./" }
+    };
+    try {
+      if (!navigator.serviceWorker) return;
+      navigator.serviceWorker.ready.then(function (reg) {
+        if (!reg) return;
+        if (reg.showNotification) { try { reg.showNotification(title, opt); return; } catch (e) {} }
+        if (reg.active) { try { reg.active.postMessage({ type: "notify", title: title, body: body, tag: opt.tag }); } catch (e) {} }
+      }).catch(function () {});
+    } catch (e) {}
+  }
+
   function saveReminder(raw) {
     var parts = String(raw || "").split("|");
     var text = cleanReminderText((parts[0] || "").trim());
-    var at = (parts[1] || "").trim();
+    var atRaw = (parts[1] || "").trim();
     if (!text) return Promise.resolve(null);
-    var item = { text: text, at: at, ts: Date.now() };
+    var atMs = parseReminderAt(atRaw);
+    var item = { text: text, at: atRaw, at_ms: isNaN(atMs) ? 0 : atMs, ts: Date.now() };
+    rlog({ ev: "saved", requested: atRaw, at_ms: item.at_ms,
+      at_local: isNaN(atMs) ? "" : new Date(atMs).toString(), saved_at: item.ts });
     state.reminders.push(item);
     return dbAdd("reminders", item).then(function (id) {
       item.id = id;
-      setTimeout(reminderTick, 400);
+      armReminderTimers();
+      setTimeout(reminderTick, 60);
       return item;
     });
   }
@@ -1359,9 +1472,13 @@
 
   function notifyPlain(item) {
     if (window.Notification && Notification.permission === "granted") {
-      try {
-        new Notification(appName(), { body: item.text, icon: "icons/icon-192.png" });
-      } catch (e) {}
+      if (document.hidden && navigator.serviceWorker) {
+        notifyFromSW(appName(), item.text || "", "wanees-reminder-" + (item.id || Date.now()));
+      } else {
+        try {
+          new Notification(appName(), { body: item.text, icon: "icons/icon-192.png" });
+        } catch (e) {}
+      }
     }
     if (!document.hidden) chatNotice("⏰ " + item.text);
   }
@@ -1404,20 +1521,31 @@
   }
 
   function fireReminder(item) {
+    var at = reminderAtMs(item);
+    var now = Date.now();
     markReminderFired(item);
-    if (ringVipOk()) { showRing(item); return; }
+    rlog({ ev: "fired", text: item.text, at_ms: isNaN(at) ? 0 : at,
+      at_local: isNaN(at) ? "" : new Date(at).toString(), fired_at: now,
+      diff_ms: isNaN(at) ? null : now - at, hidden: !!document.hidden, vip: ringVipOk() });
+    armReminderTimers();
+    if (ringVipOk()) {
+      /* الرنة شاشة؛ ولو الشاشة مقفولة الإشعار من الـSW هو اللي بيوصله */
+      if (document.hidden) notifyFromSW(appName(), item.text || "", "wanees-reminder-" + (item.id || now));
+      showRing(item);
+      return;
+    }
     notifyPlain(item);
   }
 
-  /* كل ٢٠ ثانية: أي تذكير ميعاده جه ومتشغلش */
+  /* شبكة أمان كل ثانية: الرنة الحقيقية من الـsetTimeout بتاع الميعاد */
   function reminderTick() {
     if (ringItem) return;                    /* فيه رنة شغالة already */
     var now = Date.now();
     for (var i = 0; i < state.reminders.length; i++) {
       var r = state.reminders[i];
-      if (!r || r.fired || !r.at) continue;
-      var at = new Date(r.at).getTime();
-      if (isNaN(at)) continue;
+      if (!r || r.fired) continue;
+      var at = reminderAtMs(r);
+      if (isNaN(at) || !at) continue;
       if (at <= now && now - at < 12 * 3600 * 1000) { fireReminder(r); return; }
     }
   }
@@ -7043,14 +7171,26 @@
             if (!document.hidden) refreshVip(true);
           }, 60 * 1000);
         } catch (e) {}
-        try { setInterval(reminderTick, 20000); } catch (e) {}
+        /* دقة الرنة: عدّاد كل ثانية (Web Worker + احتياطي)،
+           وsetTimeout على الميعاد نفسه. */
+        try { startReminderHeartbeat(); } catch (e) {}
+        try { armReminderTimers(); } catch (e) {}
         document.addEventListener("visibilitychange", function () {
           if (document.hidden) return;
+          try { armReminderTimers(); } catch (e) {}
           try { reminderTick(); } catch (e) {}
           try { refreshVip(true); } catch (e) {}
         });
-        window.addEventListener("focus", function () { try { refreshVip(true); } catch (e) {} });
-        window.addEventListener("pageshow", function () { try { refreshVip(true); } catch (e) {} });
+        window.addEventListener("focus", function () {
+          try { armReminderTimers(); } catch (e) {}
+          try { reminderTick(); } catch (e) {}
+          try { refreshVip(true); } catch (e) {}
+        });
+        window.addEventListener("pageshow", function () {
+          try { armReminderTimers(); } catch (e) {}
+          try { reminderTick(); } catch (e) {}
+          try { refreshVip(true); } catch (e) {}
+        });
         /* بعد ما الجلسة تتحمّل: السماح ٩٠ يوم بيتحسب من فريم السيرفر */
         setTimeout(function () { try { memoryGrace(); renderMemory(); } catch (e) {} }, 4000);
 
