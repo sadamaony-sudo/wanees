@@ -23,18 +23,26 @@
       ban: "/api/admin/users/:id/ban",           /* POST من غير body */
       unban: "/api/admin/users/:id/unban",       /* POST من غير body */
       reports: "/api/admin/reports",             /* GET ?status= → {ok, reports:[...]} */
-      resolve: "/api/admin/reports/:id/resolve"  /* POST → {ok} */
+      resolve: "/api/admin/reports/:id/resolve",  /* POST → {ok} */
+      appeals: "/api/admin/appeals",              /* GET ?status=open → {ok, appeals:[...]} */
+      appealResolve: "/api/admin/appeals/:id/resolve" /* POST {action:"unban"|"reject"} */
     },
     plans: { m: 30, q: 90, forever: -1, cancel: 0 },
     sessionKey: "wanees_session",
     appPath: "./"
   };
 
-  var BUILD = "72";
+  var BUILD = "73";
   var users = [];            /* آخر قايمة اتجابت */
   var filter = "all";
   var query = "";
   var reportsN = 0;
+  var appealsN = 0;
+  var banTarget = null;      /* الحساب اللي بنحظره دلوقتي */
+  var banDays = 3;
+  var vipTarget = null;
+  var vipDays = 30;
+  var vipMode = "vip";       /* vip | cancel */
 
   function $(id) { return document.getElementById(id); }
   function backend() {
@@ -123,6 +131,14 @@
     } catch (e) { return d.toLocaleString(); }
   }
 
+  /* vip_until اللي عدّى = مش مشترك */
+  function vipLive(flag, until) {
+    if (!flag) return false;
+    var t = ts(until);
+    if (!t) return true;              /* بلا نهاية */
+    return t > Date.now();
+  }
+
   function pickUser(u) {
     if (!u) return null;
     var provider = String(u.provider || "");
@@ -136,9 +152,13 @@
       created: ts(u.created_at != null ? u.created_at : u.created),
       lastSeen: ts(u.last_seen != null ? u.last_seen : u.lastSeen),
       active: u.active === undefined ? true : !!u.active,
-      vip: !!u.vip,
+      vip: vipLive(u.vip, u.vip_until),
       until: ts(u.vip_until),
       banned: !!u.banned,
+      banReason: String(u.ban_reason || ""),
+      bannedUntil: ts(u.banned_until),
+      bannedAt: ts(u.banned_at),
+      appealPending: !!u.appeal_pending,
       chatUsed: (u.chat_used == null ? null : Number(u.chat_used))
     };
   }
@@ -163,11 +183,15 @@
 
   /* ---------- التابات ---------- */
   function showTab(which) {
-    var acc = which !== "reports";
+    var acc = which === "accounts";
+    var rep = which === "reports";
+    var ape = which === "appeals";
     $("tabAccounts").classList.toggle("on", acc);
-    $("tabReports").classList.toggle("on", !acc);
+    $("tabReports").classList.toggle("on", rep);
+    $("tabAppeals").classList.toggle("on", ape);
     $("paneAccounts").classList.toggle("hidden", !acc);
-    $("paneReports").classList.toggle("hidden", acc);
+    $("paneReports").classList.toggle("hidden", !rep);
+    $("paneAppeals").classList.toggle("hidden", !ape);
   }
 
   /* ---------- الأرقام ---------- */
@@ -178,9 +202,18 @@
       $("stInactive").textContent = num(j.inactive);
       $("stVip").textContent = num(j.vip);
       $("stBanned").textContent = num(j.banned);
+      $("stBannedNow").textContent = num(j.banned_now != null ? j.banned_now : j.banned);
+      /* فلتر «محظور» بيوريك العدد على طول */
+      try {
+        var chip = document.querySelector('#adFilters .ad-filter[data-filter="banned"]');
+        var bn = j.banned_now != null ? j.banned_now : j.banned;
+        if (chip) chip.textContent = (bn ? ("محظور · " + num(bn)) : "محظور");
+      } catch (e) {}
+      $("stAppeals").textContent = num(j.appeals_open != null ? j.appeals_open : j.appeals);
       $("stNew").textContent = num(j.new_7d != null ? j.new_7d : j.new7);
+      if (j.appeals_open != null) setAppealsN(Number(j.appeals_open) || 0);
     }).catch(function (err) {
-      ["stTotal", "stActive", "stInactive", "stVip", "stBanned", "stNew"].forEach(function (id) {
+      ["stTotal", "stActive", "stInactive", "stVip", "stBanned", "stBannedNow", "stAppeals", "stNew"].forEach(function (id) {
         $(id).textContent = "—";
       });
       if (err && (err.status === 401 || err.status === 403)) showGate(errText(err));
@@ -230,10 +263,11 @@
     box.innerHTML = list.map(function (u) {
       var badges = "";
       if (u.banned) badges += '<span class="ad-badge bad">محظور</span>';
-      if (u.vip) badges += '<span class="ad-badge on">VIP</span>';
+      if (u.appealPending) badges += '<span class="ad-badge warn">عنده طعن</span>';
+      if (u.vip) badges += '<span class="ad-badge on">' + (u.until ? "VIP" : "VIP بلا نهاية") + "</span>";
       if (!u.active && !u.banned) badges += '<span class="ad-badge">غير نشط</span>';
       var prov = u.provider === "google" ? "جوجل" : (u.provider === "guest" ? "ضيف" : "—");
-      var vipLine = u.vip ? (u.until ? ("لحد " + dateText(u.until)) : "بلا نهاية") : "—";
+      var vipLine = u.vip ? (u.until ? ("VIP لحد " + timeText(u.until)) : "VIP بلا نهاية") : "مش مشترك";
       return '<div class="ad-user" data-id="' + esc(u.id) + '" data-banned="' + (u.banned ? "1" : "0") + '">' +
         '<div class="ad-user-top"><b>' + esc(u.name || "بدون اسم") + "</b>" +
           '<span class="ad-badges">' + badges + "</span></div>" +
@@ -244,15 +278,142 @@
           "<span>آخر دخول: <i>" + esc(timeText(u.lastSeen)) + "</i></span>" +
           "<span>رسايل النهاردة: <i>" + (u.chatUsed == null ? "—" : num(u.chatUsed)) + "</i></span>" +
           "<span>VIP: <i>" + esc(vipLine) + "</i></span>" +
+          (u.banned ? "<span>الحظر: <i>" + esc(banLine(u)) + "</i></span>" : "") +
         "</div>" +
         '<div class="ad-acts">' +
-          '<button class="ad-btn gold small" data-act="forever" type="button">VIP بلا نهاية</button>' +
-          '<button class="ad-btn small" data-act="30" type="button">VIP ٣٠ يوم</button>' +
+          '<button class="ad-btn gold small" data-act="vip" type="button">اشترك VIP</button>' +
+          (u.vip ? '<button class="ad-btn small" data-act="vipcancel" type="button">إلغاء VIP</button>' : "") +
           '<button class="ad-btn small ' + (u.banned ? "" : "danger") + '" data-act="ban" type="button">' +
             (u.banned ? "فك الحظر" : "حظر") + "</button>" +
         "</div>" +
         "</div>";
     }).join("");
+  }
+
+  /* ---------- ورقة الاشتراك ---------- */
+  function openVipSheet(u, mode) {
+    vipTarget = u;
+    vipMode = mode === "cancel" ? "cancel" : "vip";
+    vipDays = 30;
+    $("vipSheetWho").textContent = (u.name || "بدون اسم") + (u.email ? " · " + u.email : "");
+    var cancel = vipMode === "cancel";
+    $("vipSheetTitle").textContent = cancel ? "إلغاء الاشتراك" : "اشتراك VIP";
+    $("vipDurs").classList.toggle("hidden", cancel);
+    $("vipCancelNote").classList.toggle("hidden", !cancel);
+    var ok = $("vipConfirm");
+    ok.textContent = cancel ? "الغِ الاشتراك" : "اشترك";
+    ok.classList.toggle("danger", cancel);
+    ok.classList.toggle("gold", !cancel);
+    Array.prototype.forEach.call(document.querySelectorAll("#vipDurs .ad-dur"), function (b) {
+      b.classList.toggle("on", Number(b.getAttribute("data-days")) === 30);
+    });
+    $("vipSheet").classList.remove("hidden");
+  }
+
+  function closeVipSheet() {
+    $("vipSheet").classList.add("hidden");
+    vipTarget = null;
+  }
+
+  function doVip() {
+    if (!vipTarget) return;
+    var id = vipTarget.id;
+    var days = vipMode === "cancel" ? 0 : vipDays;
+    $("vipConfirm").disabled = true;
+    api(CFG.api.vip.replace(":id", encodeURIComponent(id)), { days: days }).then(function () {
+      closeVipSheet();
+      var label = days === 0 ? "اتشال الاشتراك."
+        : (days === 30 ? "اتفعّل شهر." : (days === 90 ? "اتفعّل ٣ شهور." : (days === 365 ? "اتفعّل سنة." : "اتفعّل بلا نهاية.")));
+      toast(label);
+      loadUsers();
+      loadStats();
+    }).catch(function (err) {
+      toast(errText(err));
+    }).then(function () { $("vipConfirm").disabled = false; });
+  }
+
+  /* «هيفك إمتى» بنفس منطق التطبيق */
+  function banLine(u) {
+    var why = u.banReason || "من غير سبب مكتوب";
+    if (!u.bannedUntil) return why + " · دائم";
+    return why + " · هيفك " + timeText(u.bannedUntil);
+  }
+
+  function openBanSheet(u) {
+    banTarget = u;
+    banDays = 3;
+    $("banSheetWho").textContent = (u.name || "بدون اسم") + (u.email ? " · " + u.email : "");
+    Array.prototype.forEach.call(document.querySelectorAll("#banDurs .ad-dur"), function (b) {
+      b.classList.toggle("on", Number(b.getAttribute("data-days")) === banDays);
+    });
+    $("banReasonInput").value = "";
+    $("banSheet").classList.remove("hidden");
+  }
+
+  function closeBanSheet() {
+    $("banSheet").classList.add("hidden");
+    banTarget = null;
+  }
+
+  function doBan() {
+    if (!banTarget) return;
+    var id = banTarget.id;
+    var reason = String($("banReasonInput").value || "").trim().slice(0, 200);
+    var body = { days: banDays, reason: reason };
+    $("banConfirm").disabled = true;
+    api(CFG.api.ban.replace(":id", encodeURIComponent(id)), body).then(function () {
+      closeBanSheet();
+      var label = banDays === -1 ? "دائم" : (banDays === 1 ? "يوم" : (banDays === 7 ? "أسبوع" : (banDays === 30 ? "٣٠ يوم" : num(banDays) + " يوم")));
+      toast("اتحظر: " + label + ".");
+      loadUsers();
+      loadStats();
+    }).catch(function (err) {
+      toast(errText(err));
+    }).then(function () { $("banConfirm").disabled = false; });
+  }
+
+  /* ---------- الطعون ---------- */
+  function setAppealsN(n) {
+    appealsN = Math.max(0, Number(n) || 0);
+    var pill = $("tabAppealsN");
+    if (pill) { pill.textContent = num(appealsN); pill.classList.toggle("hidden", !appealsN); }
+  }
+
+  function loadAppeals() {
+    var box = $("adAppeals");
+    if (!box) return;
+    api(CFG.api.appeals + "?status=open").then(function (j) {
+      var list = (j && (j.appeals || j.rows)) || (Array.isArray(j) ? j : []);
+      setAppealsN(list.length);
+      if (!list.length) {
+        box.innerHTML = '<p class="ad-note">مفيش طعون.</p>';
+        return;
+      }
+      box.innerHTML = list.map(function (a) {
+        var who = a.name || a.app_name || "بدون اسم";
+        var mail = a.email || "";
+        var when = a.created_at != null ? a.created_at : a.created;
+        var until = a.banned_until != null ? ts(a.banned_until) : 0;
+        return '<div class="ad-rep ad-appeal" data-id="' + esc(a.id || "") + '" data-uid="' + esc(a.user_id || a.uid || "") + '">' +
+          '<div class="ad-rep-top"><span class="ad-rep-reason">طعن</span>' +
+            '<span class="ad-rep-time">' + esc(timeText(when)) + "</span></div>" +
+          '<div class="ad-appeal-who"><b>' + esc(who) + "</b>" + (mail ? " · " + esc(mail) : "") + "</div>" +
+          '<div class="ad-appeal-txt">' + esc(String(a.message || a.text || "—")) + "</div>" +
+          '<div class="ad-meta">' +
+            "<span>سبب الحظر: <i>" + esc(a.ban_reason || "—") + "</i></span>" +
+            "<span>هيفك: <i>" + (until ? esc(timeText(until)) : "دائم") + "</i></span>" +
+            "<span>محظور من: <i>" + esc(a.banned_at != null ? dateText(a.banned_at) : "—") + "</i></span>" +
+          "</div>" +
+          '<div class="ad-acts">' +
+            '<button class="ad-btn gold small" data-act="unban" type="button">افك الحظر</button>' +
+            '<button class="ad-btn danger small" data-act="reject" type="button">ارفض</button>' +
+          "</div>" +
+          "</div>";
+      }).join("");
+    }).catch(function (err) {
+      box.innerHTML = '<p class="ad-note">' + esc(errText(err)) + "</p>";
+      if (err && (err.status === 401 || err.status === 403)) showGate(errText(err));
+    });
   }
 
   function actOn(id, act, bannedNow) {
@@ -361,6 +522,62 @@
   function wire() {
     $("tabAccounts").addEventListener("click", function () { showTab("accounts"); });
     $("tabReports").addEventListener("click", function () { showTab("reports"); loadReports(); });
+    $("tabAppeals").addEventListener("click", function () { showTab("appeals"); loadAppeals(); });
+
+    /* ورقة الحظر */
+    Array.prototype.forEach.call(document.querySelectorAll("#banDurs .ad-dur"), function (b) {
+      b.addEventListener("click", function () {
+        banDays = Number(b.getAttribute("data-days")) || 0;
+        Array.prototype.forEach.call(document.querySelectorAll("#banDurs .ad-dur"), function (x) {
+          x.classList.toggle("on", x === b);
+        });
+      });
+    });
+    $("banCancel").addEventListener("click", closeBanSheet);
+
+    /* ورقة الاشتراك */
+    Array.prototype.forEach.call(document.querySelectorAll("#vipDurs .ad-dur"), function (b) {
+      b.addEventListener("click", function () {
+        vipDays = Number(b.getAttribute("data-days")) || 0;
+        Array.prototype.forEach.call(document.querySelectorAll("#vipDurs .ad-dur"), function (x) {
+          x.classList.toggle("on", x === b);
+        });
+      });
+    });
+    $("vipClose").addEventListener("click", closeVipSheet);
+    $("vipConfirm").addEventListener("click", doVip);
+    $("vipSheet").addEventListener("click", function (e) {
+      if (e.target === $("vipSheet")) closeVipSheet();
+    });
+    $("banConfirm").addEventListener("click", doBan);
+    $("banSheet").addEventListener("click", function (e) {
+      if (e.target === $("banSheet")) closeBanSheet();
+    });
+
+    /* كروت الطعون */
+    $("adAppeals").addEventListener("click", function (e) {
+      var b = e.target.closest ? e.target.closest("button[data-act]") : null;
+      if (!b) return;
+      var card = b.closest(".ad-appeal");
+      if (!card) return;
+      var aid = card.getAttribute("data-id");
+      var act = b.getAttribute("data-act") === "unban" ? "unban" : "reject";
+      b.disabled = true;
+      api(CFG.api.appealResolve.replace(":id", encodeURIComponent(aid)), { action: act }).then(function () {
+        card.remove();
+        setAppealsN(appealsN - 1);
+        if (!appealsN) {
+          var box = $("adAppeals");
+          if (box && !box.querySelector(".ad-appeal")) box.innerHTML = '<p class="ad-note">مفيش طعون.</p>';
+        }
+        toast(act === "unban" ? "اتفك الحظر." : "اترفض الطعن.");
+        loadStats();
+        loadUsers();
+      }).catch(function (err) {
+        toast(errText(err));
+        if (err && (err.status === 401 || err.status === 403)) showGate(errText(err));
+      }).then(function () { b.disabled = false; });
+    });
 
     $("adFind").addEventListener("click", function () {
       query = String($("adQ").value || "").trim();
@@ -391,8 +608,20 @@
       if (!card) return;
       var id = card.getAttribute("data-id");
       var bannedNow = card.getAttribute("data-banned") === "1";
+      var act = b.getAttribute("data-act");
+      /* «حظر» بيفتح ورقة المدة والسبب — «فك الحظر» بيمشي على طول */
+      if (act === "ban" && !bannedNow) {
+        var u = users.filter(function (x) { return x.id === id; })[0] || { id: id };
+        openBanSheet(u);
+        return;
+      }
+      if (act === "vip" || act === "vipcancel") {
+        var uv = users.filter(function (x) { return x.id === id; })[0] || { id: id };
+        openVipSheet(uv, act === "vipcancel" ? "cancel" : "vip");
+        return;
+      }
       b.disabled = true;
-      actOn(id, b.getAttribute("data-act"), bannedNow).then(function (msg) {
+      actOn(id, act, bannedNow).then(function (msg) {
         b.disabled = false;
         if (msg) toast(msg);
       }).catch(function (err) {
@@ -437,6 +666,7 @@
       loadStats();
       loadUsers();
       loadReports();
+      loadAppeals();
     });
 
     var link = $("adOpenApp");
@@ -461,7 +691,7 @@
 
   function boot() {
     var bd = $("adBuild");
-    if (bd) bd.textContent = "نسخة ٧٢";
+    if (bd) bd.textContent = "نسخة ٧٣";
     if (!appSession()) {
       showGate("افتح التطبيق وسجّل دخول بحسابك الأول، وبعدها ارجع للصفحة دي.");
       return;

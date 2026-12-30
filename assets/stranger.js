@@ -351,18 +351,18 @@ window.WaneesStranger = (function () {
     return "";
   }
 
-  function handleEnc(enc) {
+  function handleEnc(enc, vip) {
     decryptStr(enc).then(function (obj) {
       if (!obj || !obj.t) return;
       if (obj.t === "batch" && obj.items && obj.items.length) {
         /* أكتر من حاجة في فريم واحد: بنعرضهم بالترتيب */
         for (var i = 0; i < obj.items.length && i < 20; i++) {
           var it = obj.items[i];
-          if (it && it.t) { it.id = it.id || nextId(); renderOp(it, "them"); }
+          if (it && it.t) { it.id = it.id || nextId(); renderOp(it, "them", vip); }
         }
       } else {
         obj.id = obj.id || nextId();
-        renderOp(obj, "them");
+        renderOp(obj, "them", vip);
       }
       if (ui.typing) ui.typing(false);
     }).catch(function () { /* فشل الفك: بنتجاهل الرسالة */ });
@@ -436,7 +436,7 @@ window.WaneesStranger = (function () {
         if (pendingEnc.length < 40) pendingEnc.push(enc);
         return;
       }
-      handleEnc(enc);
+      handleEnc(enc, pl.vip ? 1 : 0);
       return;
     }
     if (t === "banned") {
@@ -743,10 +743,13 @@ window.WaneesStranger = (function () {
      بتتبعت في فريم واحد مش اتنين. وحاجة واحدة بتتبعت زي ما هي. */
   var outQ = [], flushTimer = null, FLUSH_MS = 90;
 
-  function renderOp(op, side) {
+  function renderOp(op, side, vip) {
     if (!op) return;
+    /* vip: السيرفر بيحطها في غلاف الفريم لو المُرسل مشترك — مفيش أي اعتماد
+       على حاجة الكلاينت بيبعتها. */
+    var v = !!vip;
     if (op.t === "text" && op.text && ui.add) {
-      ui.add(side, String(op.text).slice(0, 1200), op.id);
+      ui.add(side, String(op.text).slice(0, 1200), op.id, { vip: v });
     } else if (op.t === "sticker" && op.sticker) {
       var ps = parseSticker(op.sticker);
       if (ps && ui.sticker) ui.sticker(ps.pack, ps.id, op.id, side);
@@ -771,6 +774,7 @@ window.WaneesStranger = (function () {
   }
 
   function queueOp(op) {
+    /* vip مش بنبعتها من عندنا: السيرفر هو اللي بيحطها في الفريم */
     outQ.push(op);
     if (flushTimer) return;
     flushTimer = setTimeout(flushOps, FLUSH_MS);
@@ -857,7 +861,7 @@ window.WaneesStranger = (function () {
     var fid = mediaId();
     var preview = "";
     try { preview = URL.createObjectURL(blob); } catch (e) { preview = ""; }
-    if (ui.media) ui.media("me", fid, k, preview, mime);
+    if (ui.media) ui.media("me", fid, k, preview, mime, { vip: !!(ui && ui.vip && ui.vip()) });
     return bytesOf(blob).then(function (bytes) {
       if (!bytes.length) throw new Error("empty");
       if (bytes.length > MEDIA_MAX) throw new Error("big");
@@ -898,9 +902,10 @@ window.WaneesStranger = (function () {
     if (!fid || !(n > 0 && n <= 4000) || !(i >= 0 && i < n)) return;
     var e = inMedia[fid];
     if (!e) {
-      e = inMedia[fid] = { kind: pl.kind === "voice" ? "voice" : "img", n: n, parts: new Array(n), got: 0, mime: mediaMime[fid] || "" };
+      e = inMedia[fid] = { kind: pl.kind === "voice" ? "voice" : "img", n: n, parts: new Array(n), got: 0, mime: mediaMime[fid] || "", vip: 0 };
       if (ui.mediaStart) ui.mediaStart("them", fid, e.kind);
     }
+    if (pl.vip) e.vip = 1;
     if (e.parts[i]) return;
     var part;
     try { part = unb64(pl.c); } catch (err) { return; }
@@ -925,7 +930,7 @@ window.WaneesStranger = (function () {
       if (!blob || !blob.size) return;
       var url = "";
       try { url = URL.createObjectURL(blob); } catch (err) { return; }
-      if (ui.media) ui.media("them", fid, e.kind, url, mime);
+      if (ui.media) ui.media("them", fid, e.kind, url, mime, { vip: !!e.vip });
     }).catch(function () { if (ui.progressIn) ui.progressIn(fid, 0, 0, "bad"); });
   }
 

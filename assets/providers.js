@@ -328,6 +328,7 @@
                 err.silent = jj.silent === true;
                 err.repeat = jj.repeat === true;
                 if (jj.cap != null) err.cap = Number(jj.cap) || 0;
+                if (jj.error === "banned") err.payload = jj;
               } catch (e2) {}
               throw err;
             });
@@ -889,7 +890,11 @@
           body: JSON.stringify(body)
         }).then(function (res) {
           return res.json().catch(function () { return {}; }).then(function (j) {
-            if (!res.ok) throw TransportError(j.error || ("HTTP " + res.status), res.status, "server");
+            if (!res.ok) {
+              var e = TransportError(j.error || ("HTTP " + res.status), res.status, "server");
+              e.payload = j;
+              throw e;
+            }
             session = j;
             return j;
           });
@@ -906,11 +911,38 @@
           body: JSON.stringify(deviceId ? { device_id: deviceId } : {})
         }).then(function (res) {
           return res.json().catch(function () { return {}; }).then(function (j) {
-            if (!res.ok) throw TransportError(j.error || ("HTTP " + res.status), res.status, "server");
+            if (!res.ok) {
+              var e = TransportError(j.error || ("HTTP " + res.status), res.status, "server");
+              e.payload = j;
+              throw e;
+            }
             session = j;
             return j;
           });
         });
+      }
+    },
+
+    /* طعن على الحظر */
+    appeal: {
+      send: function (message) {
+        var base = Transport.backend();
+        if (!base) return Promise.reject(TransportError("no-backend", 0, "server"));
+        var body = { message: String(message || "").trim().slice(0, 1000) };
+        if (!body.message) return Promise.reject(TransportError("empty", 400, "server"));
+        var headers = { "Content-Type": "application/json" };
+        if (session && session.token) headers.Authorization = "Bearer " + session.token;
+        return fetch(base + "/api/appeal", { method: "POST", headers: headers, body: JSON.stringify(body) })
+          .then(function (res) {
+            return res.json().catch(function () { return {}; }).then(function (j) {
+              if (!res.ok) {
+                var e = TransportError(j.error || ("HTTP " + res.status), res.status, "server");
+                e.payload = j;
+                throw e;
+              }
+              return j;
+            });
+          });
       }
     },
 
