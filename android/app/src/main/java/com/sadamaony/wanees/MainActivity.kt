@@ -32,11 +32,19 @@ class MainActivity : Activity() {
     private var injectedOnce = false
     private var pendingAudio: PermissionRequest? = null
     private lateinit var updateBtn: TextView
+    private lateinit var diagLabel: TextView
+    private var tickCount = 0
     private val ui = android.os.Handler(android.os.Looper.getMainLooper())
     private val updateTick = object : Runnable {
         override fun run() {
             refreshUpdate()
-            ui.postDelayed(this, 20_000L)
+            tickCount++
+            if (tickCount % 2 == 0) AlarmScheduler.sync(this@MainActivity)
+            try {
+                diagLabel.text = Diag.line(this@MainActivity)
+            } catch (e: Exception) {
+            }
+            ui.postDelayed(this, 15_000L)
         }
     }
 
@@ -48,6 +56,38 @@ class MainActivity : Activity() {
         root.setBackgroundColor(BG)
         web = WebView(this)
         root.addView(web, FrameLayout.LayoutParams(-1, -1))
+        val testBtn = TextView(this)
+        testBtn.text = "جرّب الرنة"
+        testBtn.textSize = 11f
+        testBtn.gravity = android.view.Gravity.CENTER
+        testBtn.setTextColor(Color.parseColor("#F7F1E6"))
+        testBtn.setPadding(18, 8, 18, 8)
+        val tbg = android.graphics.drawable.GradientDrawable()
+        tbg.cornerRadius = 12f * resources.displayMetrics.density
+        tbg.setColor(Color.parseColor("#3317172C"))
+        tbg.setStroke(1, Color.parseColor("#33FFFFFF"))
+        testBtn.background = tbg
+        testBtn.setOnClickListener {
+            try {
+                startActivity(RingingActivity.intent(this, "دي تجربة — كده بالظبط هيرنّ عليك في ميعادك."))
+            } catch (e: Exception) {
+            }
+        }
+        root.addView(testBtn, FrameLayout.LayoutParams(-2, -2, android.view.Gravity.TOP or android.view.Gravity.START).apply {
+            leftMargin = (10 * resources.displayMetrics.density).toInt()
+            topMargin = (8 * resources.displayMetrics.density).toInt()
+        })
+
+        val diag = TextView(this)
+        diag.textSize = 10f
+        diag.setTextColor(Color.parseColor("#B3ADA4"))
+        diag.setPadding(10, 4, 10, 4)
+        diagLabel = diag
+        root.addView(diag, FrameLayout.LayoutParams(-2, -2, android.view.Gravity.TOP or android.view.Gravity.START).apply {
+            leftMargin = (10 * resources.displayMetrics.density).toInt()
+            topMargin = (40 * resources.displayMetrics.density).toInt()
+        })
+
         updateBtn = TextView(this)
         updateBtn.visibility = View.GONE
         updateBtn.textSize = 14f
@@ -91,6 +131,7 @@ class MainActivity : Activity() {
             override fun onPageFinished(view: WebView?, url: String?) {
                 super.onPageFinished(view, url)
                 view?.evaluateJavascript(WATCH_JS, null)
+                view?.evaluateJavascript(REMINDERS_JS, null)
                 if (authTokenPending.isNotEmpty() && !injectedOnce) {
                     injectedOnce = true
                     val js = "(function(){try{if(!localStorage.getItem('wanees_session')){" +
@@ -178,6 +219,7 @@ class MainActivity : Activity() {
         ui.removeCallbacks(updateTick)
         ui.post(updateTick)
         web.evaluateJavascript(WATCH_JS, null)
+        web.evaluateJavascript(REMINDERS_JS, null)
         AlarmScheduler.sync(this)
     }
 
@@ -194,6 +236,28 @@ class MainActivity : Activity() {
 
     /** الويب فيو بيبعت التوكن هنا أول ما الصفحة تحمّله — من غير ما المستخدم ينسخ حاجة. */
     inner class Bridge {
+        /** تذكيرات الموقع من الـIndexedDB: بنضبط لها منبّهات نيتف. */
+        @JavascriptInterface
+        fun setReminders(json: String?) {
+            val raw = (json ?: "").trim()
+            if (raw.isEmpty()) return
+            val items = ArrayList<AlarmScheduler.Item>()
+            try {
+                val arr = org.json.JSONArray(raw)
+                for (i in 0 until arr.length()) {
+                    val o = arr.optJSONObject(i) ?: continue
+                    val id = o.optString("id", "")
+                    val at = o.optLong("at_ms", 0L)
+                    if (id.isEmpty() || at <= 0L) continue
+                    val text = o.optString("text", "").ifBlank { "موعدك الآن" }
+                    items.add(AlarmScheduler.Item(id, text, at))
+                }
+            } catch (e: Exception) {
+                return
+            }
+            runOnUiThread { AlarmScheduler.applyLocal(this@MainActivity, items) }
+        }
+
         /** الموقع بيقول للتطبيق: في موعد اتضاف/اتلغى — اضبط المنبّهات. */
         @JavascriptInterface
         fun syncNow() {
@@ -306,6 +370,33 @@ class MainActivity : Activity() {
             private set
         const val SITE = "https://sadamaony-sudo.github.io/wanees/"
         private val BG = Color.parseColor("#0C0C18")
+
+        /** بيقرا تذكيرات الموقع من IndexedDB ويبعتها للتطبيق عشان تضبط منبّهات. */
+        private const val REMINDERS_JS = """
+(function(){
+  try{
+    var req = indexedDB.open('wanees');
+    req.onsuccess = function(){
+      try{
+        var db = req.result;
+        if(!db.objectStoreNames.contains('reminders')) return;
+        var st = db.transaction('reminders','readonly').objectStore('reminders');
+        var all = st.getAll();
+        all.onsuccess = function(){
+          var out = [];
+          (all.result||[]).forEach(function(r){
+            if(!r || r.fired) return;
+            var at = Number(r.at_ms||0);
+            if(!at || at < Date.now() - 60000) return;
+            out.push({id:String(r.id), text:String(r.text||''), at_ms:at});
+          });
+          try{ window.WaneesNative.setReminders(JSON.stringify(out)); }catch(e){}
+        };
+      }catch(e){}
+    };
+  }catch(e){}
+})();
+"""
 
         private const val WATCH_JS = """
 (function(){
