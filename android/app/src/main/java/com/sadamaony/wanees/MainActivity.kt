@@ -17,7 +17,9 @@ import android.webkit.WebChromeClient
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.view.View
 import android.widget.FrameLayout
+import android.widget.TextView
 
 /**
  * الشاشة الوحيدة: الموقع نفسه جوه WebView.
