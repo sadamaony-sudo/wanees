@@ -32,7 +32,7 @@
     appPath: "./"
   };
 
-  var BUILD = "88";
+  var BUILD = "89";
   var users = [];            /* آخر قايمة اتجابت */
   var filter = "all";
   var query = "";
@@ -395,7 +395,12 @@
     $("banConfirm").disabled = true;
     api(CFG.api.ban.replace(":id", encodeURIComponent(id)), body).then(function () {
       closeBanSheet();
-      var label = (banDays === 2555 || banDays === -1) ? "٧ سنين" : (banDays === 1 ? "يوم" : (banDays === 7 ? "أسبوع" : (banDays === 30 ? "٣٠ يوم" : num(banDays) + " يوم")));
+      var label = (banDays === 2555 || banDays === -1) ? "٧ سنين"
+        : (banDays === 1 ? "يوم"
+        : (banDays === 7 ? "أسبوع"
+        : (banDays === 30 ? "٣٠ يوم"
+        : (banDays === 90 ? "٣ شهور"
+        : (banDays === 365 ? "سنة" : num(banDays) + " يوم")))));
       toast("اتحظر: " + label + ".");
       loadUsers();
       loadStats();
@@ -782,7 +787,7 @@
 
   function boot() {
     var bd = $("adBuild");
-    if (bd) bd.textContent = "نسخة ٨٨";
+    if (bd) bd.textContent = "نسخة ٨٩";
     if (!appSession()) {
       showGate("افتح التطبيق وسجّل دخول بحسابك الأول، وبعدها ارجع للصفحة دي.");
       return;
