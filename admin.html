@@ -8,17 +8,17 @@
 <title>غرفة التحكم · ونيس</title>
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon-180.png">
-<link rel="stylesheet" href="assets/styles.css?v=67">
-<link rel="stylesheet" href="assets/admin.css?v=67">
+<link rel="stylesheet" href="assets/styles.css?v=68">
+<link rel="stylesheet" href="assets/admin.css?v=68">
 </head>
 <body class="ad-body">
 
 <header class="ad-head">
   <h1>غرفة التحكم</h1>
-  <button id="adOut" class="ad-out hidden" type="button">خرج</button>
+  <button id="adRefresh" class="ad-out hidden" type="button">حدّث</button>
 </header>
 
-<!-- الدخول -->
+<!-- البوابة -->
 <section id="adGate" class="ad-gate">
   <img src="icons/icon-192.png" alt="" class="ad-logo">
   <h2>ادخل من التطبيق</h2>
@@ -30,50 +30,49 @@
 <!-- اللوحة -->
 <main id="adMain" class="ad-main hidden">
 
-  <div class="ad-stats">
-    <div class="ad-stat"><b id="stUsers">—</b><span>مستخدم</span></div>
-    <div class="ad-stat"><b id="stLinked">—</b><span>مربوط بجوجل</span></div>
-    <div class="ad-stat"><b id="stVip">—</b><span>مشترك</span></div>
+  <div class="ad-tabs" role="tablist">
+    <button class="ad-tab on" id="tabAccounts" type="button" role="tab">الحسابات</button>
+    <button class="ad-tab" id="tabReports" type="button" role="tab">البلاغات <span id="tabReportsN" class="ad-tab-n hidden"></span></button>
   </div>
 
-  <section class="ad-card">
-    <label class="ad-lbl" for="adQ">دوّر على حساب</label>
-    <div class="ad-search">
-      <input id="adQ" type="search" placeholder="إيميل أو كود أو معرّف" autocomplete="off" autocapitalize="off" spellcheck="false">
-      <button id="adFind" class="ad-btn gold" type="button">دوّر</button>
+  <!-- ============ تاب الحسابات ============ -->
+  <section id="paneAccounts" class="ad-pane">
+    <div class="ad-stats" id="adStats">
+      <div class="ad-stat"><b id="stTotal">—</b><span>إجمالي</span></div>
+      <div class="ad-stat"><b id="stActive">—</b><span>نشط</span></div>
+      <div class="ad-stat"><b id="stInactive">—</b><span>غير نشط</span></div>
+      <div class="ad-stat"><b id="stVip">—</b><span>VIP</span></div>
+      <div class="ad-stat"><b id="stBanned">—</b><span>محظور</span></div>
+      <div class="ad-stat"><b id="stNew">—</b><span>جديد ٧ أيام</span></div>
     </div>
-    <p id="adSearchMsg" class="ad-warn"></p>
-    <div id="adHits" class="ad-hits hidden"></div>
 
-    <div id="adResult" class="ad-result hidden">
-      <div class="ad-user">
-        <div class="ad-user-top">
-          <b id="adName">—</b>
-          <span id="adBadge" class="ad-badge">عادي</span>
-        </div>
-        <div class="ad-row"><span>الإيميل</span><b id="adEmail" dir="ltr">—</b></div>
-        <div class="ad-row"><span>الكود</span><b id="adCode" dir="ltr">—</b></div>
-        <div class="ad-row"><span>المعرّف</span><b id="adId" dir="ltr">—</b></div>
-        <div class="ad-row"><span>الاشتراك</span><b id="adUntil">—</b></div>
+    <div class="ad-card">
+      <div class="ad-search">
+        <input id="adQ" type="search" placeholder="اسم أو إيميل أو كود" autocomplete="off" autocapitalize="off" spellcheck="false">
+        <button id="adFind" class="ad-btn gold" type="button">دوّر</button>
       </div>
-      <div class="ad-actions">
-        <button class="ad-btn act" data-plan="m" type="button">شهر</button>
-        <button class="ad-btn act" data-plan="q" type="button">٣ شهور</button>
-        <button class="ad-btn danger act" data-plan="cancel" type="button">إلغاء</button>
+      <div class="ad-filters" id="adFilters">
+        <button class="ad-filter on" data-filter="all" type="button">الكل</button>
+        <button class="ad-filter" data-filter="active" type="button">نشط</button>
+        <button class="ad-filter" data-filter="inactive" type="button">غير نشط</button>
+        <button class="ad-filter" data-filter="vip" type="button">VIP</button>
+        <button class="ad-filter" data-filter="banned" type="button">محظور</button>
       </div>
-      <p id="adActMsg" class="ad-ok"></p>
+      <p id="adListMsg" class="ad-warn"></p>
     </div>
+
+    <div id="adUsers" class="ad-users"><p class="ad-note">بنجيب الحسابات…</p></div>
   </section>
 
-  <section class="ad-card">
-    <h3>المشتركين دلوقتي</h3>
-    <div id="adSubs" class="ad-subs"><p class="ad-note">بنجيب القايمة…</p></div>
+  <!-- ============ تاب البلاغات ============ -->
+  <section id="paneReports" class="ad-pane hidden">
+    <div id="adReports" class="ad-reports"><p class="ad-note">بنجيب البلاغات…</p></div>
   </section>
 
   <p class="ad-foot">ونيس · <span id="adBuild"></span></p>
 </main>
 
-<script src="assets/config.js?v=67"></script>
-<script src="assets/admin.js?v=67"></script>
+<script src="assets/config.js?v=68"></script>
+<script src="assets/admin.js?v=68"></script>
 </body>
 </html>
