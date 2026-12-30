@@ -6,8 +6,20 @@
      أكتر من ٤ ثواني بنعرض النسخة المحفوظة (فالتطبيق بيفتح أوفلاين عادي).
    - الأيقونات والصور والخطوط: من الكاش الأول (أسرع ومش بتتغير). */
 
-var CACHE = "wanees-v105";
+var CACHE = "wanees-v106";
 var NET_TIMEOUT = 4000;   /* لو النت اتأخر أكتر من كده بنعرض المحفوظ */
+
+/* ١٠٦: سجل آخر push — الـSW مالوش localStorage، فبنسجّل في Cache Storage
+   والصفحة بتقرا من نفس المكان في كارت التشخيص. */
+var PUSH_LOG_CACHE = "wanees-pushlog";
+var PUSH_LOG_URL = "./__wanees_push_log";
+function writePushLog(obj) {
+  try {
+    return caches.open(PUSH_LOG_CACHE).then(function (c) {
+      return c.put(PUSH_LOG_URL, new Response(JSON.stringify(obj), { headers: { "content-type": "application/json" } }));
+    }).catch(function () {});
+  } catch (e) { return Promise.resolve(); }
+}
 
 var SHELL = [
   "./",
@@ -75,16 +87,29 @@ self.addEventListener("push", function (e) {
     data: { url: url }
   };
   /* showNotification لازم يتنادى في كل مرة، وجوه waitUntil، وإلا الإشعار مش بيظهر */
-  e.waitUntil((function () {
+  var at = Date.now();
+  var show = (function () {
     try {
       return Promise.resolve(self.registration.showNotification(title, opt)).catch(function () {
         /* لو الأيقونة أو أي حاجة في الشكل وقّعت العرض، بنعرض أبسط شكل */
         return self.registration.showNotification(title, { body: body, tag: tag, data: { url: url } });
       });
     } catch (err) {
-      try { return Promise.resolve(self.registration.showNotification(title, { body: body })); } catch (e2) { return Promise.resolve(); }
+      try { return Promise.resolve(self.registration.showNotification(title, { body: body })); } catch (e2) { return Promise.reject(err); }
     }
-  })());
+  })();
+  /* بنسجّل الوصول الأول (ok=null)، وبعدين نتيجة العرض — عشان التشخيص يفرّق
+     بين «الـpush ما وصلش» و«وصل بس العرض رفض». */
+  e.waitUntil(
+    writePushLog({ at: at, ok: null, err: "", title: title, urlTail: String(url || "").slice(-8) }).then(function () {
+      return show.then(function () {
+        return writePushLog({ at: at, ok: true, err: "", title: title, urlTail: String(url || "").slice(-8) });
+      }, function (err) {
+        var msg = err ? ((err.name ? err.name + ": " : "") + (err.message || err)) : "unknown error";
+        return writePushLog({ at: at, ok: false, err: msg, title: title, urlTail: String(url || "").slice(-8) });
+      });
+    })
+  );
 });
 
 self.addEventListener("notificationclick", function (e) {
@@ -116,7 +141,7 @@ self.addEventListener("activate", function (e) {
   e.waitUntil(
     caches.keys().then(function (keys) {
       return Promise.all(keys.map(function (k) {
-        if (k !== CACHE) return caches.delete(k);
+        if (k !== CACHE && k !== PUSH_LOG_CACHE) return caches.delete(k);
       }));
     }).then(function () { return self.clients.claim(); })
   );
