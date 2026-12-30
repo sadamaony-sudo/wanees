@@ -167,7 +167,7 @@
      ========================================================== */
 
   var APP_VERSION = "1.0";
-  var BUILD = 105;                    /* بيتزوّد مع كل زيب */
+  var BUILD = 106;                    /* بيتزوّد مع كل زيب */
 
   /* سجل التحديثات: الأحدث فوق. زوّد سطر واحد في الأول لكل تحديث. */
   /* سجل التحديثات: إدخال واحد نضيف — التطبيق لسه بيتعرض لأول مرة،
@@ -4406,7 +4406,10 @@
     row("last sync at", pushSync.at ? new Date(pushSync.at).toLocaleTimeString(uiLoc()) : "-");
     card.innerHTML = '<h3>تشخيص الإشعارات</h3>' +
       '<div class="diag-list" id="diagBase">' + rows.join("") + '</div>' +
+      '<div class="diag-list" id="diagPushLog"></div>' +
       '<div class="diag-list" id="diagLive"></div>' +
+      '<button class="primary-btn push-btn" id="diagDirectBtn" type="button">إشعار من غير سيرفر</button>' +
+      '<p class="hint" id="diagDirectNote"></p>' +
       '<button class="primary-btn push-btn" id="diagTestBtn" type="button">إشعار تجريبي</button>' +
       '<p class="hint" id="diagTestNote"></p>';
 
@@ -4442,6 +4445,76 @@
         }).catch(function (e) { lrow("registration", "error: " + (e && e.message), "diag-bad"); });
       }
     } catch (e) { lrow("sw check", "error: " + (e && e.message), "diag-bad"); }
+
+    /* ١٠٦: اسم كاش الـSW + آخر push وصل + نتيجة العرض — من Cache Storage */
+    var plog = $("diagPushLog");
+    function prow(k, v, cls) {
+      if (!plog) return;
+      plog.insertAdjacentHTML("beforeend", '<div class="diag-row"><span class="diag-k">' + k + '</span><span class="diag-v ' + (cls || "") + '">' + String(v) + '</span></div>');
+    }
+    function agoText(ms) {
+      var d = Date.now() - ms;
+      if (!ms) return "-";
+      if (d < 0) d = 0;
+      var n2 = function (v) { try { return Number(v).toLocaleString(uiLoc()); } catch (e) { return String(v); } };
+      var s2 = Math.round(d / 1000);
+      if (s2 < 60) return "قبل " + n2(s2) + " ثانية";
+      var m2 = Math.round(s2 / 60);
+      if (m2 < 60) return "قبل " + n2(m2) + " دقيقة";
+      var h2 = Math.round(m2 / 60);
+      if (h2 < 24) return "قبل " + n2(h2) + " ساعة";
+      return "قبل " + n2(Math.round(h2 / 24)) + " يوم";
+    }
+    try {
+      if (window.caches && caches.keys) {
+        caches.keys().then(function (keys) {
+          var shells = (keys || []).filter(function (k) { return k !== "wanees-pushlog"; });
+          prow("SW cache", shells.length ? shells.join(", ") : "none", shells.length ? "" : "diag-bad");
+          prow("SW cache (build)", shells.indexOf("wanees-v" + BUILD) >= 0 ? "current" : "OLD — التطبيق شغال بنسخة قديمة", shells.indexOf("wanees-v" + BUILD) >= 0 ? "diag-ok" : "diag-bad");
+        }).catch(function () { prow("SW cache", "error", "diag-bad"); });
+      } else { prow("SW cache", "caches API missing", "diag-bad"); }
+      if (window.caches && caches.open) {
+        caches.open("wanees-pushlog").then(function (c) {
+          return c.match("./__wanees_push_log");
+        }).then(function (res) {
+          if (!res) { prow("آخر push وصل", "لا شيء", "diag-bad"); prow("آخر عرض إشعار", "لا شيء", "diag-bad"); return; }
+          return res.json().then(function (o) {
+            o = o || {};
+            if (o.at) prow("آخر push وصل", new Date(o.at).toLocaleTimeString(uiLoc()) + " (" + agoText(o.at) + ")", "diag-ok");
+            else prow("آخر push وصل", "لا شيء", "diag-bad");
+            if (o.ok === true) prow("آخر عرض إشعار", "resolved", "diag-ok");
+            else if (o.ok === false) prow("آخر عرض إشعار", "rejected: " + (o.err || "?"), "diag-bad");
+            else prow("آخر عرض إشعار", "لسه (الـpush وصل والعرض ما خلصش)", "diag-bad");
+            if (o.title) prow("آخر عنوان", o.title);
+          });
+        }).catch(function (e) { prow("آخر push وصل", "error: " + (e && e.message), "diag-bad"); });
+      }
+    } catch (e) { prow("push log", "error: " + (e && e.message), "diag-bad"); }
+
+    /* زر الإشعار المباشر: showNotification من الصفحة نفسها، مفيش push خالص */
+    var db = $("diagDirectBtn"), dnote = $("diagDirectNote");
+    if (db) db.addEventListener("click", function () {
+      if (dnote) dnote.textContent = "بيتبعت…";
+      var t0 = Date.now();
+      try {
+        navigator.serviceWorker.ready.then(function (reg) {
+          if (!reg || !reg.showNotification) { if (dnote) dnote.textContent = "مفيش registration أو showNotification"; return; }
+          reg.showNotification("ونيس", {
+            body: "إشعار مباشر من غير سيرفر — اختبار العرض.",
+            tag: "wanees-direct",
+            icon: "icons/icon-192.png",
+            badge: "icons/icon-192.png",
+            data: { url: "./" }
+          }).then(function () {
+            if (dnote) dnote.textContent = "resolved ✓ (" + (Date.now() - t0) + "ms) — لو مش ظاهر على الشاشة، المشكلة في إعدادات إشعارات كروم أو النظام.";
+          }).catch(function (e) {
+            if (dnote) dnote.textContent = "rejected: " + ((e && e.name ? e.name + ": " : "") + (e && e.message || e));
+          });
+        }).catch(function (e) {
+          if (dnote) dnote.textContent = "serviceWorker.ready failed: " + (e && e.message);
+        });
+      } catch (e) { if (dnote) dnote.textContent = "error: " + (e && e.message); }
+    });
 
     var tb = $("diagTestBtn"), note = $("diagTestNote");
     if (tb) tb.addEventListener("click", function () {
