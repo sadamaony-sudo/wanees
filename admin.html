@@ -8,8 +8,8 @@
 <title>غرفة التحكم · ونيس</title>
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon-180.png">
-<link rel="stylesheet" href="assets/styles.css?v=72">
-<link rel="stylesheet" href="assets/admin.css?v=72">
+<link rel="stylesheet" href="assets/styles.css?v=73">
+<link rel="stylesheet" href="assets/admin.css?v=73">
 </head>
 <body class="ad-body">
 
@@ -33,6 +33,7 @@
   <div class="ad-tabs" role="tablist">
     <button class="ad-tab on" id="tabAccounts" type="button" role="tab">الحسابات</button>
     <button class="ad-tab" id="tabReports" type="button" role="tab">البلاغات <span id="tabReportsN" class="ad-tab-n hidden"></span></button>
+    <button class="ad-tab" id="tabAppeals" type="button" role="tab">الطعون <span id="tabAppealsN" class="ad-tab-n hidden"></span></button>
   </div>
 
   <!-- ============ تاب الحسابات ============ -->
@@ -43,6 +44,8 @@
       <div class="ad-stat"><b id="stInactive">—</b><span>غير نشط</span></div>
       <div class="ad-stat"><b id="stVip">—</b><span>VIP</span></div>
       <div class="ad-stat"><b id="stBanned">—</b><span>محظور</span></div>
+      <div class="ad-stat"><b id="stBannedNow">—</b><span>محظورين دلوقتي</span></div>
+      <div class="ad-stat"><b id="stAppeals">—</b><span>طعون مفتوحة</span></div>
       <div class="ad-stat"><b id="stNew">—</b><span>جديد ٧ أيام</span></div>
     </div>
 
@@ -69,10 +72,54 @@
     <div id="adReports" class="ad-reports"><p class="ad-note">بنجيب البلاغات…</p></div>
   </section>
 
+  <!-- ============ تاب الطعون ============ -->
+  <section id="paneAppeals" class="ad-pane hidden">
+    <div id="adAppeals" class="ad-reports"><p class="ad-note">بنجيب الطعون…</p></div>
+  </section>
+
   <p class="ad-foot">ونيس · <span id="adBuild"></span></p>
 </main>
 
-<script src="assets/config.js?v=72"></script>
-<script src="assets/admin.js?v=72"></script>
+<!-- ورقة الاشتراك: المدة -->
+<div class="ad-sheet hidden" id="vipSheet">
+  <div class="ad-sheet-card">
+    <h3 id="vipSheetTitle">اشتراك VIP</h3>
+    <p class="ad-note" id="vipSheetWho">—</p>
+    <div class="ad-durs" id="vipDurs">
+      <button class="ad-dur on" data-days="30" type="button">شهر</button>
+      <button class="ad-dur" data-days="90" type="button">٣ شهور</button>
+      <button class="ad-dur" data-days="365" type="button">سنة</button>
+      <button class="ad-dur" data-days="-1" type="button">بلا نهاية</button>
+    </div>
+    <p class="ad-warn hidden" id="vipCancelNote">الاشتراك هيتشال حالًا من الحساب ده.</p>
+    <div class="ad-sheet-acts">
+      <button id="vipClose" class="ad-btn small" type="button">رجوع</button>
+      <button id="vipConfirm" class="ad-btn gold small" type="button">اشترك</button>
+    </div>
+  </div>
+</div>
+
+<!-- ورقة الحظر: المدة والسبب -->
+<div class="ad-sheet hidden" id="banSheet">
+  <div class="ad-sheet-card">
+    <h3>حظر الحساب</h3>
+    <p class="ad-note" id="banSheetWho">—</p>
+    <div class="ad-durs" id="banDurs">
+      <button class="ad-dur" data-days="1" type="button">يوم</button>
+      <button class="ad-dur on" data-days="3" type="button">٣ أيام</button>
+      <button class="ad-dur" data-days="7" type="button">أسبوع</button>
+      <button class="ad-dur" data-days="30" type="button">٣٠ يوم</button>
+      <button class="ad-dur" data-days="-1" type="button">دائم</button>
+    </div>
+    <input id="banReasonInput" class="ad-input" type="text" maxlength="200" placeholder="سبب الحظر (بيظهر للمستخدم)" autocomplete="off">
+    <div class="ad-sheet-acts">
+      <button id="banCancel" class="ad-btn small" type="button">إلغاء</button>
+      <button id="banConfirm" class="ad-btn danger small" type="button">احظر</button>
+    </div>
+  </div>
+</div>
+
+<script src="assets/config.js?v=73"></script>
+<script src="assets/admin.js?v=73"></script>
 </body>
 </html>
