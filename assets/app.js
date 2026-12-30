@@ -167,7 +167,7 @@
      ========================================================== */
 
   var APP_VERSION = "1.0";
-  var BUILD = 112;                    /* بيتزوّد مع كل زيب */
+  var BUILD = 115;                    /* بيتزوّد مع كل زيب */
 
   /* سجل التحديثات: الأحدث فوق. زوّد سطر واحد في الأول لكل تحديث. */
   /* سجل التحديثات: إدخال واحد نضيف — التطبيق لسه بيتعرض لأول مرة،
@@ -2039,14 +2039,17 @@
       });
     }
 
-    /* البحث بيتبعت مع كل رسالة عادية، والسيرفر هو اللي بيقرر يدوّر ولا لأ */
-    var useSearch = !opts.imageDataUrl;
+    /* البحث بقى قرار السيرفر بالكامل — التطبيق مش بيبعت أي علم بحث */
     showTyping(true);
     var searchLabelTimer = setTimeout(function () {
       if (state.sending) showTyping(true);
     }, 1000);
 
     var history = historyForModel(40);
+    /* البرومبت بييجي من السيرفر: بنستناه لحظة قصيرة (بحد أقصى ١.٥ ثانية) قبل أول رسالة،
+       وبعد كده بقى محفوظ على الجهاز فمفيش أي انتظار */
+    var promptReady = (window.WaneesServerPrompt && window.WaneesServerPrompt.ready) || Promise.resolve();
+    return Promise.race([promptReady, new Promise(function (res) { setTimeout(res, 1500); })]).then(function () {
     var messages = P.buildMessages({
       text: opts.apiText || clean,
       appName: appName(),
@@ -2103,7 +2106,6 @@
         maxTokens: maxTokensFor(),
         vision: !!opts.imageDataUrl,
         conversationId: state.convId,
-        search: useSearch,
         location: state.location || null,
         signal: ctrl.signal,
         onDelta: onDelta,
@@ -2154,6 +2156,7 @@
       var qs = T.getSession && T.getSession();
       if (qs && qs.usage && qs.usage.chat != null) quotaSave(qs.usage.chat);
       paintQuota();
+    });
     });
   }
 

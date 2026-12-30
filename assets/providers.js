@@ -295,8 +295,7 @@
             var b = {
               messages: payload.messages,
               maxTokens: payload.maxTokens || 0,
-              conversationId: payload.conversationId || "",
-              search: !!payload.search
+              conversationId: payload.conversationId || ""
             };
             /* وضع المكالمة: السيرفر بيستخدم موديل أسرع وبيتخطى البحث
                إلا لو السؤال عن حاجة حالّة */
