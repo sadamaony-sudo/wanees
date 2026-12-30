@@ -8,8 +8,8 @@
 <title>غرفة التحكم · ونيس</title>
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon-180.png">
-<link rel="stylesheet" href="assets/styles.css?v=111">
-<link rel="stylesheet" href="assets/admin.css?v=111">
+<link rel="stylesheet" href="assets/styles.css?v=112">
+<link rel="stylesheet" href="assets/admin.css?v=112">
 </head>
 <body class="ad-body">
 
@@ -116,7 +116,18 @@
       <button class="ad-dur" data-days="365" type="button">سنة</button>
       <button class="ad-dur" data-days="2555" type="button">٧ سنين</button>
     </div>
-    <input id="banReasonInput" class="ad-input" type="text" maxlength="200" placeholder="سبب الحظر (بيظهر للمستخدم)" autocomplete="off">
+    <p class="ad-field-label">سبب الحظر</p>
+    <div class="ad-reasons" id="banReasons">
+      <button class="ad-reason" data-reason="abuse" type="button">إساءة أو تحرش</button>
+      <button class="ad-reason" data-reason="sexual" type="button">محتوى جنسي</button>
+      <button class="ad-reason" data-reason="insult" type="button">سب وقذف</button>
+      <button class="ad-reason" data-reason="impersonation" type="button">انتحال شخصية</button>
+      <button class="ad-reason" data-reason="spam" type="button">سبام أو إعلانات</button>
+      <button class="ad-reason" data-reason="hack" type="button">محاولة اختراق أو استغلال</button>
+      <button class="ad-reason" data-reason="minor" type="button">استخدام من هم دون السن</button>
+      <button class="ad-reason" data-reason="other" type="button">سبب آخر</button>
+    </div>
+    <input id="banNoteInput" class="ad-input" type="text" maxlength="200" placeholder="ملاحظة إضافية (اختياري)" autocomplete="off">
     <div class="ad-sheet-acts">
       <button id="banCancel" class="ad-btn small" type="button">إلغاء</button>
       <button id="banConfirm" class="ad-btn danger small" type="button">احظر</button>
@@ -124,7 +135,7 @@
   </div>
 </div>
 
-<script src="assets/config.js?v=111"></script>
-<script src="assets/admin.js?v=111"></script>
+<script src="assets/config.js?v=112"></script>
+<script src="assets/admin.js?v=112"></script>
 </body>
 </html>

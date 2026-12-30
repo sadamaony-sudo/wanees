@@ -228,3 +228,14 @@ body{height:auto;min-height:100%;overflow:visible}
 /* الكارت: الاسم والحالة سطر واحد، والأزرار تحته على طول */
 .ad-user .ad-acts{margin-top:2px}
 .ad-user .ad-meta{margin-top:2px}
+
+/* ١١٢: أسباب الحظر — قايمة يختار منها بدل ما يكتب بالنص */
+.ad-field-label{margin:14px 0 0;font-size:12px;font-weight:700;color:var(--muted)}
+.ad-reasons{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.ad-reason{
+  flex:1 1 auto;padding:9px 11px;border-radius:11px;cursor:pointer;
+  background:rgba(255,255,255,.05);border:1px solid var(--line-soft);color:var(--muted);
+  font:inherit;font-size:12.5px;font-weight:700;text-align:center;
+}
+.ad-reason.on{background:rgba(243,173,84,.18);border-color:rgba(243,173,84,.5);color:var(--amber-2)}
+.ad-input.req{border-color:rgba(243,173,84,.5)}
