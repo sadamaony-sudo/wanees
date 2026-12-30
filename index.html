@@ -16,7 +16,7 @@
 <link rel="apple-touch-icon" href="icons/apple-touch-icon-180.png">
 <script>try{if(localStorage.getItem("wanees_theme")==="light")document.documentElement.setAttribute("data-theme","light");}catch(e){}</script>
 <style>html{background:#0C0C18}html[data-theme="light"]{background:#FBF6EC}</style>
-<link rel="stylesheet" href="assets/styles.css?v=83">
+<link rel="stylesheet" href="assets/styles.css?v=84">
 </head>
 <body>
 
@@ -338,6 +338,17 @@
   </div>
 </section>
 
+<section class="dlg hidden" id="memClearDlg" aria-hidden="true">
+  <div class="dlg-card">
+    <h3>تمسح ذاكرتك؟</h3>
+    <p class="dlg-text">كل اللي ونيس فاكره عنك هيتشال خلاص ومش هيرجع.</p>
+    <div class="dlg-actions">
+      <button class="ghost-btn" id="memClearCancel" type="button">لا</button>
+      <button class="ghost-btn danger" id="memClearOk" type="button">امسح</button>
+    </div>
+  </div>
+</section>
+
 <!-- ============ شاشة الإعدادات ============ -->
 <section class="screen" id="settingsScreen" aria-hidden="true">
   <header class="screen-head">
@@ -386,6 +397,20 @@
       <p class="hint">الاسم والسن والبلد — ونيس بيتكلم بلهجة بلدك.</p>
       <p class="prof-summary" id="profileSummary"></p>
       <button class="ghost-btn" id="profileEditBtn" type="button">عدّل بياناتك</button>
+    </div>
+
+    <div class="card" id="memoryCard">
+      <h3>ذاكرتي</h3>
+      <p class="hint">حاجات ونيس فاكرها عنك.</p>
+      <div id="memoryLock" class="hidden">
+        <p class="hint">ونيس يفتكرك بين المحادثات — اسمك، اللي بتحبه، واللي حكيته عنه. في VIP.</p>
+        <button class="primary-btn" id="memoryVipBtn" type="button">شوف الباقات</button>
+      </div>
+      <div id="memoryBody">
+        <label class="set-toggle"><input type="checkbox" id="memoryToggle"><span>خلي ونيس يفتكر</span></label>
+        <div id="memoryList"></div>
+        <button class="ghost-btn danger" id="memoryClearBtn" type="button">امسح كل حاجة</button>
+      </div>
     </div>
 
     <div class="card" id="feedbackCard">
@@ -776,17 +801,17 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<script src="assets/config.js?v=83"></script>
-<script src="assets/i18n.js?v=83"></script>
-<script src="assets/data.js?v=83"></script>
-<script src="assets/providers.js?v=83"></script>
-<script src="assets/stickers.js?v=83"></script>
-<script src="assets/prompt.js?v=83"></script>
-<script src="assets/convo.js?v=83"></script>
-<script src="assets/live.js?v=83"></script>
-<script src="assets/livecall.js?v=83"></script>
-<script src="assets/stranger.js?v=83"></script>
-<script src="assets/app.js?v=83"></script>
+<script src="assets/config.js?v=84"></script>
+<script src="assets/i18n.js?v=84"></script>
+<script src="assets/data.js?v=84"></script>
+<script src="assets/providers.js?v=84"></script>
+<script src="assets/stickers.js?v=84"></script>
+<script src="assets/prompt.js?v=84"></script>
+<script src="assets/convo.js?v=84"></script>
+<script src="assets/live.js?v=84"></script>
+<script src="assets/livecall.js?v=84"></script>
+<script src="assets/stranger.js?v=84"></script>
+<script src="assets/app.js?v=84"></script>
 
 <!-- اختيار البلد -->
 <div class="country-sheet hidden" id="countrySheet" aria-hidden="true">
