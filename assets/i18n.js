@@ -175,7 +175,7 @@
  "ابعتها لنا على واتساب على نفس الرقم.": "Send it to us on WhatsApp at the same number.",
  "ابعت التحويل على واتساب": "Send the transfer on WhatsApp",
  "سيتم التفعيل يدويًا في أقرب وقت بعد مراجعة التحويل.": "We activate it manually as soon as we check the transfer.",
- "مساعد مصري بيسمعك ويرد عليك بالصوت، صور، بحث، ومكالمات.": "An Egyptian companion who listens, speaks back, makes images, searches and calls.",
+ "ذكاء اصطناعي كامل بيفهمك ويرد عليك بالصوت — صور، بحث، ومكالمات.": "A complete AI that understands you and answers by voice — images, search, and calls.",
  "المطوّر": "Developer",
  "سجل التحديثات": "Changelog",
  "التطبيق غير متاح الآن. كلّمنا وبنرجّعه لك في أقرب وقت.": "The app is unavailable right now. Message us and we'll bring it back.",
@@ -432,7 +432,25 @@
     "الإشعارات مفعّلة على هذا الجهاز.": "Notifications are on for this device.",
     "الإشعارات مقفولة من إعدادات المتصفح. افتح إعدادات الموقع واسمح بالإشعارات.": "Notifications are blocked in your browser. Open the site settings and allow notifications.",
     "متصفحك لا يدعم الإشعارات.": "Your browser doesn't support notifications.",
-    "سبب الفشل: ": "Failure reason: "
+    "سبب الفشل: ": "Failure reason: ",
+    "تحديث ٣٠ ديسمبر": "December 30 update",
+    "تم التحديث:": "Updated:",
+    "ونيس بيتعرّف صح في «عن التطبيق»: ذكاء اصطناعي كامل، مش مساعد بمجال واحد.": "Wanees is described properly in About: a complete AI, not a single-purpose assistant.",
+    "الإشعارات والتذكيرات: بتنبهك في ميعادك حتى والتطبيق مقفول.": "Notifications and reminders: you get alerted on time, even with the app closed.",
+    "من غير VIP عندك": "Without VIP you get",
+    "رسالة في اليوم على الشات.": "messages a day.",
+    "من غير VIP عندك حد رسايل في اليوم على الشات.": "Without VIP there is a daily message limit.",
+    "الإصدار ١.٠": "Version 1.0",
+    "تم إصدار التطبيق:": "Released:",
+    "بدأ التطوير:": "Development started:",
+    "تم النشر:": "Published:",
+    "٣٠ ديسمبر ٢٠٢٦": "30 December 2026",
+    "٢٧ ديسمبر ٢٠٢٦": "27 December 2026",
+    "شات ذكي بالمصري، بيرد عليك في أي وقت.": "A smart chat in Egyptian Arabic, answering you any time.",
+    "مكالمات صوتية مع ونيس.": "Voice calls with Wanees.",
+    "ستيكرات بشخصيتين.": "Stickers with two characters.",
+    "قسم «غريب»: محادثة مع شخص لا تعرفه.": "The \u00abStranger\u00bb section: a chat with someone you don't know.",
+    "«كودي ورابط الدعوة»: تصل إلى صديقك بكود واحد.": "\u00abMy code and invite link\u00bb: reach your friend with one code."
   };
   for (var _kl in LANG18) { if (Object.prototype.hasOwnProperty.call(LANG18, _kl) && !Object.prototype.hasOwnProperty.call(DICT, _kl)) DICT[_kl] = LANG18[_kl]; }
 

@@ -167,12 +167,22 @@
      ========================================================== */
 
   var APP_VERSION = "1.0";
-  var BUILD = 106;                    /* بيتزوّد مع كل زيب */
+  var BUILD = 109;                    /* بيتزوّد مع كل زيب */
 
   /* سجل التحديثات: الأحدث فوق. زوّد سطر واحد في الأول لكل تحديث. */
   /* سجل التحديثات: إدخال واحد نضيف — التطبيق لسه بيتعرض لأول مرة،
      فمفيش تاريخ إصلاحات ولا أرقام بيلد تطلع للناس. */
   var CHANGELOG = [
+    {
+      v: "تحديث ٣٠ ديسمبر",
+      rows: [
+        ["تم التحديث:", "٣٠ ديسمبر ٢٠٢٦"]
+      ],
+      lines: [
+        "ونيس بيتعرّف صح في «عن التطبيق»: ذكاء اصطناعي كامل، مش مساعد بمجال واحد.",
+        "الإشعارات والتذكيرات: بتنبهك في ميعادك حتى والتطبيق مقفول."
+      ]
+    },
     {
       v: "الإصدار ١.٠",
       rows: [
@@ -1562,7 +1572,7 @@
     if (!document.hidden) chatNotice("⏰ " + item.text);
   }
 
-  function showRing(item) {
+  function showRing(item, speakIt) {
     var sc = $("ringScreen");
     if (!sc) return;
     ringItem = item;
@@ -1577,6 +1587,12 @@
     sc.setAttribute("aria-hidden", "false");
     playTone(state.settings.ringTone, true);
     try { if (navigator.vibrate) navigator.vibrate([500, 250, 500, 250, 500]); } catch (e) {}
+    /* ١٠٩: لما التطبيق يتفتح من الإشعار، ونيس يقول التذكير بصوته على طول */
+    if (speakIt) {
+      setTimeout(function () {
+        try { if (item && item.text) speak(item.text); } catch (e) {}
+      }, 700);
+    }
   }
 
   function hideRing() {
@@ -5052,9 +5068,11 @@
     var note = $("vipFreeNote");
     if (note) {
       var qc = quotaInfo();
+      /* ١٠٨: النص بيتكوّن من أجزاء مترجمة — قبل كده كان عربي دايمًا، وفي الوضع
+         الإنجليزي كان بيتقلب لأن الصندوق LTR والنص عربي. */
       note.textContent = qc
-        ? ("من غير VIP عندك " + arNum(qc.cap) + " رسالة في اليوم على الشات.")
-        : "من غير VIP عندك حد رسايل في اليوم على الشات.";
+        ? (T18("من غير VIP عندك") + " " + arNum(qc.cap) + " " + T18("رسالة في اليوم على الشات."))
+        : T18("من غير VIP عندك حد رسايل في اليوم على الشات.");
     }
     if (activeCard) activeCard.classList.toggle("hidden", !active);
     if (buyBox) buyBox.classList.toggle("hidden", active);
@@ -8084,16 +8102,124 @@
      الإقلاع
      ========================================================== */
 
+  /* ===== ١٠٩: فتح التطبيق من إشعار التذكير =====
+     الرنة القديمة كانت من مؤقّت جوه الصفحة، فالتطبيق المقفول ماكانش بيرن.
+     السيرفر بيبعت push فيه معرّف الموعد، واللينك بيوصل هنا `?remind=<id>`:
+     بنجيب الموعد وبنعرض شاشة الرنة وونيس يقول التذكير. */
+  function pushReminderId() {
+    try {
+      var m = /(?:^|[?&])(?:remind|appt|appointment_id|appt_id)=([^&]+)/.exec(String(location.search || ""));
+      if (m && m[1]) return decodeURIComponent(m[1]);
+    } catch (e) {}
+    return "";
+  }
+  function pushLiveFlag() {
+    try { return /(?:^|[?&])live=1(?:&|$)/.test(String(location.search || "")); } catch (e) { return false; }
+  }
+  /* بنشيل باراميترات الإشعار من اللينك بعد ما نستخدمها — عشان الريفريش مايرنّش تاني */
+  function clearPushQuery() {
+    try {
+      if (!history.replaceState) return;
+      var qs = String(location.search || "").replace(/^\?/, "");
+      if (!qs) return;
+      var keep = qs.split("&").filter(function (kv) {
+        var k = kv.split("=")[0];
+        return k && k !== "remind" && k !== "appt" && k !== "appointment_id" && k !== "appt_id" && k !== "live";
+      }).join("&");
+      history.replaceState(null, "", location.pathname + (keep ? ("?" + keep) : "") + (location.hash || ""));
+    } catch (e) {}
+  }
+  function apptListOf(res) {
+    if (Array.isArray(res)) return res;
+    if (res && Array.isArray(res.appointments)) return res.appointments;
+    return [];
+  }
+  function handlePushOpen() {
+    var id = pushReminderId();
+    var liveFlag = pushLiveFlag();
+    if (!id && !liveFlag) return Promise.resolve(false);
+    var rang = false;
+    var ringIt = function (a) {
+      if (!a) return false;
+      var item = { text: apptNameOf(a) || "موعدك الآن", id: "srv-" + (a.id || Date.now()) };
+      try { showRing(item, true); } catch (e) {}
+      rang = true;
+      return true;
+    };
+    var byId = function () {
+      if (!id) return Promise.resolve(false);
+      return apiGet("/api/appointments").then(function (res) {
+        var list = apptListOf(res);
+        for (var i = 0; i < list.length; i++) {
+          if (String(list[i] && list[i].id) === String(id)) return ringIt(list[i]);
+        }
+        return false;
+      });
+    };
+    /* آخر شبكة أمان: أحدث موعد فات في آخر ساعتين ولسه مارنّش — حتى لو السيرفر
+       مابعتش المعرّف في الإشعار ومابيرجّعش حاجة في due=1 */
+    var rungKey = "wanees_rung_appts";
+    var rungMap = function () {
+      try {
+        var o = JSON.parse(localStorage.getItem(rungKey) || "{}") || {};
+        var cut = Date.now() - 24 * 3600 * 1000, out = {};
+        for (var k in o) { if (o[k] && o[k] > cut) out[k] = o[k]; }
+        return out;
+      } catch (e) { return {}; }
+    };
+    var markRung = function (id2) {
+      try { var o = rungMap(); o[String(id2)] = Date.now(); localStorage.setItem(rungKey, JSON.stringify(o)); } catch (e) {}
+    };
+    var recentDue = function () {
+      return apiGet("/api/appointments").then(function (res) {
+        var list = apptListOf(res), seen = rungMap(), best = null, bestMs = 0;
+        for (var i = 0; i < list.length; i++) {
+          var a = list[i]; if (!a || !a.id) continue;
+          if (seen[String(a.id)]) continue;
+          var ms = apptMsOf(a);
+          if (!ms || isNaN(ms)) continue;
+          if (ms > Date.now() + 5 * 60 * 1000) continue;
+          if (ms < Date.now() - 2 * 3600 * 1000) continue;
+          if (ms > bestMs) { bestMs = ms; best = a; }
+        }
+        if (!best) return false;
+        markRung(best.id);
+        return ringIt(best);
+      });
+    };
+    var byDue = function () {
+      var since = Date.now() - 12 * 3600 * 1000;
+      return apiGet("/api/appointments?due=1&since=" + encodeURIComponent(String(since))).then(function (res) {
+        var list = apptListOf(res);
+        return list.length ? ringIt(list[0]) : false;
+      });
+    };
+    return byId().catch(function () { return false; }).then(function (hit) {
+      if (hit) return true;
+      return byDue().catch(function () { return false; });
+    }).then(function (hit2) {
+      if (hit2) return true;
+      return recentDue().catch(function () { return false; });
+    }).then(function () {
+      if (!rang && liveFlag) { try { openLive(); } catch (e) {} }
+      clearPushQuery();
+      return rang;
+    }).catch(function () {
+      if (liveFlag) { try { openLive(); } catch (e) {} }
+      clearPushQuery();
+      return false;
+    });
+  }
+
   function boot() {
     setVH();
     paintHeaderName();
     bumpSessions();
     window.__waneesName = appName;
-    /* الإشعار بيفتح /?live=1 → شاشة لايف على طول */
+    /* ١٠٩: الإشعار بيفتح /?remind=<id> (أو /?live=1) → شاشة الرنة والتذكير بصوت ونيس */
     try {
-      var qs = String(location.search || "");
-      if (/(?:^|[?&])live=1(?:&|$)/.test(qs)) {
-        setTimeout(function () { try { openLive(); } catch (e) {} }, 1500);
+      if (pushReminderId() || pushLiveFlag()) {
+        setTimeout(function () { try { handlePushOpen(); } catch (e) {} }, 1800);
       }
     } catch (e0) {}
     applyAppName(currentAppName(), false);
