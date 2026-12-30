@@ -9,8 +9,12 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
+import java.text.SimpleDateFormat
 import java.time.Instant
+import java.time.LocalDateTime
 import java.time.OffsetDateTime
+import java.time.ZoneId
+import java.util.Locale
 
 /**
  * بدل الخدمة الشغالة على طول: منبّهات مضبوطة على ميعاد كل موعد.
@@ -32,9 +36,15 @@ object AlarmScheduler {
     }
 
     private fun runSync(ctx: Context) {
+        armSyncWake(ctx, ctx.getSystemService(AlarmManager::class.java))
         val token = Prefs.token(ctx)
         if (token.isEmpty()) return
-        val items = fetch(ctx, token) ?: return
+        val items = fetch(ctx, token)
+        if (items == null) {
+            Diag.syncFailed(ctx)
+            return
+        }
+        Diag.syncOk(ctx, items.size)
         apply(ctx, items)
         Prefs.setLastOk(ctx, System.currentTimeMillis())
     }
@@ -82,7 +92,7 @@ object AlarmScheduler {
     }
 
     private fun atOf(o: JSONObject): Long {
-        for (k in listOf("at_ms", "atMs", "ts_ms", "when_ms", "at")) {
+        for (k in listOf("at_ms", "atMs", "ts_ms", "when_ms", "at", "when", "time")) {
             if (!o.has(k)) continue
             val v = o.opt(k)
             if (v is Number) {
@@ -92,31 +102,67 @@ object AlarmScheduler {
             val s = o.optString(k, "").trim()
             if (s.isEmpty()) continue
             s.toLongOrNull()?.let { n -> return if (n < 1_000_000_000_000L) n * 1000L else n }
+            /* ISO بمنطقة زمنية */
             try { return Instant.parse(s).toEpochMilli() } catch (e: Exception) {}
             try { return OffsetDateTime.parse(s).toInstant().toEpochMilli() } catch (e: Exception) {}
+            /* تاريخ محلي من غير منطقة: بتوقيت الجهاز (القاهرة) */
+            try {
+                return LocalDateTime.parse(s).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+            } catch (e: Exception) {}
+            for (pat in listOf("yyyy-MM-dd'T'HH:mm:ss", "yyyy-MM-dd HH:mm:ss", "yyyy-MM-dd'T'HH:mm", "yyyy-MM-dd HH:mm")) {
+                try {
+                    val f = SimpleDateFormat(pat, Locale.US)
+                    f.isLenient = false
+                    val d = f.parse(s)
+                    if (d != null) return d.time
+                } catch (e: Exception) {
+                }
+            }
         }
         return 0L
     }
 
-    private fun apply(ctx: Context, items: List<Item>) {
+    /** مواعيد السيرفر (اللي ونيس بيعملها في الشات). */
+    private fun apply(ctx: Context, items: List<Item>) = applySet(ctx, "srv:", items)
+
+    /** تذكيرات الموقع المحفوظة في المتصفح — بنقراها من الصفحة نفسها. */
+    fun applyLocal(ctx: Context, items: List<Item>) {
+        val app = ctx.applicationContext
+        applySet(app, "loc:", items)
+    }
+
+    private fun applySet(ctx: Context, prefix: String, items: List<Item>) {
         val am = ctx.getSystemService(AlarmManager::class.java)
         val prev = Prefs.scheduled(ctx)
-        val keep = HashMap<String, Long>()
+        val merged = HashMap<String, Long>()
+        for ((k, v) in prev) if (!k.startsWith(prefix)) merged[k] = v
+
         for (it in items) {
-            keep[it.id] = it.at
-            if (prev[it.id] == it.at) continue
-            set(ctx, am, it.id, it.text, it.at)
+            val key = prefix + it.id
+            merged[key] = it.at
+            if (prev[key] == it.at) continue
+            set(ctx, am, key, it.text, it.at)
         }
-        for (id in prev.keys) {
-            if (!keep.containsKey(id)) cancel(ctx, am, id)
+        /* قائمة فاضية مش معناها إن مفيش مواعيد — ممكن تكون الشبكة أو رد ناقص.
+           فبنلغي بس لما الرد يكون فيه مواعيد والتذكير مش موجود فيها. */
+        if (items.isNotEmpty()) {
+            for (k in prev.keys) {
+                if (k.startsWith(prefix) && !merged.containsKey(k)) cancel(ctx, am, k)
+            }
+        } else {
+            for ((k, v) in prev) {
+                if (k.startsWith(prefix) && v > System.currentTimeMillis()) merged[k] = v
+            }
         }
-        Prefs.setScheduled(ctx, keep)
+        Prefs.setScheduled(ctx, merged)
+        Diag.scheduled(ctx, merged)
         armSyncWake(ctx, am)
     }
 
     private fun duePending(ctx: Context, id: String, text: String, at: Long): PendingIntent {
         val i = Intent(ctx, AlarmReceiver::class.java).apply {
             action = ACTION_DUE
+            putExtra("key", id)
             putExtra("id", id)
             putExtra("text", text)
             putExtra("at", at)
