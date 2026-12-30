@@ -6,7 +6,7 @@
      أكتر من ٤ ثواني بنعرض النسخة المحفوظة (فالتطبيق بيفتح أوفلاين عادي).
    - الأيقونات والصور والخطوط: من الكاش الأول (أسرع ومش بتتغير). */
 
-var CACHE = "wanees-v101";
+var CACHE = "wanees-v102";
 var NET_TIMEOUT = 4000;   /* لو النت اتأخر أكتر من كده بنعرض المحفوظ */
 
 var SHELL = [
@@ -47,6 +47,46 @@ var STICKER_IDS = ["laugh","laugh-hard","giggle","love","love-eyes","kiss","sad"
   STICKER_IDS.forEach(function (id) {
     SHELL.push("./assets/stickers/" + p + "/" + id + ".png?v=" + VERSION);
   });
+});
+
+/* ===== ١٠٢: إشعارات الـpush =====
+   السيرفر بيبعت {title, body, data:{url}} — بنعرضهم زي ما هما،
+   والضغط بيفتح التطبيق على data.url (اللي هو /?live=1) ويشغّل اللايف. */
+self.addEventListener("push", function (e) {
+  var d = {};
+  try { d = e.data ? e.data.json() : {}; } catch (err) {
+    try { d = { body: e.data ? e.data.text() : "" }; } catch (e2) { d = {}; }
+  }
+  var title = d.title || "ونيس";
+  var body = d.body || "";
+  var url = (d.data && d.data.url) || d.url || "./?live=1";
+  var tag = (d.data && d.data.tag) || d.tag || "wanees-push";
+  e.waitUntil(self.registration.showNotification(title, {
+    body: body,
+    icon: "./icons/icon-192.png",
+    badge: "./icons/icon-192.png",
+    tag: tag,
+    renotify: true,
+    vibrate: [180, 90, 180],
+    data: { url: url }
+  }));
+});
+
+self.addEventListener("notificationclick", function (e) {
+  e.notification.close();
+  var url = (e.notification.data && e.notification.data.url) || "./?live=1";
+  e.waitUntil((function () {
+    return self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(function (list) {
+      for (var i = 0; i < list.length; i++) {
+        var c = list[i];
+        if (!c) continue;
+        return c.focus().then(function (cl) {
+          if (cl && cl.navigate) return cl.navigate(url).catch(function () {});
+        }).catch(function () {});
+      }
+      if (self.clients.openWindow) return self.clients.openWindow(url);
+    });
+  })());
 });
 
 self.addEventListener("install", function (e) {
