@@ -6,7 +6,7 @@
      أكتر من ٤ ثواني بنعرض النسخة المحفوظة (فالتطبيق بيفتح أوفلاين عادي).
    - الأيقونات والصور والخطوط: من الكاش الأول (أسرع ومش بتتغير). */
 
-var CACHE = "wanees-v106";
+var CACHE = "wanees-v109";
 var NET_TIMEOUT = 4000;   /* لو النت اتأخر أكتر من كده بنعرض المحفوظ */
 
 /* ١٠٦: سجل آخر push — الـSW مالوش localStorage، فبنسجّل في Cache Storage
@@ -75,7 +75,9 @@ self.addEventListener("push", function (e) {
   var nd = (n.data && typeof n.data === "object") ? n.data : {};
   var title = d.title || n.title || "ونيس";
   var body = d.body || n.body || "";
-  var url = (d.data && d.data.url) || d.url || nd.url || "./?live=1";
+  /* ١٠٩: الإشعار لازم يحمل معرّف الموعد عشان التطبيق يعرف يرنّ بأنهي تذكير */
+  var apptId = (d.data && (d.data.id || d.data.appt || d.data.appointment_id)) || nd.id || d.id || d.appt || "";
+  var url = (d.data && d.data.url) || d.url || nd.url || (apptId ? ("./?remind=" + encodeURIComponent(String(apptId))) : "./?live=1");
   var tag = (d.data && d.data.tag) || d.tag || n.tag || "wanees-push";
   var opt = {
     body: body,
@@ -84,7 +86,7 @@ self.addEventListener("push", function (e) {
     tag: tag,
     renotify: true,
     vibrate: [180, 90, 180],
-    data: { url: url }
+    data: { url: url, id: apptId ? String(apptId) : "" }
   };
   /* showNotification لازم يتنادى في كل مرة، وجوه waitUntil، وإلا الإشعار مش بيظهر */
   var at = Date.now();
