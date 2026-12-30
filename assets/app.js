@@ -167,7 +167,7 @@
      ========================================================== */
 
   var APP_VERSION = "1.0";
-  var BUILD = 96;                    /* بيتزوّد مع كل زيب */
+  var BUILD = 97;                    /* بيتزوّد مع كل زيب */
 
   /* سجل التحديثات: الأحدث فوق. زوّد سطر واحد في الأول لكل تحديث. */
   /* سجل التحديثات: إدخال واحد نضيف — التطبيق لسه بيتعرض لأول مرة،
@@ -3854,57 +3854,9 @@
      حلقة ذهبية حوالين صورة ونيس في الهيدر — SVG أصلي.
      شهر: حلقة مزدوجة + حبيبات · ٦ شهور: + تاج وأجنحة وجواهر ·
      سنة: + أجنحة كاملة وتاج بجواهر وياقوت وتوهج أقوى ولمعة بتلف. */
-  function vipFrameWing(side, sc) {
-    var x = side < 0 ? 12.2 : 87.8;
-    var rot = side < 0 ? -16 : 196;
-    return '<g transform="translate(' + x + ',52) scale(' + sc + ') rotate(' + rot + ')">' +
-      '<ellipse cx="0" cy="-9" rx="3.4" ry="9.5" fill="url(#vfg)" transform="rotate(-26)"/>' +
-      '<ellipse cx="0" cy="-8" rx="3.2" ry="9" fill="url(#vfg2)" transform="rotate(-8)"/>' +
-      '<ellipse cx="0" cy="-7" rx="3" ry="8.5" fill="url(#vfg)" transform="rotate(10)"/>' +
-      '</g>';
-  }
-
+  /* المولّد نفسه في assets/frames.js (window.WaneesFrames) */
   function vipFrameSvg(tier) {
-    var t = (tier === "q" || tier === "y") ? tier : "m";
-    var R = 36.7;                                  /* نص قطر الأفاتار داخل الصندوق */
-    var sw = t === "y" ? 3.0 : (t === "q" ? 2.6 : 2.0);
-    var glow = t === "y" ? 2.4 : (t === "q" ? 1.6 : 1.1);
-    var n = t === "y" ? 24 : (t === "q" ? 20 : 16);
-    var br = t === "y" ? 1.7 : (t === "q" ? 1.5 : 1.3);
-    var s = '<svg viewBox="0 0 100 100" width="100%" height="100%" aria-hidden="true" focusable="false"><defs>' +
-      '<linearGradient id="vfg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFF3CC"/><stop offset=".35" stop-color="#EFC377"/><stop offset=".72" stop-color="#C8912F"/><stop offset="1" stop-color="#F5D89A"/></linearGradient>' +
-      '<linearGradient id="vfg2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFE7A8"/><stop offset="1" stop-color="#B67B22"/></linearGradient>' +
-      '<radialGradient id="vfr"><stop offset="0" stop-color="#FF9AA6"/><stop offset="1" stop-color="#B3122F"/></radialGradient>' +
-      '<radialGradient id="vfs"><stop offset="0" stop-color="#9EC4FF"/><stop offset="1" stop-color="#15306E"/></radialGradient>' +
-      '<radialGradient id="vfe"><stop offset="0" stop-color="#A8F0CE"/><stop offset="1" stop-color="#0B6B48"/></radialGradient>' +
-      '<filter id="vfgl" x="-45%" y="-45%" width="190%" height="190%"><feGaussianBlur stdDeviation="' + glow + '" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>' +
-      '</defs>';
-    s += '<g filter="url(#vfgl)"><circle cx="50" cy="50" r="' + R + '" fill="none" stroke="url(#vfg)" stroke-width="' + sw + '"/>';
-    if (t !== "m") s += '<circle cx="50" cy="50" r="' + (R + 3) + '" fill="none" stroke="#E8C489" stroke-width=".9" opacity=".7"/>';
-    s += '</g>';
-    for (var i = 0; i < n; i++) {
-      var a = (i / n) * Math.PI * 2 - Math.PI / 2;
-      s += '<circle cx="' + (50 + Math.cos(a) * R).toFixed(2) + '" cy="' + (50 + Math.sin(a) * R).toFixed(2) + '" r="' + br + '" fill="#FFF6DC"/>';
-    }
-    if (t === "q") {
-      s += vipFrameWing(-1, .70) + vipFrameWing(1, .70);
-      s += '<path d="M40,14.6 L43,8.2 L46.5,12.4 L50,6.4 L53.5,12.4 L57,8.2 L60,14.6 Z" fill="url(#vfg)" stroke="#8a5a12" stroke-width=".6"/>';
-      s += '<circle cx="43" cy="7.7" r="1.3" fill="#FFE9B0"/><circle cx="50" cy="5.9" r="1.5" fill="#FFEFC2"/><circle cx="57" cy="7.7" r="1.3" fill="#FFE9B0"/>';
-      s += '<circle cx="50" cy="89.4" r="2.4" fill="url(#vfr)" stroke="#7A0E22" stroke-width=".5"/>';
-      s += '<circle cx="28" cy="74" r="1.7" fill="url(#vfe)"/><circle cx="72" cy="74" r="1.7" fill="url(#vfe)"/>';
-    }
-    if (t === "y") {
-      s += vipFrameWing(-1, 1.05) + vipFrameWing(1, 1.05);
-      s += '<path d="M37,15 L40.5,5.5 L45,10.5 L50,1.8 L55,10.5 L59.5,5.5 L63,15 Z" fill="url(#vfg)" stroke="#8a5a12" stroke-width=".7"/>';
-      s += '<path d="M37,15 L63,15 L62,18 L38,18 Z" fill="url(#vfg2)"/>';
-      s += '<circle cx="40.5" cy="5" r="1.7" fill="url(#vfr)"/><circle cx="50" cy="1.4" r="2" fill="url(#vfr)"/><circle cx="59.5" cy="5" r="1.7" fill="url(#vfr)"/>';
-      s += '<circle cx="50" cy="9.4" r="1.5" fill="url(#vfs)"/>';
-      s += '<circle cx="50" cy="89.2" r="2.9" fill="url(#vfr)" stroke="#7A0E22" stroke-width=".6"/>';
-      s += '<circle cx="22.5" cy="70" r="2" fill="url(#vfs)"/><circle cx="77.5" cy="70" r="2" fill="url(#vfs)"/>';
-      s += '<circle cx="26" cy="34" r="1.8" fill="url(#vfe)"/><circle cx="74" cy="34" r="1.8" fill="url(#vfe)"/>';
-      s += '<path class="vf-shine" d="M50,10 A40,40 0 0 1 78,22" fill="none" stroke="#FFFDF4" stroke-width="2" stroke-linecap="round" opacity=".85"/>';
-    }
-    return s + '</svg>';
+    try { return window.WaneesFrames.svg(tier, "a"); } catch (e) { return ""; }
   }
 
   function paintVipFrame() {
@@ -3912,12 +3864,15 @@
     if (!box) return;
     var t = "";
     try { if (vipActive()) t = vipTierNow() || "m"; } catch (e) { t = ""; }
+    var avBtn = $("avatarBtn");
     if (!t) {
       box.classList.remove("on");
       if (box.firstChild) box.innerHTML = "";
       box.setAttribute("data-tier", "");
+      if (avBtn) avBtn.classList.remove("has-frame");
       return;
     }
+    if (avBtn) avBtn.classList.add("has-frame");
     if (box.getAttribute("data-tier") === t && box.firstChild) return;
     box.setAttribute("data-tier", t);
     box.innerHTML = vipFrameSvg(t);
@@ -5675,6 +5630,13 @@
 
   function paintMediaLocks() {
     var locked = !isVip();
+    /* سطر «غريب»: للمشترك «محادثة» بس، وللمجاني بنفسّر القفل اللي جنب الصورة والصوت */
+    var mode = $("strangerMode");
+    if (mode) {
+      mode.textContent = locked
+        ? "محادثة — الصور والرسايل الصوتية في VIP"
+        : "محادثة";
+    }
     [["strangerImgBtn", "صورة"], ["strangerVoiceBtn", "تسجيل صوتي"]].forEach(function (pair) {
       var b = $(pair[0]);
       if (!b) return;

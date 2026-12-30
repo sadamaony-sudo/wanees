@@ -304,6 +304,7 @@
     "اللهجات التانية في VIP — المصري مجاني للكل.": "Other dialects are in VIP — Egyptian is free for everyone.",
     "رجّع الاشتراك": "Restore subscription",
     "محادثة": "Chat",
+    "محادثة — الصور والرسايل الصوتية في VIP": "Chat — photos and voice notes are VIP only.",
     "اللهجة بتغيّر كلامه وصوته في المكالمة كمان.": "The dialect changes his words and his voice in calls too.",
     "اللهجة بتغيّر كلامه في المكالمة كمان — الصوت واحد، والكلام هو اللي بيتغير.": "The dialect changes his words in calls — the voice stays the same, only the words change.",
     "تمام، هتكلم مصري": "Okay, I'll speak Egyptian",
