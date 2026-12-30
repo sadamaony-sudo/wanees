@@ -167,7 +167,7 @@
      ========================================================== */
 
   var APP_VERSION = "1.0";
-  var BUILD = 101;                    /* بيتزوّد مع كل زيب */
+  var BUILD = 102;                    /* بيتزوّد مع كل زيب */
 
   /* سجل التحديثات: الأحدث فوق. زوّد سطر واحد في الأول لكل تحديث. */
   /* سجل التحديثات: إدخال واحد نضيف — التطبيق لسه بيتعرض لأول مرة،
@@ -4112,6 +4112,178 @@
     }
   }
 
+  /* ==========================================================
+     ١٠٢: السيرفر — إشعارات push + مواعيد
+     ========================================================== */
+  function apiUrl(path) {
+    var b = "";
+    try { b = T.backend ? T.backend() : ""; } catch (e) { b = ""; }
+    if (!b) return "";
+    return String(b).replace(/\/+$/, "") + path;
+  }
+  function apiToken() {
+    var sess = null;
+    try { sess = T.getSession ? T.getSession() : null; } catch (e) { sess = null; }
+    return (sess && sess.token) || "";
+  }
+  function apiGet(path) {
+    var url = apiUrl(path), tok = apiToken();
+    if (!url || !tok) return Promise.resolve(null);
+    return fetch(url, { headers: { Authorization: "Bearer " + tok } })
+      .then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; });
+  }
+  function apiPost(path, body) {
+    var url = apiUrl(path), tok = apiToken();
+    if (!url || !tok) return Promise.resolve(null);
+    return fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: "Bearer " + tok },
+      body: JSON.stringify(body || {})
+    }).then(function (r) { return r.ok ? r.json().catch(function () { return {}; }) : null; })
+      .catch(function () { return null; });
+  }
+
+  function isIOS() {
+    var ua = String(navigator.userAgent || "");
+    if (/iP(hone|ad|od)/.test(ua)) return true;
+    return navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1;
+  }
+  function isStandalone() {
+    try { if (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches) return true; } catch (e) {}
+    return navigator.standalone === true;
+  }
+  function pushSupported() {
+    return !!(window.Notification && navigator.serviceWorker && window.PushManager);
+  }
+  function b64ToU8(base64) {
+    var pad = "=".repeat((4 - (base64.length % 4)) % 4);
+    var b64 = (base64 + pad).replace(/-/g, "+").replace(/_/g, "/");
+    var raw = atob(b64), out = new Uint8Array(raw.length);
+    for (var i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);
+    return out;
+  }
+  function showPushHint() {
+    var el = $("pushHint");
+    if (el) el.classList.remove("hidden");
+  }
+  /* بنطلب الإذن في لحظة منطقية (أول ما يبقى فيه موعد)، مش أول ما يفتح التطبيق */
+  var pushTried = false, pushBusy = false;
+  function ensurePush(ask) {
+    if (!pushSupported()) return Promise.resolve(false);
+    if (pushBusy) return Promise.resolve(false);
+    if (pushTried && !ask) return Promise.resolve(false);
+    if (isIOS() && !isStandalone()) { showPushHint(); return Promise.resolve(false); }
+    var perm = "default";
+    try { perm = Notification.permission; } catch (e) { perm = "denied"; }
+    if (perm === "denied") return Promise.resolve(false);
+    var askNow = perm === "granted" ? Promise.resolve("granted")
+      : (ask ? Notification.requestPermission() : Promise.resolve("default"));
+    pushBusy = true;
+    return askNow.then(function (p) {
+      if (p !== "granted") { pushBusy = false; return false; }
+      return Promise.all([apiGet("/api/push/key"), navigator.serviceWorker.ready]).then(function (r) {
+        var key = r[0] && r[0].publicKey;
+        var reg = r[1];
+        if (!key || !reg || !reg.pushManager) return false;
+        return reg.pushManager.getSubscription().then(function (sub) {
+          if (sub) return sub;
+          return reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToU8(key) });
+        }).then(function (sub) {
+          if (!sub) return false;
+          pushTried = true;
+          var j = sub.toJSON ? sub.toJSON() : {};
+          var body = { endpoint: sub.endpoint, keys: j.keys || {} };
+          return apiPost("/api/push/subscribe", body).then(function () { pushBusy = false; return true; });
+        });
+      }).catch(function () { pushBusy = false; return false; });
+    }).catch(function () { return false; });
+  }
+
+  var apptsLoaded = false;
+  function apptTimeText(ms) {
+    if (!ms || isNaN(ms)) return "";
+    try {
+      return new Date(ms).toLocaleString(uiLoc(), { weekday: "short", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });
+    } catch (e) { return new Date(ms).toString(); }
+  }
+  function apptMsOf(a) {
+    var v = a && (a.at_ms || a.atMs || a.ts_ms || a.when_ms || a.at);
+    if (!v) return 0;
+    if (typeof v === "number") return v < 1e12 ? v * 1000 : v;
+    var n = Date.parse(v);
+    return isNaN(n) ? 0 : n;
+  }
+  function apptNameOf(a) {
+    return String((a && (a.title || a.name || a.text || a.label)) || "").trim();
+  }
+  function paintAppointments(list) {
+    var box = $("apptsList"), empty = $("apptsEmpty");
+    if (!box) return;
+    box.innerHTML = "";
+    var arr = Array.isArray(list) ? list : [];
+    if (empty) empty.classList.toggle("hidden", arr.length > 0);
+    for (var i = 0; i < arr.length; i++) {
+      (function (a) {
+        var row = document.createElement("div");
+        row.className = "appt-row";
+        var main = document.createElement("div");
+        main.className = "appt-main";
+        var nm = document.createElement("span");
+        nm.className = "appt-name";
+        nm.textContent = apptNameOf(a) || "موعد";
+        var wh = document.createElement("span");
+        wh.className = "appt-when";
+        wh.textContent = apptTimeText(apptMsOf(a));
+        main.appendChild(nm);
+        if (wh.textContent) main.appendChild(wh);
+        var btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "appt-cancel";
+        btn.textContent = "إلغاء";
+        btn.addEventListener("click", function () {
+          btn.disabled = true;
+          apiPost("/api/appointments/cancel", { id: a.id }).then(function (res) {
+            if (res === null) { btn.disabled = false; toast("تعذر الإلغاء الآن. حاول مرة أخرى."); return; }
+            toast("تم إلغاء الموعد.");
+            loadAppointments();
+          });
+        });
+        row.appendChild(main);
+        row.appendChild(btn);
+        box.appendChild(row);
+      })(arr[i]);
+    }
+  }
+  function loadAppointments(askPush) {
+    return apiGet("/api/appointments").then(function (res) {
+      var list = [];
+      if (Array.isArray(res)) list = res;
+      else if (res && Array.isArray(res.appointments)) list = res.appointments;
+      paintAppointments(list);
+      apptsLoaded = true;
+      /* أول موعد = اللحظة المنطقية لطلب إذن الإشعارات */
+      if (list.length) { try { ensurePush(!!askPush); } catch (e) {} }
+      return list;
+    });
+  }
+  /* التذكيرات المستحقة: بنسأل السيرفر عند فتح التطبيق ونشغّل الرنة */
+  function checkDueAppointments() {
+    var since = 0;
+    try { since = Number(localStorage.getItem("wanees_due_since") || 0) || 0; } catch (e) { since = 0; }
+    if (!since) since = Date.now() - 6 * 3600 * 1000;
+    return apiGet("/api/appointments?due=1&since=" + encodeURIComponent(String(since))).then(function (res) {
+      var list = Array.isArray(res) ? res : ((res && Array.isArray(res.appointments)) ? res.appointments : []);
+      try { localStorage.setItem("wanees_due_since", String(Date.now())); } catch (e2) {}
+      if (list.length && !ringItem) {
+        var a = list[0];
+        var item = { text: apptNameOf(a) || "موعدك الآن", id: "srv-" + (a.id || Date.now()) };
+        if (typeof ringVipOk === "function" && ringVipOk()) showRing(item);
+        else notifyFromSW(appName(), item.text, "wanees-due");
+      }
+      return list;
+    }).catch(function () { return []; });
+  }
+
   /* ===== إطار الأفاتار: ٣ درجات =====
      حلقة ذهبية حوالين صورة ونيس في الهيدر — SVG أصلي.
      شهر: حلقة مزدوجة + حبيبات · ٦ شهور: + تاج وأجنحة وجواهر ·
@@ -4597,6 +4769,8 @@
     fillProfileSummary();
     fillSettingsForm();
     try { renderMemory(); } catch (e) {}
+    try { loadAppointments(true); } catch (e) {}
+    try { if (isIOS() && !isStandalone()) showPushHint(); } catch (e) {}
     els.settingsScreen.classList.add("open");
     els.settingsScreen.setAttribute("aria-hidden", "false");
   }
@@ -7575,6 +7749,13 @@
     paintHeaderName();
     bumpSessions();
     window.__waneesName = appName;
+    /* الإشعار بيفتح /?live=1 → شاشة لايف على طول */
+    try {
+      var qs = String(location.search || "");
+      if (/(?:^|[?&])live=1(?:&|$)/.test(qs)) {
+        setTimeout(function () { try { openLive(); } catch (e) {} }, 1500);
+      }
+    } catch (e0) {}
     applyAppName(currentAppName(), false);
     state.temp = false;
     $("tempBanner").classList.add("hidden");
@@ -7622,11 +7803,18 @@
            وsetTimeout على الميعاد نفسه. */
         try { startReminderHeartbeat(); } catch (e) {}
         try { armReminderTimers(); } catch (e) {}
+        /* ١٠٢: التذكيرات المستحقة من السيرفر + إشعارات push */
+        setTimeout(function () {
+          try { loadAppointments(false); } catch (e) {}
+          try { checkDueAppointments(); } catch (e) {}
+          try { ensurePush(false); } catch (e) {}
+        }, 2600);
         document.addEventListener("visibilitychange", function () {
           if (document.hidden) return;
           try { armReminderTimers(); } catch (e) {}
           try { reminderTick(); } catch (e) {}
           try { refreshVip(true); } catch (e) {}
+          try { checkDueAppointments(); } catch (e) {}
         });
         window.addEventListener("focus", function () {
           try { armReminderTimers(); } catch (e) {}

@@ -390,6 +390,15 @@
   };
   for (var _k in EXTRA) { if (Object.prototype.hasOwnProperty.call(EXTRA, _k) && !Object.prototype.hasOwnProperty.call(DICT, _k)) DICT[_k] = EXTRA[_k]; }
   var LANG18 = {
+    "مواعيدي": "My appointments",
+    "المواعيد التي يتذكرها ونيس ويذكّرك بها.": "Appointments Wanees remembers and reminds you about.",
+    "لا توجد مواعيد بعد.": "No appointments yet.",
+    "لتصلك التنبيهات والتذكيرات والتطبيق مغلق على الآيفون، أضف ونيس إلى الشاشة الرئيسية.": "To get alerts and reminders while the app is closed on iPhone, add Wanees to your Home Screen.",
+    "إلغاء": "Cancel",
+    "موعد": "Appointment",
+    "موعدك الآن": "Your appointment now",
+    "تعذر الإلغاء الآن. حاول مرة أخرى.": "Couldn't cancel now. Try again.",
+    "تم إلغاء الموعد.": "Appointment canceled.",
     "لغتك مجانية دائمًا. اللغات واللهجات الأخرى في VIP.": "Your language is always free. Other languages and dialects are VIP.",
     "يعرض «غريب» بلدك الحقيقي للأشخاص الذين تتحدث معهم. لن يُعرض موقعك الدقيق.": "Stranger shows your real country to the people you talk to. Your exact location is never shown.",
     "لغة ونيس": "Wanees's language",
