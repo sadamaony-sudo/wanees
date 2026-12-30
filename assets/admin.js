@@ -27,7 +27,7 @@
   };
 
   var KEY = "wanees_admin";
-  var BUILD = "62";
+  var BUILD = "63";
   var found = null;                            /* الحساب اللي في نتيجة البحث */
 
   function $(id) { return document.getElementById(id); }
@@ -100,6 +100,14 @@
     return out || String(Math.random()).slice(2, 2 + n);
   }
 
+  /* جوجل مسجّل عليها عنوان التطبيق بس (/wanees/)، مش admin.html.
+     فبنروح بيه، والتطبيق نفسه بيرجّعنا هنا بالتوكن (admin_return). */
+  function appRoot() {
+    var p = location.pathname.replace(/[^/]*$/i, "");
+    if (p.slice(-1) !== "/") p += "/";
+    return location.origin + p;
+  }
+
   function googleUrl() {
     var cid = clientId();
     if (!cid) return "";
@@ -107,8 +115,9 @@
     try {
       sessionStorage.setItem("wanees_admin_state", state);
       sessionStorage.setItem("wanees_admin_nonce", nonce);
+      localStorage.setItem("admin_return", "1");
     } catch (e) {}
-    var redirect = location.origin + location.pathname;
+    var redirect = appRoot();
     var q = [
       "client_id=" + encodeURIComponent(cid),
       "redirect_uri=" + encodeURIComponent(redirect),
@@ -355,7 +364,7 @@
   /* ---------- الإقلاع ---------- */
   function boot() {
     var bd = $("adBuild");
-    if (bd) bd.textContent = "نسخة ٦٢";
+    if (bd) bd.textContent = "نسخة ٦٣";
     var s = session();
     if (s) {
       if (String(s.email || "").toLowerCase() !== CFG.owner.toLowerCase()) {

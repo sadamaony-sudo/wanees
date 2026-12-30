@@ -323,6 +323,12 @@
               var err = TransportError(code || ("HTTP " + res.status), res.status, "server");
               err.code = code;
               err.serverMessage = srvMsg;
+              try {
+                var jj = JSON.parse(t) || {};
+                err.silent = jj.silent === true;
+                err.repeat = jj.repeat === true;
+                if (jj.cap != null) err.cap = Number(jj.cap) || 0;
+              } catch (e2) {}
               throw err;
             });
           }

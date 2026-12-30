@@ -151,7 +151,7 @@
      ========================================================== */
 
   var APP_VERSION = "1.0";
-  var BUILD = 62;                    /* بيتزوّد مع كل زيب */
+  var BUILD = 63;                    /* بيتزوّد مع كل زيب */
 
   /* سجل التحديثات: الأحدث فوق. زوّد سطر واحد في الأول لكل تحديث. */
   /* سجل التحديثات: إدخال واحد نضيف — التطبيق لسه بيتعرض لأول مرة،
@@ -1538,7 +1538,8 @@
       var qcap = q ? q.cap : (Number(err && err.cap) || 30);
       quotaSave(qcap);
       paintQuota();
-      if (!quotaNoticeShown()) {
+      /* silent من السيرفر = صفر كلام. متعرضش الرسالة ولا الأزرار تاني. */
+      if (!(err && err.silent) && !quotaNoticeShown()) {
         quotaNoticeShown(true);
         pushMessage({
           role: "bot",
