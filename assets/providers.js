@@ -998,7 +998,13 @@
               name: u.name || "",
               age: parseInt(u.age, 10) || 0,
               gender: (u.gender === "male" || u.gender === "female") ? u.gender : "",
-              country: /^[A-Za-z]{2}$/.test(String(u.country || "")) ? String(u.country).toUpperCase() : ""
+              country: /^[A-Za-z]{2}$/.test(String(u.country || "")) ? String(u.country).toUpperCase() : "",
+              /* الكوتة: السيرفر هو المرجع، ومش بناخدها من التخزين المحلي */
+              chat_cap: (j && j.chat_cap != null) ? Number(j.chat_cap) : null,
+              chat_day: (j && j.chat_day) ? String(j.chat_day) : "",
+              chat_used: (j && j.chat_used != null) ? Number(j.chat_used) : null,
+              vip: !!(j && j.vip === true),
+              vip_until: (j && j.vip_until) || null
             };
           })
           .catch(function () { return { app_name: "", voice: "", name: "", age: 0, gender: "" }; });

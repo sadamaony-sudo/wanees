@@ -151,7 +151,7 @@
      ========================================================== */
 
   var APP_VERSION = "1.0";
-  var BUILD = 69;                    /* بيتزوّد مع كل زيب */
+  var BUILD = 70;                    /* بيتزوّد مع كل زيب */
 
   /* سجل التحديثات: الأحدث فوق. زوّد سطر واحد في الأول لكل تحديث. */
   /* سجل التحديثات: إدخال واحد نضيف — التطبيق لسه بيتعرض لأول مرة،
@@ -5580,6 +5580,24 @@
           /* الاسم على الحساب بيغلب اللي على الجهاز */
           try {
             T.profile.get().then(function (remote) {
+              /* الكوتة اليومية: السيرفر هو المرجع. من غير السطر ده، اللي خلّص
+                 حدّه امبارح بيفضل مقفول عليه الشات لحد ما يعمل خروج ودخول،
+                 لأن رقم اليوم والاستخدام بيتحفظوا وقت الدخول وبس. */
+              try {
+                if (remote && remote.chat_used != null) {
+                  var ss = T.getSession && T.getSession();
+                  if (ss) {
+                    if (remote.chat_cap != null) ss.chat_cap = remote.chat_cap;
+                    if (remote.chat_day) ss.chat_day = remote.chat_day;
+                    ss.chat_used = remote.chat_used;
+                    ss.vip = remote.vip === true;
+                    if (remote.vip_until !== undefined) ss.vip_until = remote.vip_until;
+                    saveSession(ss);
+                    quotaResetIfNewDay();
+                    paintQuota();
+                  }
+                }
+              } catch (e) {}
               /* اسم التطبيق مش اسم المستخدم: لو السيرفر رجّع app_name مساوي
                  لاسم المستخدم يبقى ده أثر قديم من العيب، وبنستعملهوش */
               if (remote && remote.app_name && remote.app_name !== remote.name) {
