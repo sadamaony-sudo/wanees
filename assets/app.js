@@ -3684,8 +3684,11 @@
   }
 
   /* ================= ونيس VIP ================= */
+  /* ١٣٢: فودافون كاش (الدفع) غير رقم واتساب الدعم (اللي بيستقبل الإيصالات) */
   var VIP_NUMBER = "201008189520";
   var VIP_NUMBER_AR = "01008189520";
+  var WA_SUPPORT = "201126569957";
+  var WA_SUPPORT_AR = "01126569957";
   /* الأسعار النهائية من صدام — بالجنيه المصري */
   var VIP_PLANS = {
     m: { name: "شهر", price: "١٠٠ جنيه", per: "١٠٠ جنيه", wa: "شهر — ١٠٠ جنيه", months: 1 },
@@ -4976,7 +4979,7 @@
       email ? ("الإيميل: " + email) : "الحساب: ضيف (هبعت صورة التحويل)",
       "مرفق صورة التحويل على فودافون كاش."
     ].filter(Boolean);
-    return "https://wa.me/" + VIP_NUMBER + "?text=" + encodeURIComponent(lines.join("\n"));
+    return "https://wa.me/" + WA_SUPPORT + "?text=" + encodeURIComponent(lines.join("\n"));
   }
 
   /* ================= شيت VIP =================
@@ -5001,7 +5004,7 @@
       email ? (T18("الإيميل") + ": " + email) : T18("الحساب: ضيف (هبعت صورة التحويل)"),
       T18("مرفق صورة التحويل على فودافون كاش.")
     ].filter(Boolean);
-    return "https://wa.me/" + VIP_NUMBER + "?text=" + encodeURIComponent(lines.join("\n"));
+    return "https://wa.me/" + WA_SUPPORT + "?text=" + encodeURIComponent(lines.join("\n"));
   }
 
   function T18(s) {
@@ -5557,7 +5560,7 @@
     var email = sess && sess.user ? sess.user.email : "";
     var ok = window.confirm("سنحذف كل شيء على الجهاز. ولحذف الحساب من عندنا، تواصل معنا على واتساب. هل نكمل؟");
     if (!ok) return;
-    var wa = "https://wa.me/201008189520?text=" +
+    var wa = "https://wa.me/" + WA_SUPPORT + "?text=" +
       encodeURIComponent("أرغب في حذف حسابي" + (email ? ": " + email : ""));
     saveSession(null);
     state.messages = [];
