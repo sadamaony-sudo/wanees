@@ -219,3 +219,12 @@ a.ad-btn{display:block;text-align:center;text-decoration:none;box-sizing:border-
 
 .ad-durs.hidden{display:none}
 .ad-warn.hidden{display:none}
+
+/* ---------------- السكرول: styles.css بتحط overflow:hidden على body،
+   فكانت اللوحة مش بتطلع ولا بتنزل والأزرار تحت الشاشة ------------- */
+html{height:auto;min-height:100%;overflow-y:auto;overflow-x:hidden}
+body{height:auto;min-height:100%;overflow:visible}
+.ad-user{scroll-margin-top:12px}
+/* الكارت: الاسم والحالة سطر واحد، والأزرار تحته على طول */
+.ad-user .ad-acts{margin-top:2px}
+.ad-user .ad-meta{margin-top:2px}

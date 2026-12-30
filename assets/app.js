@@ -167,7 +167,7 @@
      ========================================================== */
 
   var APP_VERSION = "1.0";
-  var BUILD = 87;                    /* بيتزوّد مع كل زيب */
+  var BUILD = 88;                    /* بيتزوّد مع كل زيب */
 
   /* سجل التحديثات: الأحدث فوق. زوّد سطر واحد في الأول لكل تحديث. */
   /* سجل التحديثات: إدخال واحد نضيف — التطبيق لسه بيتعرض لأول مرة،
@@ -2737,6 +2737,7 @@
     window.WaneesLive.start({
       token: sess.token,
       voice: voiceName(),
+      dialect: liveDialectCode(),
       line: liveLine,
       state: liveSetState,
       level: liveLevel,
@@ -3395,6 +3396,15 @@
     if (DIALECTS.indexOf(d) < 0) d = "eg";
     if (d !== "eg" && !vipActive()) return "eg";
     return d;
+  }
+
+  /* كود اللهجة اللي بيتكلم بيه السيرفر في المكالمة: eg / sa / sy / ma */
+  function liveDialectCode() {
+    var d = effectiveDialect();
+    if (d === "gulf") return "sa";
+    if (d === "lev") return "sy";
+    if (d === "magh") return "ma";
+    return "eg";
   }
 
   /* اللهجة في البرومبت: للعربي بس. الواجهة إنجليزي = مفيش سطر لهجة */

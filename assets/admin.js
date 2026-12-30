@@ -32,7 +32,7 @@
     appPath: "./"
   };
 
-  var BUILD = "87";
+  var BUILD = "88";
   var users = [];            /* آخر قايمة اتجابت */
   var filter = "all";
   var query = "";
@@ -297,9 +297,17 @@
       if (!u.active && !u.banned) badges += '<span class="ad-badge">غير نشط</span>';
       var prov = u.provider === "google" ? "جوجل" : (u.provider === "guest" ? "ضيف" : "—");
       var vipLine = u.vip ? (u.until ? ("VIP لحد " + timeText(u.until)) : "VIP بلا نهاية") : "مش مشترك";
+      /* الاسم والحالة سطر واحد، وبعده الأزرار على طول — وبعدين التفاصيل.
+         اللي بيحظر حد مش محتاج يقرا بياناته كلها. */
       return '<div class="ad-user" data-id="' + esc(u.id) + '" data-banned="' + (u.banned ? "1" : "0") + '">' +
         '<div class="ad-user-top"><b>' + esc(u.name || "بدون اسم") + "</b>" +
           '<span class="ad-badges">' + badges + "</span></div>" +
+        '<div class="ad-acts">' +
+          '<button class="ad-btn gold small" data-act="vip" type="button">اشترك VIP</button>' +
+          (u.vip ? '<button class="ad-btn small" data-act="vipcancel" type="button">إلغاء VIP</button>' : "") +
+          '<button class="ad-btn small ' + (u.banned ? "" : "danger") + '" data-act="ban" type="button">' +
+            (u.banned ? "فك الحظر" : "حظر") + "</button>" +
+        "</div>" +
         '<div class="ad-user-mail">' + esc(u.email || u.code || u.id || "—") + "</div>" +
         '<div class="ad-meta">' +
           "<span>الدخول: <i>" + esc(prov) + "</i></span>" +
@@ -308,12 +316,6 @@
           "<span>رسايل النهاردة: <i>" + (u.chatUsed == null ? "—" : num(u.chatUsed)) + "</i></span>" +
           "<span>VIP: <i>" + esc(vipLine) + "</i></span>" +
           (u.banned ? "<span>الحظر: <i>" + esc(banLine(u)) + "</i></span>" : "") +
-        "</div>" +
-        '<div class="ad-acts">' +
-          '<button class="ad-btn gold small" data-act="vip" type="button">اشترك VIP</button>' +
-          (u.vip ? '<button class="ad-btn small" data-act="vipcancel" type="button">إلغاء VIP</button>' : "") +
-          '<button class="ad-btn small ' + (u.banned ? "" : "danger") + '" data-act="ban" type="button">' +
-            (u.banned ? "فك الحظر" : "حظر") + "</button>" +
         "</div>" +
         "</div>";
     }).join("");
@@ -660,15 +662,23 @@
       }).then(function () { b.disabled = false; });
     });
 
-    $("adFind").addEventListener("click", function () {
+    /* بحث: نرسم النتيجة وبعدها ننزّل على أول كارت — عشان الأزرار تبقى قصاد عينه */
+    function searchNow() {
       query = String($("adQ").value || "").trim();
       paintUsers();
-    });
+      if (!query) return;
+      setTimeout(function () {
+        var first = document.querySelector("#adUsers .ad-user");
+        if (!first) return;
+        try { first.scrollIntoView({ behavior: "smooth", block: "center" }); }
+        catch (e) { first.scrollIntoView(); }
+      }, 140);
+    }
+    $("adFind").addEventListener("click", searchNow);
     $("adQ").addEventListener("keydown", function (e) {
       if (e.key === "Enter") {
         e.preventDefault();
-        query = String($("adQ").value || "").trim();
-        paintUsers();
+        searchNow();
       }
     });
     $("adQ").addEventListener("input", function () {
@@ -772,7 +782,7 @@
 
   function boot() {
     var bd = $("adBuild");
-    if (bd) bd.textContent = "نسخة ٨٧";
+    if (bd) bd.textContent = "نسخة ٨٨";
     if (!appSession()) {
       showGate("افتح التطبيق وسجّل دخول بحسابك الأول، وبعدها ارجع للصفحة دي.");
       return;

@@ -137,7 +137,12 @@ window.WaneesLive = (function () {
 
     ws.onopen = function () {
       opened = true;
-      send({ type: "start", voice: opts.voice === "woman" ? "woman" : "man" });
+      /* اللهجة بتروح مع بداية الجلسة: eg / sa / sy / ma */
+      send({
+        type: "start",
+        voice: opts.voice === "woman" ? "woman" : "man",
+        dialect: opts.dialect || "eg"
+      });
       startMic();
       if (ui.opened) ui.opened();
     };
