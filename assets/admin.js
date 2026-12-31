@@ -42,7 +42,7 @@
     appPath: "./"
   };
 
-  var BUILD = "131";
+  var BUILD = "132";
   var users = [];            /* آخر قايمة اتجابت */
   var filter = "all";
   var query = "";
@@ -1455,6 +1455,8 @@
   }
 
   function openWaThread(phone) {
+    /* ١٣٢: زرار الحفظ بيرجع لحالته لكل محادثة */
+    if ($("waSaveClient")) { $("waSaveClient").disabled = false; $("waSaveClient").textContent = "حفظ العميل"; }
     if (!phone) return;
     $("waSheet").classList.remove("hidden");
     $("waMsgs").innerHTML = '<p class="ad-note">بنجيب المحادثة…</p>';
@@ -1968,6 +1970,28 @@
     return c === "employee" ? "موظف" : c === "customer" ? "عميل" : c === "service" ? "خدمة" : "";
   }
 
+  /* ١٣٢: «حفظ العميل» — بضغطة من جوه المحادثة */
+  function saveClient() {
+    var phone = (waOpen && waOpen.phone) || "";
+    var btn = $("waSaveClient");
+    if (!phone) return;
+    if (btn) { btn.disabled = true; btn.textContent = "بيتحفظ…"; }
+    api("/api/admin/wa/thread/list", { phone: phone, category: "customer" }).then(function (j) {
+      if (btn) { btn.textContent = "محفوظ ✓"; btn.disabled = true; }
+      var msg = $("waCatMsg");
+      if (msg) {
+        msg.textContent = "اتحفظ في قايمة " + (j.label || "عميل") + (j.list_name ? " (" + j.list_name + ")" : "") + ".";
+        msg.classList.remove("hidden");
+      }
+      toast("اتحفظ ✓");
+      loadWaLists();
+    }).catch(function (err) {
+      if (btn) { btn.disabled = false; btn.textContent = "حفظ العميل"; }
+      var msg = $("waCatMsg");
+      if (msg) { msg.textContent = errText(err); msg.classList.remove("hidden"); }
+    });
+  }
+
   /* إضافة صاحب المحادثة لقايمة تصنيف بضغطة */
   function addWaCat(cat) {
     var phone = (waOpen && waOpen.phone) || "";
@@ -2358,6 +2382,7 @@
     Array.prototype.forEach.call(document.querySelectorAll("#waIgnorePick [data-ign]"), function (b) {
       b.addEventListener("click", function () { setWaIgnore(Number(b.getAttribute("data-ign"))); });
     });
+    if ($("waSaveClient")) $("waSaveClient").addEventListener("click", saveClient);
     Array.prototype.forEach.call(document.querySelectorAll("#waCatRow [data-wacat]"), function (b) {
       b.addEventListener("click", function () { addWaCat(b.getAttribute("data-wacat")); });
     });
