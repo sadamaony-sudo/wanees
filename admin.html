@@ -9,7 +9,7 @@
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon-180.png">
 <link rel="stylesheet" href="assets/styles.css?v=112">
-<link rel="stylesheet" href="assets/admin.css?v=141">
+<link rel="stylesheet" href="assets/admin.css?v=142">
 </head>
 <body class="ad-body">
 
@@ -136,7 +136,7 @@
       <button class="ad-filter" data-waf="payment" type="button">دفع محتاج تفعيل</button>
       <button class="ad-filter" data-waf="new" type="button">جديدة</button>
       <button class="ad-filter" data-waf="closed" type="button">مقفولة</button>
-      <button class="ad-filter" data-waf="ignored" type="button">متجاهلين</button>
+      <button class="ad-filter" data-waf="hidden" type="button">متجاهلين ومحظورين</button>
     </div>
     <div class="ad-card">
       <div class="ad-search">
@@ -383,12 +383,22 @@
     <input id="waNewPhone" class="ad-input" type="tel" dir="ltr" inputmode="tel" placeholder="01001234567 أو +201001234567" autocomplete="off">
     <p class="ad-field-label">اسم (اختياري)</p>
     <input id="waNewName" class="ad-input" type="text" maxlength="60" placeholder="اسم الشخص" autocomplete="off">
-    <p class="ad-field-label">القالب</p>
-    <select id="waNewTpl" class="ad-input"></select>
-    <div id="waNewParams" class="ad-wa-params"></div>
-    <p id="waNewPreview" class="ad-wa-preview">اختار قالب.</p>
-    <button id="waNewGreeting" class="ad-btn small hidden" type="button">أنشئ قوالب الترحيب وابعتها للمراجعة</button>
-    <p class="ad-note" id="waNewGreetText">قوالب الترحيب: «مرحبا بك في خدمة عملاء ونيس كيف يمكنني مساعدتك اليوم ؟» و«مرحبا بك» — بيتقدموا لميتا للموافقة، وأول ما يتوافقوا بيبقوا في القايمة.</p>
+    <p class="ad-field-label">قوالب سريعة</p>
+    <div class="ad-wa-tagrow" id="waNewQuick">
+      <button class="ad-btn small" data-tpl="wanees_greeting" type="button">wanees_greeting</button>
+      <button class="ad-btn small" data-tpl="wanees_greeting_en" type="button">wanees_greeting_en</button>
+      <button class="ad-btn small" data-tpl="wanees_hello" type="button">wanees_hello</button>
+    </div>
+    <p class="ad-field-label">اسم القالب (زي ما هو في واتساب مانجر)</p>
+    <input id="waNewTplName" class="ad-input" type="text" dir="ltr" maxlength="60" placeholder="wanees_greeting" autocomplete="off">
+    <p class="ad-field-label">اللغة</p>
+    <select id="waNewLang" class="ad-input">
+      <option value="ar">ar — عربي</option>
+      <option value="en">en — إنجليزي</option>
+    </select>
+    <p class="ad-field-label">قيم المتغيرات (لو القالب فيه {{1}} …) — افصل بينها بفاصلة</p>
+    <input id="waNewParamsTxt" class="ad-input" type="text" placeholder="اتركها فاضية لو مفيش متغيرات" autocomplete="off">
+    <p id="waNewPreview" class="ad-wa-preview">مش محتاج القالب يكون متزامن هنا: اكتب اسمه زي ما هو عند ميتا وابعته.</p>
     <p id="waNewMsg" class="ad-warn hidden"></p>
     <div class="ad-sheet-acts">
       <button id="waNewCancel" class="ad-btn small" type="button">رجوع</button>
@@ -432,6 +442,6 @@
 </div>
 
 <script src="assets/config.js?v=112"></script>
-<script src="assets/admin.js?v=141"></script>
+<script src="assets/admin.js?v=142"></script>
 </body>
 </html>
