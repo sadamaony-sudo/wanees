@@ -69,7 +69,7 @@
 <link rel="apple-touch-icon" href="icons/apple-touch-icon-180.png">
 <script>try{if(localStorage.getItem("wanees_theme")==="light")document.documentElement.setAttribute("data-theme","light");}catch(e){}</script>
 <style>html{background:#0C0C18}html[data-theme="light"]{background:#FBF6EC}</style>
-<link rel="stylesheet" href="assets/styles.css?v=116">
+<link rel="stylesheet" href="assets/styles.css?v=117">
 </head>
 <body>
 
@@ -734,24 +734,54 @@
   <div class="auth-inner">
     <img src="icons/icon-192.png" alt="" class="auth-avatar">
     <h2 id="authTitle">أهلًا بك</h2>
-    <p class="auth-sub" id="authSub">ادخل بحساب جوجل وابدأ على الفور.</p>
-    <button class="gbtn" id="googleBtn" type="button">
-      <svg class="gicon" viewBox="0 0 48 48" aria-hidden="true">
-        <path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9 3.6l6.7-6.7C35.6 2.5 30.2 0 24 0 14.6 0 6.4 5.4 2.5 13.2l7.8 6.1C12.2 13.3 17.6 9.5 24 9.5z"/>
-        <path fill="#4285F4" d="M46.1 24.5c0-1.6-.1-2.8-.4-4.1H24v8.4h12.6c-.3 2.1-1.6 5.2-4.6 7.3l7.6 5.9c4.5-4.2 6.5-10.3 6.5-17.5z"/>
-        <path fill="#FBBC05" d="M10.3 28.7A14.6 14.6 0 0 1 9.5 24c0-1.6.3-3.2.8-4.7l-7.8-6.1A24 24 0 0 0 0 24c0 3.9.9 7.5 2.5 10.8l7.8-6.1z"/>
-        <path fill="#34A853" d="M24 48c6.2 0 11.5-2 15.3-5.6l-7.6-5.9c-2 1.4-4.7 2.4-7.7 2.4-6.4 0-11.8-3.8-13.7-9.1l-7.8 6.1C6.4 42.6 14.6 48 24 48z"/>
-      </svg>
-      <span>الدخول بجوجل</span>
-    </button>
-    <div class="invite-wrap" id="inviteWrap">
-      <label class="invite-label" for="inviteCodeInput">كود الدعوة <span class="invite-opt">(اختياري)</span></label>
-      <input id="inviteCodeInput" class="invite-input" type="text" maxlength="12" dir="ltr"
-             autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXXXX" data-no-i18n>
-      <p class="invite-hint">لديك كود من صديق؟ أدخله واحصل على سبعة أيام هدية. الكود للحسابات المرتبطة بجوجل.</p>
+    <p class="auth-sub" id="authSub">سجّل الدخول للمتابعة.</p>
+    <div class="auth-methods" id="authMethods">
+      <button class="gbtn" id="googleBtn" type="button">
+        <svg class="gicon" viewBox="0 0 48 48" aria-hidden="true">
+          <path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9 3.6l6.7-6.7C35.6 2.5 30.2 0 24 0 14.6 0 6.4 5.4 2.5 13.2l7.8 6.1C12.2 13.3 17.6 9.5 24 9.5z"/>
+          <path fill="#4285F4" d="M46.1 24.5c0-1.6-.1-2.8-.4-4.1H24v8.4h12.6c-.3 2.1-1.6 5.2-4.6 7.3l7.6 5.9c4.5-4.2 6.5-10.3 6.5-17.5z"/>
+          <path fill="#FBBC05" d="M10.3 28.7A14.6 14.6 0 0 1 9.5 24c0-1.6.3-3.2.8-4.7l-7.8-6.1A24 24 0 0 0 0 24c0 3.9.9 7.5 2.5 10.8l7.8-6.1z"/>
+          <path fill="#34A853" d="M24 48c6.2 0 11.5-2 15.3-5.6l-7.6-5.9c-2 1.4-4.7 2.4-7.7 2.4-6.4 0-11.8-3.8-13.7-9.1l-7.8 6.1C6.4 42.6 14.6 48 24 48z"/>
+        </svg>
+        <span>تسجيل الدخول عبر جوجل</span>
+      </button>
+      <button class="phone-auth-option" id="phoneLoginBtn" type="button">
+        <span class="phone-auth-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6.62 10.79a15.05 15.05 0 0 0 6.59 6.59l2.2-2.2c.27-.27.67-.36 1.02-.24 1.12.37 2.33.57 3.57.57.55 0 1 .45 1 1V20c0 .55-.45 1-1 1C10.61 21 3 13.39 3 4c0-.55.45-1 1-1h3.5c.55 0 1 .45 1 1 0 1.24.2 2.45.57 3.57.11.35.03.74-.25 1.02l-2.2 2.2z"/></svg></span>
+        <span>تسجيل الدخول برقم الهاتف</span>
+      </button>
+      <div class="invite-wrap" id="inviteWrap">
+        <label class="invite-label" for="inviteCodeInput">رمز الدعوة <span class="invite-opt">(اختياري)</span></label>
+        <input id="inviteCodeInput" class="invite-input" type="text" maxlength="12" dir="ltr"
+               autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXXXX" data-no-i18n>
+        <p class="invite-hint">هل لديك رمز من صديق؟ أدخله لتحصل على سبعة أيام مجانية. هذا الرمز متاح للحسابات المرتبطة بجوجل.</p>
+      </div>
+      <button class="guest-link" id="guestBtn" type="button">المتابعة كضيف</button>
+      <p class="auth-msg" id="authMsg"></p>
     </div>
-    <button class="guest-link" id="guestBtn" type="button">أو حاول كضيف</button>
-    <p class="auth-msg" id="authMsg"></p>
+    <div class="phone-auth-panel" id="phoneAuthPanel" hidden>
+      <button class="auth-toggle phone-auth-back" id="phoneAuthBack" type="button">رجوع</button>
+      <div class="phone-auth-step" id="phoneNumberStep">
+        <form id="phoneStartForm" novalidate>
+          <label class="phone-auth-label" for="phoneNumber">رقم الهاتف</label>
+          <input id="phoneNumber" type="tel" inputmode="tel" autocomplete="tel" dir="ltr" maxlength="24"
+                 placeholder="01XXXXXXXXX">
+          <p class="phone-auth-hint">يمكنك كتابته بصيغة ٠١٠ أو +٢٠.</p>
+          <button class="primary-btn phone-auth-submit" id="phoneStartButton" type="submit">أرسل رمز التحقق عبر واتساب</button>
+        </form>
+      </div>
+      <div class="phone-auth-step" id="phoneCodeStep" hidden>
+        <form id="phoneVerifyForm" novalidate>
+          <label class="phone-auth-label" for="phoneCode">رمز التحقق</label>
+          <input id="phoneCode" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="one-time-code"
+                 maxlength="12" dir="ltr" autocapitalize="off" spellcheck="false" aria-label="رمز التحقق">
+          <button class="primary-btn phone-auth-submit" id="phoneVerifyButton" type="submit">تأكيد الرمز</button>
+        </form>
+        <button class="phone-resend" id="phoneResendButton" type="button" disabled>إعادة إرسال الرمز</button>
+        <p class="phone-auth-countdown" id="phoneResendCountdown" aria-live="polite"></p>
+        <button class="auth-toggle phone-auth-change" id="phoneChangeNumber" type="button">تغيير الرقم</button>
+      </div>
+      <p class="phone-auth-msg" id="phoneAuthMsg" role="status" aria-live="polite"></p>
+    </div>
     <p class="auth-foot">للتواصل: <a href="https://wa.me/201126569957" target="_blank" rel="noopener">واتساب</a></p>
   </div>
 </section>
@@ -957,19 +987,19 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<script src="assets/config.js?v=116"></script>
-<script src="assets/i18n.js?v=116"></script>
-<script src="assets/data.js?v=116"></script>
-<script src="assets/serverprompt.js?v=116"></script>
-<script src="assets/providers.js?v=116"></script>
-<script src="assets/stickers.js?v=116"></script>
-<script src="assets/prompt.js?v=116"></script>
-<script src="assets/convo.js?v=116"></script>
-<script src="assets/live.js?v=116"></script>
-<script src="assets/livecall.js?v=116"></script>
-<script src="assets/stranger.js?v=116"></script>
-<script src="assets/frames.js?v=116"></script>
-<script src="assets/app.js?v=116"></script>
+<script src="assets/config.js?v=117"></script>
+<script src="assets/i18n.js?v=117"></script>
+<script src="assets/data.js?v=117"></script>
+<script src="assets/serverprompt.js?v=117"></script>
+<script src="assets/providers.js?v=117"></script>
+<script src="assets/stickers.js?v=117"></script>
+<script src="assets/prompt.js?v=117"></script>
+<script src="assets/convo.js?v=117"></script>
+<script src="assets/live.js?v=117"></script>
+<script src="assets/livecall.js?v=117"></script>
+<script src="assets/stranger.js?v=117"></script>
+<script src="assets/frames.js?v=117"></script>
+<script src="assets/app.js?v=117"></script>
 
 <!-- اختيار البلد -->
 <div class="country-sheet hidden" id="countrySheet" aria-hidden="true">
