@@ -1591,6 +1591,26 @@
     }).catch(function () { box.innerHTML = ""; });
   }
 
+  var waListSearchTimer = null;
+  function searchWaListItems() {
+    var box = $("waListSearchBox");
+    var inp = $("waListSearch");
+    if (!box || !inp) return;
+    var q = String(inp.value || "").trim();
+    if (!q) { box.innerHTML = ""; return; }
+    api("/api/admin/wa/lists/search?q=" + encodeURIComponent(q)).then(function (j) {
+      var items = (j && j.items) || [];
+      if (!items.length) { box.innerHTML = '<p class="ad-note">مفيش نتايج لـ«' + esc(q) + '».</p>'; return; }
+      box.innerHTML = items.map(function (it) {
+        return '<div class="ad-wa-row" data-phone="' + esc(it.phone) + '">' +
+          '<div class="ad-wa-top"><b>' + esc(it.person || it.phone) + "</b>" +
+            '<span class="ad-wa-time">' + esc(it.list_name || "") + "</span></div>" +
+          '<div class="ad-wa-badges">' + (it.label ? '<span class="ad-badge on">' + esc(it.label) + "</span>" : "") + "</div>" +
+          '<div class="ad-wa-phone" dir="ltr">' + esc(it.phone) + "</div></div>";
+      }).join("");
+    }).catch(function (err) { box.innerHTML = '<p class="ad-note">' + esc(errText(err)) + "</p>"; });
+  }
+
   function quickAddToList() {
     var phone = String(($("waQuickPhone") && $("waQuickPhone").value) || "").trim();
     var name = String(($("waQuickName") && $("waQuickName").value) || "").trim();
@@ -1910,6 +1930,18 @@
     $("waSendGo").addEventListener("click", sendBroadcast);
     $("waTagSave").addEventListener("click", saveWaTag);
     if ($("waQuickAdd")) $("waQuickAdd").addEventListener("click", quickAddToList);
+    if ($("waListSearch")) {
+      $("waListSearch").addEventListener("input", function () {
+        if (waListSearchTimer) clearTimeout(waListSearchTimer);
+        waListSearchTimer = setTimeout(searchWaListItems, 250);
+      });
+      $("waListSearchBox").addEventListener("click", function (e) {
+        var row = e.target && e.target.closest ? e.target.closest("[data-phone]") : null;
+        if (!row) return;
+        var ph = row.getAttribute("data-phone");
+        if (ph) openWaThread(ph);
+      });
+    }
     if ($("waBulkAdd")) $("waBulkAdd").addEventListener("click", bulkAddToList);
     if ($("waIgnoreBtn")) $("waIgnoreBtn").addEventListener("click", function () {
       var ig = (waOpen && waOpen.ignored_until) ? Number(waOpen.ignored_until) : 0;
