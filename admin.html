@@ -9,7 +9,7 @@
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon-180.png">
 <link rel="stylesheet" href="assets/styles.css?v=112">
-<link rel="stylesheet" href="assets/admin.css?v=132">
+<link rel="stylesheet" href="assets/admin.css?v=135">
 </head>
 <body class="ad-body">
 
@@ -50,6 +50,17 @@
       <div class="ad-stat" data-go="users:new" role="button" tabindex="0" aria-label="حسابات جديدة آخر ٧ أيام"><b id="stNew">—</b><span>جديد ٧ أيام</span></div>
     </div>
 
+    <!-- ١٣٥: طريقة الربط -->
+    <div class="ad-card ad-usage" id="adLinkStats">
+      <div class="ad-link-head"><b>طريقة الربط</b><small>دوس على أي نوع تشوف حساباته</small></div>
+      <div class="ad-stats ad-stats-link">
+        <div class="ad-stat" data-go="users:phone" role="button" tabindex="0" aria-label="حسابات مربوطة برقم موبايل"><b id="stPhone">—</b><span>رقم موبايل</span></div>
+        <div class="ad-stat" data-go="users:google" role="button" tabindex="0" aria-label="حسابات مربوطة بجوجل"><b id="stGoogle">—</b><span>جوجل</span></div>
+        <div class="ad-stat" data-go="users:email" role="button" tabindex="0" aria-label="حسابات بإيميل"><b id="stEmail">—</b><span>إيميل</span></div>
+        <div class="ad-stat" data-go="users:guest" role="button" tabindex="0" aria-label="زوار من غير ربط"><b id="stGuest">—</b><span>زائر</span></div>
+      </div>
+    </div>
+
     <!-- ١١٣: أرقام الاستخدام — فتحوا / جرّبوا / حمّلوا -->
     <div class="ad-card ad-usage" id="adUsage">
       <div class="ad-usage-row">
@@ -77,7 +88,7 @@
 
     <div class="ad-card">
       <div class="ad-search">
-        <input id="adQ" type="search" placeholder="اسم أو إيميل أو كود" autocomplete="off" autocapitalize="off" spellcheck="false">
+        <input id="adQ" type="search" placeholder="اسم أو إيميل أو رقم أو كود" autocomplete="off" autocapitalize="off" spellcheck="false">
         <button id="adFind" class="ad-btn gold" type="button">دوّر</button>
       </div>
       <div class="ad-filters" id="adFilters">
@@ -86,6 +97,10 @@
         <button class="ad-filter" data-filter="inactive" type="button">غير نشط</button>
         <button class="ad-filter" data-filter="vip" type="button">VIP</button>
         <button class="ad-filter" data-filter="banned" type="button">محظور</button>
+        <button class="ad-filter" data-filter="phone" type="button">رقم موبايل</button>
+        <button class="ad-filter" data-filter="google" type="button">جوجل</button>
+        <button class="ad-filter" data-filter="email" type="button">إيميل</button>
+        <button class="ad-filter" data-filter="guest" type="button">زائر</button>
         <button class="ad-filter" data-filter="new" type="button">جديد ٧ أيام</button>
       </div>
       <p id="adListCount" class="ad-count"></p>
@@ -107,6 +122,13 @@
 
   <!-- ============ تاب واتساب ============ -->
   <section id="paneWa" class="ad-pane hidden">
+    <div class="ad-seg" id="waSeg">
+      <button class="ad-seg-btn on" data-waseg="chat" type="button">المحادثات</button>
+      <button class="ad-seg-btn" data-waseg="tpl" type="button">القوالب</button>
+      <button class="ad-seg-btn" data-waseg="send" type="button">إرسال</button>
+    </div>
+
+    <div id="waPaneChat">
     <div class="ad-filters" id="waFilters">
       <button class="ad-filter on" data-waf="all" type="button">الكل</button>
       <button class="ad-filter" data-waf="needs" type="button">محتاج صدام</button>
@@ -123,6 +145,77 @@
       <p id="waMsg" class="ad-warn hidden"></p>
     </div>
     <div id="waList" class="ad-wa-list"><p class="ad-note">بنجيب المحادثات…</p></div>
+    </div>
+
+    <!-- القوالب -->
+    <div id="waPaneTpl" class="hidden">
+      <div class="ad-card">
+        <div class="ad-row-between">
+          <b class="ad-h">قوالب ميتا</b>
+          <button id="waTplRefresh" class="ad-btn small" type="button">حدّث من ميتا</button>
+        </div>
+        <p class="ad-note">القوالب المعتمدة بس اللي بتنفع للإرسال بره نافذة الـ٢٤ ساعة.</p>
+        <p id="waTplMsg" class="ad-warn hidden"></p>
+      </div>
+      <div id="waTplList" class="ad-wa-list"><p class="ad-note">بنجيب القوالب…</p></div>
+      <div class="ad-card">
+        <b class="ad-h">قالب جديد</b>
+        <p class="ad-note">الاسم بحروف إنجليزي صغيرة وأندر سكور بس (مثال: vip_reminder). النص عربي، وتحط {{1}} مكان الاسم أو القيمة.</p>
+        <input id="waTplName" class="ad-input" type="text" dir="ltr" maxlength="60" placeholder="vip_reminder" autocomplete="off">
+        <div class="ad-durs" id="waTplCat">
+          <button class="ad-dur on" data-cat="UTILITY" type="button">خدمة (UTILITY)</button>
+          <button class="ad-dur" data-cat="MARKETING" type="button">تسويق (MARKETING)</button>
+        </div>
+        <textarea id="waTplBody" class="ad-input ad-textarea" rows="4" maxlength="1024" placeholder="أهلًا {{1}}، اشتراكك في ونيس قرب يخلص. جدّده من التطبيق عشان ما تفقدش رسايلك."></textarea>
+        <button id="waTplCreate" class="ad-btn gold" type="button">ابعت للمراجعة</button>
+        <p id="waTplCreateMsg" class="ad-warn hidden"></p>
+      </div>
+    </div>
+
+    <!-- الإرسال -->
+    <div id="waPaneSend" class="hidden">
+      <div class="ad-card">
+        <div class="ad-row-between">
+          <b class="ad-h">السقف اليومي</b>
+          <span id="waCapInfo" class="ad-note">—</span>
+        </div>
+        <div class="ad-search">
+          <input id="waCapInput" class="ad-input" type="number" min="0" max="10000" step="10" inputmode="numeric">
+          <button id="waCapSave" class="ad-btn" type="button">احفظ</button>
+        </div>
+        <p class="ad-note">السقف بيحكم البث الجماعي. الردود الفردية على العملاء مش محسوبة عليه.</p>
+      </div>
+
+      <div class="ad-card">
+        <b class="ad-h">إرسال قالب</b>
+        <p class="ad-field-label">القالب (المعتمد بس)</p>
+        <select id="waSendTpl" class="ad-input"></select>
+        <p id="waSendParamsWrap" class="ad-field-label"></p>
+        <div id="waSendParams" class="ad-wa-params"></div>
+        <p class="ad-field-label">الجمهور</p>
+        <select id="waSendAud" class="ad-input">
+          <option value="all">كل اللي كلّموا على واتساب</option>
+          <option value="active7">اللي كلّموا آخر ٧ أيام</option>
+          <option value="active30">اللي كلّموا آخر ٣٠ يوم</option>
+          <option value="needs">محتاجين صدام</option>
+          <option value="payment">دفع محتاج تفعيل</option>
+          <option value="vip">حسابات VIP</option>
+          <option value="nonvip">غير مشتركين</option>
+        </select>
+        <input id="waSendTag" class="ad-input" type="text" maxlength="40" placeholder="أو وسم معيّن (اختياري)" autocomplete="off">
+        <p id="waSendAudInfo" class="ad-note">—</p>
+        <p class="ad-field-label">المعاينة</p>
+        <div id="waSendPreview" class="ad-wa-preview">اختار قالب الأول.</div>
+        <button id="waSendGo" class="ad-btn gold" type="button">ابعت</button>
+        <p id="waSendMsg" class="ad-warn hidden"></p>
+        <p id="waSendProg" class="ad-note"></p>
+      </div>
+
+      <div class="ad-card">
+        <b class="ad-h">آخر عمليات الإرسال</b>
+        <div id="waBcList" class="ad-wa-list"><p class="ad-note">لسه مفيش إرسال.</p></div>
+      </div>
+    </div>
   </section>
 
   <p class="ad-foot">ونيس · <span id="adBuild"></span></p>
@@ -189,6 +282,10 @@
       <span id="waState" class="ad-wa-state"></span>
     </div>
     <div id="waMsgs" class="ad-wa-msgs"></div>
+    <div class="ad-wa-tagrow">
+      <input id="waTag" class="ad-input" type="text" maxlength="40" placeholder="وسم (اختياري)" autocomplete="off">
+      <button id="waTagSave" class="ad-btn small" type="button">احفظ الوسم</button>
+    </div>
     <p id="waSendMsg" class="ad-warn hidden"></p>
     <div class="ad-sheet-acts ad-wa-acts">
       <button id="waBack" class="ad-btn small" type="button">رجوع</button>
@@ -223,6 +320,6 @@
 </div>
 
 <script src="assets/config.js?v=112"></script>
-<script src="assets/admin.js?v=132"></script>
+<script src="assets/admin.js?v=135"></script>
 </body>
 </html>
