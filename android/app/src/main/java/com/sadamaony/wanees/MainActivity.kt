@@ -207,7 +207,7 @@ class MainActivity : Activity() {
 
         Notify.ensure(this)
         Updater.maybeCheck(this)
-        if (!Prefs.flag(this, "setup_done")) {
+        if (needsSetup()) {
             try { startActivity(Intent(this, SetupActivity::class.java)) } catch (e: Exception) {}
         }
         AlarmScheduler.sync(this)
@@ -344,6 +344,25 @@ class MainActivity : Activity() {
             }
         }
         return sb.append('"').toString()
+    }
+
+    /**
+     * الشاشة بتظهر أول مرة، وبترجع تظهر لو الإشعارات مقفولة (التذكير مش هيوصل)،
+     * أو البطارية لسه مش مستثناة — بس مرة كل يوم عشان ما تبقاش رخمة.
+     */
+    private fun needsSetup(): Boolean {
+        if (!Prefs.flag(this, "setup_done")) return true
+        if (Build.VERSION.SDK_INT >= 33 &&
+            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) return true
+        val battBad = try {
+            !getSystemService(android.os.PowerManager::class.java).isIgnoringBatteryOptimizations(packageName)
+        } catch (e: Exception) {
+            false
+        }
+        if (!battBad) return false
+        val last = Prefs.getLong(this, "setup_shown", 0L)
+        return System.currentTimeMillis() - last > 24L * 60L * 60L * 1000L
     }
 
     /** زرار التحديث بيظهر بس لما الملف يكون متحمّل وسليم. */
