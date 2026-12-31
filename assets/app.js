@@ -167,7 +167,7 @@
      ========================================================== */
 
   var APP_VERSION = "1.0";
-  var BUILD = 121;                    /* بيتزوّد مع كل زيب */
+  var BUILD = 122;                    /* بيتزوّد مع كل زيب */
 
   /* سجل التحديثات: الأحدث فوق. زوّد سطر واحد في الأول لكل تحديث. */
   /* سجل التحديثات: إدخال واحد نضيف — التطبيق لسه بيتعرض لأول مرة،
@@ -1290,7 +1290,17 @@
   function pushMessage(msg) {
     msg.ts = msg.ts || Date.now();
     state.messages.push(msg);
-    if (!state.convId) return Promise.resolve(msg);
+    if (state.temp) return Promise.resolve(msg);
+    /* ١٢٢: المحادثة بتتعمل هنا — أول رسالة بس هي اللي بتعملها */
+    if (!state.convId) {
+      return ensureConversation().then(function (id) {
+        if (!id) return msg;
+        return C.append(id, msg).then(function (row) {
+          if (row && row.id) msg.id = row.id;
+          return refreshConversationsLocal();
+        }).then(function () { return msg; }).catch(function () { return msg; });
+      });
+    }
     return C.append(state.convId, msg).then(function (row) {
       if (row && row.id) msg.id = row.id;
       return refreshConversationsLocal();
@@ -1333,21 +1343,16 @@
     return C.list({ limit: 30 }).then(function (res) {
       state.conversations = keepCounted(res.rows);
       convPage.cursor = res.cursor || "";
-      var pick = null;
-      if (state.convId) {
-        pick = state.conversations.filter(function (c) { return c.id === state.convId; })[0] || null;
-      }
-      if (!pick) pick = state.conversations[0] || null;
-      if (!pick) return C.create("").then(function (c) { return c; });
-      return pick;
-    }).then(function (conv) {
-      state.convId = conv.id;
-      state.settings.lastConv = conv.id;
-      saveSettings();
-      return C.messages(conv.id);
-    }).then(function (rows) {
+      /* ١٢٢: لو مفيش محادثة مفتوحة، مبنعملش واحدة من غير ما المستخدم يبعت */
+      if (!state.convId) return null;
+      return C.messages(state.convId);
+    }).then(function (res) {
       showTyping(false);
-      state.messages = rows || [];
+      if (res) {
+        var rows = rowsOf(res);
+        state.messages = rows;
+        noteChatPage(res, rows);
+      }
       renderAll();
       refreshConversationsLocal();
     }).catch(function (err) {
@@ -2964,6 +2969,10 @@
     /* الـwake lock بيتفك لوحده لما الصفحة تختفي: بنطلبه تاني لما ترجع */
     if (document.visibilityState === "visible" && liveOpen) liveKeepAwake();
   });
+  /* ١٢٢: قفل التطبيق = الشات بيرجع لمحادثة جديدة.
+     مش بنستخدم visibilitychange عشان اختيار صورة بيفتح تطبيق تاني
+     وبيرجّع الصفحة مخفية، وكان هيضيّع المحادثة اللي بيتكلم فيها. */
+  window.addEventListener("pagehide", function () { detachChat(); });
   /* المكالمة بتقفل قبل ما تجهز؟ بنحاول تاني بعد شوية، مرتين بالكتير،
      عشان ما ناكلش حد المحاولات في الدقيقة على السيرفر */
   var liveAttempts = 0, liveRetryTimer = null;
@@ -3238,21 +3247,15 @@
     }
   }
 
-  /* بعد الدخول: نجيب محادثاته، ولو مفيش نبدأ واحدة فاضية */
+  /* بعد الدخول: بنجيب قايمة محادثاته، والشات بيبدأ محادثة جديدة فاضية */
   function openLatestOrNew() {
     return C.list({ limit: 30 }).then(function (res) {
       state.conversations = keepCounted(res.rows);
       convPage.cursor = res.cursor || "";
-      return state.conversations[0] || C.create("");
-    }).then(function (conv) {
-      state.convId = conv.id;
-      state.settings.lastConv = conv.id;
-      saveSettings();
-      return C.messages(conv.id);
-    }).then(function (rows) {
-      state.messages = rows || [];
-      renderAll();
+      startNewChatState();
       refreshConversationsLocal();
+    }).catch(function () {
+      startNewChatState();
     });
   }
 
@@ -3315,6 +3318,102 @@
     return (rows || []).filter(function (r) { return (r.count || 0) > 0; });
   }
 
+  /* ---------- ١٢٢: محادثة جديدة عند الفتح + سحب الرسايل القديمة + التثبيت ---------- */
+
+  /* C.messages بقت بترجّع { rows, has_more, oldest } */
+  function rowsOf(res) {
+    if (!res) return [];
+    if (Array.isArray(res)) return res;
+    return res.rows || [];
+  }
+
+  var chatPage = { loading: false, hasMore: true, oldest: 0 };
+  function resetChatPage() { chatPage.loading = false; chatPage.hasMore = true; chatPage.oldest = 0; }
+  function noteChatPage(res, rows) {
+    var list = rows || rowsOf(res);
+    chatPage.oldest = (res && Number(res.oldest)) || (list[0] && list[0].ts) || 0;
+    chatPage.hasMore = !!(res && res.has_more);
+    chatPage.loading = false;
+  }
+
+  /* محادثة جديدة = حالة فاضية في الذاكرة بس. المحادثة بتتعمل على السيرفر
+     أول ما المستخدم يبعت أول رسالة، مش أول ما يفتح التطبيق */
+  function startNewChatState() {
+    state.convId = "";
+    state.messages = [];
+    state.settings.lastConv = "";
+    saveSettings();
+    resetChatPage();
+    renderAll();
+  }
+
+  /* بنعمل المحادثة مرة واحدة بس، ولو اتنادت أكتر من مرة بنستنى نفس الوعد */
+  var convCreating = null;
+  function ensureConversation() {
+    if (state.convId) return Promise.resolve(state.convId);
+    if (convCreating) return convCreating;
+    convCreating = C.create("").then(function (conv) {
+      convCreating = null;
+      if (!conv || !conv.id) return "";
+      state.convId = conv.id;
+      state.settings.lastConv = conv.id;
+      saveSettings();
+      refreshConversationsLocal();
+      return conv.id;
+    }).catch(function () {
+      convCreating = null;
+      return "";
+    });
+    return convCreating;
+  }
+
+  /* الخروج للقايمة أو قفل التطبيق = الشات بيرجع لمحادثة جديدة */
+  function detachChat() {
+    if (state.temp || state.sending) return;
+    if (!state.convId && !state.messages.length) return;
+    startNewChatState();
+  }
+
+  /* سحب لفوق = نجيب الصفحة اللي قبلها من غير ما القفزة تتغيّر */
+  function loadOlderMessages() {
+    if (chatPage.loading || !chatPage.hasMore) return Promise.resolve();
+    if (state.temp || !state.convId || !state.messages.length) return Promise.resolve();
+    var before = chatPage.oldest || (state.messages[0] && state.messages[0].ts) || 0;
+    if (!before) return Promise.resolve();
+    var el = els.chatScroll;
+    var prevH = el ? el.scrollHeight : 0;
+    var prevTop = el ? el.scrollTop : 0;
+    chatPage.loading = true;
+    return C.messages(state.convId, { before: before, limit: 80 }).then(function (res) {
+      var older = rowsOf(res).filter(function (m) { return m && (m.ts || 0) < before; });
+      chatPage.hasMore = res && res.has_more !== undefined ? !!res.has_more : older.length >= 80;
+      if (!older.length) { chatPage.loading = false; return; }
+      state.messages = older.concat(state.messages);
+      chatPage.oldest = (res && Number(res.oldest)) || (older[0] && older[0].ts) || before;
+      renderAll();
+      if (el) el.scrollTop = prevTop + (el.scrollHeight - prevH);
+    }).catch(function () {
+      /* فشل السحب: بنسكت ونحاول تاني بعدين، مفيش أي رسالة تقنية */
+      chatPage.hasMore = false;
+    }).then(function () {
+      chatPage.loading = false;
+    });
+  }
+
+  /* ١٢٢: تثبيت المحادثة — بتتقفل فوق القايمة */
+  function togglePin(id) {
+    var conv = state.conversations.filter(function (c) { return c.id === id; })[0];
+    if (!conv) return;
+    var next = conv.pinned ? 0 : 1;
+    conv.pinned = next;
+    renderConversations();
+    C.pin(id, next).catch(function () {
+      conv.pinned = next ? 0 : 1;
+      renderConversations();
+      toast("مش قادر أثبّتها دلوقتي، جرّب بعد شوية");
+    });
+  }
+
   /* القايمة من المصدر (السيرفر لو داخل، وإلا الجهاز) */
   var convRefreshedAt = 0;
   function refreshConversations(force) {
@@ -3357,7 +3456,11 @@
   function renderConversations() {
     var box = $("convList");
     var empty = $("convEmpty");
-    var rows = state.conversations;
+    /* ١٢٢: المثبّت فوق، والباقي بترتيبه */
+    var rows = state.conversations.slice().sort(function (a, b) {
+      var pa = a.pinned ? 1 : 0, pb = b.pinned ? 1 : 0;
+      return pb - pa;
+    });
 
     if (!rows.length) {
       box.innerHTML = "";
@@ -3396,6 +3499,8 @@
   }
 
   function openDrawer() {
+    /* ١٢٢: الخروج للقايمة = الشات بيرجع لمحادثة جديدة */
+    detachChat();
     drawer.open = true;
     paintReportBtn();
     renderConversations();
@@ -3438,6 +3543,12 @@
     });
     if (row) row.classList.add("menu-open");
     menu.classList.remove("hidden");
+    /* ١٢٢: نص زرار التثبيت حسب حالة المحادثة */
+    var pinLabel = $("convMenuPinLabel");
+    if (pinLabel) {
+      var cv = state.conversations.filter(function (c) { return c.id === id; })[0];
+      pinLabel.textContent = cv && cv.pinned ? "إلغاء التثبيت" : "تثبيت";
+    }
 
     var rect = row.getBoundingClientRect();
     var mw = menu.offsetWidth || 170;
@@ -3456,10 +3567,13 @@
       $("tempBanner").classList.add("hidden");
     }
     if (id === state.convId) return Promise.resolve();
-    return C.messages(id).then(function (rows) {
+    resetChatPage();
+    return C.messages(id).then(function (res) {
+      var rows = rowsOf(res);
       state.convId = id;
-      state.messages = rows || [];
+      state.messages = rows;
       state.settings.lastConv = id;
+      noteChatPage(res, rows);
       saveSettings();
       renderAll();
       refreshConversationsLocal();
@@ -3475,22 +3589,11 @@
       state.temp = false;
       $("tempBanner").classList.add("hidden");
     }
-    if (state.messages.length === 0 && state.convId) {
-      els.input.value = "";
-      autoGrow();
-      return Promise.resolve();
-    }
-    return C.create("").then(function (conv) {
-      state.convId = conv.id;
-      state.messages = [];
-      state.settings.lastConv = conv.id;
-      saveSettings();
-      els.input.value = "";
-      autoGrow();
-      renderAll();
-      refreshConversationsLocal();
-      return conv;
-    });
+    /* ١٢٢: محادثة جديدة في الواجهة بس — بتتعمل على السيرفر مع أول رسالة */
+    startNewChatState();
+    els.input.value = "";
+    autoGrow();
+    return Promise.resolve();
   }
 
   /* الدردشة المؤقتة: في الذاكرة بس، مفيش أي تخزين ولا conversationId للسيرفر */
@@ -3557,21 +3660,18 @@
     var id = drawer.deleteFor;
     closeDelete();
     if (!id) return;
+    /* ١٢٢: بتتشال من القايمة على طول، والرجوع لو السيرفر رفض */
+    var before = state.conversations.slice();
+    var wasOpen = id === state.convId;
+    state.conversations = state.conversations.filter(function (c) { return c.id !== id; });
+    if (wasOpen) startNewChatState();
+    renderConversations();
     C.remove(id).then(function () {
-      if (id === state.convId) {
-        state.convId = "";
-        state.messages = [];
-        return C.create("").then(function (conv) {
-          state.convId = conv.id;
-          state.settings.lastConv = conv.id;
-          saveSettings();
-        });
-      }
-    }).then(function () {
-      renderAll();
       return refreshConversationsLocal();
     }).catch(function () {
-      toast("لا أستطيع حذفها الآن");
+      state.conversations = before;
+      renderConversations();
+      toast("مش قادر أحذفها دلوقتي، جرّب بعد شوية");
     });
   }
 
@@ -3624,6 +3724,13 @@
       if (list.scrollTop + list.clientHeight > list.scrollHeight - 140) loadMoreConversations();
     });
 
+    /* ١٢٢: سحب الشات لفوق = بنجيب الرسايل الأقدم */
+    if (els.chatScroll) {
+      els.chatScroll.addEventListener("scroll", function () {
+        if (els.chatScroll.scrollTop < 90) loadOlderMessages();
+      }, { passive: true });
+    }
+
     window.addEventListener("online", function () {
       if (state.convId) refreshConversations();
     });
@@ -3634,7 +3741,9 @@
       var id = drawer.menuFor;
       closeConvMenu();
       if (!id) return;
-      if (b.getAttribute("data-act") === "rename") openRename(id);
+      var act = b.getAttribute("data-act");
+      if (act === "pin") togglePin(id);
+      else if (act === "rename") openRename(id);
       else openDelete(id);
     });
 
@@ -9023,80 +9132,39 @@
           return;
         }
 
-        var pick = null;
-        if (state.settings.lastConv) {
-          pick = convs.filter(function (c) { return c.id === state.settings.lastConv; })[0] || null;
-        }
-        if (!pick && convs.length) pick = convs[0];
+        /* ١٢٢: التطبيق بيفتح على محادثة جديدة دايمًا.
+           مفيش تحميل لآخر محادثة ولا لآخر رسايل — المحادثة القديمة
+           بتتفتح بس لما المستخدم يختارها من القايمة. */
+        state.convId = "";
+        state.messages = [];
+        state.settings.lastConv = "";
+        saveSettings();
+        resetChatPage();
+        renderAll();
+        renderMemory();
 
-        if (T.hasBackend() && !T.getSession()) {
-          /* مفيش دخول: مفيش محادثات ولا شات، شاشة جوجل بس.
-             لو الجلسة كانت منتهية، بنقول السبب صريح. */
-          showAuth(pendingAuthMsg || (sessionExpiredAtBoot ? AUTH_EXPIRED_MSG : ""));
-          registerSW();
+        if (!T.hasBackend() && !state.settings.onboarded) {
+          $("welcomeSheet").classList.remove("hidden");
+          $("welcomeSheet").setAttribute("aria-hidden", "false");
+        }
+        maybeNudgeGuest();
+        maybeProfileGate();
+        handleUrlParams();
+        registerSW();
+        /* بعد ما الاتصال بالسيرفر بقى شغال، بنجيب قايمة المحادثات منه بس.
+           كده اللي داخل تاني على جهاز جديد بيشوف محادثاته، والشات نفسه
+           بيفضل محادثة جديدة لحد ما يختار. */
+        if (!T.hasBackend() || !T.getSession()) {
+          if (listFail && !state.messages.length) chatLoadFailed({ status: listFail.status, message: listFail.code });
           return;
         }
-
-        /* الأول: اللي متخزن على الجهاز، عشان الشاشة تبقى فيها حاجة على طول */
-        if (pick && pick.id) {
-          try {
-            C.cached(pick.id).then(function (rows) {
-              if (rows && rows.length && !state.messages.length && !state.convId) {
-                state.convId = pick.id;
-                state.messages = rows;
-                renderAll();
-              }
-            }).catch(function () {});
-          } catch (e) {}
-        }
-
-        return (pick ? Promise.resolve(pick) : C.create("")).then(function (conv) {
-          state.convId = conv.id;
-          state.settings.lastConv = conv.id;
-          saveSettings();
-          return C.messages(conv.id);
-        }).then(function (rows) {
-          state.messages = rows || [];
-          renderAll();
-          renderMemory();
-
-          if (!T.hasBackend() && !state.settings.onboarded) {
-            $("welcomeSheet").classList.remove("hidden");
-            $("welcomeSheet").setAttribute("aria-hidden", "false");
-          }
-          maybeNudgeGuest();
-          maybeProfileGate();
-          handleUrlParams();
-          registerSW();
-          /* بعد ما الاتصال بالسيرفر بقى شغال، بنجيب قايمة المحادثات منه.
-             كده اللي داخل تاني على جهاز جديد بيشوف محادثاته، ولو السيرفر
-             رفض والكاش فاضي بنقول السبب بدل شات فاضي. */
-          if (!T.hasBackend() || !T.getSession()) {
-            if (listFail && !state.messages.length) chatLoadFailed({ status: listFail.status, message: listFail.code });
-            return;
-          }
-          return C.list({ limit: 30 }).then(function (res) {
-            state.conversations = keepCounted(res.rows);
-            convPage.cursor = res.cursor || "";
-            refreshConversationsLocal();
-            var lf = null;
-            try { lf = C.lastFailure && C.lastFailure(); } catch (e) {}
-            var newest = state.conversations[0];
-            if (newest && !state.messages.length && newest.id !== state.convId) {
-              return C.messages(newest.id).then(function (rows) {
-                if (rows && rows.length) {
-                  state.convId = newest.id;
-                  state.messages = rows;
-                  state.settings.lastConv = newest.id;
-                  saveSettings();
-                  renderAll();
-                }
-              });
-            }
-            if (lf && !state.messages.length) chatLoadFailed({ status: lf.status, message: lf.code });
-          }).catch(function (err) {
-            chatLoadFailed(err);
-          });
+        return C.list({ limit: 30 }).then(function (res) {
+          state.conversations = keepCounted(res.rows);
+          convPage.cursor = res.cursor || "";
+          refreshConversationsLocal();
+          var lf = null;
+          try { lf = C.lastFailure && C.lastFailure(); } catch (e) {}
+          if (lf && !state.messages.length) chatLoadFailed({ status: lf.status, message: lf.code });
         }).catch(function (err) {
           /* أي فشل في التحميل بيتقال في الشات، والشاشة مبتفضلش فاضية */
           chatLoadFailed(err);

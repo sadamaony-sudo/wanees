@@ -234,6 +234,10 @@ window.WaneesConvo = (function () {
       });
     },
 
+    pin: function (id, on) {
+      return local.putConversation({ id: id, pinned: on ? 1 : 0 }).then(function () { return true; });
+    },
+
     messages: function (id) {
       return openDB().then(function (db) {
         return txReq(db, "conv_messages", "readonly", function (t) {
@@ -300,7 +304,8 @@ window.WaneesConvo = (function () {
               title: conv.title || cur.title || "",
               created_at: conv.created_at || cur.created_at || Date.now(),
               updated_at: Math.max(conv.updated_at || 0, cur.updated_at || 0),
-              count: conv.count != null ? conv.count : (cur.count || 0)
+              count: conv.count != null ? conv.count : (cur.count || 0),
+              pinned: conv.pinned != null ? conv.pinned : (cur.pinned || 0)
             };
             s.put(row);
           };
@@ -423,7 +428,8 @@ window.WaneesConvo = (function () {
         title: c.title || "",
         created_at: c.created_at || 0,
         updated_at: c.updated_at || 0,
-        count: c.message_count != null ? c.message_count : (c.count || 0)
+        count: c.message_count != null ? c.message_count : (c.count || 0),
+        pinned: c.pinned ? 1 : 0
       };
     }
 
@@ -552,19 +558,45 @@ window.WaneesConvo = (function () {
         });
       },
 
-      messages: function (id) {
-        if (!online()) return cache.messages(id);
-        return call("GET", "/api/conversations/" + encodeURIComponent(id) + "/messages?limit=500")
-          .then(function (j) {
-            var rows = (j.messages || []).map(mapMsg);
-            /* لو السيرفر رجّع صفر رسايل، منمسحش اللي على الجهاز */
-            lastFail = null;
-            if (!rows.length) return cache.messages(id);
-            return cache.replaceMessages(id, rows);
-          })
-          .catch(function (e) {
-            lastFail = { status: (e && e.status) || 0, code: String((e && e.message) || "") };
-            return cache.messages(id);
+      /* ١٢٢: بترجّع { rows, has_more, oldest } وبقت بتقبل { limit, before }
+         عشان الشات يقدر يجيب الصفحات القديمة وهو بيتسحب لفوق */
+      messages: function (id, opts) {
+        opts = opts || {};
+        var before = Number(opts.before) || 0;
+        var limit = Number(opts.limit) || (before ? 80 : 500);
+        function fromCache() {
+          return cache.messages(id).then(function (rows) {
+            return { rows: rows || [], has_more: false, oldest: (rows && rows[0] && rows[0].ts) || 0 };
+          });
+        }
+        if (!online()) return fromCache();
+        var q = "/api/conversations/" + encodeURIComponent(id) + "/messages?limit=" + limit;
+        if (before) q += "&before=" + encodeURIComponent(before);
+        return call("GET", q).then(function (j) {
+          var rows = (j.messages || []).map(mapMsg);
+          var oldest = Number(j.oldest) || (rows[0] && rows[0].ts) || 0;
+          var hasMore = j.has_more != null ? !!j.has_more : rows.length >= limit;
+          lastFail = null;
+          /* صفحة قديمة: مبتلمسش الكاش خالص، بترجع زي ما هي */
+          if (before) return { rows: rows, has_more: hasMore, oldest: oldest };
+          /* لو السيرفر رجّع صفر رسايل، منمسحش اللي على الجهاز */
+          if (!rows.length) return fromCache();
+          return cache.replaceMessages(id, rows).then(function (merged) {
+            return { rows: merged || rows, has_more: hasMore, oldest: oldest };
+          });
+        }).catch(function (e) {
+          lastFail = { status: (e && e.status) || 0, code: String((e && e.message) || "") };
+          return fromCache();
+        });
+      },
+
+      /* ١٢٢: تثبيت/إلغاء تثبيت المحادثة */
+      pin: function (id, on) {
+        var val = on ? 1 : 0;
+        if (!online()) return cache.putConversation({ id: id, pinned: val }).then(function () { return true; });
+        return call("PATCH", "/api/conversations/" + encodeURIComponent(id), { pinned: val })
+          .then(function () {
+            return cache.putConversation({ id: id, pinned: val }).then(function () { return true; });
           });
       },
 
@@ -604,7 +636,18 @@ window.WaneesConvo = (function () {
     create: function (title) { return adapter.create(title); },
     rename: function (id, title) { return adapter.rename(id, title); },
     remove: function (id) { return adapter.remove(id); },
-    messages: function (id) { return adapter.messages(id); },
+    /* ١٢٢: بترجّع دايمًا { rows, has_more, oldest } */
+    messages: function (id, opts) {
+      return adapter.messages(id, opts).then(function (res) {
+        if (!res) return { rows: [], has_more: false, oldest: 0 };
+        if (Array.isArray(res)) return { rows: res, has_more: false, oldest: (res[0] && res[0].ts) || 0 };
+        return { rows: res.rows || [], has_more: !!res.has_more, oldest: Number(res.oldest) || 0 };
+      });
+    },
+    pin: function (id, on) {
+      if (!adapter.pin) return Promise.resolve(false);
+      return adapter.pin(id, on);
+    },
     /* اللي على الجهاز بس، من غير أي نداء للسيرفر: بنعرضه أول حاجة */
     cached: function (id) {
       return local.messages(id).catch(function () { return []; });
