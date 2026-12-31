@@ -8314,7 +8314,7 @@
     if (btn) { btn.disabled = true; btn.textContent = T18("جارٍ إرسال الرمز…"); }
     phoneAuthMessage("", false);
     phoneAuthLock(true);
-    phoneAuthRequest("/api/auth/wa/otp/start", { phone: phone }).then(function (result) {
+    phoneAuthRequest("/api/auth/wa/otp/start", { phone: phone, lang: (function () { try { return (window.WaneesI18n && window.WaneesI18n.getLang && window.WaneesI18n.getLang()) === "en" ? "en" : "ar"; } catch (e) { return "ar"; } })() }).then(function (result) {
       if (requestId !== phoneAuthState.requestId) return;
       phoneAuthSetStep("code");
       var code = $("phoneCode");
