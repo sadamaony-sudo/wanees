@@ -167,7 +167,7 @@
      ========================================================== */
 
   var APP_VERSION = "1.0";
-  var BUILD = 116;                    /* بيتزوّد مع كل زيب */
+  var BUILD = 117;                    /* بيتزوّد مع كل زيب */
 
   /* سجل التحديثات: الأحدث فوق. زوّد سطر واحد في الأول لكل تحديث. */
   /* سجل التحديثات: إدخال واحد نضيف — التطبيق لسه بيتعرض لأول مرة،
@@ -395,7 +395,7 @@
       showAuth(authErrorMessage(err));
     }).then(function () {
       var b2 = $("guestBtn");
-      if (b2) { b2.disabled = false; b2.textContent = "أو حاول كضيف"; }
+      if (b2) { b2.disabled = false; b2.textContent = T18("المتابعة كضيف"); }
     });
   }
 
@@ -520,18 +520,18 @@
   /* رسالة عربية واضحة لأخطاء جوجل بدل «حصل خطأ» */
   function oauthErrorText(code) {
     var e = String(code || "");
-    if (!e) return "لم يكتمل تسجيل الدخول. حاول مرة أخرى.";
-    if (e === "access_denied") return "لقد ألغيت تسجيل الدخول. حاول مرة أخرى وقتما تشاء.";
+    if (!e) return T18("لم يكتمل تسجيل الدخول. حاول مرة أخرى.");
+    if (e === "access_denied") return T18("ألغيت تسجيل الدخول. يمكنك المحاولة مرة أخرى.");
     if (e === "redirect_uri_mismatch") {
-      return "رفض جوجل إعادتك إلى التطبيق: يجب تسجيل الرابط https://sadamaony-sudo.github.io/wanees/ كـAuthorized redirect URI في إعدادات جوجل. تواصل مع صاحب التطبيق.";
+      return T18("تعذر إكمال تسجيل الدخول عبر جوجل. أضف رابط التطبيق إلى عناوين إعادة التوجيه المسموح بها في إعدادات جوجل، أو تواصل مع مالك التطبيق.");
     }
     if (e === "invalid_client" || e === "unauthorized_client") {
-      return "إعدادات الدخول بجوجل غير مضبوطة (مفتاح التطبيق). تواصل مع صاحب التطبيق.";
+      return T18("إعدادات تسجيل الدخول عبر جوجل غير مكتملة. تواصل مع مالك التطبيق.");
     }
     if (e === "invalid_request" || e === "unsupported_response_type" || e === "invalid_scope") {
-      return "طلب الدخول بجوجل غير صحيح. حاول مرة أخرى بعد قليل.";
+      return T18("طلب تسجيل الدخول غير صحيح. حاول مرة أخرى بعد قليل.");
     }
-    return "الدخول مكتملش (" + e + "). حاول مرة أخرى.";
+    return T18("لم يكتمل تسجيل الدخول. حاول مرة أخرى.");
   }
 
   function handleOAuthHash() {
@@ -5378,6 +5378,30 @@
       });
     });
 
+    var phoneCodeField = $("phoneCode");
+    if (phoneCodeField) phoneCodeField.addEventListener("input", function () {
+      var clean = phoneAsciiDigits(phoneCodeField.value).replace(/\D/g, "").slice(0, 6);
+      if (clean !== phoneCodeField.value) phoneCodeField.value = clean;
+    });
+    var phoneStartForm = $("phoneStartForm");
+    if (phoneStartForm) phoneStartForm.addEventListener("submit", phoneAuthSendCode);
+    var phoneVerifyForm = $("phoneVerifyForm");
+    if (phoneVerifyForm) phoneVerifyForm.addEventListener("submit", phoneAuthVerify);
+    var phoneLoginButton = $("phoneLoginBtn");
+    if (phoneLoginButton) phoneLoginButton.addEventListener("click", phoneAuthOpen);
+    var phoneBackButton = $("phoneAuthBack");
+    if (phoneBackButton) phoneBackButton.addEventListener("click", phoneAuthReset);
+    var phoneChangeButton = $("phoneChangeNumber");
+    if (phoneChangeButton) phoneChangeButton.addEventListener("click", function () {
+      phoneAuthState.phone = "";
+      phoneAuthSetStep("phone");
+      var input = $("phoneNumber");
+      if (input) { input.value = ""; setTimeout(function () { try { input.focus(); } catch (e) {} }, 80); }
+    });
+    var phoneResendButton = $("phoneResendButton");
+    if (phoneResendButton) phoneResendButton.addEventListener("click", function () {
+      if (!phoneResendButton.disabled) phoneAuthSendCode();
+    });
     $("googleBtn").addEventListener("click", startGoogleSignIn);
     var isb = $("inviteShareBtn");
     if (isb) isb.addEventListener("click", shareInvite);
@@ -8074,7 +8098,7 @@
     try { return countryName(cc) || cc; } catch (e) { return cc; }
   }
 
-  var AUTH_EXPIRED_MSG = "انتهى وقت الجلسة. سجّل الدخول مرة أخرى لنكمل من حيث توقفنا.";
+  var AUTH_EXPIRED_MSG = T18("انتهت الجلسة. سجّل الدخول مرة أخرى للمتابعة من حيث توقفت.");
   var pendingAuthMsg = "";
 
   /* الجلسة خلصت في أي وقت: بنمسحها، بنقفل أي مكالمة شغالة، وبنعرض
@@ -8097,6 +8121,7 @@
 
   function hideAuth() {
     pendingAuthMsg = "";
+    phoneAuthReset();
     try { quotaResetIfNewDay(); paintQuota(); } catch (e) {}
     $("authScreen").classList.remove("open");
     $("authScreen").setAttribute("aria-hidden", "true");
@@ -8105,11 +8130,248 @@
   function authErrorMessage(err) {
     var code = String((err && err.message) || "").toLowerCase();
     var st = err && err.status;
-    if (code.indexOf("bad_token") >= 0 || st === 401) return "لم يُرجع جوجل حسابًا صالحًا. حاول تسجيل الدخول مرة أخرى.";
-    if (code.indexOf("no-backend") >= 0) return "التطبيق غير متاح الآن. حاول مرة أخرى بعد شوية.";
-    if (st >= 500) return "السيرفر مشغول الآن. حاول مرة أخرى بعد لحظات.";
-    if (!navigator.onLine) return "الإنترنت متوقف لديك. أعد تشغيله وحاول مرة أخرى.";
-    return "الدخول مكمّلش. حاول مرة أخرى.";
+    if (code.indexOf("bad_token") >= 0 || st === 401) return T18("تعذر التحقق من حساب جوجل. حاول تسجيل الدخول مرة أخرى.");
+    if (code.indexOf("no-backend") >= 0) return T18("التطبيق غير متاح الآن. حاول مرة أخرى بعد قليل.");
+    if (st >= 500) return T18("الخادم مشغول الآن. حاول مرة أخرى بعد لحظات.");
+    if (!navigator.onLine) return T18("الاتصال بالإنترنت غير متاح. تحقّق منه وحاول مرة أخرى.");
+    return T18("لم يكتمل تسجيل الدخول. حاول مرة أخرى.");
+  }
+
+  /* دخول برقم مصري عبر كود واتساب */
+  var phoneAuthState = { phone: "", busy: false, timer: null, resendUntil: 0, requestId: 0 };
+
+  function phoneAsciiDigits(value) {
+    return String(value || "")
+      .replace(/[٠-٩]/g, function (d) { return String(d.charCodeAt(0) - 1632); })
+      .replace(/[۰-۹]/g, function (d) { return String(d.charCodeAt(0) - 1776); });
+  }
+
+  function phoneAuthDisplayDigits(value) {
+    var text = String(value);
+    var lang = "ar";
+    try { lang = window.WaneesI18n.getLang(); } catch (e) {}
+    return lang === "en" ? text : text.replace(/[0-9]/g, function (digit) { return String.fromCharCode(digit.charCodeAt(0) + 1584); });
+  }
+
+  function normalizeEgyptianPhone(value) {
+    var digits = phoneAsciiDigits(value).replace(/\D/g, "");
+    if (digits.indexOf("00") === 0) digits = digits.slice(2);
+    var national = digits;
+    if (national.indexOf("20") === 0) {
+      national = national.slice(2);
+      if (national.length === 11 && national.charAt(0) === "0") national = national.slice(1);
+      if (/^1[0125]\d{8}$/.test(national)) return "20" + national;
+      return "";
+    }
+    if (/^01[0125]\d{8}$/.test(national)) return "20" + national.slice(1);
+    return "";
+  }
+
+  function phoneAuthMessage(text, error) {
+    var el = $("phoneAuthMsg");
+    if (!el) return;
+    el.textContent = text || "";
+    el.classList.toggle("error", !!error);
+  }
+
+  function phoneAuthSetStep(step) {
+    $("phoneNumberStep").hidden = step !== "phone";
+    $("phoneCodeStep").hidden = step !== "code";
+    var sub = $("authSub");
+    if (sub) sub.textContent = step === "code"
+      ? T18("أدخل الرمز المرسل إليك عبر واتساب.")
+      : T18("أدخل رقم هاتفك لإرسال رمز التحقق عبر واتساب.");
+    phoneAuthMessage("", false);
+  }
+
+  function phoneAuthOpen() {
+    phoneAuthReset();
+    var methods = $("authMethods"), panel = $("phoneAuthPanel"), title = $("authTitle");
+    if (methods) methods.hidden = true;
+    if (panel) panel.hidden = false;
+    if (title) title.textContent = T18("تسجيل الدخول برقم الهاتف");
+    phoneAuthState.phone = "";
+    phoneAuthState.busy = false;
+    phoneAuthState.requestId += 1;
+    phoneAuthSetStep("phone");
+    var start = $("phoneStartButton");
+    if (start) { start.disabled = false; start.textContent = T18("أرسل رمز التحقق عبر واتساب"); }
+    var input = $("phoneNumber");
+    if (input) { input.value = ""; setTimeout(function () { try { input.focus(); } catch (e) {} }, 120); }
+  }
+
+  function phoneAuthReset() {
+    if (phoneAuthState.timer) { clearInterval(phoneAuthState.timer); phoneAuthState.timer = null; }
+    phoneAuthState.phone = "";
+    phoneAuthState.busy = false;
+    phoneAuthState.resendUntil = 0;
+    phoneAuthState.requestId += 1;
+    var methods = $("authMethods"), panel = $("phoneAuthPanel");
+    if (methods) methods.hidden = false;
+    if (panel) panel.hidden = true;
+    var title = $("authTitle"), sub = $("authSub");
+    if (title) title.textContent = T18("أهلًا بك");
+    if (sub) sub.textContent = T18("سجّل الدخول للمتابعة.");
+    ["phoneNumber", "phoneCode"].forEach(function (id) { var el = $(id); if (el) { el.value = ""; el.disabled = false; } });
+    phoneAuthMessage("", false);
+    var countdown = $("phoneResendCountdown");
+    if (countdown) countdown.textContent = "";
+    var resend = $("phoneResendButton");
+    if (resend) { resend.disabled = true; resend.textContent = T18("إعادة إرسال الرمز"); }
+    var startBtn = $("phoneStartButton");
+    if (startBtn) { startBtn.disabled = false; startBtn.textContent = T18("أرسل رمز التحقق عبر واتساب"); }
+    var verifyBtn = $("phoneVerifyButton");
+    if (verifyBtn) { verifyBtn.disabled = false; verifyBtn.textContent = T18("تأكيد الرمز"); }
+    ["phoneAuthBack", "phoneChangeNumber"].forEach(function (id) { var el = $(id); if (el) el.disabled = false; });
+  }
+
+  function phoneAuthCountdown(seconds) {
+    if (phoneAuthState.timer) { clearInterval(phoneAuthState.timer); phoneAuthState.timer = null; }
+    var total = Math.max(0, Math.ceil(Number(seconds) || 0));
+    phoneAuthState.resendUntil = Date.now() + total * 1000;
+    var btn = $("phoneResendButton"), label = $("phoneResendCountdown");
+    function tick() {
+      var left = Math.max(0, Math.ceil((phoneAuthState.resendUntil - Date.now()) / 1000));
+      if (btn) {
+        btn.disabled = left > 0 || phoneAuthState.busy;
+        btn.textContent = T18("إعادة إرسال الرمز");
+      }
+      if (label) {
+        var time = ("0" + Math.floor(left / 60)).slice(-2) + ":" + ("0" + (left % 60)).slice(-2);
+        var displayTime = phoneAuthDisplayDigits(time);
+        label.textContent = left ? (T18("إعادة إرسال الرمز بعد") + " " + displayTime) : "";
+      }
+      if (!left && phoneAuthState.timer) { clearInterval(phoneAuthState.timer); phoneAuthState.timer = null; }
+    }
+    tick();
+    if (total) phoneAuthState.timer = setInterval(tick, 1000);
+  }
+
+  function phoneAuthRequest(path, body) {
+    var base = T.backend();
+    if (!base) return Promise.reject({ status: 0, code: "no-backend" });
+    return fetch(base + path, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body)
+    }).then(function (res) {
+      return res.json().catch(function () { return {}; }).then(function (payload) {
+        if (!res.ok) throw { status: res.status, code: String(payload.error || ""), payload: payload };
+        return payload;
+      });
+    });
+  }
+
+  function phoneAuthErrorText(err) {
+    var payload = (err && err.payload) || {};
+    var code = String((err && err.code) || payload.error || "").toLowerCase();
+    var status = Number(err && err.status) || 0;
+    if (code === "bad_phone") return T18("أدخل رقم هاتف مصريًا صحيحًا.");
+    if (code === "phone_taken") return T18("هذا الرقم مرتبط بحساب آخر.");
+    if (code === "code_expired") return T18("انتهت صلاحية الرمز. أرسل رمزًا جديدًا.");
+    if (code === "code_wrong") {
+      var left = Number(payload.attempts_left);
+      if (isFinite(left) && left >= 0) {
+        return T18("الرمز غير صحيح، المحاولات المتبقية:") + " " + phoneAuthDisplayDigits(left) + ".";
+      }
+      return T18("الرمز غير صحيح. حاول مرة أخرى.");
+    }
+    if (status === 429 || code === "rate_limited" || code === "too_many_attempts") return T18("طلبات كثيرة. حاول مرة أخرى بعد قليل.");
+    if (!navigator.onLine || code === "failed to fetch" || (err && /fetch/i.test(String(err.message || "")))) {
+      return T18("تعذر التحقق من الرمز. تحقق من اتصالك بالإنترنت وحاول مرة أخرى.");
+    }
+    return $("phoneCodeStep").hidden
+      ? T18("تعذر إرسال الرمز الآن. حاول مرة أخرى بعد قليل.")
+      : T18("تعذر التحقق من الرمز الآن. حاول مرة أخرى بعد قليل.");
+  }
+
+  function phoneAuthLock(lock) {
+    phoneAuthState.busy = !!lock;
+    ["phoneAuthBack", "phoneChangeNumber", "phoneNumber", "phoneCode"].forEach(function (id) { var el = $(id); if (el) el.disabled = !!lock; });
+    var resend = $("phoneResendButton");
+    if (resend) resend.disabled = !!lock || Date.now() < phoneAuthState.resendUntil;
+  }
+
+  function phoneAuthSendCode(event) {
+    if (event) event.preventDefault();
+    if (phoneAuthState.busy) return;
+    var codeStep = !$('phoneCodeStep').hidden;
+    var phone = codeStep ? phoneAuthState.phone : normalizeEgyptianPhone($("phoneNumber").value);
+    if (!phone) { phoneAuthMessage(T18("أدخل رقم هاتف مصريًا صحيحًا."), true); return; }
+    phoneAuthState.phone = phone;
+    var requestId = ++phoneAuthState.requestId;
+    var btn = $("phoneStartButton");
+    if (btn) { btn.disabled = true; btn.textContent = T18("جارٍ إرسال الرمز…"); }
+    phoneAuthMessage("", false);
+    phoneAuthLock(true);
+    phoneAuthRequest("/api/auth/wa/otp/start", { phone: phone }).then(function (result) {
+      if (requestId !== phoneAuthState.requestId) return;
+      phoneAuthSetStep("code");
+      var code = $("phoneCode");
+      if (code) { code.value = ""; setTimeout(function () { try { code.focus(); } catch (e) {} }, 100); }
+      phoneAuthCountdown(Number(result.expires_in) || 300);
+    }).catch(function (err) {
+      if (requestId !== phoneAuthState.requestId) return;
+      phoneAuthMessage(phoneAuthErrorText(err), true);
+    }).then(function () {
+      if (requestId !== phoneAuthState.requestId) return;
+      phoneAuthLock(false);
+      if (btn) { btn.disabled = false; btn.textContent = T18("أرسل رمز التحقق عبر واتساب"); }
+    });
+  }
+
+  function phoneAuthVerify(event) {
+    if (event) event.preventDefault();
+    if (phoneAuthState.busy) return;
+    var field = $("phoneCode");
+    var code = phoneAsciiDigits(field ? field.value : "").replace(/\D/g, "").slice(0, 6);
+    if (field) field.value = code;
+    if (code.length !== 6) { phoneAuthMessage(T18("أدخل الرمز المكوّن من ٦ أرقام."), true); return; }
+    var requestId = ++phoneAuthState.requestId;
+    var btn = $("phoneVerifyButton");
+    if (btn) { btn.disabled = true; btn.textContent = T18("جارٍ التحقق…"); }
+    phoneAuthMessage("", false);
+    phoneAuthLock(true);
+    phoneAuthRequest("/api/auth/wa/otp/verify", { phone: phoneAuthState.phone, code: code }).then(function (sess) {
+      if (requestId !== phoneAuthState.requestId) return;
+      phoneAuthComplete(sess);
+    }).catch(function (err) {
+      if (requestId !== phoneAuthState.requestId) return;
+      phoneAuthMessage(phoneAuthErrorText(err), true);
+    }).then(function () {
+      if (requestId !== phoneAuthState.requestId) return;
+      phoneAuthLock(false);
+      if (btn) { btn.disabled = false; btn.textContent = T18("تأكيد الرمز"); }
+      if (field) field.value = "";
+    });
+  }
+
+  function phoneAuthComplete(sess) {
+    if (!sess || !sess.token) { phoneAuthMessage(T18("تعذر التحقق من الرمز. تحقق من اتصالك بالإنترنت وحاول مرة أخرى."), true); return; }
+    phoneAuthReset();
+    try { rememberDevice(sess.device_id); } catch (e) {}
+    saveSession(sess);
+    applyTransportConfig();
+    applyConvoAdapter();
+    if (appRedirectOn()) {
+      appRedirected = true;
+      handOffToApp(sess.token);
+      return;
+    }
+    hideAuth();
+    state.settings.onboarded = true;
+    saveSettings();
+    $("guestNudge").classList.add("hidden");
+    openLatestOrNew().then(function () {
+      fillSettingsForm();
+      refreshConversations();
+      maybeProfileGate();
+      toast(T18("تم تسجيل الدخول."));
+    }).catch(function () {
+      fillSettingsForm();
+      maybeProfileGate();
+      toast(T18("تم تسجيل الدخول."));
+    });
   }
 
   function logout() {
