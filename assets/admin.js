@@ -1653,14 +1653,18 @@
     $("waNewMsg").classList.add("hidden");
     $("waNewPhone").value = "";
     $("waNewName").value = "";
-    if (!waTpls.length) {
-      api("/api/admin/wa/templates").then(function (j) {
-        waTpls = (j && j.templates) || [];
-        paintWaNewTpl();
-      }).catch(function () { paintWaNewTpl(); });
-    } else {
+    api("/api/admin/wa/templates?refresh=1").then(function (j) {
+      waTpls = (j && j.templates) || [];
+      waTplSyncFailed = !!(j && j.sync && j.sync.ok === false);
+      if (waTplSyncFailed) {
+        var m0 = $("waNewMsg");
+        if (m0) {
+          m0.textContent = "ميتا رفضت قراءة القوالب: " + String((j.sync && j.sync.error) || "") + ". لو القوالب متعملة من واتساب مانجر، لازم حساب واتساب يتخصّص للـsystem user الأول عشان اللوحة تشوفها.";
+          m0.classList.remove("hidden");
+        }
+      }
       paintWaNewTpl();
-    }
+    }).catch(function () { paintWaNewTpl(); });
   }
 
   function paintWaNewTpl() {
@@ -1752,9 +1756,11 @@
   }
 
   var waGreetAsked = false;
+  var waTplSyncFailed = false;
   /* نص قالب الترحيب اللي صدام حدده بالحرف — بنقدّمه لميتا مرة واحدة أوتوماتيك */
   function autoGreetingTpl() {
     if (waGreetAsked) return;
+    if (waTplSyncFailed) return;
     waGreetAsked = true;
     var msg = $("waNewMsg");
     api("/api/admin/wa/newchat/greeting", {}).then(function (j) {
