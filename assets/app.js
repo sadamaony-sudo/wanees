@@ -167,7 +167,7 @@
      ========================================================== */
 
   var APP_VERSION = "1.0";
-  var BUILD = 119;                    /* بيتزوّد مع كل زيب */
+  var BUILD = 120;                    /* بيتزوّد مع كل زيب */
 
   /* سجل التحديثات: الأحدث فوق. زوّد سطر واحد في الأول لكل تحديث. */
   /* سجل التحديثات: إدخال واحد نضيف — التطبيق لسه بيتعرض لأول مرة،
@@ -628,7 +628,10 @@
           pendingInviteMsg = inviteRejectText(ierr);
         }
       } catch (e) {}
-      saveSession(sess);
+      /* لو الرد جه من غير توكن (ربط طريقة على حساب قائم) بنحافظ على الجلسة الحالية */
+      var keepSess = (sess && sess.token) ? sess : (T.getSession && T.getSession());
+      if (!keepSess || !keepSess.token) throw { status: 401, code: "no_token" };
+      saveSession(keepSess);
       applyTransportConfig();
       applyConvoAdapter();
       /* ١١٠: لو الصفحة اتفتحت للتطبيق، بنسلّم التوكن ونقف هنا */

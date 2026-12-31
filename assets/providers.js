@@ -937,9 +937,15 @@
         /* كود الدعوة اختياري: لو مكتوب بيتبعت مع نفس نداء الدخول */
         var code = String(inviteCode || "").trim().toUpperCase();
         if (code) body.invite_code = code.slice(0, 12);
+        /* جلسة موجودة (داخل أصلاً كضيف أو برقم)؟ بنبعت توكنها مع نداء جوجل
+           عشان السيرفر يربط جوجل بالحساب الحالي، بدل ما يعمل حساب منفصل
+           ويحوّل المستخدم عليه. من غير الجلسة: دخول عادي زي الأول. */
+        var current = (session && session.token) ? String(session.token) : "";
+        var headers = { "Content-Type": "application/json" };
+        if (current) headers.Authorization = "Bearer " + current;
         return fetch(base + "/api/auth/google", {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: headers,
           body: JSON.stringify(body)
         }).then(function (res) {
           return res.json().catch(function () { return {}; }).then(function (j) {
@@ -947,6 +953,12 @@
               var e = TransportError(j.error || ("HTTP " + res.status), res.status, "server");
               e.payload = j;
               throw e;
+            }
+            /* رد الربط ممكن ييجي من غير توكن جديد (الحساب هو هو).
+               ساعتها بنكمّل بالجلسة الحالية بدل ما نمسحها ونطلّع المستخدم. */
+            if (!j || !j.token) {
+              if (current && session) return session;
+              throw TransportError("no_token", 500, "server");
             }
             session = j;
             return j;
