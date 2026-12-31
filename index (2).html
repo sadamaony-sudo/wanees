@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>ونيس — مساعد ذكاء اصطناعي مصري بالعامية</title>
+<title>ونيس — مساعد ذكي مصري بالعامية</title>
 <meta name="description" content="تطبيق ونيس: ذكاء اصطناعي مصري بيرد عليك بالعامية — شات، صوت، مكالمات، صور وبحث. من تطوير صدام عوني (Saddam Awni).">
 
 <!-- ============ SEO: الفهرسة والمشاركة ============ -->
@@ -12,7 +12,7 @@
 <link rel="alternate" hreflang="x-default" href="https://sadamaony-sudo.github.io/wanees/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="ونيس">
-<meta property="og:title" content="ونيس — مساعد ذكاء اصطناعي مصري بالعامية">
+<meta property="og:title" content="ونيس — مساعد ذكي مصري بالعامية">
 <meta property="og:description" content="تطبيق ونيس: ذكاء اصطناعي مصري بيرد عليك بالعامية — شات، صوت، مكالمات، صور وبحث. من تطوير صدام عوني.">
 <meta property="og:url" content="https://sadamaony-sudo.github.io/wanees/">
 <meta property="og:image" content="https://sadamaony-sudo.github.io/wanees/og-image.png">
@@ -21,41 +21,59 @@
 <meta property="og:image:alt" content="ونيس — مساعد ذكاء اصطناعي مصري بالعامية">
 <meta property="og:locale" content="ar_EG">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="ونيس — مساعد ذكاء اصطناعي مصري بالعامية">
+<meta name="twitter:title" content="ونيس — مساعد ذكي مصري بالعامية">
 <meta name="twitter:description" content="تطبيق ونيس: ذكاء اصطناعي مصري بيرد عليك بالعامية — شات، صوت، مكالمات، صور وبحث. من تطوير صدام عوني.">
 <meta name="twitter:image" content="https://sadamaony-sudo.github.io/wanees/og-image.png">
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
-  "@type": "SoftwareApplication",
-  "name": "ونيس",
-  "alternateName": ["Wanees", "تطبيق ونيس"],
-  "url": "https://sadamaony-sudo.github.io/wanees/",
-  "description": "ونيس مساعد ذكاء اصطناعي مصري بالعامية: شات، صوت، مكالمات، وصف صور، وبحث على النت. بيشتغل في المتصفح وبيتثبّت على الموبايل.",
-  "applicationCategory": "LifestyleApplication",
-  "operatingSystem": "Web",
-  "inLanguage": "ar",
-  "isAccessibleForFree": true,
-  "author": {
-    "@type": "Person",
-    "name": "صدام عوني",
-    "alternateName": "Saddam Awni",
-    "url": "https://sadamaony-sudo.github.io/wanees/about.html",
-    "jobTitle": "مهندس تقني ومطوّر برمجيات"
-  },
-  "creator": {
-    "@type": "Person",
-    "name": "صدام عوني",
-    "alternateName": "Saddam Awni",
-    "url": "https://sadamaony-sudo.github.io/wanees/about.html",
-    "jobTitle": "مهندس تقني ومطوّر برمجيات"
-  },
-  "offers": {
-    "@type": "Offer",
-    "price": "0",
-    "priceCurrency": "EGP",
-    "description": "الاستخدام الأساسي مجاني (٣٠ رسالة في اليوم)، وفيه اشتراك VIP اختياري."
-  }
+  "@graph": [
+    {
+      "@type": "Organization",
+      "@id": "https://sadamaony-sudo.github.io/wanees/#organization",
+      "name": "ونيس",
+      "alternateName": "Wanees",
+      "url": "https://sadamaony-sudo.github.io/wanees/",
+      "founder": { "@id": "https://sadamaony-sudo.github.io/wanees/about.html#person" }
+    },
+    {
+      "@type": "WebSite",
+      "@id": "https://sadamaony-sudo.github.io/wanees/#website",
+      "url": "https://sadamaony-sudo.github.io/wanees/",
+      "name": "ونيس",
+      "alternateName": "Wanees",
+      "inLanguage": "ar",
+      "publisher": { "@id": "https://sadamaony-sudo.github.io/wanees/about.html#person" }
+    },
+    {
+      "@type": "SoftwareApplication",
+      "@id": "https://sadamaony-sudo.github.io/wanees/#app",
+      "name": "ونيس",
+      "alternateName": ["Wanees", "تطبيق ونيس"],
+      "url": "https://sadamaony-sudo.github.io/wanees/",
+      "description": "ونيس مساعد ذكاء اصطناعي مصري بالعامية: شات، صوت، مكالمات، وصف صور، وبحث على النت. بيشتغل في المتصفح وبيتثبّت على الموبايل.",
+      "applicationCategory": "LifestyleApplication",
+      "operatingSystem": "Web",
+      "inLanguage": "ar",
+      "isAccessibleForFree": true,
+      "provider": { "@id": "https://sadamaony-sudo.github.io/wanees/#organization" },
+      "author": { "@id": "https://sadamaony-sudo.github.io/wanees/about.html#person" },
+      "creator": { "@id": "https://sadamaony-sudo.github.io/wanees/about.html#person" },
+      "publisher": {
+        "@type": "Person",
+        "@id": "https://sadamaony-sudo.github.io/wanees/about.html#person",
+        "name": "صدام عوني",
+        "alternateName": "Saddam Awni",
+        "url": "https://sadamaony-sudo.github.io/wanees/about.html"
+      },
+      "offers": {
+        "@type": "Offer",
+        "price": "0",
+        "priceCurrency": "EGP",
+        "description": "الاستخدام الأساسي مجاني (٣٠ رسالة في اليوم)، وفيه اشتراك VIP اختياري."
+      }
+    }
+  ]
 }
 </script>
 <meta name="theme-color" content="#0C0C18">
@@ -69,7 +87,7 @@
 <link rel="apple-touch-icon" href="icons/apple-touch-icon-180.png">
 <script>try{if(localStorage.getItem("wanees_theme")==="light")document.documentElement.setAttribute("data-theme","light");}catch(e){}</script>
 <style>html{background:#0C0C18}html[data-theme="light"]{background:#FBF6EC}</style>
-<link rel="stylesheet" href="assets/styles.css?v=115">
+<link rel="stylesheet" href="assets/styles.css?v=121">
 </head>
 <body>
 
@@ -609,10 +627,10 @@
 
     <div class="card support">
       <h3>للاقتراحات والشكاوي</h3>
-      <a class="support-link" href="https://wa.me/201008189520?text=%D8%A7%D9%82%D8%AA%D8%B1%D8%A7%D8%AD%20%2F%20%D8%B4%D9%83%D9%88%D9%89%20%D8%A8%D8%AE%D8%B5%D9%88%D8%B5%20%D8%AA%D8%B7%D8%A8%D9%8A%D9%82%20%D9%88%D9%86%D9%8A%D8%B3%3A" target="_blank" rel="noopener">
+      <a class="support-link" href="https://wa.me/201117802997?text=%D8%A7%D9%82%D8%AA%D8%B1%D8%A7%D8%AD%20%2F%20%D8%B4%D9%83%D9%88%D9%89%20%D8%A8%D8%AE%D8%B5%D9%88%D8%B5%20%D8%AA%D8%B7%D8%A8%D9%8A%D9%82%20%D9%88%D9%86%D9%8A%D8%B3%3A" target="_blank" rel="noopener">
         <span class="s-label">واتساب</span>
         <svg class="ci ci-wa" viewBox="0 0 24 24" aria-hidden="true"><path d="M12.04 2.5a9.4 9.4 0 0 0-8.1 14.2L2.5 21.5l4.9-1.4a9.4 9.4 0 1 0 4.64-17.6zm0 17.1a7.7 7.7 0 0 1-3.93-1.07l-.28-.17-2.9.83.8-2.82-.18-.29a7.7 7.7 0 1 1 6.49 3.52zm4.32-5.72c-.24-.12-1.42-.7-1.64-.78-.22-.08-.38-.12-.54.12-.16.24-.62.78-.76.94-.14.16-.28.18-.52.06a6.3 6.3 0 0 1-1.86-1.15 7 7 0 0 1-1.29-1.6c-.13-.24 0-.37.11-.49.11-.11.24-.28.36-.42.12-.14.16-.24.24-.4.08-.16.04-.3-.02-.42-.06-.12-.54-1.3-.74-1.78-.2-.47-.4-.4-.54-.4h-.46c-.16 0-.42.06-.64.3-.22.24-.84.82-.84 2s.86 2.32.98 2.48c.12.16 1.7 2.6 4.12 3.64.58.25 1.03.4 1.38.51.58.19 1.11.16 1.53.1.46-.07 1.42-.58 1.62-1.14.2-.56.2-1.04.14-1.14-.06-.1-.22-.16-.46-.28z"/></svg>
-        <span class="s-value">01008189520</span>
+        <span class="s-value">01117802997</span>
       </a>
     </div>
 
@@ -734,25 +752,73 @@
   <div class="auth-inner">
     <img src="icons/icon-192.png" alt="" class="auth-avatar">
     <h2 id="authTitle">أهلًا بك</h2>
-    <p class="auth-sub" id="authSub">ادخل بحساب جوجل وابدأ على الفور.</p>
-    <button class="gbtn" id="googleBtn" type="button">
-      <svg class="gicon" viewBox="0 0 48 48" aria-hidden="true">
-        <path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9 3.6l6.7-6.7C35.6 2.5 30.2 0 24 0 14.6 0 6.4 5.4 2.5 13.2l7.8 6.1C12.2 13.3 17.6 9.5 24 9.5z"/>
-        <path fill="#4285F4" d="M46.1 24.5c0-1.6-.1-2.8-.4-4.1H24v8.4h12.6c-.3 2.1-1.6 5.2-4.6 7.3l7.6 5.9c4.5-4.2 6.5-10.3 6.5-17.5z"/>
-        <path fill="#FBBC05" d="M10.3 28.7A14.6 14.6 0 0 1 9.5 24c0-1.6.3-3.2.8-4.7l-7.8-6.1A24 24 0 0 0 0 24c0 3.9.9 7.5 2.5 10.8l7.8-6.1z"/>
-        <path fill="#34A853" d="M24 48c6.2 0 11.5-2 15.3-5.6l-7.6-5.9c-2 1.4-4.7 2.4-7.7 2.4-6.4 0-11.8-3.8-13.7-9.1l-7.8 6.1C6.4 42.6 14.6 48 24 48z"/>
-      </svg>
-      <span>الدخول بجوجل</span>
-    </button>
-    <div class="invite-wrap" id="inviteWrap">
-      <label class="invite-label" for="inviteCodeInput">كود الدعوة <span class="invite-opt">(اختياري)</span></label>
-      <input id="inviteCodeInput" class="invite-input" type="text" maxlength="12" dir="ltr"
-             autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXXXX" data-no-i18n>
-      <p class="invite-hint">لديك كود من صديق؟ أدخله واحصل على سبعة أيام هدية. الكود للحسابات المرتبطة بجوجل.</p>
+    <p class="auth-sub" id="authSub">سجّل الدخول للمتابعة.</p>
+    <div class="auth-methods" id="authMethods">
+      <button class="gbtn" id="googleBtn" type="button">
+        <svg class="gicon" viewBox="0 0 48 48" aria-hidden="true">
+          <path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9 3.6l6.7-6.7C35.6 2.5 30.2 0 24 0 14.6 0 6.4 5.4 2.5 13.2l7.8 6.1C12.2 13.3 17.6 9.5 24 9.5z"/>
+          <path fill="#4285F4" d="M46.1 24.5c0-1.6-.1-2.8-.4-4.1H24v8.4h12.6c-.3 2.1-1.6 5.2-4.6 7.3l7.6 5.9c4.5-4.2 6.5-10.3 6.5-17.5z"/>
+          <path fill="#FBBC05" d="M10.3 28.7A14.6 14.6 0 0 1 9.5 24c0-1.6.3-3.2.8-4.7l-7.8-6.1A24 24 0 0 0 0 24c0 3.9.9 7.5 2.5 10.8l7.8-6.1z"/>
+          <path fill="#34A853" d="M24 48c6.2 0 11.5-2 15.3-5.6l-7.6-5.9c-2 1.4-4.7 2.4-7.7 2.4-6.4 0-11.8-3.8-13.7-9.1l-7.8 6.1C6.4 42.6 14.6 48 24 48z"/>
+        </svg>
+        <span>تسجيل الدخول عبر جوجل</span>
+      </button>
+      <button class="phone-auth-option" id="phoneLoginBtn" type="button">
+        <span class="phone-auth-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6.62 10.79a15.05 15.05 0 0 0 6.59 6.59l2.2-2.2c.27-.27.67-.36 1.02-.24 1.12.37 2.33.57 3.57.57.55 0 1 .45 1 1V20c0 .55-.45 1-1 1C10.61 21 3 13.39 3 4c0-.55.45-1 1-1h3.5c.55 0 1 .45 1 1 0 1.24.2 2.45.57 3.57.11.35.03.74-.25 1.02l-2.2 2.2z"/></svg></span>
+        <span>تسجيل الدخول برقم الهاتف</span>
+      </button>
+      <div class="invite-wrap" id="inviteWrap">
+        <label class="invite-label" for="inviteCodeInput">رمز الدعوة <span class="invite-opt">(اختياري)</span></label>
+        <input id="inviteCodeInput" class="invite-input" type="text" maxlength="12" dir="ltr"
+               autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXXXX" data-no-i18n>
+        <p class="invite-hint">هل لديك رمز من صديق؟ أدخله لتحصل على سبعة أيام مجانية. هذا الرمز متاح للحسابات المرتبطة بجوجل.</p>
+      </div>
+      <button class="guest-link" id="guestBtn" type="button">المتابعة كضيف</button>
+      <p class="auth-msg" id="authMsg"></p>
     </div>
-    <button class="guest-link" id="guestBtn" type="button">أو حاول كضيف</button>
-    <p class="auth-msg" id="authMsg"></p>
-    <p class="auth-foot">للتواصل: <a href="https://wa.me/201008189520" target="_blank" rel="noopener">واتساب</a></p>
+    <div class="phone-auth-panel" id="phoneAuthPanel" hidden>
+      <button class="auth-toggle phone-auth-back" id="phoneAuthBack" type="button">رجوع</button>
+      <div class="phone-auth-step" id="phoneNumberStep">
+        <form id="phoneStartForm" novalidate>
+          <label class="phone-auth-label" for="phoneNumber">رقم الهاتف</label>
+          <div class="phone-field">
+            <button type="button" class="phone-cc" id="phoneCountryBtn" aria-haspopup="listbox" aria-expanded="false" aria-label="اختيار الدولة">
+              <span class="phone-cc-flag" id="phoneCountryFlag" aria-hidden="true">🇪🇬</span>
+              <span class="phone-cc-dial" id="phoneCountryDial" dir="ltr">+20</span>
+              <span class="phone-cc-caret" aria-hidden="true">▾</span>
+            </button>
+            <input id="phoneNumber" type="tel" inputmode="tel" autocomplete="tel" dir="ltr" maxlength="24"
+                   placeholder="01XXXXXXXXX">
+          </div>
+          <p class="phone-auth-hint" id="phoneAuthHint">يمكنك كتابته بصيغة ٠١٠ أو +٢٠.</p>
+          <button class="primary-btn phone-auth-submit" id="phoneStartButton" type="submit">أرسل رمز التحقق عبر واتساب</button>
+        </form>
+        <div class="phone-cc-modal hidden" id="phoneCountrySheet">
+          <div class="phone-cc-backdrop" id="phoneCountryBackdrop"></div>
+          <div class="phone-cc-card" role="dialog" aria-modal="true" aria-label="اختيار الدولة">
+            <div class="phone-cc-head">
+              <input id="phoneCountrySearch" type="search" dir="auto" autocomplete="off" spellcheck="false"
+                     placeholder="ابحث عن الدولة" aria-label="ابحث عن الدولة">
+              <button type="button" class="phone-cc-close" id="phoneCountryClose" aria-label="إغلاق">✕</button>
+            </div>
+            <ul class="phone-cc-list" id="phoneCountryList" role="listbox" aria-label="قائمة الدول" data-no-i18n></ul>
+          </div>
+        </div>
+      </div>
+      <div class="phone-auth-step" id="phoneCodeStep" hidden>
+        <form id="phoneVerifyForm" novalidate>
+          <label class="phone-auth-label" for="phoneCode">رمز التحقق</label>
+          <input id="phoneCode" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="one-time-code"
+                 maxlength="12" dir="ltr" autocapitalize="off" spellcheck="false" aria-label="رمز التحقق">
+          <button class="primary-btn phone-auth-submit" id="phoneVerifyButton" type="submit">تأكيد الرمز</button>
+        </form>
+        <button class="phone-resend" id="phoneResendButton" type="button" disabled>إعادة إرسال الرمز</button>
+        <p class="phone-auth-countdown" id="phoneResendCountdown" aria-live="polite"></p>
+        <button class="auth-toggle phone-auth-change" id="phoneChangeNumber" type="button">تغيير الرقم</button>
+      </div>
+      <p class="phone-auth-msg" id="phoneAuthMsg" role="status" aria-live="polite"></p>
+    </div>
+    <p class="auth-foot">للتواصل: <a href="https://wa.me/201117802997" target="_blank" rel="noopener">واتساب</a></p>
   </div>
 </section>
 
@@ -784,7 +850,7 @@
     </div>
     <p class="ban-count" id="banCount"></p>
     <p class="ban-note" id="banNote"></p>
-    <p class="auth-foot">للتواصل مع الدعم: <a href="https://wa.me/201008189520" target="_blank" rel="noopener">واتساب</a></p>
+    <p class="auth-foot">للتواصل مع الدعم: <a href="https://wa.me/201117802997" target="_blank" rel="noopener">واتساب</a></p>
   </div>
 </section>
 
@@ -891,7 +957,7 @@
         <ol class="vip-steps">
           <li>حوّل المبلغ على <b>فودافون كاش</b> على الرقم <b dir="ltr" class="vip-num">01008189520</b></li>
           <li>التقط صورة أو لقطة شاشة للتحويل.</li>
-          <li>أرسلها لنا على واتساب على نفس الرقم.</li>
+          <li>ابعتها على واتساب على رقم ونيس <b dir="ltr" class="vip-num">01117802997</b> مع رقم حسابك.</li>
         </ol>
         <a class="primary-btn vip-wa" id="vipWa" href="#" target="_blank" rel="noopener">أرسل التحويل على واتساب</a>
         <p class="vip-line muted">سيتم التفعيل يدويًا في أقرب وقت بعد مراجعة التحويل.</p>
@@ -920,10 +986,10 @@
     <div class="card">
       <h3>المطوّر</h3>
       <p class="about-dev" dir="ltr" data-no-i18n>Saddam Awni</p>
-      <a class="support-link" href="https://wa.me/201008189520?text=%D8%A7%D9%82%D8%AA%D8%B1%D8%A7%D8%AD%20%2F%20%D8%B4%D9%83%D9%88%D9%89%20%D8%A8%D8%AE%D8%B5%D9%88%D8%B5%20%D8%AA%D8%B7%D8%A8%D9%8A%D9%82%20%D9%88%D9%86%D9%8A%D8%B3%3A" target="_blank" rel="noopener">
+      <a class="support-link" href="https://wa.me/201117802997?text=%D8%A7%D9%82%D8%AA%D8%B1%D8%A7%D8%AD%20%2F%20%D8%B4%D9%83%D9%88%D9%89%20%D8%A8%D8%AE%D8%B5%D9%88%D8%B5%20%D8%AA%D8%B7%D8%A8%D9%8A%D9%82%20%D9%88%D9%86%D9%8A%D8%B3%3A" target="_blank" rel="noopener">
         <span class="s-label">واتساب</span>
         <svg class="ci ci-wa" viewBox="0 0 24 24" aria-hidden="true"><path d="M12.04 2.5a9.4 9.4 0 0 0-8.1 14.2L2.5 21.5l4.9-1.4a9.4 9.4 0 1 0 4.64-17.6zm0 17.1a7.7 7.7 0 0 1-3.93-1.07l-.28-.17-2.9.83.8-2.82-.18-.29a7.7 7.7 0 1 1 6.49 3.52zm4.32-5.72c-.24-.12-1.42-.7-1.64-.78-.22-.08-.38-.12-.54.12-.16.24-.62.78-.76.94-.14.16-.28.18-.52.06a6.3 6.3 0 0 1-1.86-1.15 7 7 0 0 1-1.29-1.6c-.13-.24 0-.37.11-.49.11-.11.24-.28.36-.42.12-.14.16-.24.24-.4.08-.16.04-.3-.02-.42-.06-.12-.54-1.3-.74-1.78-.2-.47-.4-.4-.54-.4h-.46c-.16 0-.42.06-.64.3-.22.24-.84.82-.84 2s.86 2.32.98 2.48c.12.16 1.7 2.6 4.12 3.64.58.25 1.03.4 1.38.51.58.19 1.11.16 1.53.1.46-.07 1.42-.58 1.62-1.14.2-.56.2-1.04.14-1.14-.06-.1-.22-.16-.46-.28z"/></svg>
-        <span class="s-value">01008189520</span>
+        <span class="s-value">01117802997</span>
       </a>
     </div>
 
@@ -936,6 +1002,15 @@
       <span>عن ونيس والمطوّر</span>
       <svg class="ic-fwd" viewBox="0 0 24 24" aria-hidden="true"><path d="m14 6-6 6 6 6"/></svg>
     </a>
+    <a class="card row-link" href="privacy.html">
+      <span>سياسة الخصوصية</span>
+      <svg class="ic-fwd" viewBox="0 0 24 24" aria-hidden="true"><path d="m14 6-6 6 6 6"/></svg>
+    </a>
+
+    <a class="card row-link" href="terms.html">
+      <span>شروط الخدمة</span>
+      <svg class="ic-fwd" viewBox="0 0 24 24" aria-hidden="true"><path d="m14 6-6 6 6 6"/></svg>
+    </a>
   </div>
 </section>
 
@@ -946,7 +1021,7 @@
     <h2 id="welcomeName">Wanees</h2>
     <p>التطبيق غير متاح الآن. كلّمنا وسنعيده لك في أقرب وقت.</p>
     <div class="welcome-actions">
-      <a class="primary-btn" href="https://wa.me/201008189520" target="_blank" rel="noopener">كلمنا على واتساب</a>
+      <a class="primary-btn" href="https://wa.me/201117802997" target="_blank" rel="noopener">كلمنا على واتساب</a>
     </div>
   </div>
 </section>
@@ -957,19 +1032,19 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<script src="assets/config.js?v=115"></script>
-<script src="assets/i18n.js?v=115"></script>
-<script src="assets/data.js?v=115"></script>
-<script src="assets/serverprompt.js?v=115"></script>
-<script src="assets/providers.js?v=115"></script>
-<script src="assets/stickers.js?v=115"></script>
-<script src="assets/prompt.js?v=115"></script>
-<script src="assets/convo.js?v=115"></script>
-<script src="assets/live.js?v=115"></script>
-<script src="assets/livecall.js?v=115"></script>
-<script src="assets/stranger.js?v=115"></script>
-<script src="assets/frames.js?v=115"></script>
-<script src="assets/app.js?v=115"></script>
+<script src="assets/config.js?v=121"></script>
+<script src="assets/i18n.js?v=121"></script>
+<script src="assets/data.js?v=121"></script>
+<script src="assets/serverprompt.js?v=121"></script>
+<script src="assets/providers.js?v=121"></script>
+<script src="assets/stickers.js?v=121"></script>
+<script src="assets/prompt.js?v=121"></script>
+<script src="assets/convo.js?v=121"></script>
+<script src="assets/live.js?v=121"></script>
+<script src="assets/livecall.js?v=121"></script>
+<script src="assets/stranger.js?v=121"></script>
+<script src="assets/frames.js?v=121"></script>
+<script src="assets/app.js?v=121"></script>
 
 <!-- اختيار البلد -->
 <div class="country-sheet hidden" id="countrySheet" aria-hidden="true">
