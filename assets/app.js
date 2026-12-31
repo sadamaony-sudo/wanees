@@ -167,7 +167,7 @@
      ========================================================== */
 
   var APP_VERSION = "1.0";
-  var BUILD = 123;                    /* بيتزوّد مع كل زيب */
+  var BUILD = 124;                    /* بيتزوّد مع كل زيب */
 
   /* سجل التحديثات: الأحدث فوق. زوّد سطر واحد في الأول لكل تحديث. */
   /* سجل التحديثات: إدخال واحد نضيف — التطبيق لسه بيتعرض لأول مرة،
@@ -2060,7 +2060,7 @@
       state.sending = false;
       els.sendBtn.disabled = false;
       showTyping(false);
-      queueForLater(userMsg);
+      queueForLater(userMsg, opts);
       return Promise.resolve();
     }
 
@@ -2311,7 +2311,7 @@
         var m = state.messages[i];
         if (m.role === "user" && (m.text || "") === originalText) { last = m; break; }
       }
-      queueForLater(last || { text: originalText, ts: Date.now() });
+      queueForLater(last || { text: originalText, ts: Date.now() }, {});
       showTyping(false);
       return;
     }
@@ -3440,7 +3440,12 @@
   var offlineHintShown = false;
 
   /* الرسالة اتحفظت على الجهاز خلاص (pushMessage)، هنا بنحطها في الطابور */
-  function queueForLater(msg) {
+  function queueForLater(msg, opts) {
+    opts = opts || {};
+    /* الصورة بتتحفظ مع الرسالة لو مش كبيرة، وإلا بنقولها صريح */
+    var img = opts.imageDataUrl || "";
+    var droppedImage = !!img && img.length > 400000;
+    if (droppedImage) img = "";
     return ensureConversation().then(function (id) {
       if (!id) return null;
       var item = C.outbox.add({
@@ -3448,11 +3453,14 @@
         text: msg.text || "",
         apiText: msg.apiText || "",
         kind: msg.kind || "text",
-        ts: msg.ts || Date.now()
+        ts: msg.ts || Date.now(),
+        imageDataUrl: img
       });
       if (!offlineHintShown) {
         offlineHintShown = true;
-        chatNotice("مش قادر أوصل للسيرفر دلوقتي. رسايلك محفوظة على جهازك وهتتبعت لوحدها أول ما الاتصال يرجع.");
+        chatNotice(droppedImage
+          ? "مش قادر أوصل للسيرفر دلوقتي. كلامك محفوظ على جهازك وهيتابع لوحده أول ما الاتصال يرجع، أما الصورة فمحتاجة نت عشان تتبعت."
+          : "مش قادر أوصل للسيرفر دلوقتي. رسايلك محفوظة على جهازك وهتتبعت لوحدها أول ما الاتصال يرجع.");
       }
       return item;
     });
@@ -3469,7 +3477,7 @@
         facts: memRowsForPrompt(),
         reminders: [],
         history: historyFromRows(rows, item.ts),
-        imageDataUrl: ""
+        imageDataUrl: item.imageDataUrl || ""
       });
       return T.chat({
         messages: messages,

@@ -683,6 +683,7 @@ window.WaneesConvo = (function () {
           apiText: item.apiText || "",
           kind: item.kind || "text",
           ts: item.ts || Date.now(),
+          imageDataUrl: item.imageDataUrl || "",
           tries: 0
         };
         var l = outboxGet();
