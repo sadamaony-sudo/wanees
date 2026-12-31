@@ -682,6 +682,16 @@
     }).catch(function (err) {
       try { sessionStorage.removeItem(LINK_PENDING_KEY); } catch (e) {}
       if (maybeBan(err)) return;
+      /* لو الدخول نجح والجلسة اتحفظت، مانرجعش لشاشة الدخول بسبب خطأ بعد الدخول */
+      var signedSess = null;
+      try { signedSess = T.getSession && T.getSession(); } catch (e17) { signedSess = null; }
+      if (signedSess && signedSess.token) {
+        try { console.error("post-signin step failed (session kept):", err); } catch (e18) {}
+        try { hideAuth(); } catch (e19) {}
+        try { state.settings.onboarded = true; saveSettings(); } catch (e20) {}
+        try { openLatestOrNew(); } catch (e21) {}
+        return;
+      }
       showAuth(authErrorMessage(err));
     });
   }
@@ -8252,7 +8262,7 @@
     if (!base) return Promise.reject({ status: 0, code: "no-backend" });
     return fetch(base + path, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", Authorization: "Bearer " + ((T.getSession && T.getSession() && T.getSession().token) || "") },
       body: JSON.stringify(body)
     }).then(function (res) {
       return res.json().catch(function () { return {}; }).then(function (payload) {
