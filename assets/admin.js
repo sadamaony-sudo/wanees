@@ -929,12 +929,20 @@
       if (t.uvip) badges += '<span class="ad-badge on">VIP</span>';
       var tk = String(t.ticket || t.code || "");
       if (tk) badges += '<span class="ad-badge" dir="ltr">' + esc(tk) + "</span>";
+      var ign = Number(t.ignored_until || 0);
+      var ignOn = ign === -1 || (ign > 0 && ign > Date.now());
+      var blk = Number(t.blocked || 0) === 1;
+      if (blk) badges += '<span class="ad-badge bad">محظور</span>';
+      if (ignOn) badges += '<span class="ad-badge warn">متجاهل' + (ign === -1 ? " دائم" : " · " + waDurText(ign - Date.now())) + "</span>";
+      var undo = "";
+      if (ignOn) undo += '<button class="ad-btn small" data-waundo="ignore" type="button">إلغاء التجاهل</button>';
+      if (blk) undo += '<button class="ad-btn small" data-waundo="block" type="button">فك الحظر</button>';
       var last = String(t.last_text || "").slice(0, 90);
       return '<div class="ad-wa-row" data-phone="' + esc(t.phone) + '">' +
         '<div class="ad-wa-top"><b>' + esc(t.name || t.phone) + "</b>" +
           '<span class="ad-wa-time">' + esc(timeText(t.last_at)) + "</span></div>" +
         '<div class="ad-wa-last">' + (t.last_dir === "out" ? '<span class="ad-wa-dir">أنت: </span>' : "") + esc(last || "—") + "</div>" +
-        '<div class="ad-wa-badges">' + badges + "</div>" +
+        '<div class="ad-wa-badges">' + badges + undo + "</div>" +
         '<div class="ad-wa-phone" dir="ltr">' + esc(t.phone) + (t.uemail ? " · " + esc(t.uemail) : "") + "</div>" +
         "</div>";
     }).join("");
@@ -1117,6 +1125,20 @@
   function wireWa() {
     if (!$("tabWa")) return;
     $("tabWa").addEventListener("click", function () { showTab("wa"); loadWaList(); });
+    if ($("waList")) $("waList").addEventListener("click", function (e) {
+      var b = e.target && e.target.getAttribute ? e.target.closest("[data-waundo]") : null;
+      if (!b) return;
+      e.stopPropagation();
+      var row = b.closest("[data-phone]");
+      var phone = row ? row.getAttribute("data-phone") : "";
+      if (!phone) return;
+      var what = b.getAttribute("data-waundo");
+      b.disabled = true;
+      var p = what === "block" ? api("/api/admin/wa/block", { phone: phone, block: false }) : api("/api/admin/wa/ignore", { phone: phone, minutes: 0 });
+      p.then(function () { toast(what === "block" ? "اتفك الحظر." : "اتلغى التجاهل."); loadWaList(); })
+        .catch(function (err) { toast(errText(err)); b.disabled = false; });
+    });
+
     $("waFilters").addEventListener("click", function (e) {
       var b = e.target.closest ? e.target.closest(".ad-filter") : null;
       if (!b) return;
@@ -1653,22 +1675,14 @@
     $("waNewMsg").classList.add("hidden");
     $("waNewPhone").value = "";
     $("waNewName").value = "";
-    api("/api/admin/wa/templates?refresh=1").then(function (j) {
-      waTpls = (j && j.templates) || [];
-      waTplSyncFailed = !!(j && j.sync && j.sync.ok === false);
-      if (waTplSyncFailed) {
-        var m0 = $("waNewMsg");
-        if (m0) {
-          m0.textContent = "ميتا رفضت قراءة القوالب: " + String((j.sync && j.sync.error) || "") + ". لو القوالب متعملة من واتساب مانجر، لازم حساب واتساب يتخصّص للـsystem user الأول عشان اللوحة تشوفها.";
-          m0.classList.remove("hidden");
-        }
-      }
-      paintWaNewTpl();
-    }).catch(function () { paintWaNewTpl(); });
+    if ($("waNewParamsTxt")) $("waNewParamsTxt").value = "";
+    if ($("waNewTplName") && !$("waNewTplName").value) $("waNewTplName").value = "wanees_greeting";
+    if ($("waNewLang")) $("waNewLang").value = "ar";
   }
 
   function paintWaNewTpl() {
     var sel = $("waNewTpl");
+    if (!sel) return;
     var list = approvedTpls();
     var greet = $("waNewGreeting");
     if (!list.length) {
@@ -1689,6 +1703,7 @@
   function waNewTplObj() {
     var sel = $("waNewTpl");
     if (!sel || !sel.value) return null;
+    if (!waTpls.length) return null;
     var parts = String(sel.value).split("|");
     for (var i = 0; i < waTpls.length; i++) {
       if (waTpls[i].name === parts[0] && String(waTpls[i].lang) === parts[1]) return waTpls[i];
@@ -1728,19 +1743,18 @@
   }
 
   function sendWaNewChat() {
-    var t = waNewTplObj();
     var msg = $("waNewMsg");
     msg.classList.add("hidden");
-    if (!t) { msg.textContent = "مفيش قالب معتمد."; msg.classList.remove("hidden"); return; }
+    var tplName = String(($("waNewTplName") && $("waNewTplName").value) || "").trim();
+    var lang = String(($("waNewLang") && $("waNewLang").value) || "ar").trim() || "ar";
+    if (!tplName) { msg.textContent = "اكتب اسم القالب زي ما هو في واتساب مانجر."; msg.classList.remove("hidden"); return; }
     var phone = String($("waNewPhone").value || "").trim();
     if (!phone) { msg.textContent = "اكتب رقم الموبايل."; msg.classList.remove("hidden"); return; }
-    var vals = [];
-    Array.prototype.forEach.call(document.querySelectorAll("#waNewParams input"), function (inp) {
-      vals.push(String(inp.value || "").trim());
-    });
+    var vals = String(($("waNewParamsTxt") && $("waNewParamsTxt").value) || "").split(",")
+      .map(function (x) { return x.trim(); }).filter(function (x) { return x !== ""; });
     var btn = $("waNewGo");
     btn.disabled = true;
-    api("/api/admin/wa/newchat", { phone: phone, name: String($("waNewName").value || "").trim(), template: t.name, lang: t.lang, params: vals }).then(function (j) {
+    api("/api/admin/wa/newchat", { phone: phone, name: String($("waNewName").value || "").trim(), template: tplName, lang: lang, params: vals }).then(function (j) {
       $("waNewSheet").classList.add("hidden");
       toast("اتبعتت أول رسالة. المحادثة اتفتحت في الصندوق.");
       loadWaList();
@@ -1748,9 +1762,9 @@
     }).catch(function (err) {
       var code = String((err && err.code) || "");
       msg.textContent = code === "bad_phone" ? "الرقم مش مفهوم. اكتبه 01001234567 أو +201001234567."
-        : code === "template_not_approved" ? "القالب لسه مش معتمد من ميتا."
-        : code === "params_mismatch" ? "كمّل قيم المعاملات."
-        : (errText(err) + (code ? " (" + code + ")" : ""));
+        : code === "template_rejected" ? "ميتا رافضة القالب ده. جرّب قالب تاني أو عدّله في واتساب مانجر."
+        : code === "params_mismatch" ? "عدد قيم المتغيرات مش مطابق للقالب."
+        : (code && code !== "HTTP 502" ? ("رد ميتا: " + code) : errText(err));
       msg.classList.remove("hidden");
     }).then(function () { btn.disabled = false; });
   }
@@ -1798,8 +1812,14 @@
     $("waNewChatBtn").addEventListener("click", openWaNewChat);
     $("waNewCancel").addEventListener("click", function () { $("waNewSheet").classList.add("hidden"); });
     $("waNewGo").addEventListener("click", sendWaNewChat);
-    $("waNewTpl").addEventListener("change", paintWaNewParams);
-    $("waNewGreeting").addEventListener("click", createGreetingTpl);
+    Array.prototype.forEach.call(document.querySelectorAll("#waNewQuick [data-tpl]"), function (b) {
+      b.addEventListener("click", function () {
+        var n = b.getAttribute("data-tpl");
+        if ($("waNewTplName")) $("waNewTplName").value = n;
+        if ($("waNewLang")) $("waNewLang").value = n.indexOf("_en") > 0 ? "en" : "ar";
+      });
+    });
+    if ($("waNewGreeting")) $("waNewGreeting").addEventListener("click", createGreetingTpl);
   }
 
   function wireWaSend() {
