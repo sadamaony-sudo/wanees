@@ -167,7 +167,7 @@
      ========================================================== */
 
   var APP_VERSION = "1.0";
-  var BUILD = 132;                    /* بيتزوّد مع كل زيب */
+  var BUILD = 133;                    /* بيتزوّد مع كل زيب */
 
   /* سجل التحديثات: الأحدث فوق. زوّد سطر واحد في الأول لكل تحديث. */
   /* سجل التحديثات: إدخال واحد نضيف — التطبيق لسه بيتعرض لأول مرة،
@@ -5801,6 +5801,20 @@
     });
   }
 
+  /* ١٣٣: علم الدولة ومفتاحها في خانة ربط الرقم */
+  function accPaintCC() {
+    var iso = (window.phoneCCStateIso && window.phoneCCStateIso()) || "EG";
+    try { iso = phoneCCState.iso || "EG"; } catch (e) {}
+    var f = $("accCCFlag"), d = $("accCCDial"), btn = $("accCCBtn");
+    try {
+      if (f) f.textContent = phoneCCFlag(iso);
+      if (d) d.textContent = "+" + phoneCCDial(iso);
+      if (btn) btn.setAttribute("aria-label", "اختيار الدولة " + phoneCCName(iso));
+    } catch (e2) {}
+    var inp = $("accFieldInput");
+    if (inp && accState.field === "phone") inp.placeholder = iso === "EG" ? "01XXXXXXXXX" : "";
+  }
+
   function accShowField(kind) {
     accState.field = kind;
     accSay("");
@@ -5808,24 +5822,43 @@
     if (!wrap) return;
     wrap.classList.remove("hidden");
     $("accOtpWrap").classList.add("hidden");
+    var phoneBox = $("accPhoneField"), mailBox = $("accEmailField"), mail = $("accEmailInput");
     if (kind === "phone") {
       if (lbl) lbl.textContent = "رقم الهاتف";
-      if (inp) { inp.type = "tel"; inp.setAttribute("inputmode", "tel"); inp.value = ""; inp.placeholder = "01xxxxxxxxx"; }
+      if (phoneBox) phoneBox.classList.remove("hidden");
+      if (mailBox) mailBox.classList.add("hidden");
+      if (inp) { inp.value = ""; }
       if (go) go.textContent = "أرسل الرمز";
+      accPaintCC();
     } else {
       if (lbl) lbl.textContent = "البريد الإلكتروني";
-      if (inp) { inp.type = "email"; inp.setAttribute("inputmode", "email"); inp.value = ""; inp.placeholder = "name@example.com"; }
+      if (phoneBox) phoneBox.classList.add("hidden");
+      if (mailBox) mailBox.classList.remove("hidden");
+      if (mail) { mail.value = ""; try { mail.focus(); } catch (e) {} }
       if (go) go.textContent = "اربط";
     }
     try { if (inp) inp.focus(); } catch (e) {}
   }
 
   function accStart() {
-    var inp = $("accFieldInput");
-    var val = String((inp && inp.value) || "").trim();
-    if (!val) { accSay(accState.field === "phone" ? "اكتب رقم الهاتف أولًا." : "اكتب البريد الإلكتروني أولًا."); return; }
     accSay("");
-    var body = accState.field === "phone" ? { type: "phone", phone: val } : { type: "email", email: val };
+    var body;
+    if (accState.field === "phone") {
+      var inp = $("accFieldInput");
+      var local = String((inp && inp.value) || "").trim();
+      if (!local) { accSay("اكتب رقم الهاتف أولًا."); return; }
+      var iso = "EG";
+      try { iso = phoneCCState.iso || "EG"; } catch (e) {}
+      var intl = "";
+      try { intl = normalizePhoneWithCountry(local, iso); } catch (e2) { intl = ""; }
+      if (!intl) { accSay("رقم الهاتف غير صحيح. راجع الرقم والدولة."); return; }
+      body = { type: "phone", phone: intl };
+    } else {
+      var mail = $("accEmailInput");
+      var em = String((mail && mail.value) || "").trim();
+      if (!em) { accSay("اكتب البريد الإلكتروني أولًا."); return; }
+      body = { type: "email", email: em };
+    }
     accCall("POST", "/api/auth/link/start", body).then(function (j) {
       if (accState.field === "phone") {
         accState.phone = String(j.phone || val);
@@ -6090,6 +6123,7 @@
     $("aboutBtn").addEventListener("click", openAbout);
     if ($("appInfoBtn")) $("appInfoBtn").addEventListener("click", openAppInfo);
     if ($("appInfoClose")) $("appInfoClose").addEventListener("click", closeAppInfo);
+    if ($("accCCBtn")) $("accCCBtn").addEventListener("click", function () { phoneCCOpen(); });
     if ($("accountBtn")) $("accountBtn").addEventListener("click", openAccountScreen);
     if ($("accountClose")) $("accountClose").addEventListener("click", closeAccountScreen);
     if ($("accTilePhone")) $("accTilePhone").addEventListener("click", function () { accTile("phone"); });
@@ -8887,6 +8921,7 @@
     phoneCCSave(code);
     phoneCCSync();
     phoneCCClose();
+    try { if ($("accountScreen") && $("accountScreen").classList.contains("open")) accPaintCC(); } catch (e) {}
     var input = $("phoneNumber");
     if (input) setTimeout(function () { try { input.focus(); } catch (e) {} }, 90);
   }
