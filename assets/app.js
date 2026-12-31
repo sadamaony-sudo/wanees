@@ -167,7 +167,7 @@
      ========================================================== */
 
   var APP_VERSION = "1.0";
-  var BUILD = 137;                    /* بيتزوّد مع كل زيب */
+  var BUILD = 139;                    /* بيتزوّد مع كل زيب */
 
   /* سجل التحديثات: الأحدث فوق. زوّد سطر واحد في الأول لكل تحديث. */
   /* سجل التحديثات: إدخال واحد نضيف — التطبيق لسه بيتعرض لأول مرة،
@@ -5592,9 +5592,8 @@
     card.classList.remove("hidden");
     var email = (sess.user && sess.user.email) || "";
     if (!isGuest) {
-      if (title) title.textContent = "حسابك مربوط";
-      if (hint) hint.textContent = email ? ("حسابك مربوط بـ " + email + ". بياناتك ومحادثاتك معك على أي جهاز.") : "حسابك مربوط. بياناتك ومحادثاتك معك على أي جهاز.";
-      if (btn) btn.classList.add("hidden");
+      /* ١٣٨: الحساب المربوط مالوش كارت هنا — تفاصيله في «حول الحساب» */
+      card.classList.add("hidden");
       return;
     }
     if (title) title.textContent = "اربط حسابك";
