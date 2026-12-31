@@ -557,7 +557,18 @@
       /* الحظر وفك الحظر مسارين منفصلين، من غير body */
       path = (bannedNow ? CFG.api.unban : CFG.api.ban).replace(":id", encodeURIComponent(id));
       return api(path, null, "POST").then(function () {
-        /* نجاح العملية مش متوقف على تحديث القوايم — لو التحديث وقع منعرضش «مشكلة» */
+        /* بنحدّث الصف في الشاشة فورًا عشان الحالة تبان صح حتى لو التحديث اتأخر */
+        try {
+          for (var i = 0; i < users.length; i++) {
+            if (users[i] && users[i].id === id) {
+              users[i].banned = !bannedNow;
+              users[i].banReason = bannedNow ? "" : users[i].banReason;
+              users[i].bannedUntil = bannedNow ? null : users[i].bannedUntil;
+              users[i].bannedAt = bannedNow ? null : users[i].bannedAt;
+            }
+          }
+          paintUsers();
+        } catch (e) { /* ignore */ }
         try { var p1 = loadUsers(); if (p1 && p1.catch) p1.catch(function () {}); } catch (e) { /* ignore */ }
         try { var p2 = loadStats(); if (p2 && p2.catch) p2.catch(function () {}); } catch (e) { /* ignore */ }
         return bannedNow ? "تم فك الحظر." : "تم الحظر.";
