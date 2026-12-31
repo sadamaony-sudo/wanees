@@ -167,7 +167,7 @@
      ========================================================== */
 
   var APP_VERSION = "1.0";
-  var BUILD = 125;                    /* بيتزوّد مع كل زيب */
+  var BUILD = 126;                    /* بيتزوّد مع كل زيب */
 
   /* سجل التحديثات: الأحدث فوق. زوّد سطر واحد في الأول لكل تحديث. */
   /* سجل التحديثات: إدخال واحد نضيف — التطبيق لسه بيتعرض لأول مرة،
@@ -5516,6 +5516,21 @@
     $("aboutScreen").setAttribute("aria-hidden", "false");
   }
 
+  /* ١٢٦: شاشة المساعدة — أسئلة قصيرة + واتساب الدعم */
+  function openHelp() {
+    var el = $("helpScreen");
+    if (!el) return;
+    el.classList.add("open");
+    el.setAttribute("aria-hidden", "false");
+  }
+
+  function closeHelp() {
+    var el = $("helpScreen");
+    if (!el) return;
+    el.classList.remove("open");
+    el.setAttribute("aria-hidden", "true");
+  }
+
   function closeAbout() {
     $("aboutScreen").classList.remove("open");
     $("aboutScreen").setAttribute("aria-hidden", "true");
@@ -5793,6 +5808,8 @@
     });
     $("vipClose").addEventListener("click", closeVip);
     $("aboutBtn").addEventListener("click", openAbout);
+    if ($("helpBtn")) $("helpBtn").addEventListener("click", openHelp);
+    if ($("helpClose")) $("helpClose").addEventListener("click", closeHelp);
     $("aboutClose").addEventListener("click", closeAbout);
     $("settingsClose").addEventListener("click", closeSettings);
     els.settingsBtn.addEventListener("click", openSettings);
