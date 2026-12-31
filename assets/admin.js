@@ -42,7 +42,7 @@
     appPath: "./"
   };
 
-  var BUILD = "129";
+  var BUILD = "130";
   var users = [];            /* آخر قايمة اتجابت */
   var filter = "all";
   var query = "";
@@ -2377,7 +2377,7 @@
 
   function boot() {
     var bd = $("adBuild");
-    if (bd) bd.textContent = "نسخة ١٢٦";
+    if (bd) bd.textContent = "نسخة " + String(BUILD).replace(/[0-9]/g, function (d) { return "٠١٢٣٤٥٦٧٨٩"[Number(d)]; });
     /* ١٢٦: زرار البصمة بيظهر بس لو المتصفح بيدعمها */
     var pkBtn = $("adPasskey");
     if (pkBtn) pkBtn.classList.toggle("hidden", !passkeyOk());
