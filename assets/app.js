@@ -167,7 +167,7 @@
      ========================================================== */
 
   var APP_VERSION = "1.0";
-  var BUILD = 117;                    /* بيتزوّد مع كل زيب */
+  var BUILD = 118;                    /* بيتزوّد مع كل زيب */
 
   /* سجل التحديثات: الأحدث فوق. زوّد سطر واحد في الأول لكل تحديث. */
   /* سجل التحديثات: إدخال واحد نضيف — التطبيق لسه بيتعرض لأول مرة،
@@ -5395,6 +5395,7 @@
     });
     var phoneStartForm = $("phoneStartForm");
     if (phoneStartForm) phoneStartForm.addEventListener("submit", phoneAuthSendCode);
+    phoneCCInit();
     var phoneVerifyForm = $("phoneVerifyForm");
     if (phoneVerifyForm) phoneVerifyForm.addEventListener("submit", phoneAuthVerify);
     var phoneLoginButton = $("phoneLoginBtn");
@@ -8163,6 +8164,183 @@
     return lang === "en" ? text : text.replace(/[0-9]/g, function (digit) { return String.fromCharCode(digit.charCodeAt(0) + 1584); });
   }
 
+  /* ================= اختيار دولة الرقم ================= */
+  var PHONE_CC_RAW = "AD376,AE971,AF93,AG1268,AI1264,AL355,AM374,AO244,AQ672,AR54,AS1684,AT43,AU61,AW297,AX358,AZ994,BA387,BB1246,BD880,BE32,BF226,BG359,BH973,BI257,BJ229,BL590,BM1441,BN673,BO591,BQ599,BR55,BS1242,BT975,BV47,BW267,BY375,BZ501,CA1,CC61,CD243,CF236,CG242,CH41,CI225,CK682,CL56,CM237,CN86,CO57,CR506,CU53,CV238,CW599,CX61,CY357,CZ420,DE49,DJ253,DK45,DM1767,DO1809,DZ213,EC593,EE372,EG20,EH212,ER291,ES34,ET251,FI358,FJ679,FK500,FM691,FO298,FR33,GA241,GB44,GD1473,GE995,GF594,GG44,GH233,GI350,GL299,GM220,GN224,GP590,GQ240,GR30,GS500,GT502,GU1671,GW245,GY592,HK852,HM672,HN504,HR385,HT509,HU36,ID62,IE353,IL972,IM44,IN91,IO246,IQ964,IR98,IS354,IT39,JE44,JM1876,JO962,JP81,KE254,KG996,KH855,KI686,KM269,KN1869,KP850,KR82,KW965,KY1345,KZ7,LA856,LB961,LC1758,LI423,LK94,LR231,LS266,LT370,LU352,LV371,LY218,MA212,MC377,MD373,ME382,MF590,MG261,MH692,MK389,ML223,MM95,MN976,MO853,MP1670,MQ596,MR222,MS1664,MT356,MU230,MV960,MW265,MX52,MY60,MZ258,NA264,NC687,NE227,NF672,NG234,NI505,NL31,NO47,NP977,NR674,NU683,NZ64,OM968,PA507,PE51,PF689,PG675,PH63,PK92,PL48,PM508,PN870,PR1,PS970,PT351,PW680,PY595,QA974,RE262,RO40,RS381,RU7,RW250,SA966,SB677,SC248,SD249,SE46,SG65,SH290,SI386,SJ47,SK421,SL232,SM378,SN221,SO252,SR597,SS211,ST239,SV503,SX1721,SY963,SZ268,TC1649,TD235,TF262,TG228,TH66,TJ992,TK690,TL670,TM993,TN216,TO676,TR90,TT1868,TV688,TW886,TZ255,UA380,UG256,US1,UY598,UZ998,VA3906,VC1784,VE58,VG1284,VI1340,VN84,VU678,WF681,WS685,YE967,YT262,ZA27,ZM260,ZW263";
+  var PHONE_CC_KEY = "wanees_phone_cc";
+  var PHONE_CC = (function () {
+    var map = {};
+    String(PHONE_CC_RAW).split(",").forEach(function (pair) {
+      var iso = pair.slice(0, 2), dial = pair.slice(2);
+      if (iso.length === 2 && dial) map[iso] = dial;
+    });
+    return map;
+  })();
+  var phoneCCState = { iso: "EG", names: null };
+
+  function phoneCCFlag(iso) {
+    var cc = String(iso || "").toUpperCase();
+    if (!/^[A-Z]{2}$/.test(cc)) return "\ud83c\udf0d";
+    return String.fromCodePoint(0x1F1E6 + cc.charCodeAt(0) - 65, 0x1F1E6 + cc.charCodeAt(1) - 65);
+  }
+
+  function phoneCCDial(iso) { return PHONE_CC[String(iso || "").toUpperCase()] || "20"; }
+
+  function phoneCCLang() {
+    try { return window.WaneesI18n && window.WaneesI18n.getLang && window.WaneesI18n.getLang() === "en" ? "en" : "ar"; } catch (e) { return "ar"; }
+  }
+
+  function phoneCCName(iso) {
+    var lang = phoneCCLang();
+    if (!phoneCCState.names || phoneCCState.namesLang !== lang) {
+      phoneCCState.namesLang = lang;
+      var dn = null;
+      try { dn = new Intl.DisplayNames([lang], { type: "region" }); } catch (e) { dn = null; }
+      phoneCCState.names = function (code) {
+        if (dn) { try { var n = dn.of(code); if (n && n !== code) return n; } catch (e) {} }
+        return code;
+      };
+    }
+    return phoneCCState.names(String(iso || "").toUpperCase());
+  }
+
+  function phoneCCLoad() {
+    var iso = "";
+    try { iso = String(localStorage.getItem(PHONE_CC_KEY) || "").toUpperCase(); } catch (e) { iso = ""; }
+    return PHONE_CC[iso] ? iso : "EG";
+  }
+
+  function phoneCCSave(iso) { try { localStorage.setItem(PHONE_CC_KEY, iso); } catch (e) {} }
+
+  function phoneCCSync() {
+    var iso = phoneCCState.iso;
+    var flag = $("phoneCountryFlag"), dial = $("phoneCountryDial"), btn = $("phoneCountryBtn");
+    if (flag) flag.textContent = phoneCCFlag(iso);
+    if (dial) dial.textContent = "+" + phoneCCDial(iso);
+    if (btn) btn.setAttribute("aria-label", T18("اختيار الدولة") + " " + phoneCCName(iso));
+    var input = $("phoneNumber"), hint = $("phoneAuthHint");
+    if (input) input.placeholder = iso === "EG" ? "01XXXXXXXXX" : "";
+    if (hint) hint.textContent = iso === "EG"
+      ? T18("يمكنك كتابته بصيغة ٠١٠ أو +٢٠.")
+      : T18("اكتب رقمك المحلي بدون مفتاح الدولة.");
+  }
+
+  function phoneCCBuild() {
+    var list = $("phoneCountryList");
+    if (!list) return;
+    var items = Object.keys(PHONE_CC).map(function (iso) {
+      return { iso: iso, name: phoneCCName(iso), dial: PHONE_CC[iso] };
+    }).sort(function (a, b) { return a.name.localeCompare(b.name, phoneCCLang()); });
+    var html = "";
+    items.forEach(function (it) {
+      html += '<li class="phone-cc-item" role="option" data-iso="' + it.iso + '" data-name="' + escapeHtml(it.name) + '" aria-selected="false">'
+        + '<span class="phone-cc-flag" aria-hidden="true">' + phoneCCFlag(it.iso) + "</span>"
+        + '<span class="phone-cc-name">' + escapeHtml(it.name) + "</span>"
+        + '<span class="phone-cc-item-dial" dir="ltr">+' + it.dial + "</span></li>";
+    });
+    list.innerHTML = html;
+  }
+
+  function phoneCCFilter(term) {
+    var q = String(term || "").trim().toLowerCase();
+    var list = $("phoneCountryList");
+    if (!list) return;
+    Array.prototype.forEach.call(list.children, function (li) {
+      var iso = String(li.getAttribute("data-iso") || "");
+      var name = String(li.getAttribute("data-name") || "").toLowerCase();
+      var dial = phoneCCDial(iso);
+      var hit = !q || name.indexOf(q) >= 0 || iso.toLowerCase() === q || ("+" + dial).indexOf(q) === 0 || dial.indexOf(q) === 0;
+      li.hidden = !hit;
+      li.setAttribute("aria-selected", iso === phoneCCState.iso ? "true" : "false");
+    });
+  }
+
+  function phoneCCOpen() {
+    var modal = $("phoneCountrySheet");
+    if (!modal) return;
+    phoneCCBuild();
+    phoneCCFilter("");
+    modal.classList.remove("hidden");
+    var btn = $("phoneCountryBtn");
+    if (btn) btn.setAttribute("aria-expanded", "true");
+    var search = $("phoneCountrySearch");
+    if (search) {
+      search.value = "";
+      setTimeout(function () { try { search.focus(); } catch (e) {} }, 80);
+    }
+    var list = $("phoneCountryList");
+    if (list) {
+      var sel = list.querySelector('[data-iso="' + phoneCCState.iso + '"]');
+      if (sel) { try { sel.scrollIntoView({ block: "center" }); } catch (e) {} }
+    }
+  }
+
+  function phoneCCClose() {
+    var modal = $("phoneCountrySheet");
+    if (modal) modal.classList.add("hidden");
+    var btn = $("phoneCountryBtn");
+    if (btn) btn.setAttribute("aria-expanded", "false");
+  }
+
+  function phoneCCPick(iso) {
+    var code = String(iso || "").toUpperCase();
+    if (!PHONE_CC[code]) return;
+    phoneCCState.iso = code;
+    phoneCCSave(code);
+    phoneCCSync();
+    phoneCCClose();
+    var input = $("phoneNumber");
+    if (input) setTimeout(function () { try { input.focus(); } catch (e) {} }, 90);
+  }
+
+  function phoneCCInit() {
+    phoneCCState.iso = phoneCCLoad();
+    phoneCCSync();
+    var btn = $("phoneCountryBtn");
+    if (btn) btn.addEventListener("click", function () { phoneCCOpen(); });
+    var close = $("phoneCountryClose");
+    if (close) close.addEventListener("click", function () { phoneCCClose(); });
+    var backdrop = $("phoneCountryBackdrop");
+    if (backdrop) backdrop.addEventListener("click", function () { phoneCCClose(); });
+    var search = $("phoneCountrySearch");
+    if (search) {
+      search.addEventListener("input", function () { phoneCCFilter(search.value); });
+      search.addEventListener("keydown", function (e) {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          var list = $("phoneCountryList");
+          var first = list ? list.querySelector("li:not([hidden])") : null;
+          if (first) phoneCCPick(first.getAttribute("data-iso"));
+        } else if (e.key === "Escape") {
+          e.preventDefault();
+          phoneCCClose();
+        }
+      });
+    }
+    var list = $("phoneCountryList");
+    if (list) list.addEventListener("click", function (e) {
+      var li = e.target && e.target.closest ? e.target.closest("li.phone-cc-item") : null;
+      if (li) phoneCCPick(li.getAttribute("data-iso"));
+    });
+  }
+
+  /* الرقم النهائي: مفتاح الدولة المختار + الرقم المحلي، أو زي ما المستخدم كتبه لو دولي */
+  function normalizePhoneWithCountry(value, iso) {
+    var country = String(iso || "EG").toUpperCase();
+    if (country === "EG") return normalizeEgyptianPhone(value);
+    var raw = phoneAsciiDigits(value).trim();
+    var digits = raw.replace(/\D/g, "");
+    if (!digits) return "";
+    if (raw.charAt(0) === "+" || digits.indexOf("00") === 0) {
+      if (digits.indexOf("00") === 0) digits = digits.slice(2);
+      return (digits.length >= 8 && digits.length <= 15) ? digits : "";
+    }
+    var dial = phoneCCDial(country);
+    if (digits.indexOf(dial) === 0 && digits.length >= dial.length + 7) return digits;
+    if (digits.charAt(0) === "0") digits = digits.slice(1);
+    var full = dial + digits;
+    return (full.length >= 8 && full.length <= 15) ? full : "";
+  }
+
   function normalizeEgyptianPhone(value) {
     var digits = phoneAsciiDigits(value).replace(/\D/g, "");
     if (digits.indexOf("00") === 0) digits = digits.slice(2);
@@ -8216,6 +8394,7 @@
     phoneAuthState.busy = false;
     phoneAuthState.resendUntil = 0;
     phoneAuthState.requestId += 1;
+    phoneCCClose();
     var methods = $("authMethods"), panel = $("phoneAuthPanel");
     if (methods) methods.hidden = false;
     if (panel) panel.hidden = true;
@@ -8276,7 +8455,7 @@
     var payload = (err && err.payload) || {};
     var code = String((err && err.code) || payload.error || "").toLowerCase();
     var status = Number(err && err.status) || 0;
-    if (code === "bad_phone") return T18("أدخل رقم هاتف مصريًا صحيحًا.");
+    if (code === "bad_phone") return T18(phoneCCState.iso === "EG" ? "أدخل رقم هاتف مصريًا صحيحًا." : "أدخل رقم هاتف صحيح.");
     if (code === "phone_taken") return T18("هذا الرقم مرتبط بحساب آخر.");
     if (code === "code_expired") return T18("انتهت صلاحية الرمز. أرسل رمزًا جديدًا.");
     if (code === "code_wrong") {
@@ -8297,7 +8476,7 @@
 
   function phoneAuthLock(lock) {
     phoneAuthState.busy = !!lock;
-    ["phoneAuthBack", "phoneChangeNumber", "phoneNumber", "phoneCode"].forEach(function (id) { var el = $(id); if (el) el.disabled = !!lock; });
+    ["phoneAuthBack", "phoneChangeNumber", "phoneNumber", "phoneCode", "phoneCountryBtn"].forEach(function (id) { var el = $(id); if (el) el.disabled = !!lock; });
     var resend = $("phoneResendButton");
     if (resend) resend.disabled = !!lock || Date.now() < phoneAuthState.resendUntil;
   }
@@ -8306,8 +8485,8 @@
     if (event) event.preventDefault();
     if (phoneAuthState.busy) return;
     var codeStep = !$('phoneCodeStep').hidden;
-    var phone = codeStep ? phoneAuthState.phone : normalizeEgyptianPhone($("phoneNumber").value);
-    if (!phone) { phoneAuthMessage(T18("أدخل رقم هاتف مصريًا صحيحًا."), true); return; }
+    var phone = codeStep ? phoneAuthState.phone : normalizePhoneWithCountry($("phoneNumber").value, phoneCCState.iso);
+    if (!phone) { phoneAuthMessage(T18(phoneCCState.iso === "EG" ? "أدخل رقم هاتف مصريًا صحيحًا." : "أدخل رقم هاتف صحيح."), true); return; }
     phoneAuthState.phone = phone;
     var requestId = ++phoneAuthState.requestId;
     var btn = $("phoneStartButton");

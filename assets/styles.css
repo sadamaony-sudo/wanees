@@ -2781,3 +2781,48 @@ html[data-theme="light"] .vip-mark.t-y{color:#3A2200;background:linear-gradient(
 .diag-v{flex:1;color:var(--text);font-family:ui-monospace,Menlo,Consolas,monospace;word-break:break-all}
 .diag-ok{color:#7FDFA6}
 .diag-bad{color:#F2A9A9}
+
+/* ---------------- اختيار دولة الرقم ---------------- */
+.phone-field{display:flex;gap:8px;align-items:stretch;direction:ltr}
+.phone-field input{flex:1 1 auto;min-width:0;width:auto}
+.phone-cc{
+  flex:0 0 auto;display:flex;align-items:center;gap:6px;min-height:50px;padding:0 12px;
+  border:1px solid var(--line);border-radius:14px;background:rgba(0,0,0,.3);
+  color:var(--ivory);font-size:15px;font-weight:700;cursor:pointer
+}
+.phone-cc:active{background:rgba(243,173,84,.15)}
+.phone-cc:disabled{opacity:.6;cursor:wait}
+.phone-cc-flag{font-size:19px;line-height:1}
+.phone-cc-dial{font-variant-numeric:tabular-nums;letter-spacing:.02em}
+.phone-cc-caret{font-size:10px;color:var(--muted)}
+.phone-cc-modal{position:fixed;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;padding:16px}
+.phone-cc-modal.hidden{display:none!important}
+.phone-cc-backdrop{position:absolute;inset:0;background:rgba(0,0,0,.6)}
+.phone-cc-card{
+  position:relative;z-index:1;width:100%;max-width:360px;max-height:78vh;display:flex;flex-direction:column;gap:8px;
+  padding:10px;border-radius:18px;border:1px solid var(--line);background:var(--surface);box-shadow:var(--shadow)
+}
+.phone-cc-head{display:flex;gap:8px;align-items:center}
+.phone-cc-head input{
+  flex:1 1 auto;min-width:0;width:auto;min-height:44px;text-align:start;font-size:15px;
+  background:rgba(0,0,0,.3);border:1px solid var(--line);border-radius:12px;padding:0 12px;outline:0
+}
+.phone-cc-head input:focus{border-color:rgba(243,173,84,.5)}
+.phone-cc-close{
+  flex:0 0 auto;width:42px;height:42px;border-radius:12px;border:1px solid var(--line);
+  color:var(--muted);font-size:15px;line-height:1
+}
+.phone-cc-list{
+  list-style:none;margin:0;padding:0;overflow-y:auto;-webkit-overflow-scrolling:touch;
+  max-height:calc(78vh - 70px);display:flex;flex-direction:column;gap:2px
+}
+.phone-cc-item{display:flex;align-items:center;gap:10px;padding:10px 8px;border-radius:12px;cursor:pointer;direction:ltr}
+.phone-cc-item[hidden]{display:none!important}
+.phone-cc-item:active,.phone-cc-item[aria-selected="true"]{background:rgba(243,173,84,.14)}
+.phone-cc-item .phone-cc-name{flex:1 1 auto;min-width:0;text-align:left;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.phone-cc-item .phone-cc-item-dial{flex:0 0 auto;color:var(--muted);font-size:13px;font-variant-numeric:tabular-nums}
+html[data-theme="light"] .phone-cc{background:#FFFFFF;border-color:rgba(74,52,28,.16);color:#2A2118}
+html[data-theme="light"] .phone-cc-card{background:#FFFDF8;border-color:rgba(74,52,28,.16)}
+html[data-theme="light"] .phone-cc-head input{background:#FFFFFF;border-color:rgba(74,52,28,.16);color:#2A2118}
+html[data-theme="light"] .phone-cc-head input::placeholder{color:#9C8B76}
+html[data-theme="light"] .phone-cc-item[aria-selected="true"]{background:rgba(196,131,47,.16)}
