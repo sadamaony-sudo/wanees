@@ -42,7 +42,7 @@
     appPath: "./"
   };
 
-  var BUILD = "127";
+  var BUILD = "128";
   var users = [];            /* آخر قايمة اتجابت */
   var filter = "all";
   var query = "";
@@ -532,12 +532,15 @@
   }
 
   /* ---------- البوابة ---------- */
+  var pwReady = false;
   function showGate(msg) {
     $("adMain").classList.add("hidden");
     $("adRefresh").classList.add("hidden");
     $("adGate").classList.remove("hidden");
     var el = $("adGateMsg");
     if (el) el.textContent = msg || "";
+    /* ١٢٨: أي مرة البوابة تظهر، لازم خانة كلمة السر تكون موجودة */
+    if (!pwReady) { pwReady = true; pwInit(); }
   }
 
   function openPanel() {
@@ -2382,6 +2385,7 @@
         ? "ادخل بكلمة السر أو بالبصمة، أو افتح التطبيق وسجّل الدخول ثم ارجع هنا."
         : "ادخل بكلمة السر، أو افتح التطبيق وسجّل الدخول ثم ارجع إلى هذه الصفحة.");
       /* ١٢٧: نشوف فيه كلمة سر متحددة ولا لأ */
+      pwReady = true;
       pwInit();
       return;
     }
