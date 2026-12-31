@@ -87,7 +87,7 @@
 <link rel="apple-touch-icon" href="icons/apple-touch-icon-180.png">
 <script>try{if(localStorage.getItem("wanees_theme")==="light")document.documentElement.setAttribute("data-theme","light");}catch(e){}</script>
 <style>html{background:#0C0C18}html[data-theme="light"]{background:#FBF6EC}</style>
-<link rel="stylesheet" href="assets/styles.css?v=136">
+<link rel="stylesheet" href="assets/styles.css?v=137">
 </head>
 <body>
 
@@ -496,35 +496,10 @@
       <p class="hint" id="inviteCount"></p>
     </div>
 
-    <div class="card" id="nameCard">
-      <h3>اسم التطبيق</h3>
-      <p class="hint">سمّني كما تحب — الاسم يظهر أعلى الشاشة دائمًا.</p>
-      <div class="field">
-        <span>الاسم</span>
-        <input id="appNameInput" type="text" maxlength="30" autocomplete="off" spellcheck="false" placeholder="Wanees">
-      </div>
-      <button class="ghost-btn" id="appNameSave" type="button">احفظ الاسم</button>
-    </div>
 
-    <div class="card" id="profileCard">
-      <h3>بياناتك</h3>
-      <p class="hint">الاسم والسن والبلد — ونيس يتحدث بلغة بلدك.</p>
-      <p class="prof-summary" id="profileSummary"></p>
-      <button class="ghost-btn" id="profileEditBtn" type="button">عدّل بياناتك</button>
-    </div>
 
     
 
-    <div class="card" id="apptsCard">
-      <h3>مواعيدي</h3>
-      <p class="hint">المواعيد التي يتذكرها ونيس ويذكّرك بها.</p>
-      <button class="primary-btn push-btn hidden" id="pushBtn" type="button">تفعيل الإشعارات</button>
-      <p class="hint push-state hidden" id="pushState"></p>
-      <p class="hint push-dev hidden" id="pushDev"></p>
-      <div id="apptsList"></div>
-      <p class="hint hidden" id="apptsEmpty">لا توجد مواعيد بعد.</p>
-      <p class="hint hidden" id="pushHint">لتصلك التنبيهات والتذكيرات والتطبيق مغلق على الآيفون، أضف ونيس إلى الشاشة الرئيسية.</p>
-    </div>
 
     <div class="card hidden" id="diagCard"></div>
 
@@ -549,46 +524,9 @@
 
     
 
-    <div class="card" id="ringCard">
-      <h3>الرنة</h3>
-      <p class="hint">عندما يحين موعد تذكيرك، يرن عليك ونيس بنغمة تختارها. الرنة في VIP، والإشعار العادي للجميع.</p>
-      <div id="ringLock" class="hidden">
-        <p class="hint">الرنة في VIP.</p>
-        <button class="primary-btn" id="ringVipBtn" type="button">عرض الباقات</button>
-      </div>
-      <div id="ringBody">
-        <div class="tone-list" id="toneList">
-          <div class="tone-row" data-tone="bell"><span class="tone-name">جرس كلاسيكي</span><button class="tone-test" type="button" data-play="bell">استمع</button></div>
-          <div class="tone-row" data-tone="marimba"><span class="tone-name">ماريمبا</span><button class="tone-test" type="button" data-play="marimba">استمع</button></div>
-          <div class="tone-row" data-tone="calm"><span class="tone-name">هادئة</span><button class="tone-test" type="button" data-play="calm">استمع</button></div>
-          <div class="tone-row" data-tone="digital"><span class="tone-name">رقمية</span><button class="tone-test" type="button" data-play="digital">استمع</button></div>
-          <div class="tone-row" data-tone="custom"><span class="tone-name" id="customToneName">نغمتك</span><button class="tone-test" type="button" data-play="custom">استمع</button></div>
-        </div>
-        <label class="ghost-btn file-btn" id="toneFileBtn">
-          <span>اختر نغمة من هاتفك</span>
-          <input id="toneFile" type="file" accept="audio/*">
-        </label>
-        <p class="hint" id="toneHint">أقصى حجم ٢ ميجا.</p>
-      </div>
-      <div class="field" style="margin-top:12px">
-        <span>الإشعارات</span>
-        <button class="ghost-btn" id="notifBtn" type="button">فعّل الإشعارات</button>
-      </div>
-      <p class="hint" id="notifHint"></p>
-    </div>
 
     
 
-    <div class="card">
-      <h3>الشكل</h3>
-      <div class="field">
-        <span>وضع الشاشة</span>
-        <div class="seg" id="themeSeg">
-          <button type="button" data-t="dark" class="on">وضع داكن</button>
-          <button type="button" data-t="light">وضع فاتح</button>
-        </div>
-      </div>
-    </div>
 
     <button class="card row-link" id="vipBtn" type="button">
       <span>ونيس VIP</span>
@@ -654,6 +592,77 @@
         </div>
       </div>
       <button class="ghost-btn" id="testVoice" type="button">اختبر الصوت</button>
+    </div>
+
+    <p class="hint" style="margin:14px 0 4px">الشكل والرنة</p>
+    <div class="card" id="themeCard">
+      <h3>الشكل</h3>
+      <div class="field">
+        <span>وضع الشاشة</span>
+        <div class="seg" id="themeSeg">
+          <button type="button" data-t="dark" class="on">وضع داكن</button>
+          <button type="button" data-t="light">وضع فاتح</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" id="ringCard">
+      <h3>الرنة</h3>
+      <p class="hint">عندما يحين موعد تذكيرك، يرن عليك ونيس بنغمة تختارها. الرنة في VIP، والإشعار العادي للجميع.</p>
+      <div id="ringLock" class="hidden">
+        <p class="hint">الرنة في VIP.</p>
+        <button class="primary-btn" id="ringVipBtn" type="button">عرض الباقات</button>
+      </div>
+      <div id="ringBody">
+        <div class="tone-list" id="toneList">
+          <div class="tone-row" data-tone="bell"><span class="tone-name">جرس كلاسيكي</span><button class="tone-test" type="button" data-play="bell">استمع</button></div>
+          <div class="tone-row" data-tone="marimba"><span class="tone-name">ماريمبا</span><button class="tone-test" type="button" data-play="marimba">استمع</button></div>
+          <div class="tone-row" data-tone="calm"><span class="tone-name">هادئة</span><button class="tone-test" type="button" data-play="calm">استمع</button></div>
+          <div class="tone-row" data-tone="digital"><span class="tone-name">رقمية</span><button class="tone-test" type="button" data-play="digital">استمع</button></div>
+          <div class="tone-row" data-tone="custom"><span class="tone-name" id="customToneName">نغمتك</span><button class="tone-test" type="button" data-play="custom">استمع</button></div>
+        </div>
+        <label class="ghost-btn file-btn" id="toneFileBtn">
+          <span>اختر نغمة من هاتفك</span>
+          <input id="toneFile" type="file" accept="audio/*">
+        </label>
+        <p class="hint" id="toneHint">أقصى حجم ٢ ميجا.</p>
+      </div>
+      <div class="field" style="margin-top:12px">
+        <span>الإشعارات</span>
+        <button class="ghost-btn" id="notifBtn" type="button">فعّل الإشعارات</button>
+      </div>
+      <p class="hint" id="notifHint"></p>
+    </div>
+
+    <p class="hint" style="margin:14px 0 4px">المواعيد</p>
+    <div class="card" id="apptsCard">
+      <h3>مواعيدي</h3>
+      <p class="hint">المواعيد التي يتذكرها ونيس ويذكّرك بها.</p>
+      <button class="primary-btn push-btn hidden" id="pushBtn" type="button">تفعيل الإشعارات</button>
+      <p class="hint push-state hidden" id="pushState"></p>
+      <p class="hint push-dev hidden" id="pushDev"></p>
+      <div id="apptsList"></div>
+      <p class="hint hidden" id="apptsEmpty">لا توجد مواعيد بعد.</p>
+      <p class="hint hidden" id="pushHint">لتصلك التنبيهات والتذكيرات والتطبيق مغلق على الآيفون، أضف ونيس إلى الشاشة الرئيسية.</p>
+    </div>
+
+    <p class="hint" style="margin:14px 0 4px">البيانات</p>
+    <div class="card" id="profileCard">
+      <h3>بياناتك</h3>
+      <p class="hint">الاسم والسن والبلد — ونيس يتحدث بلغة بلدك.</p>
+      <p class="prof-summary" id="profileSummary"></p>
+      <button class="ghost-btn" id="profileEditBtn" type="button">عدّل بياناتك</button>
+    </div>
+
+    <p class="hint" style="margin:14px 0 4px">اسم التطبيق</p>
+    <div class="card" id="nameCard">
+      <h3>اسم التطبيق</h3>
+      <p class="hint">سمّني كما تحب — الاسم يظهر أعلى الشاشة دائمًا.</p>
+      <div class="field">
+        <span>الاسم</span>
+        <input id="appNameInput" type="text" maxlength="30" autocomplete="off" spellcheck="false" placeholder="Wanees">
+      </div>
+      <button class="ghost-btn" id="appNameSave" type="button">احفظ الاسم</button>
     </div>
 
     <p class="hint" style="margin:14px 0 4px">الخصوصية</p>
@@ -1201,19 +1210,19 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<script src="assets/config.js?v=136"></script>
-<script src="assets/i18n.js?v=136"></script>
-<script src="assets/data.js?v=136"></script>
-<script src="assets/serverprompt.js?v=136"></script>
-<script src="assets/providers.js?v=136"></script>
-<script src="assets/stickers.js?v=136"></script>
-<script src="assets/prompt.js?v=136"></script>
-<script src="assets/convo.js?v=136"></script>
-<script src="assets/live.js?v=136"></script>
-<script src="assets/livecall.js?v=136"></script>
-<script src="assets/stranger.js?v=136"></script>
-<script src="assets/frames.js?v=136"></script>
-<script src="assets/app.js?v=136"></script>
+<script src="assets/config.js?v=137"></script>
+<script src="assets/i18n.js?v=137"></script>
+<script src="assets/data.js?v=137"></script>
+<script src="assets/serverprompt.js?v=137"></script>
+<script src="assets/providers.js?v=137"></script>
+<script src="assets/stickers.js?v=137"></script>
+<script src="assets/prompt.js?v=137"></script>
+<script src="assets/convo.js?v=137"></script>
+<script src="assets/live.js?v=137"></script>
+<script src="assets/livecall.js?v=137"></script>
+<script src="assets/stranger.js?v=137"></script>
+<script src="assets/frames.js?v=137"></script>
+<script src="assets/app.js?v=137"></script>
 
 <!-- اختيار البلد -->
 <div class="country-sheet hidden" id="countrySheet" aria-hidden="true">
