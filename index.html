@@ -87,7 +87,7 @@
 <link rel="apple-touch-icon" href="icons/apple-touch-icon-180.png">
 <script>try{if(localStorage.getItem("wanees_theme")==="light")document.documentElement.setAttribute("data-theme","light");}catch(e){}</script>
 <style>html{background:#0C0C18}html[data-theme="light"]{background:#FBF6EC}</style>
-<link rel="stylesheet" href="assets/styles.css?v=127">
+<link rel="stylesheet" href="assets/styles.css?v=128">
 </head>
 <body>
 
@@ -448,25 +448,25 @@
     <!-- ١٢٧: قسم الحساب — طرق الربط -->
     <div class="card hidden" id="accMethodsCard">
       <h3>الحساب</h3>
-      <p class="hint" id="accMethodsHint">الطرق المربوطة بحسابك.</p>
+      <p class="hint" id="accMethodsHint">الطرق المرتبطة بحسابك.</p>
       <div id="accMethodsList"></div>
 
       <div id="accFieldWrap" class="hidden">
-        <p class="hint" id="accFieldLabel">رقم الموبايل</p>
+        <p class="hint" id="accFieldLabel">رقم الهاتف</p>
         <div class="field"><span>الطريقة</span><input id="accFieldInput" type="text" dir="ltr" autocomplete="off" inputmode="tel" placeholder="01xxxxxxxxx"></div>
-        <button class="ghost-btn" id="accFieldGo" type="button">ابعت الكود</button>
+        <button class="ghost-btn" id="accFieldGo" type="button">أرسل الرمز</button>
       </div>
 
       <div id="accOtpWrap" class="hidden">
-        <p class="hint" id="accOtpHint">بعتنالك كود على واتساب. اكتبه هنا.</p>
+        <p class="hint" id="accOtpHint">أرسلنا رمزًا على واتساب. اكتبه هنا.</p>
         <div class="field"><span>الكود</span><input id="accOtpInput" type="text" dir="ltr" autocomplete="one-time-code" inputmode="numeric" maxlength="6" placeholder="------"></div>
         <button class="ghost-btn" id="accOtpOk" type="button">تأكيد</button>
       </div>
 
       <div id="accLinkBtns">
-        <button class="ghost-btn" id="accLinkPhone" type="button">اربط رقم موبايل</button>
+        <button class="ghost-btn" id="accLinkPhone" type="button">اربط رقم هاتف</button>
         <button class="ghost-btn" id="accLinkGoogle" type="button">اربط بجوجل</button>
-        <button class="ghost-btn" id="accLinkEmail" type="button">اربط بإيميل</button>
+        <button class="ghost-btn" id="accLinkEmail" type="button">اربط ببريد إلكتروني</button>
       </div>
       <p class="hint" id="accMsg"></p>
     </div>
@@ -648,7 +648,7 @@
     </button>
 
     <button class="card row-link" id="helpBtn" type="button">
-      <span>المساعدة</span>
+      <span>المساعدة والدعم</span>
       <svg class="ic-fwd" viewBox="0 0 24 24" aria-hidden="true"><path d="m14 6-6 6 6 6"/></svg>
     </button>
 
@@ -657,63 +657,47 @@
       <svg class="ic-fwd" viewBox="0 0 24 24" aria-hidden="true"><path d="m14 6-6 6 6 6"/></svg>
     </button>
 
-    <div class="card support">
-      <h3>للاقتراحات والشكاوي</h3>
-      <a class="support-link" href="https://wa.me/201117802997?text=%D8%A7%D9%82%D8%AA%D8%B1%D8%A7%D8%AD%20%2F%20%D8%B4%D9%83%D9%88%D9%89%20%D8%A8%D8%AE%D8%B5%D9%88%D8%B5%20%D8%AA%D8%B7%D8%A8%D9%8A%D9%82%20%D9%88%D9%86%D9%8A%D8%B3%3A" target="_blank" rel="noopener">
-        <span class="s-label">واتساب</span>
-        <svg class="ci ci-wa" viewBox="0 0 24 24" aria-hidden="true"><path d="M12.04 2.5a9.4 9.4 0 0 0-8.1 14.2L2.5 21.5l4.9-1.4a9.4 9.4 0 1 0 4.64-17.6zm0 17.1a7.7 7.7 0 0 1-3.93-1.07l-.28-.17-2.9.83.8-2.82-.18-.29a7.7 7.7 0 1 1 6.49 3.52zm4.32-5.72c-.24-.12-1.42-.7-1.64-.78-.22-.08-.38-.12-.54.12-.16.24-.62.78-.76.94-.14.16-.28.18-.52.06a6.3 6.3 0 0 1-1.86-1.15 7 7 0 0 1-1.29-1.6c-.13-.24 0-.37.11-.49.11-.11.24-.28.36-.42.12-.14.16-.24.24-.4.08-.16.04-.3-.02-.42-.06-.12-.54-1.3-.74-1.78-.2-.47-.4-.4-.54-.4h-.46c-.16 0-.42.06-.64.3-.22.24-.84.82-.84 2s.86 2.32.98 2.48c.12.16 1.7 2.6 4.12 3.64.58.25 1.03.4 1.38.51.58.19 1.11.16 1.53.1.46-.07 1.42-.58 1.62-1.14.2-.56.2-1.04.14-1.14-.06-.1-.22-.16-.46-.28z"/></svg>
-        <span class="s-value">01117802997</span>
-      </a>
-    </div>
 
   </div>
 </section>
 
 
-<!-- ============ شاشة المساعدة ============ -->
+<!-- ============ شاشة المساعدة والدعم ============ -->
 <section class="screen" id="helpScreen" aria-hidden="true">
   <header class="screen-head">
     <button class="icon-btn" id="helpClose" type="button" aria-label="رجوع">
       <svg class="ic-back" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
     </button>
-    <h2>المساعدة</h2>
+    <h2>المساعدة والدعم</h2>
     <span class="head-spacer"></span>
   </header>
   <div class="screen-body">
-    <p class="hint">أشهر الأسئلة في سطرين. ولو مش لاقي إجابتك، كلّمنا على واتساب.</p>
+    <p class="hint">أكثر الأسئلة شيوعًا في سطور قليلة. وإن لم تجد إجابتك، تواصل معنا على واتساب.</p>
 
     <details class="card help-q">
-      <summary>إزاي أستخدم ونيس؟</summary>
-      <p class="hint">اكتب في الخانة اللي تحت زي ما بتكلم صاحبك — بالعامية عادي. ونيس يرد عليك، ويفتكر اللي بتحبه، ويفكّرك بمواعيدك.</p>
+      <summary>كيف أستخدم ونيس؟</summary>
+      <p class="hint">اكتب ما يدور في ذهنك في الخانة أدناه. يجيبك ونيس، ويتذكر ما تحبه، ويذكّرك بمواعيدك.</p>
     </details>
 
     <details class="card help-q">
-      <summary>إيه هو VIP وبيقدّم إيه؟</summary>
-      <p class="hint">من غير أي حد للرسائل، والصور والتسجيلات الصوتية في «غريب»، وشارة VIP على حسابك. تشترك من الإعدادات ← ونيس VIP، والدفع تحويل فودافون كاش وبنأكده معاك على واتساب.</p>
+      <summary>ما هو VIP وماذا يقدم؟</summary>
+      <p class="hint">بلا حد للرسائل، والصور والتسجيلات الصوتية داخل «غريب»، وشارة VIP على حسابك. الاشتراك من الإعدادات ← ونيس VIP، والدفع بتحويل فودافون كاش ونؤكده معك على واتساب.</p>
     </details>
 
     <details class="card help-q">
-      <summary>إزاي أربط حسابي؟</summary>
-      <p class="hint">من الإعدادات ← اربط حسابك ← اربط بحساب جوجل. الربط بيحفظ محادثاتك عشان تلاقيها على أي جهاز تدخل منه.</p>
+      <summary>كيف أربط حسابي؟</summary>
+      <p class="hint">من الإعدادات ← الحساب، ثم اختر الطريقة التي تريد ربطها: رقم الهاتف أو حساب جوجل. الربط يحفظ محادثاتك لتجدها على أي جهاز.</p>
     </details>
 
     <details class="card help-q">
-      <summary>إزاي ألغي الاشتراك؟</summary>
-      <p class="hint">الاشتراك مش بيتجدد لوحده — بيخلص في تاريخه وبس. لو عايز توقفه بدري أو عندك سؤال عن الدفع، كلّمنا على واتساب.</p>
+      <summary>كيف ألغي الاشتراك؟</summary>
+      <p class="hint">الاشتراك لا يتجدد تلقائيًا، وينتهي في تاريخه المحدد. وإذا أردت إيقافه مبكرًا أو كان لديك سؤال عن الدفع، تواصل معنا على واتساب.</p>
     </details>
 
     <div class="card support">
-      <h3>محتاج حد يكلمك؟</h3>
-      <a class="support-link" href="https://wa.me/201117802997?text=%D8%B9%D8%A7%D9%8A%D8%B2%20%D9%85%D8%B3%D8%A7%D8%B9%D8%AF%D8%A9%20%D9%81%D9%8A%20%D8%AA%D8%B7%D8%A8%D9%8A%D9%82%20%D9%88%D9%86%D9%8A%D8%B3" target="_blank" rel="noopener">
-        <span class="s-label">كلّم خدمة العملاء</span>
-        <svg class="ci ci-wa" viewBox="0 0 24 24" aria-hidden="true"><path d="M12.04 2.5a9.4 9.4 0 0 0-8.1 14.2L2.5 21.5l4.9-1.4a9.4 9.4 0 1 0 4.64-17.6zm0 17.1a7.7 7.7 0 0 1-3.93-1.07l-.28-.17-2.9.83.8-2.82-.18-.29a7.7 7.7 0 1 1 6.49 3.52zm4.32-5.72c-.24-.12-1.42-.7-1.64-.78-.22-.08-.38-.12-.54.12-.16.24-.62.78-.76.94-.14.16-.28.18-.52.06a6.3 6.3 0 0 1-1.86-1.15 7 7 0 0 1-1.29-1.6c-.13-.24 0-.37.11-.49.11-.11.24-.28.36-.42.12-.14.16-.24.24-.4.08-.16.04-.3-.02-.42-.06-.12-.54-1.3-.74-1.78-.2-.47-.4-.4-.54-.4h-.46c-.16 0-.42.06-.64.3-.22.24-.84.82-.84 2s.86 2.32.98 2.48c.12.16 1.7 2.6 4.12 3.64.58.25 1.03.4 1.38.51.58.19 1.11.16 1.53.1.46-.07 1.42-.58 1.62-1.14.2-.56.2-1.04.14-1.14-.06-.1-.22-.16-.46-.28z"/></svg>
-        <span class="s-value">01117802997</span>
-      </a>
-    </div>
-
-    <div class="card support">
-      <h3>ابعت اقتراح أو شكوى</h3>
-      <a class="support-link" href="https://wa.me/201117802997?text=%D8%A7%D9%82%D8%AA%D8%B1%D8%A7%D8%AD%20%2F%20%D8%B4%D9%83%D9%88%D9%89%20%D8%A8%D8%AE%D8%B5%D9%88%D8%B5%20%D8%AA%D8%B7%D8%A8%D9%8A%D9%82%20%D9%88%D9%86%D9%8A%D8%B3%3A" target="_blank" rel="noopener">
+      <h3>التواصل مع خدمة العملاء</h3>
+      <p class="hint">للاستفسارات والاقتراحات والشكاوى — نرد عليك في أقرب وقت.</p>
+      <a class="support-link" href="https://wa.me/201117802997?text=%D8%A7%D8%B3%D8%AA%D9%81%D8%B3%D8%A7%D8%B1%20%D8%A8%D8%AE%D8%B5%D9%88%D8%B5%20%D8%AA%D8%B7%D8%A8%D9%8A%D9%82%20%D9%88%D9%86%D9%8A%D8%B3" target="_blank" rel="noopener">
         <span class="s-label">واتساب</span>
         <svg class="ci ci-wa" viewBox="0 0 24 24" aria-hidden="true"><path d="M12.04 2.5a9.4 9.4 0 0 0-8.1 14.2L2.5 21.5l4.9-1.4a9.4 9.4 0 1 0 4.64-17.6zm0 17.1a7.7 7.7 0 0 1-3.93-1.07l-.28-.17-2.9.83.8-2.82-.18-.29a7.7 7.7 0 1 1 6.49 3.52zm4.32-5.72c-.24-.12-1.42-.7-1.64-.78-.22-.08-.38-.12-.54.12-.16.24-.62.78-.76.94-.14.16-.28.18-.52.06a6.3 6.3 0 0 1-1.86-1.15 7 7 0 0 1-1.29-1.6c-.13-.24 0-.37.11-.49.11-.11.24-.28.36-.42.12-.14.16-.24.24-.4.08-.16.04-.3-.02-.42-.06-.12-.54-1.3-.74-1.78-.2-.47-.4-.4-.54-.4h-.46c-.16 0-.42.06-.64.3-.22.24-.84.82-.84 2s.86 2.32.98 2.48c.12.16 1.7 2.6 4.12 3.64.58.25 1.03.4 1.38.51.58.19 1.11.16 1.53.1.46-.07 1.42-.58 1.62-1.14.2-.56.2-1.04.14-1.14-.06-.1-.22-.16-.46-.28z"/></svg>
         <span class="s-value">01117802997</span>
@@ -1116,19 +1100,19 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<script src="assets/config.js?v=127"></script>
-<script src="assets/i18n.js?v=127"></script>
-<script src="assets/data.js?v=127"></script>
-<script src="assets/serverprompt.js?v=127"></script>
-<script src="assets/providers.js?v=127"></script>
-<script src="assets/stickers.js?v=127"></script>
-<script src="assets/prompt.js?v=127"></script>
-<script src="assets/convo.js?v=127"></script>
-<script src="assets/live.js?v=127"></script>
-<script src="assets/livecall.js?v=127"></script>
-<script src="assets/stranger.js?v=127"></script>
-<script src="assets/frames.js?v=127"></script>
-<script src="assets/app.js?v=127"></script>
+<script src="assets/config.js?v=128"></script>
+<script src="assets/i18n.js?v=128"></script>
+<script src="assets/data.js?v=128"></script>
+<script src="assets/serverprompt.js?v=128"></script>
+<script src="assets/providers.js?v=128"></script>
+<script src="assets/stickers.js?v=128"></script>
+<script src="assets/prompt.js?v=128"></script>
+<script src="assets/convo.js?v=128"></script>
+<script src="assets/live.js?v=128"></script>
+<script src="assets/livecall.js?v=128"></script>
+<script src="assets/stranger.js?v=128"></script>
+<script src="assets/frames.js?v=128"></script>
+<script src="assets/app.js?v=128"></script>
 
 <!-- اختيار البلد -->
 <div class="country-sheet hidden" id="countrySheet" aria-hidden="true">
