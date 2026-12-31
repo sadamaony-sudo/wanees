@@ -167,7 +167,7 @@
      ========================================================== */
 
   var APP_VERSION = "1.0";
-  var BUILD = 131;                    /* بيتزوّد مع كل زيب */
+  var BUILD = 132;                    /* بيتزوّد مع كل زيب */
 
   /* سجل التحديثات: الأحدث فوق. زوّد سطر واحد في الأول لكل تحديث. */
   /* سجل التحديثات: إدخال واحد نضيف — التطبيق لسه بيتعرض لأول مرة،
@@ -5750,6 +5750,21 @@
     loadAccMethods();
   }
 
+  function openAppInfo() {
+    var el = $("appInfoScreen");
+    if (!el) return;
+    try { paintVersion(); } catch (e) {}
+    el.classList.add("open");
+    el.setAttribute("aria-hidden", "false");
+  }
+
+  function closeAppInfo() {
+    var el = $("appInfoScreen");
+    if (!el) return;
+    el.classList.remove("open");
+    el.setAttribute("aria-hidden", "true");
+  }
+
   function closeAccountScreen() {
     var el = $("accountScreen");
     if (!el) return;
@@ -6073,6 +6088,8 @@
     });
     $("vipClose").addEventListener("click", closeVip);
     $("aboutBtn").addEventListener("click", openAbout);
+    if ($("appInfoBtn")) $("appInfoBtn").addEventListener("click", openAppInfo);
+    if ($("appInfoClose")) $("appInfoClose").addEventListener("click", closeAppInfo);
     if ($("accountBtn")) $("accountBtn").addEventListener("click", openAccountScreen);
     if ($("accountClose")) $("accountClose").addEventListener("click", closeAccountScreen);
     if ($("accTilePhone")) $("accTilePhone").addEventListener("click", function () { accTile("phone"); });
