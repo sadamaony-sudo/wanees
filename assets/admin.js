@@ -46,7 +46,7 @@
     appPath: "./"
   };
 
-  var BUILD = "145";
+  var BUILD = "146";
   var users = [];            /* آخر قايمة اتجابت */
   var filter = "all";
   var query = "";
@@ -1470,15 +1470,35 @@
     }).join("");
   }
 
+  /* ١٤٦: حالة القراءة تحت كل رسالة بعتناها — اتبعتت / وصلت / اتقرأت + وقتها */
+  function waTick(m) {
+    var st = String(m.status || m.wa_status || m.delivery_status || "").toLowerCase();
+    var at = m.status_at || m.statusAt || m.status_ts || 0;
+    var readAt = m.read_at || m.readAt || m.read_ts || (st === "read" ? at : 0);
+    var delivAt = m.delivered_at || m.deliveredAt || m.delivered_ts || (st === "delivered" ? at : 0);
+    var sentAt = m.sent_at || m.sentAt || m.sent_ts || m.ts;
+    var read = !!readAt || st === "read";
+    var deliv = read || !!delivAt || st === "delivered";
+    var label, when, glyph, color;
+    if (read) { label = "اتقرأت"; when = readAt || at; glyph = "✓✓"; color = "#F3AD54"; }
+    else if (deliv) { label = "وصلت"; when = delivAt || at; glyph = "✓✓"; color = "rgba(255,255,255,.6)"; }
+    else { label = "اتبعتت"; when = sentAt; glyph = "✓"; color = "rgba(255,255,255,.45)"; }
+    var t = when ? timeText(when) : "";
+    return '<div class="ad-wa-ticks" style="margin-top:3px;font-size:11px;color:' + color + ';letter-spacing:.3px" dir="rtl">' +
+      '<span dir="ltr" style="letter-spacing:1px">' + glyph + "</span> " + esc(label) +
+      (t ? ' · <span style="opacity:.8">' + esc(t) + "</span>" : "") + "</div>";
+  }
+
   function waMsgBubble(m) {
     var mine = m.direction === "out";
     var who = mine ? (m.by === "sadam" ? "صدام" : "ونيس") : "العميل";
     var fail = (mine && Number(m.sent_ok) === 0) ? '<span class="ad-wa-fail">ما اتبعتتش' + (m.error ? " · " + esc(String(m.error).slice(0, 60)) : "") + "</span>" : "";
     var kind = (m.kind && m.kind !== "text") ? '<span class="ad-wa-kind">[' + esc(m.kind) + "]</span> " : "";
+    var ticks = (mine && Number(m.sent_ok) !== 0) ? waTick(m) : "";
     return '<div class="ad-wa-bub ' + (mine ? "out" : "in") + '">' +
       '<div class="ad-wa-bub-head">' + esc(who) + " · " + esc(timeText(m.ts)) + "</div>" +
       '<div class="ad-wa-bub-body">' + kind + esc(m.body || (m.kind === "image" ? "صورة" : m.kind === "audio" ? "رسالة صوتية" : "—")) + "</div>" +
-      fail + "</div>";
+      fail + ticks + "</div>";
   }
 
   function paintWaThread(j) {
