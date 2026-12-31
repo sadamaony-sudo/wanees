@@ -43,7 +43,9 @@ class MainActivity : Activity() {
             tickCount++
             if (tickCount % 2 == 0) AlarmScheduler.sync(this@MainActivity)
             try {
-                diagLabel.text = Diag.line(this@MainActivity)
+                val line = Diag.line(this@MainActivity)
+                diagLabel.text = line
+                diagLabel.visibility = if (Diag.problem(this@MainActivity)) View.VISIBLE else View.GONE
             } catch (e: Exception) {
             }
             ui.postDelayed(this, 15_000L)
@@ -54,41 +56,23 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        val root = FrameLayout(this)
+        /* عمودي: الويب فيو، تحته شريط التشخيص، تحتهم زرار التحديث.
+           كده مفيش أي عنصر بيتغطّى على واجهة الموقع. */
+        val root = LinearLayout(this)
+        root.orientation = LinearLayout.VERTICAL
         root.setBackgroundColor(BG)
+
         web = WebView(this)
-        root.addView(web, FrameLayout.LayoutParams(-1, -1))
-        val testBtn = TextView(this)
-        testBtn.text = "جرّب الرنة"
-        testBtn.textSize = 11f
-        testBtn.gravity = android.view.Gravity.CENTER
-        testBtn.setTextColor(Color.parseColor("#F7F1E6"))
-        testBtn.setPadding(18, 8, 18, 8)
-        val tbg = android.graphics.drawable.GradientDrawable()
-        tbg.cornerRadius = 12f * resources.displayMetrics.density
-        tbg.setColor(Color.parseColor("#3317172C"))
-        tbg.setStroke(1, Color.parseColor("#33FFFFFF"))
-        testBtn.background = tbg
-        testBtn.setOnClickListener {
-            try {
-                startActivity(RingingActivity.intent(this, "دي تجربة — كده بالظبط هيرنّ عليك في ميعادك."))
-            } catch (e: Exception) {
-            }
-        }
-        root.addView(testBtn, FrameLayout.LayoutParams(-2, -2, android.view.Gravity.TOP or android.view.Gravity.START).apply {
-            leftMargin = (10 * resources.displayMetrics.density).toInt()
-            topMargin = (8 * resources.displayMetrics.density).toInt()
-        })
+        root.addView(web, LinearLayout.LayoutParams(-1, 0, 1f))
 
         val diag = TextView(this)
-        diag.textSize = 10f
-        diag.setTextColor(Color.parseColor("#B3ADA4"))
-        diag.setPadding(10, 4, 10, 4)
+        diag.textSize = 9f
+        diag.setTextColor(Color.parseColor("#7A837D75"))
+        diag.gravity = android.view.Gravity.CENTER
+        diag.setPadding(6, 2, 6, 2)
+        diag.visibility = View.GONE
         diagLabel = diag
-        root.addView(diag, FrameLayout.LayoutParams(-2, -2, android.view.Gravity.TOP or android.view.Gravity.START).apply {
-            leftMargin = (10 * resources.displayMetrics.density).toInt()
-            topMargin = (40 * resources.displayMetrics.density).toInt()
-        })
+        root.addView(diag, LinearLayout.LayoutParams(-1, -2))
 
         updateBtn = TextView(this)
         updateBtn.visibility = View.GONE
@@ -104,11 +88,12 @@ class MainActivity : Activity() {
         ubg.cornerRadius = 14f * resources.displayMetrics.density
         updateBtn.background = ubg
         updateBtn.setOnClickListener { Updater.install(this) }
-        root.addView(updateBtn, FrameLayout.LayoutParams(-1, -2, android.view.Gravity.BOTTOM).apply {
+        root.addView(updateBtn, LinearLayout.LayoutParams(-1, -2).apply {
             leftMargin = (16 * resources.displayMetrics.density).toInt()
             rightMargin = (16 * resources.displayMetrics.density).toInt()
             bottomMargin = (18 * resources.displayMetrics.density).toInt()
         })
+
         setContentView(root)
 
         web.setBackgroundColor(BG)
