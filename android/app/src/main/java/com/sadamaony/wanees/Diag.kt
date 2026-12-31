@@ -32,6 +32,15 @@ object Diag {
         Prefs.setLong(ctx, K_NEXT, next)
     }
 
+    /** يظهر سطر التشخيص بس لو فيه مشكلة فعلاً — الواجهة تفضل نضيفة. */
+    fun problem(ctx: Context): Boolean {
+        if (Prefs.getStr(ctx, K_ERR).isNotEmpty()) return true
+        if (Prefs.getStr(ctx, "d_note").isNotEmpty()) return true
+        val count = Prefs.getLong(ctx, K_COUNT, 0L)
+        val alarms = Prefs.getLong(ctx, K_ALARMS, 0L)
+        return count > 0L && alarms == 0L
+    }
+
     fun note(ctx: Context, msg: String) {
         Prefs.setStr(ctx, "d_note", msg)
     }
