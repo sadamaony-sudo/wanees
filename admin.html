@@ -9,7 +9,7 @@
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon-180.png">
 <link rel="stylesheet" href="assets/styles.css?v=112">
-<link rel="stylesheet" href="assets/admin.css?v=135">
+<link rel="stylesheet" href="assets/admin.css?v=137">
 </head>
 <body class="ad-body">
 
@@ -125,6 +125,7 @@
     <div class="ad-seg" id="waSeg">
       <button class="ad-seg-btn on" data-waseg="chat" type="button">المحادثات</button>
       <button class="ad-seg-btn" data-waseg="tpl" type="button">القوالب</button>
+      <button class="ad-seg-btn" data-waseg="lists" type="button">القوائم</button>
       <button class="ad-seg-btn" data-waseg="send" type="button">إرسال</button>
     </div>
 
@@ -141,6 +142,7 @@
         <input id="waQ" type="search" placeholder="اسم أو رقم أو نص" autocomplete="off" autocapitalize="off" spellcheck="false">
         <button id="waFind" class="ad-btn gold" type="button">دوّر</button>
       </div>
+      <button id="waNewChatBtn" class="ad-btn gold wide" type="button">+ محادثة جديدة (رقم ما كلّمكش)</button>
       <p id="waCount" class="ad-count"></p>
       <p id="waMsg" class="ad-warn hidden"></p>
     </div>
@@ -172,6 +174,34 @@
       </div>
     </div>
 
+    <!-- القوائم -->
+    <div id="waPaneLists" class="hidden">
+      <div class="ad-card">
+        <b class="ad-h">قايمة جديدة</b>
+        <p class="ad-note">قوائم أرقام محفوظة: تختار منها وتبعت بضغطة.</p>
+        <div class="ad-search">
+          <input id="waListName" class="ad-input" type="text" maxlength="60" placeholder="اسم القايمة (مثال: عملاء الغردقة)" autocomplete="off">
+          <select id="waListCat" class="ad-input">
+            <option value="">بدون تصنيف</option>
+            <option value="employee">موظف</option>
+            <option value="customer">عميل</option>
+            <option value="service">خدمة</option>
+          </select>
+          <button id="waListCreate" class="ad-btn gold" type="button">أنشئ</button>
+        </div>
+        <p id="waListMsg" class="ad-warn hidden"></p>
+      </div>
+      <div id="waListsBox" class="ad-wa-list"><p class="ad-note">بنجيب القوائم…</p></div>
+      <div class="ad-card">
+        <b class="ad-h">إضافة أرقام</b>
+        <p class="ad-note">الصق الأرقام بأي شكل (سطور أو فواصل). بيتحوّلوا لصيغة دولية تلقائي.</p>
+        <select id="waListPick" class="ad-input"></select>
+        <textarea id="waListNumbers" class="ad-input ad-textarea" rows="4" placeholder="+201000000001&#10;+201000000002"></textarea>
+        <button id="waListAdd" class="ad-btn gold" type="button">ضيف للقايمة</button>
+        <p id="waListAddMsg" class="ad-warn hidden"></p>
+      </div>
+    </div>
+
     <!-- الإرسال -->
     <div id="waPaneSend" class="hidden">
       <div class="ad-card">
@@ -184,6 +214,21 @@
           <button id="waCapSave" class="ad-btn" type="button">احفظ</button>
         </div>
         <p class="ad-note">السقف بيحكم البث الجماعي. الردود الفردية على العملاء مش محسوبة عليه.</p>
+      </div>
+
+      <div class="ad-card">
+        <b class="ad-h">نوع الرسالة</b>
+        <div class="ad-seg ad-seg-mini" id="waSendMode">
+          <button class="ad-seg-btn on" data-wamode="tpl" type="button">قالب معتمد</button>
+          <button class="ad-seg-btn" data-wamode="free" type="button">رسالة حرة</button>
+        </div>
+        <p class="ad-note" id="waModeNote">الإعلانات والتسويق لازم قالب معتمد من ميتا. الرسالة الحرة مسموحة بس للناس اللي كلّمتك في آخر ٢٤ ساعة.</p>
+      </div>
+
+      <div class="ad-card" id="waFreeCard" style="display:none">
+        <b class="ad-h">الرسالة</b>
+        <textarea id="waFreeText" class="ad-input ad-textarea" rows="4" maxlength="900" placeholder="اكتب رسالتك… (ترحيب، لينك التطبيق، أي حاجة)"></textarea>
+        <p class="ad-note">هيتبعت للناس اللي نافذة الـ٢٤ ساعة مفتوحة معاهم بس، والباقي بيتخطى تلقائي.</p>
       </div>
 
       <div class="ad-card">
@@ -201,11 +246,20 @@
           <option value="payment">دفع محتاج تفعيل</option>
           <option value="vip">حسابات VIP</option>
           <option value="nonvip">غير مشتركين</option>
+          <option value="cat:employee">كل الموظفين (من القوائم)</option>
+          <option value="cat:customer">كل العملاء (من القوائم)</option>
+          <option value="cat:service">كل الخدمة (من القوائم)</option>
+          <option value="list">قايمة محفوظة…</option>
         </select>
+        <select id="waSendList" class="ad-input hidden"></select>
         <input id="waSendTag" class="ad-input" type="text" maxlength="40" placeholder="أو وسم معيّن (اختياري)" autocomplete="off">
         <p id="waSendAudInfo" class="ad-note">—</p>
         <p class="ad-field-label">المعاينة</p>
         <div id="waSendPreview" class="ad-wa-preview">اختار قالب الأول.</div>
+        <div class="ad-wa-cost">
+          <p><b>التكلفة:</b> كل محادثة بتتحسب فلوس على حساب ميتا (السعر بيختلف حسب البلد ونوع القالب).</p>
+          <p><b>طريقة الدفع:</b> لازم تكون مضافة في حساب ميتا (WhatsApp Manager → Billing). لو مش مضافة، ميتا هترفض الإرسال واللوحة هتقول السبب.</p>
+        </div>
         <button id="waSendGo" class="ad-btn gold" type="button">ابعت</button>
         <p id="waSendMsg" class="ad-warn hidden"></p>
         <p id="waSendProg" class="ad-note"></p>
@@ -286,6 +340,13 @@
       <input id="waTag" class="ad-input" type="text" maxlength="40" placeholder="وسم (اختياري)" autocomplete="off">
       <button id="waTagSave" class="ad-btn small" type="button">احفظ الوسم</button>
     </div>
+    <div class="ad-wa-tagrow" id="waCatRow">
+      <span class="ad-note">ضيف لقايمة:</span>
+      <button class="ad-btn small" data-wacat="employee" type="button">موظف</button>
+      <button class="ad-btn small" data-wacat="customer" type="button">عميل</button>
+      <button class="ad-btn small" data-wacat="service" type="button">خدمة</button>
+    </div>
+    <p id="waCatMsg" class="ad-note hidden"></p>
     <p id="waSendMsg" class="ad-warn hidden"></p>
     <div class="ad-sheet-acts ad-wa-acts">
       <button id="waBack" class="ad-btn small" type="button">رجوع</button>
@@ -295,6 +356,43 @@
     <div class="ad-wa-compose">
       <textarea id="waReply" rows="2" maxlength="900" placeholder="اكتب الرد هنا…"></textarea>
       <button id="waSend" class="ad-btn gold" type="button">إرسال</button>
+    </div>
+  </div>
+</div>
+
+<!-- ورقة محادثة جديدة -->
+<div class="ad-sheet hidden" id="waNewSheet">
+  <div class="ad-sheet-card">
+    <h3>محادثة جديدة</h3>
+    <p class="ad-note">ميتا مش بتسمح بأول رسالة نص حر لرقم ما كلّمكش. تختار قالب معتمد، وأول ما يرد المحادثة بتفتح هنا وتقدر تكلمه عادي.</p>
+    <p class="ad-field-label">رقم الموبايل</p>
+    <input id="waNewPhone" class="ad-input" type="tel" dir="ltr" inputmode="tel" placeholder="01001234567 أو +201001234567" autocomplete="off">
+    <p class="ad-field-label">اسم (اختياري)</p>
+    <input id="waNewName" class="ad-input" type="text" maxlength="60" placeholder="اسم الشخص" autocomplete="off">
+    <p class="ad-field-label">القالب</p>
+    <select id="waNewTpl" class="ad-input"></select>
+    <div id="waNewParams" class="ad-wa-params"></div>
+    <p id="waNewPreview" class="ad-wa-preview">اختار قالب.</p>
+    <button id="waNewGreeting" class="ad-btn small hidden" type="button">أنشئ قوالب الترحيب وابعتها للمراجعة</button>
+    <p class="ad-note" id="waNewGreetText">قوالب الترحيب: «مرحبا بك في خدمة عملاء ونيس كيف يمكنني مساعدتك اليوم ؟» و«مرحبا بك» — بيتقدموا لميتا للموافقة، وأول ما يتوافقوا بيبقوا في القايمة.</p>
+    <p id="waNewMsg" class="ad-warn hidden"></p>
+    <div class="ad-sheet-acts">
+      <button id="waNewCancel" class="ad-btn small" type="button">رجوع</button>
+      <button id="waNewGo" class="ad-btn gold small" type="button">ابعت</button>
+    </div>
+  </div>
+</div>
+
+<!-- ورقة تفاصيل عملية إرسال -->
+<div class="ad-sheet hidden" id="waBcSheet">
+  <div class="ad-sheet-card ad-wa-card">
+    <div class="ad-wa-head">
+      <b id="waBcWho">—</b>
+      <span id="waBcState" class="ad-wa-state"></span>
+    </div>
+    <div id="waBcTargets" class="ad-wa-msgs"></div>
+    <div class="ad-sheet-acts">
+      <button id="waBcBack" class="ad-btn small" type="button">رجوع</button>
     </div>
   </div>
 </div>
@@ -320,6 +418,6 @@
 </div>
 
 <script src="assets/config.js?v=112"></script>
-<script src="assets/admin.js?v=135"></script>
+<script src="assets/admin.js?v=137"></script>
 </body>
 </html>
