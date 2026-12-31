@@ -167,7 +167,7 @@
      ========================================================== */
 
   var APP_VERSION = "1.0";
-  var BUILD = 122;                    /* بيتزوّد مع كل زيب */
+  var BUILD = 123;                    /* بيتزوّد مع كل زيب */
 
   /* سجل التحديثات: الأحدث فوق. زوّد سطر واحد في الأول لكل تحديث. */
   /* سجل التحديثات: إدخال واحد نضيف — التطبيق لسه بيتعرض لأول مرة،
@@ -2055,6 +2055,15 @@
     els.input.value = "";
     autoGrow();
 
+    /* ١٢٣: مفيش شبكة — الرسالة اتحفظت على الجهاز وهتتبعت لوحدها */
+    if (T.hasBackend() && !navigator.onLine) {
+      state.sending = false;
+      els.sendBtn.disabled = false;
+      showTyping(false);
+      queueForLater(userMsg);
+      return Promise.resolve();
+    }
+
     addFact(clean);
     memTick();
     maybeLearnName(clean);
@@ -2183,6 +2192,8 @@
       var qs = T.getSession && T.getSession();
       if (qs && qs.usage && qs.usage.chat != null) quotaSave(qs.usage.chat);
       paintQuota();
+      /* ١٢٣: لو فيه رسايل مستنية من وقت الوقفة، بنبعتها دلوقتي */
+      try { if (C.outbox.count()) replayOutbox(); } catch (e) {}
     });
     });
   }
@@ -2289,6 +2300,19 @@
     var code = (err && err.message) || "";
     if (code.indexOf("session-expired") >= 0 || (status === 401 && T.hasBackend())) {
       sessionLost("انتهى وقت الجلسة، فلم تصل الرسالة. سجّل الدخول مرة أخرى وأنا أنتظرك.");
+      return;
+    }
+    /* ١٢٣: الطلب عمره ما وصل للسيرفر (شبكة أو بوابة) — بنحفظه ونبعته لوحده */
+    var netFail = !navigator.onLine || !status || status === 502 || status === 503 || status === 504 ||
+      /failed to fetch|networkerror|load failed/i.test(String(code));
+    if (netFail && T.hasBackend() && T.getSession()) {
+      var last = null;
+      for (var i = state.messages.length - 1; i >= 0; i--) {
+        var m = state.messages[i];
+        if (m.role === "user" && (m.text || "") === originalText) { last = m; break; }
+      }
+      queueForLater(last || { text: originalText, ts: Date.now() });
+      showTyping(false);
       return;
     }
     var msg;
@@ -3400,6 +3424,103 @@
     });
   }
 
+  /* ---------- ١٢٣: رسايل وقت انقطاع الشبكة ---------- */
+
+  /* سجل المحادثة من الكاش عشان الرسالة اللي هتتبعت بعدين يبقى معاها سياقها */
+  function historyFromRows(rows, upToTs) {
+    var out = [];
+    (rows || []).forEach(function (m) {
+      if (!m || !m.role || !(m.text || "").length || m.local) return;
+      if (upToTs && (m.ts || 0) > upToTs) return;
+      out.push(m.apiText ? { role: m.role, text: m.apiText } : { role: m.role, text: m.text });
+    });
+    return out.slice(-40);
+  }
+
+  var offlineHintShown = false;
+
+  /* الرسالة اتحفظت على الجهاز خلاص (pushMessage)، هنا بنحطها في الطابور */
+  function queueForLater(msg) {
+    return ensureConversation().then(function (id) {
+      if (!id) return null;
+      var item = C.outbox.add({
+        convId: id,
+        text: msg.text || "",
+        apiText: msg.apiText || "",
+        kind: msg.kind || "text",
+        ts: msg.ts || Date.now()
+      });
+      if (!offlineHintShown) {
+        offlineHintShown = true;
+        chatNotice("مش قادر أوصل للسيرفر دلوقتي. رسايلك محفوظة على جهازك وهتتبعت لوحدها أول ما الاتصال يرجع.");
+      }
+      return item;
+    });
+  }
+
+  var replaying = false;
+
+  function replayOne(item) {
+    return C.cached(item.convId).then(function (rows) {
+      var messages = P.buildMessages({
+        text: item.apiText || item.text,
+        appName: appName(),
+        settings: Object.assign({}, state.settings, { dialect: promptLang() }),
+        facts: memRowsForPrompt(),
+        reminders: [],
+        history: historyFromRows(rows, item.ts),
+        imageDataUrl: ""
+      });
+      return T.chat({
+        messages: messages,
+        maxTokens: maxTokensFor(),
+        conversationId: item.convId
+      });
+    }).then(function (raw) {
+      var parsed = P.parseReply(raw || "");
+      var text = (parsed && parsed.text) || "";
+      if (!text) return false;
+      var msg = { role: "bot", text: text, ts: Date.now(), chips: [] };
+      return C.append(item.convId, msg).then(function () {
+        if (state.convId === item.convId) {
+          state.messages.push(msg);
+          renderAll();
+          scrollToEnd(true);
+        }
+        return true;
+      });
+    }).catch(function () { return false; });
+  }
+
+  /* تزامن هادي: بنبعت اللي في الطابور بالترتيب، ولو حاجة فشلت بنسيبها للجاية */
+  function replayOutbox() {
+    if (replaying) return Promise.resolve();
+    if (!navigator.onLine) return Promise.resolve();
+    if (T.hasBackend() && !T.getSession()) return Promise.resolve();
+    var items = C.outbox.list();
+    if (!items.length) return Promise.resolve();
+    replaying = true;
+    var sent = 0;
+    var chain = Promise.resolve();
+    items.forEach(function (item) {
+      chain = chain.then(function () {
+        if (!navigator.onLine) return null;
+        return replayOne(item).then(function (ok) {
+          if (ok) { C.outbox.remove(item.id); sent++; }
+          else { C.outbox.bump(item.id); return Promise.reject("stop"); }
+        });
+      });
+    });
+    return chain.catch(function () { /* بنكمل بعدين */ }).then(function () {
+      replaying = false;
+      offlineHintShown = false;
+      if (sent) {
+        toast("اتبعتت رسايلك اللي كانت مستنية 🤍");
+        refreshConversationsLocal();
+      }
+    });
+  }
+
   /* ١٢٢: تثبيت المحادثة — بتتقفل فوق القايمة */
   function togglePin(id) {
     var conv = state.conversations.filter(function (c) { return c.id === id; })[0];
@@ -3733,6 +3854,8 @@
 
     window.addEventListener("online", function () {
       if (state.convId) refreshConversations();
+      /* ١٢٣: الشبكة رجعت — بنبعت اللي كان مستني وبنزامن بهدوء */
+      replayOutbox();
     });
 
     $("convMenu").addEventListener("click", function (e) {
@@ -4238,7 +4361,12 @@
     var wait = Math.min(15 * 60 * 1000, 60 * 1000 * Math.pow(2, netHealth.fails - 1));
     netHealth.holdUntil = Date.now() + wait;
   }
-  function netOk() { netHealth.fails = 0; netHealth.holdUntil = 0; }
+  function netOk() {
+    netHealth.fails = 0;
+    netHealth.holdUntil = 0;
+    /* ١٢٣: أي طلب نجح = السيرفر رجع، فبنبعت اللي كان مستني */
+    try { if (C.outbox.count()) replayOutbox(); } catch (e) {}
+  }
   var vipTimer = null;
 
   /* بانر التفعيل: مرة واحدة لكل اشتراك */
@@ -9154,20 +9282,20 @@
         /* بعد ما الاتصال بالسيرفر بقى شغال، بنجيب قايمة المحادثات منه بس.
            كده اللي داخل تاني على جهاز جديد بيشوف محادثاته، والشات نفسه
            بيفضل محادثة جديدة لحد ما يختار. */
+        /* ١٢٣: القايمة بتظهر من الكاش على الجهاز الأول، والسيرفر بيحدّثها بهدوء بعدين.
+           لو السيرفر أو القاعدة وقعوا، مفيش أي رسالة خطأ — المستخدم بيلاقي محادثاته زي ما هي. */
+        refreshConversationsLocal();
         if (!T.hasBackend() || !T.getSession()) {
-          if (listFail && !state.messages.length) chatLoadFailed({ status: listFail.status, message: listFail.code });
+          registerSW();
           return;
         }
         return C.list({ limit: 30 }).then(function (res) {
           state.conversations = keepCounted(res.rows);
           convPage.cursor = res.cursor || "";
           refreshConversationsLocal();
-          var lf = null;
-          try { lf = C.lastFailure && C.lastFailure(); } catch (e) {}
-          if (lf && !state.messages.length) chatLoadFailed({ status: lf.status, message: lf.code });
-        }).catch(function (err) {
-          /* أي فشل في التحميل بيتقال في الشات، والشاشة مبتفضلش فاضية */
-          chatLoadFailed(err);
+          /* السيرفر رد: بنبعت أي رسايل كانت مستنية */
+          replayOutbox();
+        }).catch(function () {
           registerSW();
         });
       }).catch(function (err) {

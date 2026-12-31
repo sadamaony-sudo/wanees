@@ -385,6 +385,25 @@ window.WaneesConvo = (function () {
     }
   }
 
+  /* ١٢٣: طابور الرسايل اللي اتبعتت من غير نت — بتتبعت لوحدها لما الاتصال يرجع */
+  var OUTBOX_KEY = "wanees_outbox";
+  var OUTBOX_MAX = 60;
+
+  function outboxGet() {
+    try {
+      var l = JSON.parse(localStorage.getItem(OUTBOX_KEY) || "[]");
+      return Array.isArray(l) ? l : [];
+    } catch (e) { return []; }
+  }
+
+  function outboxSet(list) {
+    try {
+      var l = (list || []).slice(-OUTBOX_MAX);
+      if (!l.length) localStorage.removeItem(OUTBOX_KEY);
+      else localStorage.setItem(OUTBOX_KEY, JSON.stringify(l));
+    } catch (e) {}
+  }
+
   function pendingSet(p) {
     try {
       var empty = !Object.keys(p.renames || {}).length && !(p.deletes || []).length;
@@ -653,6 +672,35 @@ window.WaneesConvo = (function () {
       return local.messages(id).catch(function () { return []; });
     },
     append: function (id, msg) { return adapter.append(id, msg); },
+    /* ١٢٣: طابور الإرسال وقت انقطاع الشبكة */
+    outbox: {
+      list: function () { return outboxGet(); },
+      add: function (item) {
+        var it = {
+          id: uid(),
+          convId: item.convId || "",
+          text: item.text || "",
+          apiText: item.apiText || "",
+          kind: item.kind || "text",
+          ts: item.ts || Date.now(),
+          tries: 0
+        };
+        var l = outboxGet();
+        l.push(it);
+        outboxSet(l);
+        return it;
+      },
+      remove: function (id) {
+        outboxSet(outboxGet().filter(function (x) { return x.id !== id; }));
+      },
+      bump: function (id) {
+        var l = outboxGet();
+        l.forEach(function (x) { if (x.id === id) x.tries = (x.tries || 0) + 1; });
+        outboxSet(l);
+      },
+      count: function () { return outboxGet().length; },
+      clear: function () { outboxSet([]); }
+    },
     clearAll: function () { return (adapter.clearAll || local.clearAll)(); },
     lastFailure: function () { return adapter.lastFailure ? adapter.lastFailure() : null; }
   };
