@@ -552,15 +552,22 @@ window.WaneesConvo = (function () {
         });
       },
 
-      messages: function (id) {
+      messages: function (id, opts) {
+        opts = opts || {};
         if (!online()) return cache.messages(id);
-        return call("GET", "/api/conversations/" + encodeURIComponent(id) + "/messages?limit=500")
+        var lim = Math.min(Math.max(parseInt(opts.limit || 80, 10) || 80, 1), 200);
+        var qs = "?limit=" + lim + (opts.before ? "&before=" + encodeURIComponent(opts.before) : "");
+        return call("GET", "/api/conversations/" + encodeURIComponent(id) + "/messages" + qs)
           .then(function (j) {
             var rows = (j.messages || []).map(mapMsg);
+            rows.hasMore = !!j.has_more;
+            rows.oldest = j.oldest || (rows.length ? rows[0].ts : 0);
+            /* لو بنجيب الأقدم، مش بنلمس الكاش */
+            if (opts.before) return rows;
             /* لو السيرفر رجّع صفر رسايل، منمسحش اللي على الجهاز */
             lastFail = null;
             if (!rows.length) return cache.messages(id);
-            return cache.replaceMessages(id, rows);
+            return cache.replaceMessages(id, rows).then(function () { return rows; });
           })
           .catch(function (e) {
             lastFail = { status: (e && e.status) || 0, code: String((e && e.message) || "") };

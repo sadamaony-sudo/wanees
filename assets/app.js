@@ -167,7 +167,7 @@
      ========================================================== */
 
   var APP_VERSION = "1.0";
-  var BUILD = 121;                    /* بيتزوّد مع كل زيب */
+  var BUILD = 116;                    /* بيتزوّد مع كل زيب */
 
   /* سجل التحديثات: الأحدث فوق. زوّد سطر واحد في الأول لكل تحديث. */
   /* سجل التحديثات: إدخال واحد نضيف — التطبيق لسه بيتعرض لأول مرة،
@@ -234,20 +234,36 @@
   }
 
   var toastTimer = null;
-  /* أي نص تقني جاي من السيرفر مبيوصلش للمستخدم — بنستبدله بجملة قصيرة */
-  function friendlyText(msg) {
-    var t = String(msg == null ? "" : msg);
-    if (/D1_ERROR|SQLITE|server_error|row read|exceeded|internal error|HTTP 5\d\d|\b50[0-9]\b/i.test(t)) {
-      return T18("في مشكلة مؤقتة، جرّب بعد شوية.");
-    }
-    return t;
-  }
-
   function toast(msg) {
-    els.toast.textContent = friendlyText(msg);
+    els.toast.textContent = msg;
     els.toast.classList.add("show");
     clearTimeout(toastTimer);
     toastTimer = setTimeout(function () { els.toast.classList.remove("show"); }, 2600);
+  }
+
+  /* تحميل الرسايل الأقدم لما المستخدم يسحب لفوق (مش بنحمّل التاريخ كله) */
+  var older = { busy: false, done: false };
+  function resetOlder() { older.busy = false; older.done = false; }
+  function loadOlder() {
+    if (older.busy || older.done || !state.convId || !state.messages.length) return;
+    var first = state.messages[0];
+    var before = (first && (first.ts || first.created_at)) || 0;
+    if (!before) { older.done = true; return; }
+    older.busy = true;
+    var box = els.chatScroll;
+    var prevH = box ? box.scrollHeight : 0;
+    var prevTop = box ? box.scrollTop : 0;
+    C.messages(state.convId, { before: before, limit: 80 }).then(function (rows) {
+      var list = (rows || []).filter(function (m) { return m && m.id; });
+      var have = {};
+      state.messages.forEach(function (m) { if (m && m.id) have[m.id] = 1; });
+      var add = list.filter(function (m) { return !have[m.id]; });
+      if (!add.length) { older.done = true; return; }
+      state.messages = add.concat(state.messages);
+      renderAll();
+      if (box) box.scrollTop = box.scrollHeight - prevH + prevTop;
+      if (!rows.hasMore) older.done = true;
+    }).catch(function () {}).then(function () { older.busy = false; });
   }
 
   function scrollToEnd(smooth) {
@@ -404,7 +420,7 @@
       showAuth(authErrorMessage(err));
     }).then(function () {
       var b2 = $("guestBtn");
-      if (b2) { b2.disabled = false; b2.textContent = T18("المتابعة كضيف"); }
+      if (b2) { b2.disabled = false; b2.textContent = "أو حاول كضيف"; }
     });
   }
 
@@ -529,18 +545,18 @@
   /* رسالة عربية واضحة لأخطاء جوجل بدل «حصل خطأ» */
   function oauthErrorText(code) {
     var e = String(code || "");
-    if (!e) return T18("لم يكتمل تسجيل الدخول. حاول مرة أخرى.");
-    if (e === "access_denied") return T18("ألغيت تسجيل الدخول. يمكنك المحاولة مرة أخرى.");
+    if (!e) return "لم يكتمل تسجيل الدخول. حاول مرة أخرى.";
+    if (e === "access_denied") return "لقد ألغيت تسجيل الدخول. حاول مرة أخرى وقتما تشاء.";
     if (e === "redirect_uri_mismatch") {
-      return T18("تعذر إكمال تسجيل الدخول عبر جوجل. أضف رابط التطبيق إلى عناوين إعادة التوجيه المسموح بها في إعدادات جوجل، أو تواصل مع مالك التطبيق.");
+      return "رفض جوجل إعادتك إلى التطبيق: يجب تسجيل الرابط https://sadamaony-sudo.github.io/wanees/ كـAuthorized redirect URI في إعدادات جوجل. تواصل مع صاحب التطبيق.";
     }
     if (e === "invalid_client" || e === "unauthorized_client") {
-      return T18("إعدادات تسجيل الدخول عبر جوجل غير مكتملة. تواصل مع مالك التطبيق.");
+      return "إعدادات الدخول بجوجل غير مضبوطة (مفتاح التطبيق). تواصل مع صاحب التطبيق.";
     }
     if (e === "invalid_request" || e === "unsupported_response_type" || e === "invalid_scope") {
-      return T18("طلب تسجيل الدخول غير صحيح. حاول مرة أخرى بعد قليل.");
+      return "طلب الدخول بجوجل غير صحيح. حاول مرة أخرى بعد قليل.";
     }
-    return T18("لم يكتمل تسجيل الدخول. حاول مرة أخرى.");
+    return "الدخول مكتملش (" + e + "). حاول مرة أخرى.";
   }
 
   function handleOAuthHash() {
@@ -637,10 +653,7 @@
           pendingInviteMsg = inviteRejectText(ierr);
         }
       } catch (e) {}
-      /* لو الرد جه من غير توكن (ربط طريقة على حساب قائم) بنحافظ على الجلسة الحالية */
-      var keepSess = (sess && sess.token) ? sess : (T.getSession && T.getSession());
-      if (!keepSess || !keepSess.token) throw { status: 401, code: "no_token" };
-      saveSession(keepSess);
+      saveSession(sess);
       applyTransportConfig();
       applyConvoAdapter();
       /* ١١٠: لو الصفحة اتفتحت للتطبيق، بنسلّم التوكن ونقف هنا */
@@ -694,16 +707,6 @@
     }).catch(function (err) {
       try { sessionStorage.removeItem(LINK_PENDING_KEY); } catch (e) {}
       if (maybeBan(err)) return;
-      /* لو الدخول نجح والجلسة اتحفظت، مانرجعش لشاشة الدخول بسبب خطأ بعد الدخول */
-      var signedSess = null;
-      try { signedSess = T.getSession && T.getSession(); } catch (e17) { signedSess = null; }
-      if (signedSess && signedSess.token) {
-        try { console.error("post-signin step failed (session kept):", err); } catch (e18) {}
-        try { hideAuth(); } catch (e19) {}
-        try { state.settings.onboarded = true; saveSettings(); } catch (e20) {}
-        try { openLatestOrNew(); } catch (e21) {}
-        return;
-      }
       showAuth(authErrorMessage(err));
     });
   }
@@ -1290,14 +1293,26 @@
   function pushMessage(msg) {
     msg.ts = msg.ts || Date.now();
     state.messages.push(msg);
-    if (!state.convId) return Promise.resolve(msg);
-    return C.append(state.convId, msg).then(function (row) {
-      if (row && row.id) msg.id = row.id;
-      return refreshConversationsLocal();
-    }).then(function () {
-      return msg;
-    }).catch(function () {
-      return msg;
+    /* لو مفيش محادثة مفتوحة (فتح جديد)، بنعملها عند أول رسالة بس */
+    var ensure = state.convId ? Promise.resolve(state.convId) : C.create("").then(function (c) {
+      if (c && c.id) {
+        state.convId = c.id;
+        state.settings.lastConv = c.id;
+        saveSettings();
+        return c.id;
+      }
+      return "";
+    }).catch(function () { return ""; });
+    return ensure.then(function (cid) {
+      if (!cid) return msg;
+      return C.append(cid, msg).then(function (row) {
+        if (row && row.id) msg.id = row.id;
+        return refreshConversationsLocal();
+      }).then(function () {
+        return msg;
+      }).catch(function () {
+        return msg;
+      });
     });
   }
 
@@ -3316,11 +3331,7 @@
   }
 
   /* القايمة من المصدر (السيرفر لو داخل، وإلا الجهاز) */
-  var convRefreshedAt = 0;
-  function refreshConversations(force) {
-    /* ١٢٠: القايمة بتتقرا من D1 — نداء واحد كل دقيقة بالكتير */
-    if (!force && Date.now() - convRefreshedAt < 60000) return Promise.resolve(state.conversations);
-    convRefreshedAt = Date.now();
+  function refreshConversations() {
     return C.list({ limit: 30 }).then(function (res) {
       state.conversations = keepCounted(res.rows);
       convPage.cursor = res.cursor || "";
@@ -3456,6 +3467,7 @@
       $("tempBanner").classList.add("hidden");
     }
     if (id === state.convId) return Promise.resolve();
+    resetOlder();
     return C.messages(id).then(function (rows) {
       state.convId = id;
       state.messages = rows || [];
@@ -3582,6 +3594,12 @@
     $("newChatBtn").addEventListener("click", newConversation);
     $("tempChatBtn").addEventListener("click", startTempChat);
     $("tempLeave").addEventListener("click", leaveTempChat);
+
+    if (els.chatScroll) {
+      els.chatScroll.addEventListener("scroll", function () {
+        if (els.chatScroll.scrollTop < 90) loadOlder();
+      }, { passive: true });
+    }
 
     var list = $("convList");
 
@@ -3713,8 +3731,8 @@
   /* ١٣٢: فودافون كاش (الدفع) غير رقم واتساب الدعم (اللي بيستقبل الإيصالات) */
   var VIP_NUMBER = "201008189520";
   var VIP_NUMBER_AR = "01008189520";
-  var WA_SUPPORT = "201117802997";
-  var WA_SUPPORT_AR = "01117802997";
+  var WA_SUPPORT = "201126569957";
+  var WA_SUPPORT_AR = "01126569957";
   /* الأسعار النهائية من صدام — بالجنيه المصري */
   var VIP_PLANS = {
     m: { name: "شهر", price: "١٠٠ جنيه", per: "١٠٠ جنيه", wa: "شهر — ١٠٠ جنيه", months: 1 },
@@ -4009,7 +4027,6 @@
   function loadInbox() {
     var box = $("inboxList");
     if (!box) return;
-    inboxLoadedAt = Date.now();
     box.innerHTML = '<p class="inbox-empty">بنجيب الرسائل…</p>';
     T.messages.list().then(function (j) {
       var list = (j && (j.messages || j.rows)) || (Array.isArray(j) ? j : []);
@@ -4116,20 +4133,6 @@
   /* ===== تحديث حالة VIP من السيرفر من غير إعادة تحميل =====
      اللوحة بتفعّل الاشتراك يدوي، فلازم التطبيق المفتوح يعرف فورًا. */
   var vipRefreshedAt = 0;
-  var inboxLoadedAt = 0;
-
-  /* ===== ١٢٠: توفير قراءات السيرفر =====
-     كل نداء لـ/api/me أو /api/conversations بيقرا صفوف من D1 (حد يومي على
-     مستوى الحساب). فبنقلّل النداءات: فاصل أطول، منع التكرار، وتهدئة تلقائية
-     لو السيرفر رجّع خطأ — بدل ما التطبيق يفضل يخبط ورا بعضه. */
-  var netHealth = { fails: 0, holdUntil: 0 };
-  function netHeld() { return Date.now() < netHealth.holdUntil; }
-  function netFail() {
-    netHealth.fails = Math.min(5, (netHealth.fails || 0) + 1);
-    var wait = Math.min(15 * 60 * 1000, 60 * 1000 * Math.pow(2, netHealth.fails - 1));
-    netHealth.holdUntil = Date.now() + wait;
-  }
-  function netOk() { netHealth.fails = 0; netHealth.holdUntil = 0; }
   var vipTimer = null;
 
   /* بانر التفعيل: مرة واحدة لكل اشتراك */
@@ -4194,11 +4197,7 @@
     if (!T.hasBackend() || !T.me) return Promise.resolve(false);
     var sess = T.getSession && T.getSession();
     if (!sess || !sess.token) return Promise.resolve(false);
-    /* ١٢٠: نداء واحد كل ٢٠ ثانية للعادي، وكل ٣ دقايق للإجباري،
-       ومفيش أي نداء خالص طول فترة التهدئة. */
-    var gap = force ? 180000 : 20000;
-    if (Date.now() - vipRefreshedAt < gap) return Promise.resolve(false);
-    if (netHeld()) return Promise.resolve(false);
+    if (!force && Date.now() - vipRefreshedAt < 20000) return Promise.resolve(false);
     vipRefreshedAt = Date.now();
     return T.me().then(function (j) {
       if (!j) return false;
@@ -4248,16 +4247,15 @@
         if (j.unread_messages != null) paintMsgBadge(j.unread_messages);
       } catch (e) {}
       /* الرسائل الجديدة تظهر لو الشاشة مفتوحة */
-      try { if (typeof inboxOpen !== "undefined" && inboxOpen && Date.now() - inboxLoadedAt > 60000) loadInbox(); } catch (e) {}
+      try { if (typeof inboxOpen !== "undefined" && inboxOpen) loadInbox(); } catch (e) {}
       /* اتفتح الاشتراك الآن؟ بانر مرة واحدة، مربوط بتاريخ الانتهاء */
       try {
         var was = before.indexOf("|") >= 0 ? before : "";
         var wasVip = was.split("|")[1] === "true" || Number(was.split("|")[0]) > Date.now();
         if (!wasVip && vipActive()) showVipActivated();
       } catch (e) {}
-      netOk();
       return before !== (vipUntilMs() + "|" + (sess.vip === true));
-    }).catch(function (err) { try { netFail(); } catch (e) {} return false; });
+    }).catch(function () { return false; });
   }
 
 
@@ -5424,31 +5422,6 @@
       });
     });
 
-    var phoneCodeField = $("phoneCode");
-    if (phoneCodeField) phoneCodeField.addEventListener("input", function () {
-      var clean = phoneAsciiDigits(phoneCodeField.value).replace(/\D/g, "").slice(0, 6);
-      if (clean !== phoneCodeField.value) phoneCodeField.value = clean;
-    });
-    var phoneStartForm = $("phoneStartForm");
-    if (phoneStartForm) phoneStartForm.addEventListener("submit", phoneAuthSendCode);
-    phoneCCInit();
-    var phoneVerifyForm = $("phoneVerifyForm");
-    if (phoneVerifyForm) phoneVerifyForm.addEventListener("submit", phoneAuthVerify);
-    var phoneLoginButton = $("phoneLoginBtn");
-    if (phoneLoginButton) phoneLoginButton.addEventListener("click", phoneAuthOpen);
-    var phoneBackButton = $("phoneAuthBack");
-    if (phoneBackButton) phoneBackButton.addEventListener("click", phoneAuthReset);
-    var phoneChangeButton = $("phoneChangeNumber");
-    if (phoneChangeButton) phoneChangeButton.addEventListener("click", function () {
-      phoneAuthState.phone = "";
-      phoneAuthSetStep("phone");
-      var input = $("phoneNumber");
-      if (input) { input.value = ""; setTimeout(function () { try { input.focus(); } catch (e) {} }, 80); }
-    });
-    var phoneResendButton = $("phoneResendButton");
-    if (phoneResendButton) phoneResendButton.addEventListener("click", function () {
-      if (!phoneResendButton.disabled) phoneAuthSendCode();
-    });
     $("googleBtn").addEventListener("click", startGoogleSignIn);
     var isb = $("inviteShareBtn");
     if (isb) isb.addEventListener("click", shareInvite);
@@ -8145,7 +8118,7 @@
     try { return countryName(cc) || cc; } catch (e) { return cc; }
   }
 
-  var AUTH_EXPIRED_MSG = T18("انتهت الجلسة. سجّل الدخول مرة أخرى للمتابعة من حيث توقفت.");
+  var AUTH_EXPIRED_MSG = "انتهى وقت الجلسة. سجّل الدخول مرة أخرى لنكمل من حيث توقفنا.";
   var pendingAuthMsg = "";
 
   /* الجلسة خلصت في أي وقت: بنمسحها، بنقفل أي مكالمة شغالة، وبنعرض
@@ -8168,7 +8141,6 @@
 
   function hideAuth() {
     pendingAuthMsg = "";
-    phoneAuthReset();
     try { quotaResetIfNewDay(); paintQuota(); } catch (e) {}
     $("authScreen").classList.remove("open");
     $("authScreen").setAttribute("aria-hidden", "true");
@@ -8177,426 +8149,11 @@
   function authErrorMessage(err) {
     var code = String((err && err.message) || "").toLowerCase();
     var st = err && err.status;
-    if (code.indexOf("bad_token") >= 0 || st === 401) return T18("تعذر التحقق من حساب جوجل. حاول تسجيل الدخول مرة أخرى.");
-    if (code.indexOf("no-backend") >= 0) return T18("التطبيق غير متاح الآن. حاول مرة أخرى بعد قليل.");
-    if (st >= 500) return T18("الخادم مشغول الآن. حاول مرة أخرى بعد لحظات.");
-    if (!navigator.onLine) return T18("الاتصال بالإنترنت غير متاح. تحقّق منه وحاول مرة أخرى.");
-    return T18("لم يكتمل تسجيل الدخول. حاول مرة أخرى.");
-  }
-
-  /* دخول برقم مصري عبر كود واتساب */
-  var phoneAuthState = { phone: "", busy: false, timer: null, resendUntil: 0, requestId: 0 };
-
-  function phoneAsciiDigits(value) {
-    return String(value || "")
-      .replace(/[٠-٩]/g, function (d) { return String(d.charCodeAt(0) - 1632); })
-      .replace(/[۰-۹]/g, function (d) { return String(d.charCodeAt(0) - 1776); });
-  }
-
-  function phoneAuthDisplayDigits(value) {
-    var text = String(value);
-    var lang = "ar";
-    try { lang = window.WaneesI18n.getLang(); } catch (e) {}
-    return lang === "en" ? text : text.replace(/[0-9]/g, function (digit) { return String.fromCharCode(digit.charCodeAt(0) + 1584); });
-  }
-
-  /* ================= اختيار دولة الرقم ================= */
-  var PHONE_CC_RAW = "AD376,AE971,AF93,AG1268,AI1264,AL355,AM374,AO244,AQ672,AR54,AS1684,AT43,AU61,AW297,AX358,AZ994,BA387,BB1246,BD880,BE32,BF226,BG359,BH973,BI257,BJ229,BL590,BM1441,BN673,BO591,BQ599,BR55,BS1242,BT975,BV47,BW267,BY375,BZ501,CA1,CC61,CD243,CF236,CG242,CH41,CI225,CK682,CL56,CM237,CN86,CO57,CR506,CU53,CV238,CW599,CX61,CY357,CZ420,DE49,DJ253,DK45,DM1767,DO1809,DZ213,EC593,EE372,EG20,EH212,ER291,ES34,ET251,FI358,FJ679,FK500,FM691,FO298,FR33,GA241,GB44,GD1473,GE995,GF594,GG44,GH233,GI350,GL299,GM220,GN224,GP590,GQ240,GR30,GS500,GT502,GU1671,GW245,GY592,HK852,HM672,HN504,HR385,HT509,HU36,ID62,IE353,IL972,IM44,IN91,IO246,IQ964,IR98,IS354,IT39,JE44,JM1876,JO962,JP81,KE254,KG996,KH855,KI686,KM269,KN1869,KP850,KR82,KW965,KY1345,KZ7,LA856,LB961,LC1758,LI423,LK94,LR231,LS266,LT370,LU352,LV371,LY218,MA212,MC377,MD373,ME382,MF590,MG261,MH692,MK389,ML223,MM95,MN976,MO853,MP1670,MQ596,MR222,MS1664,MT356,MU230,MV960,MW265,MX52,MY60,MZ258,NA264,NC687,NE227,NF672,NG234,NI505,NL31,NO47,NP977,NR674,NU683,NZ64,OM968,PA507,PE51,PF689,PG675,PH63,PK92,PL48,PM508,PN870,PR1,PS970,PT351,PW680,PY595,QA974,RE262,RO40,RS381,RU7,RW250,SA966,SB677,SC248,SD249,SE46,SG65,SH290,SI386,SJ47,SK421,SL232,SM378,SN221,SO252,SR597,SS211,ST239,SV503,SX1721,SY963,SZ268,TC1649,TD235,TF262,TG228,TH66,TJ992,TK690,TL670,TM993,TN216,TO676,TR90,TT1868,TV688,TW886,TZ255,UA380,UG256,US1,UY598,UZ998,VA3906,VC1784,VE58,VG1284,VI1340,VN84,VU678,WF681,WS685,YE967,YT262,ZA27,ZM260,ZW263";
-  var PHONE_CC_KEY = "wanees_phone_cc";
-  var PHONE_CC = (function () {
-    var map = {};
-    String(PHONE_CC_RAW).split(",").forEach(function (pair) {
-      var iso = pair.slice(0, 2), dial = pair.slice(2);
-      if (iso.length === 2 && dial) map[iso] = dial;
-    });
-    return map;
-  })();
-  var phoneCCState = { iso: "EG", names: null };
-
-  function phoneCCFlag(iso) {
-    var cc = String(iso || "").toUpperCase();
-    if (!/^[A-Z]{2}$/.test(cc)) return "\ud83c\udf0d";
-    return String.fromCodePoint(0x1F1E6 + cc.charCodeAt(0) - 65, 0x1F1E6 + cc.charCodeAt(1) - 65);
-  }
-
-  function phoneCCDial(iso) { return PHONE_CC[String(iso || "").toUpperCase()] || "20"; }
-
-  function phoneCCLang() {
-    try { return window.WaneesI18n && window.WaneesI18n.getLang && window.WaneesI18n.getLang() === "en" ? "en" : "ar"; } catch (e) { return "ar"; }
-  }
-
-  function phoneCCName(iso) {
-    var lang = phoneCCLang();
-    if (!phoneCCState.names || phoneCCState.namesLang !== lang) {
-      phoneCCState.namesLang = lang;
-      var dn = null;
-      try { dn = new Intl.DisplayNames([lang], { type: "region" }); } catch (e) { dn = null; }
-      phoneCCState.names = function (code) {
-        if (dn) { try { var n = dn.of(code); if (n && n !== code) return n; } catch (e) {} }
-        return code;
-      };
-    }
-    return phoneCCState.names(String(iso || "").toUpperCase());
-  }
-
-  function phoneCCLoad() {
-    var iso = "";
-    try { iso = String(localStorage.getItem(PHONE_CC_KEY) || "").toUpperCase(); } catch (e) { iso = ""; }
-    return PHONE_CC[iso] ? iso : "EG";
-  }
-
-  function phoneCCSave(iso) { try { localStorage.setItem(PHONE_CC_KEY, iso); } catch (e) {} }
-
-  function phoneCCSync() {
-    var iso = phoneCCState.iso;
-    var flag = $("phoneCountryFlag"), dial = $("phoneCountryDial"), btn = $("phoneCountryBtn");
-    if (flag) flag.textContent = phoneCCFlag(iso);
-    if (dial) dial.textContent = "+" + phoneCCDial(iso);
-    if (btn) btn.setAttribute("aria-label", T18("اختيار الدولة") + " " + phoneCCName(iso));
-    var input = $("phoneNumber"), hint = $("phoneAuthHint");
-    if (input) input.placeholder = iso === "EG" ? "01XXXXXXXXX" : "";
-    if (hint) hint.textContent = iso === "EG"
-      ? T18("يمكنك كتابته بصيغة ٠١٠ أو +٢٠.")
-      : T18("اكتب رقمك المحلي بدون مفتاح الدولة.");
-  }
-
-  function phoneCCBuild() {
-    var list = $("phoneCountryList");
-    if (!list) return;
-    var items = Object.keys(PHONE_CC).map(function (iso) {
-      return { iso: iso, name: phoneCCName(iso), dial: PHONE_CC[iso] };
-    }).sort(function (a, b) { return a.name.localeCompare(b.name, phoneCCLang()); });
-    var html = "";
-    items.forEach(function (it) {
-      html += '<li class="phone-cc-item" role="option" data-iso="' + it.iso + '" data-name="' + escapeHtml(it.name) + '" aria-selected="false">'
-        + '<span class="phone-cc-flag" aria-hidden="true">' + phoneCCFlag(it.iso) + "</span>"
-        + '<span class="phone-cc-name">' + escapeHtml(it.name) + "</span>"
-        + '<span class="phone-cc-item-dial" dir="ltr">+' + it.dial + "</span></li>";
-    });
-    list.innerHTML = html;
-  }
-
-  function phoneCCFilter(term) {
-    var q = String(term || "").trim().toLowerCase();
-    var list = $("phoneCountryList");
-    if (!list) return;
-    Array.prototype.forEach.call(list.children, function (li) {
-      var iso = String(li.getAttribute("data-iso") || "");
-      var name = String(li.getAttribute("data-name") || "").toLowerCase();
-      var dial = phoneCCDial(iso);
-      var hit = !q || name.indexOf(q) >= 0 || iso.toLowerCase() === q || ("+" + dial).indexOf(q) === 0 || dial.indexOf(q) === 0;
-      li.hidden = !hit;
-      li.setAttribute("aria-selected", iso === phoneCCState.iso ? "true" : "false");
-    });
-  }
-
-  function phoneCCOpen() {
-    var modal = $("phoneCountrySheet");
-    if (!modal) return;
-    phoneCCBuild();
-    phoneCCFilter("");
-    modal.classList.remove("hidden");
-    var btn = $("phoneCountryBtn");
-    if (btn) btn.setAttribute("aria-expanded", "true");
-    var search = $("phoneCountrySearch");
-    if (search) {
-      search.value = "";
-      setTimeout(function () { try { search.focus(); } catch (e) {} }, 80);
-    }
-    var list = $("phoneCountryList");
-    if (list) {
-      var sel = list.querySelector('[data-iso="' + phoneCCState.iso + '"]');
-      if (sel) { try { sel.scrollIntoView({ block: "center" }); } catch (e) {} }
-    }
-  }
-
-  function phoneCCClose() {
-    var modal = $("phoneCountrySheet");
-    if (modal) modal.classList.add("hidden");
-    var btn = $("phoneCountryBtn");
-    if (btn) btn.setAttribute("aria-expanded", "false");
-  }
-
-  function phoneCCPick(iso) {
-    var code = String(iso || "").toUpperCase();
-    if (!PHONE_CC[code]) return;
-    phoneCCState.iso = code;
-    phoneCCSave(code);
-    phoneCCSync();
-    phoneCCClose();
-    var input = $("phoneNumber");
-    if (input) setTimeout(function () { try { input.focus(); } catch (e) {} }, 90);
-  }
-
-  function phoneCCInit() {
-    phoneCCState.iso = phoneCCLoad();
-    phoneCCSync();
-    var btn = $("phoneCountryBtn");
-    if (btn) btn.addEventListener("click", function () { phoneCCOpen(); });
-    var close = $("phoneCountryClose");
-    if (close) close.addEventListener("click", function () { phoneCCClose(); });
-    var backdrop = $("phoneCountryBackdrop");
-    if (backdrop) backdrop.addEventListener("click", function () { phoneCCClose(); });
-    var search = $("phoneCountrySearch");
-    if (search) {
-      search.addEventListener("input", function () { phoneCCFilter(search.value); });
-      search.addEventListener("keydown", function (e) {
-        if (e.key === "Enter") {
-          e.preventDefault();
-          var list = $("phoneCountryList");
-          var first = list ? list.querySelector("li:not([hidden])") : null;
-          if (first) phoneCCPick(first.getAttribute("data-iso"));
-        } else if (e.key === "Escape") {
-          e.preventDefault();
-          phoneCCClose();
-        }
-      });
-    }
-    var list = $("phoneCountryList");
-    if (list) list.addEventListener("click", function (e) {
-      var li = e.target && e.target.closest ? e.target.closest("li.phone-cc-item") : null;
-      if (li) phoneCCPick(li.getAttribute("data-iso"));
-    });
-  }
-
-  /* الرقم النهائي: مفتاح الدولة المختار + الرقم المحلي، أو زي ما المستخدم كتبه لو دولي */
-  function normalizePhoneWithCountry(value, iso) {
-    var country = String(iso || "EG").toUpperCase();
-    if (country === "EG") return normalizeEgyptianPhone(value);
-    var raw = phoneAsciiDigits(value).trim();
-    var digits = raw.replace(/\D/g, "");
-    if (!digits) return "";
-    if (raw.charAt(0) === "+" || digits.indexOf("00") === 0) {
-      if (digits.indexOf("00") === 0) digits = digits.slice(2);
-      return (digits.length >= 8 && digits.length <= 15) ? digits : "";
-    }
-    var dial = phoneCCDial(country);
-    if (digits.indexOf(dial) === 0 && digits.length >= dial.length + 7) return digits;
-    if (digits.charAt(0) === "0") digits = digits.slice(1);
-    var full = dial + digits;
-    return (full.length >= 8 && full.length <= 15) ? full : "";
-  }
-
-  function normalizeEgyptianPhone(value) {
-    var digits = phoneAsciiDigits(value).replace(/\D/g, "");
-    if (digits.indexOf("00") === 0) digits = digits.slice(2);
-    var national = digits;
-    if (national.indexOf("20") === 0) {
-      national = national.slice(2);
-      if (national.length === 11 && national.charAt(0) === "0") national = national.slice(1);
-      if (/^1[0125]\d{8}$/.test(national)) return "20" + national;
-      return "";
-    }
-    if (/^01[0125]\d{8}$/.test(national)) return "20" + national.slice(1);
-    return "";
-  }
-
-  function phoneAuthMessage(text, error) {
-    var el = $("phoneAuthMsg");
-    if (!el) return;
-    el.textContent = text || "";
-    el.classList.toggle("error", !!error);
-  }
-
-  function phoneAuthSetStep(step) {
-    $("phoneNumberStep").hidden = step !== "phone";
-    $("phoneCodeStep").hidden = step !== "code";
-    var sub = $("authSub");
-    if (sub) sub.textContent = step === "code"
-      ? T18("أدخل الرمز المرسل إليك عبر واتساب.")
-      : T18("أدخل رقم هاتفك لإرسال رمز التحقق عبر واتساب.");
-    phoneAuthMessage("", false);
-  }
-
-  function phoneAuthOpen() {
-    phoneAuthReset();
-    var methods = $("authMethods"), panel = $("phoneAuthPanel"), title = $("authTitle");
-    if (methods) methods.hidden = true;
-    if (panel) panel.hidden = false;
-    if (title) title.textContent = T18("تسجيل الدخول برقم الهاتف");
-    phoneAuthState.phone = "";
-    phoneAuthState.busy = false;
-    phoneAuthState.requestId += 1;
-    phoneAuthSetStep("phone");
-    var start = $("phoneStartButton");
-    if (start) { start.disabled = false; start.textContent = T18("أرسل رمز التحقق عبر واتساب"); }
-    var input = $("phoneNumber");
-    if (input) { input.value = ""; setTimeout(function () { try { input.focus(); } catch (e) {} }, 120); }
-  }
-
-  function phoneAuthReset() {
-    if (phoneAuthState.timer) { clearInterval(phoneAuthState.timer); phoneAuthState.timer = null; }
-    phoneAuthState.phone = "";
-    phoneAuthState.busy = false;
-    phoneAuthState.resendUntil = 0;
-    phoneAuthState.requestId += 1;
-    phoneCCClose();
-    var methods = $("authMethods"), panel = $("phoneAuthPanel");
-    if (methods) methods.hidden = false;
-    if (panel) panel.hidden = true;
-    var title = $("authTitle"), sub = $("authSub");
-    if (title) title.textContent = T18("أهلًا بك");
-    if (sub) sub.textContent = T18("سجّل الدخول للمتابعة.");
-    ["phoneNumber", "phoneCode"].forEach(function (id) { var el = $(id); if (el) { el.value = ""; el.disabled = false; } });
-    phoneAuthMessage("", false);
-    var countdown = $("phoneResendCountdown");
-    if (countdown) countdown.textContent = "";
-    var resend = $("phoneResendButton");
-    if (resend) { resend.disabled = true; resend.textContent = T18("إعادة إرسال الرمز"); }
-    var startBtn = $("phoneStartButton");
-    if (startBtn) { startBtn.disabled = false; startBtn.textContent = T18("أرسل رمز التحقق عبر واتساب"); }
-    var verifyBtn = $("phoneVerifyButton");
-    if (verifyBtn) { verifyBtn.disabled = false; verifyBtn.textContent = T18("تأكيد الرمز"); }
-    ["phoneAuthBack", "phoneChangeNumber"].forEach(function (id) { var el = $(id); if (el) el.disabled = false; });
-  }
-
-  function phoneAuthCountdown(seconds) {
-    if (phoneAuthState.timer) { clearInterval(phoneAuthState.timer); phoneAuthState.timer = null; }
-    var total = Math.max(0, Math.ceil(Number(seconds) || 0));
-    phoneAuthState.resendUntil = Date.now() + total * 1000;
-    var btn = $("phoneResendButton"), label = $("phoneResendCountdown");
-    function tick() {
-      var left = Math.max(0, Math.ceil((phoneAuthState.resendUntil - Date.now()) / 1000));
-      if (btn) {
-        btn.disabled = left > 0 || phoneAuthState.busy;
-        btn.textContent = T18("إعادة إرسال الرمز");
-      }
-      if (label) {
-        var time = ("0" + Math.floor(left / 60)).slice(-2) + ":" + ("0" + (left % 60)).slice(-2);
-        var displayTime = phoneAuthDisplayDigits(time);
-        label.textContent = left ? (T18("إعادة إرسال الرمز بعد") + " " + displayTime) : "";
-      }
-      if (!left && phoneAuthState.timer) { clearInterval(phoneAuthState.timer); phoneAuthState.timer = null; }
-    }
-    tick();
-    if (total) phoneAuthState.timer = setInterval(tick, 1000);
-  }
-
-  function phoneAuthRequest(path, body) {
-    var base = T.backend();
-    if (!base) return Promise.reject({ status: 0, code: "no-backend" });
-    return fetch(base + path, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", Authorization: "Bearer " + ((T.getSession && T.getSession() && T.getSession().token) || "") },
-      body: JSON.stringify(body)
-    }).then(function (res) {
-      return res.json().catch(function () { return {}; }).then(function (payload) {
-        if (!res.ok) throw { status: res.status, code: String(payload.error || ""), payload: payload };
-        return payload;
-      });
-    });
-  }
-
-  function phoneAuthErrorText(err) {
-    var payload = (err && err.payload) || {};
-    var code = String((err && err.code) || payload.error || "").toLowerCase();
-    var status = Number(err && err.status) || 0;
-    if (code === "bad_phone") return T18(phoneCCState.iso === "EG" ? "أدخل رقم هاتف مصريًا صحيحًا." : "أدخل رقم هاتف صحيح.");
-    if (code === "phone_taken") return T18("هذا الرقم مرتبط بحساب آخر.");
-    if (code === "code_expired") return T18("انتهت صلاحية الرمز. أرسل رمزًا جديدًا.");
-    if (code === "code_wrong") {
-      var left = Number(payload.attempts_left);
-      if (isFinite(left) && left >= 0) {
-        return T18("الرمز غير صحيح، المحاولات المتبقية:") + " " + phoneAuthDisplayDigits(left) + ".";
-      }
-      return T18("الرمز غير صحيح. حاول مرة أخرى.");
-    }
-    if (status === 429 || code === "rate_limited" || code === "too_many_attempts") return T18("طلبات كثيرة. حاول مرة أخرى بعد قليل.");
-    if (!navigator.onLine || code === "failed to fetch" || (err && /fetch/i.test(String(err.message || "")))) {
-      return T18("تعذر التحقق من الرمز. تحقق من اتصالك بالإنترنت وحاول مرة أخرى.");
-    }
-    return $("phoneCodeStep").hidden
-      ? T18("تعذر إرسال الرمز الآن. حاول مرة أخرى بعد قليل.")
-      : T18("تعذر التحقق من الرمز الآن. حاول مرة أخرى بعد قليل.");
-  }
-
-  function phoneAuthLock(lock) {
-    phoneAuthState.busy = !!lock;
-    ["phoneAuthBack", "phoneChangeNumber", "phoneNumber", "phoneCode", "phoneCountryBtn"].forEach(function (id) { var el = $(id); if (el) el.disabled = !!lock; });
-    var resend = $("phoneResendButton");
-    if (resend) resend.disabled = !!lock || Date.now() < phoneAuthState.resendUntil;
-  }
-
-  function phoneAuthSendCode(event) {
-    if (event) event.preventDefault();
-    if (phoneAuthState.busy) return;
-    var codeStep = !$('phoneCodeStep').hidden;
-    var phone = codeStep ? phoneAuthState.phone : normalizePhoneWithCountry($("phoneNumber").value, phoneCCState.iso);
-    if (!phone) { phoneAuthMessage(T18(phoneCCState.iso === "EG" ? "أدخل رقم هاتف مصريًا صحيحًا." : "أدخل رقم هاتف صحيح."), true); return; }
-    phoneAuthState.phone = phone;
-    var requestId = ++phoneAuthState.requestId;
-    var btn = $("phoneStartButton");
-    if (btn) { btn.disabled = true; btn.textContent = T18("جارٍ إرسال الرمز…"); }
-    phoneAuthMessage("", false);
-    phoneAuthLock(true);
-    phoneAuthRequest("/api/auth/wa/otp/start", { phone: phone, lang: (function () { try { return (window.WaneesI18n && window.WaneesI18n.getLang && window.WaneesI18n.getLang()) === "en" ? "en" : "ar"; } catch (e) { return "ar"; } })() }).then(function (result) {
-      if (requestId !== phoneAuthState.requestId) return;
-      phoneAuthSetStep("code");
-      var code = $("phoneCode");
-      if (code) { code.value = ""; setTimeout(function () { try { code.focus(); } catch (e) {} }, 100); }
-      phoneAuthCountdown(Number(result.expires_in) || 300);
-    }).catch(function (err) {
-      if (requestId !== phoneAuthState.requestId) return;
-      phoneAuthMessage(phoneAuthErrorText(err), true);
-    }).then(function () {
-      if (requestId !== phoneAuthState.requestId) return;
-      phoneAuthLock(false);
-      if (btn) { btn.disabled = false; btn.textContent = T18("أرسل رمز التحقق عبر واتساب"); }
-    });
-  }
-
-  function phoneAuthVerify(event) {
-    if (event) event.preventDefault();
-    if (phoneAuthState.busy) return;
-    var field = $("phoneCode");
-    var code = phoneAsciiDigits(field ? field.value : "").replace(/\D/g, "").slice(0, 6);
-    if (field) field.value = code;
-    if (code.length !== 6) { phoneAuthMessage(T18("أدخل الرمز المكوّن من ٦ أرقام."), true); return; }
-    var requestId = ++phoneAuthState.requestId;
-    var btn = $("phoneVerifyButton");
-    if (btn) { btn.disabled = true; btn.textContent = T18("جارٍ التحقق…"); }
-    phoneAuthMessage("", false);
-    phoneAuthLock(true);
-    phoneAuthRequest("/api/auth/wa/otp/verify", { phone: phoneAuthState.phone, code: code }).then(function (sess) {
-      if (requestId !== phoneAuthState.requestId) return;
-      phoneAuthComplete(sess);
-    }).catch(function (err) {
-      if (requestId !== phoneAuthState.requestId) return;
-      phoneAuthMessage(phoneAuthErrorText(err), true);
-    }).then(function () {
-      if (requestId !== phoneAuthState.requestId) return;
-      phoneAuthLock(false);
-      if (btn) { btn.disabled = false; btn.textContent = T18("تأكيد الرمز"); }
-      if (field) field.value = "";
-    });
-  }
-
-  function phoneAuthComplete(sess) {
-    if (!sess || !sess.token) { phoneAuthMessage(T18("تعذر التحقق من الرمز. تحقق من اتصالك بالإنترنت وحاول مرة أخرى."), true); return; }
-    phoneAuthReset();
-    try { rememberDevice(sess.device_id); } catch (e) {}
-    saveSession(sess);
-    applyTransportConfig();
-    applyConvoAdapter();
-    if (appRedirectOn()) {
-      appRedirected = true;
-      handOffToApp(sess.token);
-      return;
-    }
-    hideAuth();
-    state.settings.onboarded = true;
-    saveSettings();
-    $("guestNudge").classList.add("hidden");
-    openLatestOrNew().then(function () {
-      fillSettingsForm();
-      refreshConversations();
-      maybeProfileGate();
-      toast(T18("تم تسجيل الدخول."));
-    }).catch(function () {
-      fillSettingsForm();
-      maybeProfileGate();
-      toast(T18("تم تسجيل الدخول."));
-    });
+    if (code.indexOf("bad_token") >= 0 || st === 401) return "لم يُرجع جوجل حسابًا صالحًا. حاول تسجيل الدخول مرة أخرى.";
+    if (code.indexOf("no-backend") >= 0) return "التطبيق غير متاح الآن. حاول مرة أخرى بعد شوية.";
+    if (st >= 500) return "السيرفر مشغول الآن. حاول مرة أخرى بعد لحظات.";
+    if (!navigator.onLine) return "الإنترنت متوقف لديك. أعد تشغيله وحاول مرة أخرى.";
+    return "الدخول مكمّلش. حاول مرة أخرى.";
   }
 
   function logout() {
@@ -8846,14 +8403,13 @@
         try { loadCustomTone().then(paintRing); } catch (e) {}
         setTimeout(reminderTick, 2500);
         /* VIP: أول ما اللوحة تفعّله، التطبيق المفتوح يعرف من غير reload */
-        setTimeout(function () { refreshVip(); }, 1800);
+        setTimeout(function () { refreshVip(true); }, 1800);
         /* كل ٦٠ ثانية والتطبيق ظاهر، والعداد بيقف وهو في الخلفية */
         try {
           if (vipTimer) clearInterval(vipTimer);
-          /* ١٢٠: كل ٥ دقايق بدل دقيقة، وبس والتطبيق في المقدمة */
           vipTimer = setInterval(function () {
-            if (!document.hidden) refreshVip();
-          }, 5 * 60 * 1000);
+            if (!document.hidden) refreshVip(true);
+          }, 60 * 1000);
         } catch (e) {}
         /* دقة الرنة: عدّاد كل ثانية (Web Worker + احتياطي)،
            وsetTimeout على الميعاد نفسه. */
@@ -8878,7 +8434,7 @@
           if (document.hidden) return;
           try { armReminderTimers(); } catch (e) {}
           try { reminderTick(); } catch (e) {}
-          try { refreshVip(); } catch (e) {}
+          try { refreshVip(true); } catch (e) {}
           try { checkDueAppointments(); } catch (e) {}
           /* ١٠٥: رجوع التطبيق للشاشة بعد فترة = مزامنة تانية للاشتراك */
           try { if (Date.now() - syncLastAt > 5 * 60 * 1000) syncPushExisting(); } catch (e) {}
@@ -8886,12 +8442,12 @@
         window.addEventListener("focus", function () {
           try { armReminderTimers(); } catch (e) {}
           try { reminderTick(); } catch (e) {}
-          try { refreshVip(); } catch (e) {}
+          try { refreshVip(true); } catch (e) {}
         });
         window.addEventListener("pageshow", function () {
           try { armReminderTimers(); } catch (e) {}
           try { reminderTick(); } catch (e) {}
-          try { refreshVip(); } catch (e) {}
+          try { refreshVip(true); } catch (e) {}
         });
         /* بعد ما الجلسة تتحمّل: السماح ٩٠ يوم بيتحسب من فريم السيرفر */
         setTimeout(function () { try { memoryGrace(); renderMemory(); } catch (e) {} }, 4000);
@@ -9023,11 +8579,8 @@
           return;
         }
 
+        /* صدام: عند الفتح بنفتح محادثة جديدة على طول — مفيش تحميل لأي محادثة قديمة */
         var pick = null;
-        if (state.settings.lastConv) {
-          pick = convs.filter(function (c) { return c.id === state.settings.lastConv; })[0] || null;
-        }
-        if (!pick && convs.length) pick = convs[0];
 
         if (T.hasBackend() && !T.getSession()) {
           /* مفيش دخول: مفيش محادثات ولا شات، شاشة جوجل بس.
@@ -9050,11 +8603,11 @@
           } catch (e) {}
         }
 
-        return (pick ? Promise.resolve(pick) : C.create("")).then(function (conv) {
-          state.convId = conv.id;
-          state.settings.lastConv = conv.id;
-          saveSettings();
-          return C.messages(conv.id);
+        return Promise.resolve(null).then(function () {
+          state.convId = "";
+          state.messages = [];
+          resetOlder();
+          return [];
         }).then(function (rows) {
           state.messages = rows || [];
           renderAll();
@@ -9082,7 +8635,7 @@
             var lf = null;
             try { lf = C.lastFailure && C.lastFailure(); } catch (e) {}
             var newest = state.conversations[0];
-            if (newest && !state.messages.length && newest.id !== state.convId) {
+            if (false && newest && !state.messages.length && newest.id !== state.convId) {
               return C.messages(newest.id).then(function (rows) {
                 if (rows && rows.length) {
                   state.convId = newest.id;
