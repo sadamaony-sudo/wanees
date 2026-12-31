@@ -167,7 +167,7 @@
      ========================================================== */
 
   var APP_VERSION = "1.0";
-  var BUILD = 120;                    /* بيتزوّد مع كل زيب */
+  var BUILD = 121;                    /* بيتزوّد مع كل زيب */
 
   /* سجل التحديثات: الأحدث فوق. زوّد سطر واحد في الأول لكل تحديث. */
   /* سجل التحديثات: إدخال واحد نضيف — التطبيق لسه بيتعرض لأول مرة،
@@ -234,8 +234,17 @@
   }
 
   var toastTimer = null;
+  /* أي نص تقني جاي من السيرفر مبيوصلش للمستخدم — بنستبدله بجملة قصيرة */
+  function friendlyText(msg) {
+    var t = String(msg == null ? "" : msg);
+    if (/D1_ERROR|SQLITE|server_error|row read|exceeded|internal error|HTTP 5\d\d|\b50[0-9]\b/i.test(t)) {
+      return T18("في مشكلة مؤقتة، جرّب بعد شوية.");
+    }
+    return t;
+  }
+
   function toast(msg) {
-    els.toast.textContent = msg;
+    els.toast.textContent = friendlyText(msg);
     els.toast.classList.add("show");
     clearTimeout(toastTimer);
     toastTimer = setTimeout(function () { els.toast.classList.remove("show"); }, 2600);
@@ -3307,7 +3316,11 @@
   }
 
   /* القايمة من المصدر (السيرفر لو داخل، وإلا الجهاز) */
-  function refreshConversations() {
+  var convRefreshedAt = 0;
+  function refreshConversations(force) {
+    /* ١٢٠: القايمة بتتقرا من D1 — نداء واحد كل دقيقة بالكتير */
+    if (!force && Date.now() - convRefreshedAt < 60000) return Promise.resolve(state.conversations);
+    convRefreshedAt = Date.now();
     return C.list({ limit: 30 }).then(function (res) {
       state.conversations = keepCounted(res.rows);
       convPage.cursor = res.cursor || "";
@@ -3996,6 +4009,7 @@
   function loadInbox() {
     var box = $("inboxList");
     if (!box) return;
+    inboxLoadedAt = Date.now();
     box.innerHTML = '<p class="inbox-empty">بنجيب الرسائل…</p>';
     T.messages.list().then(function (j) {
       var list = (j && (j.messages || j.rows)) || (Array.isArray(j) ? j : []);
@@ -4102,6 +4116,20 @@
   /* ===== تحديث حالة VIP من السيرفر من غير إعادة تحميل =====
      اللوحة بتفعّل الاشتراك يدوي، فلازم التطبيق المفتوح يعرف فورًا. */
   var vipRefreshedAt = 0;
+  var inboxLoadedAt = 0;
+
+  /* ===== ١٢٠: توفير قراءات السيرفر =====
+     كل نداء لـ/api/me أو /api/conversations بيقرا صفوف من D1 (حد يومي على
+     مستوى الحساب). فبنقلّل النداءات: فاصل أطول، منع التكرار، وتهدئة تلقائية
+     لو السيرفر رجّع خطأ — بدل ما التطبيق يفضل يخبط ورا بعضه. */
+  var netHealth = { fails: 0, holdUntil: 0 };
+  function netHeld() { return Date.now() < netHealth.holdUntil; }
+  function netFail() {
+    netHealth.fails = Math.min(5, (netHealth.fails || 0) + 1);
+    var wait = Math.min(15 * 60 * 1000, 60 * 1000 * Math.pow(2, netHealth.fails - 1));
+    netHealth.holdUntil = Date.now() + wait;
+  }
+  function netOk() { netHealth.fails = 0; netHealth.holdUntil = 0; }
   var vipTimer = null;
 
   /* بانر التفعيل: مرة واحدة لكل اشتراك */
@@ -4166,7 +4194,11 @@
     if (!T.hasBackend() || !T.me) return Promise.resolve(false);
     var sess = T.getSession && T.getSession();
     if (!sess || !sess.token) return Promise.resolve(false);
-    if (!force && Date.now() - vipRefreshedAt < 20000) return Promise.resolve(false);
+    /* ١٢٠: نداء واحد كل ٢٠ ثانية للعادي، وكل ٣ دقايق للإجباري،
+       ومفيش أي نداء خالص طول فترة التهدئة. */
+    var gap = force ? 180000 : 20000;
+    if (Date.now() - vipRefreshedAt < gap) return Promise.resolve(false);
+    if (netHeld()) return Promise.resolve(false);
     vipRefreshedAt = Date.now();
     return T.me().then(function (j) {
       if (!j) return false;
@@ -4216,15 +4248,16 @@
         if (j.unread_messages != null) paintMsgBadge(j.unread_messages);
       } catch (e) {}
       /* الرسائل الجديدة تظهر لو الشاشة مفتوحة */
-      try { if (typeof inboxOpen !== "undefined" && inboxOpen) loadInbox(); } catch (e) {}
+      try { if (typeof inboxOpen !== "undefined" && inboxOpen && Date.now() - inboxLoadedAt > 60000) loadInbox(); } catch (e) {}
       /* اتفتح الاشتراك الآن؟ بانر مرة واحدة، مربوط بتاريخ الانتهاء */
       try {
         var was = before.indexOf("|") >= 0 ? before : "";
         var wasVip = was.split("|")[1] === "true" || Number(was.split("|")[0]) > Date.now();
         if (!wasVip && vipActive()) showVipActivated();
       } catch (e) {}
+      netOk();
       return before !== (vipUntilMs() + "|" + (sess.vip === true));
-    }).catch(function () { return false; });
+    }).catch(function (err) { try { netFail(); } catch (e) {} return false; });
   }
 
 
@@ -8813,13 +8846,14 @@
         try { loadCustomTone().then(paintRing); } catch (e) {}
         setTimeout(reminderTick, 2500);
         /* VIP: أول ما اللوحة تفعّله، التطبيق المفتوح يعرف من غير reload */
-        setTimeout(function () { refreshVip(true); }, 1800);
+        setTimeout(function () { refreshVip(); }, 1800);
         /* كل ٦٠ ثانية والتطبيق ظاهر، والعداد بيقف وهو في الخلفية */
         try {
           if (vipTimer) clearInterval(vipTimer);
+          /* ١٢٠: كل ٥ دقايق بدل دقيقة، وبس والتطبيق في المقدمة */
           vipTimer = setInterval(function () {
-            if (!document.hidden) refreshVip(true);
-          }, 60 * 1000);
+            if (!document.hidden) refreshVip();
+          }, 5 * 60 * 1000);
         } catch (e) {}
         /* دقة الرنة: عدّاد كل ثانية (Web Worker + احتياطي)،
            وsetTimeout على الميعاد نفسه. */
@@ -8844,7 +8878,7 @@
           if (document.hidden) return;
           try { armReminderTimers(); } catch (e) {}
           try { reminderTick(); } catch (e) {}
-          try { refreshVip(true); } catch (e) {}
+          try { refreshVip(); } catch (e) {}
           try { checkDueAppointments(); } catch (e) {}
           /* ١٠٥: رجوع التطبيق للشاشة بعد فترة = مزامنة تانية للاشتراك */
           try { if (Date.now() - syncLastAt > 5 * 60 * 1000) syncPushExisting(); } catch (e) {}
@@ -8852,12 +8886,12 @@
         window.addEventListener("focus", function () {
           try { armReminderTimers(); } catch (e) {}
           try { reminderTick(); } catch (e) {}
-          try { refreshVip(true); } catch (e) {}
+          try { refreshVip(); } catch (e) {}
         });
         window.addEventListener("pageshow", function () {
           try { armReminderTimers(); } catch (e) {}
           try { reminderTick(); } catch (e) {}
-          try { refreshVip(true); } catch (e) {}
+          try { refreshVip(); } catch (e) {}
         });
         /* بعد ما الجلسة تتحمّل: السماح ٩٠ يوم بيتحسب من فريم السيرفر */
         setTimeout(function () { try { memoryGrace(); renderMemory(); } catch (e) {} }, 4000);
