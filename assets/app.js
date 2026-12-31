@@ -167,7 +167,7 @@
      ========================================================== */
 
   var APP_VERSION = "1.0";
-  var BUILD = 135;                    /* بيتزوّد مع كل زيب */
+  var BUILD = 136;                    /* بيتزوّد مع كل زيب */
 
   /* سجل التحديثات: الأحدث فوق. زوّد سطر واحد في الأول لكل تحديث. */
   /* سجل التحديثات: إدخال واحد نضيف — التطبيق لسه بيتعرض لأول مرة،
@@ -6136,7 +6136,7 @@
       if (b) pickVipPlan(b.getAttribute("data-plan"));
     });
     $("vipClose").addEventListener("click", closeVip);
-    $("aboutBtn").addEventListener("click", openAbout);
+    if ($("aboutBtn")) $("aboutBtn").addEventListener("click", openAbout);
     if ($("privacyBtn")) $("privacyBtn").addEventListener("click", openPrivacy);
     if ($("privacyClose")) $("privacyClose").addEventListener("click", closePrivacy);
     if ($("appInfoBtn")) $("appInfoBtn").addEventListener("click", openAppInfo);
