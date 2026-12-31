@@ -87,7 +87,7 @@
 <link rel="apple-touch-icon" href="icons/apple-touch-icon-180.png">
 <script>try{if(localStorage.getItem("wanees_theme")==="light")document.documentElement.setAttribute("data-theme","light");}catch(e){}</script>
 <style>html{background:#0C0C18}html[data-theme="light"]{background:#FBF6EC}</style>
-<link rel="stylesheet" href="assets/styles.css?v=130">
+<link rel="stylesheet" href="assets/styles.css?v=131">
 </head>
 <body>
 
@@ -453,31 +453,11 @@
       <button class="ghost-btn" id="linkGoogleBtn" type="button">اربط بحساب جوجل</button>
     </div>
 
-    <!-- ١٢٧: قسم الحساب — طرق الربط -->
-    <div class="card hidden" id="accMethodsCard">
-      <h3>الحساب</h3>
-      <p class="hint" id="accMethodsHint">الطرق المرتبطة بحسابك.</p>
-      <div id="accMethodsList"></div>
-
-      <div id="accFieldWrap" class="hidden">
-        <p class="hint" id="accFieldLabel">رقم الهاتف</p>
-        <div class="field"><span>الطريقة</span><input id="accFieldInput" type="text" dir="ltr" autocomplete="off" inputmode="tel" placeholder="01xxxxxxxxx"></div>
-        <button class="ghost-btn" id="accFieldGo" type="button">أرسل الرمز</button>
-      </div>
-
-      <div id="accOtpWrap" class="hidden">
-        <p class="hint" id="accOtpHint">أرسلنا رمزًا على واتساب. اكتبه هنا.</p>
-        <div class="field"><span>الكود</span><input id="accOtpInput" type="text" dir="ltr" autocomplete="one-time-code" inputmode="numeric" maxlength="6" placeholder="------"></div>
-        <button class="ghost-btn" id="accOtpOk" type="button">تأكيد</button>
-      </div>
-
-      <div id="accLinkBtns">
-        <button class="ghost-btn" id="accLinkPhone" type="button">اربط رقم هاتف</button>
-        <button class="ghost-btn" id="accLinkGoogle" type="button">اربط بجوجل</button>
-        <button class="ghost-btn" id="accLinkEmail" type="button">اربط ببريد إلكتروني</button>
-      </div>
-      <p class="hint" id="accMsg"></p>
-    </div>
+    <!-- ١٣١: الحساب بقى شاشة مستقلة -->
+    <button class="card row-link" id="accountBtn" type="button">
+      <span>حول الحساب</span>
+      <svg class="ic-fwd" viewBox="0 0 24 24" aria-hidden="true"><path d="m14 6-6 6 6 6"/></svg>
+    </button>
 
     <button class="card msg-row" id="openInbox" type="button">
       <span class="msg-row-ic" aria-hidden="true">
@@ -716,6 +696,59 @@
         <span class="s-value">01117802997</span>
       </a>
     </div>
+  </div>
+</section>
+
+
+<!-- ============ شاشة حول الحساب ============ -->
+<section class="screen" id="accountScreen" aria-hidden="true">
+  <header class="screen-head">
+    <button class="icon-btn" id="accountClose" type="button" aria-label="رجوع">
+      <svg class="ic-back" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
+    </button>
+    <h2>حول الحساب</h2>
+    <span class="head-spacer"></span>
+  </header>
+  <div class="screen-body">
+    <div class="card">
+      <h3>هوية الحساب</h3>
+      <p class="hint" id="accWho">—</p>
+    </div>
+
+    <div id="accGrid" style="display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin:0 0 12px">
+      <button class="acc-tile" id="accTilePhone" type="button" style="display:flex;flex-direction:column;align-items:center;gap:6px;padding:14px 6px;border-radius:16px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.08);color:inherit;font-size:12px;text-align:center">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" style="width:24px;height:24px" aria-hidden="true"><path d="M6.5 3.5h3l1.5 4-2 1.4a12 12 0 0 0 6.1 6.1l1.4-2 4 1.5v3a2 2 0 0 1-2.2 2A17 17 0 0 1 4.5 5.7a2 2 0 0 1 2-2.2z"/></svg>
+        <b>رقم الهاتف</b>
+        <span id="accPhoneState" style="opacity:.7">غير مرتبط</span>
+      </button>
+      <button class="acc-tile" id="accTileGoogle" type="button" style="display:flex;flex-direction:column;align-items:center;gap:6px;padding:14px 6px;border-radius:16px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.08);color:inherit;font-size:12px;text-align:center">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" style="width:24px;height:24px" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 8.5v7M8.5 12h7"/></svg>
+        <b>جوجل</b>
+        <span id="accGoogleState" style="opacity:.7">غير مرتبط</span>
+      </button>
+      <button class="acc-tile" id="accTileEmail" type="button" style="display:flex;flex-direction:column;align-items:center;gap:6px;padding:14px 6px;border-radius:16px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.08);color:inherit;font-size:12px;text-align:center">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" style="width:24px;height:24px" aria-hidden="true"><path d="M3.5 6.5h17v11h-17z"/><path d="m4 7 8 6 8-6"/></svg>
+        <b>بريد إلكتروني</b>
+        <span id="accEmailState" style="opacity:.7">غير مرتبط</span>
+      </button>
+      <button class="acc-tile" id="accTilePasskey" type="button" style="display:flex;flex-direction:column;align-items:center;gap:6px;padding:14px 6px;border-radius:16px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.08);color:inherit;font-size:12px;text-align:center">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" style="width:24px;height:24px" aria-hidden="true"><circle cx="12" cy="9" r="3.2"/><path d="M5.5 20c.8-3.2 3.4-5 6.5-5s5.7 1.8 6.5 5"/></svg>
+        <b>البصمة</b>
+        <span id="accPasskeyState" style="opacity:.7">غير مرتبط</span>
+      </button>
+    </div>
+
+    <div id="accFieldWrap" class="hidden">
+        <p class="hint" id="accFieldLabel">رقم الهاتف</p>
+        <div class="field"><span>الطريقة</span><input id="accFieldInput" type="text" dir="ltr" autocomplete="off" inputmode="tel" placeholder="01xxxxxxxxx"></div>
+        <button class="ghost-btn" id="accFieldGo" type="button">أرسل الرمز</button>
+      </div>
+    <div id="accOtpWrap" class="hidden">
+        <p class="hint" id="accOtpHint">أرسلنا رمزًا على واتساب. اكتبه هنا.</p>
+        <div class="field"><span>الكود</span><input id="accOtpInput" type="text" dir="ltr" autocomplete="one-time-code" inputmode="numeric" maxlength="6" placeholder="------"></div>
+        <button class="ghost-btn" id="accOtpOk" type="button">تأكيد</button>
+      </div>
+    <p class="hint" id="accMsg"></p>
   </div>
 </section>
 
@@ -1113,19 +1146,19 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<script src="assets/config.js?v=130"></script>
-<script src="assets/i18n.js?v=130"></script>
-<script src="assets/data.js?v=130"></script>
-<script src="assets/serverprompt.js?v=130"></script>
-<script src="assets/providers.js?v=130"></script>
-<script src="assets/stickers.js?v=130"></script>
-<script src="assets/prompt.js?v=130"></script>
-<script src="assets/convo.js?v=130"></script>
-<script src="assets/live.js?v=130"></script>
-<script src="assets/livecall.js?v=130"></script>
-<script src="assets/stranger.js?v=130"></script>
-<script src="assets/frames.js?v=130"></script>
-<script src="assets/app.js?v=130"></script>
+<script src="assets/config.js?v=131"></script>
+<script src="assets/i18n.js?v=131"></script>
+<script src="assets/data.js?v=131"></script>
+<script src="assets/serverprompt.js?v=131"></script>
+<script src="assets/providers.js?v=131"></script>
+<script src="assets/stickers.js?v=131"></script>
+<script src="assets/prompt.js?v=131"></script>
+<script src="assets/convo.js?v=131"></script>
+<script src="assets/live.js?v=131"></script>
+<script src="assets/livecall.js?v=131"></script>
+<script src="assets/stranger.js?v=131"></script>
+<script src="assets/frames.js?v=131"></script>
+<script src="assets/app.js?v=131"></script>
 
 <!-- اختيار البلد -->
 <div class="country-sheet hidden" id="countrySheet" aria-hidden="true">
