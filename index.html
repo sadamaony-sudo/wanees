@@ -87,7 +87,7 @@
 <link rel="apple-touch-icon" href="icons/apple-touch-icon-180.png">
 <script>try{if(localStorage.getItem("wanees_theme")==="light")document.documentElement.setAttribute("data-theme","light");}catch(e){}</script>
 <style>html{background:#0C0C18}html[data-theme="light"]{background:#FBF6EC}</style>
-<link rel="stylesheet" href="assets/styles.css?v=134">
+<link rel="stylesheet" href="assets/styles.css?v=135">
 </head>
 <body>
 
@@ -460,6 +460,11 @@
       <svg class="ic-fwd" viewBox="0 0 24 24" aria-hidden="true"><path d="m14 6-6 6 6 6"/></svg>
     </button>
 
+    <button class="card row-link" id="privacyBtn" type="button">
+      <span>الخصوصيات</span>
+      <svg class="ic-fwd" viewBox="0 0 24 24" aria-hidden="true"><path d="m14 6-6 6 6 6"/></svg>
+    </button>
+
     <button class="card row-link" id="accountBtn" type="button">
       <span>حول الحساب</span>
       <svg class="ic-fwd" viewBox="0 0 24 24" aria-hidden="true"><path d="m14 6-6 6 6 6"/></svg>
@@ -508,22 +513,7 @@
       <button class="ghost-btn" id="profileEditBtn" type="button">عدّل بياناتك</button>
     </div>
 
-    <div class="card" id="dialectCard">
-      <h3>لغة ونيس</h3>
-      <p class="hint">اختر اللغة أو اللهجة التي تحب أن يتحدث بها ونيس معك.</p>
-      <div class="seg" id="dialectSeg">
-        <button type="button" data-d="eg" class="on">مصري</button>
-        <button type="button" data-d="gulf">خليجي<span class="lk" aria-hidden="true"></span></button>
-        <button type="button" data-d="lev">شامي<span class="lk" aria-hidden="true"></span></button>
-        <button type="button" data-d="magh">مغربي<span class="lk" aria-hidden="true"></span></button>
-        <button type="button" data-d="iq">عراقي<span class="lk" aria-hidden="true"></span></button>
-      </div>
-      <p class="hint" id="dialectNote" style="margin-top:10px">لغتك مجانية دائمًا. اللغات واللهجات الأخرى في VIP.</p>
-      <div class="dialect-stale hidden" id="dialectStale">
-        <p class="hint" id="dialectStaleText"></p>
-        <button class="primary-btn" id="dialectVipBtn" type="button">أعد الاشتراك</button>
-      </div>
-    </div>
+    
 
     <div class="card" id="apptsCard">
       <h3>مواعيدي</h3>
@@ -538,19 +528,7 @@
 
     <div class="card hidden" id="diagCard"></div>
 
-    <div class="card" id="memoryCard">
-      <h3>ذاكرتي</h3>
-      <p class="hint">ما يتذكره ونيس عنك.</p>
-      <div id="memoryLock" class="hidden">
-        <p class="hint">يتذكرك ونيس بين المحادثات — اسمك، وما تحبه، وما أخبرته عنه. في VIP.</p>
-        <button class="primary-btn" id="memoryVipBtn" type="button">عرض الباقات</button>
-      </div>
-      <div id="memoryBody">
-        <label class="set-toggle"><input type="checkbox" id="memoryToggle"><span>دع ونيس يتذكر</span></label>
-        <div id="memoryList"></div>
-        <button class="ghost-btn danger" id="memoryClearBtn" type="button">احذف كل شيء</button>
-      </div>
-    </div>
+    
 
     <div class="card" id="feedbackCard">
       <h3>أخبرنا برأيك</h3>
@@ -569,22 +547,7 @@
       <div class="feedback-list hidden" id="feedbackList"></div>
     </div>
 
-    <div class="card">
-      <h3>الصوت</h3>
-      <label class="switch">
-        <input type="checkbox" id="ttsToggle">
-        <span class="track"><span class="knob"></span></span>
-        <span class="switch-label">يقرأ ردوده بصوت</span>
-      </label>
-      <div class="field">
-        <span>صوت من؟</span>
-        <div class="seg" id="voiceGender">
-          <button type="button" data-g="m" class="on">رجل</button>
-          <button type="button" data-g="f">امرأة</button>
-        </div>
-      </div>
-      <button class="ghost-btn" id="testVoice" type="button">اختبر الصوت</button>
-    </div>
+    
 
     <div class="card" id="ringCard">
       <h3>الرنة</h3>
@@ -614,16 +577,7 @@
       <p class="hint" id="notifHint"></p>
     </div>
 
-    <div class="card">
-      <h3>اللغة</h3>
-      <div class="field">
-        <span>لغة التطبيق</span>
-        <div class="seg" id="langSeg">
-          <button type="button" data-lang="ar" class="on" data-no-i18n>عربي</button>
-          <button type="button" data-lang="en" data-no-i18n>English</button>
-        </div>
-      </div>
-    </div>
+    
 
     <div class="card">
       <h3>الشكل</h3>
@@ -650,6 +604,79 @@
   </div>
 </section>
 
+
+<!-- ============ شاشة الخصوصيات ============ -->
+<section class="screen" id="privacyScreen" aria-hidden="true">
+  <header class="screen-head">
+    <button class="icon-btn" id="privacyClose" type="button" aria-label="رجوع">
+      <svg class="ic-back" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
+    </button>
+    <h2>الخصوصيات</h2>
+    <span class="head-spacer"></span>
+  </header>
+  <div class="screen-body">
+    <p class="hint" style="margin:0 0 4px">التحكم في ونيس</p>
+    <div class="card">
+      <h3>اللغة</h3>
+      <div class="field">
+        <span>لغة التطبيق</span>
+        <div class="seg" id="langSeg">
+          <button type="button" data-lang="ar" class="on" data-no-i18n>عربي</button>
+          <button type="button" data-lang="en" data-no-i18n>English</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" id="dialectCard">
+      <h3>لغة ونيس</h3>
+      <p class="hint">اختر اللغة أو اللهجة التي تحب أن يتحدث بها ونيس معك.</p>
+      <div class="seg" id="dialectSeg">
+        <button type="button" data-d="eg" class="on">مصري</button>
+        <button type="button" data-d="gulf">خليجي<span class="lk" aria-hidden="true"></span></button>
+        <button type="button" data-d="lev">شامي<span class="lk" aria-hidden="true"></span></button>
+        <button type="button" data-d="magh">مغربي<span class="lk" aria-hidden="true"></span></button>
+        <button type="button" data-d="iq">عراقي<span class="lk" aria-hidden="true"></span></button>
+      </div>
+      <p class="hint" id="dialectNote" style="margin-top:10px">لغتك مجانية دائمًا. اللغات واللهجات الأخرى في VIP.</p>
+      <div class="dialect-stale hidden" id="dialectStale">
+        <p class="hint" id="dialectStaleText"></p>
+        <button class="primary-btn" id="dialectVipBtn" type="button">أعد الاشتراك</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>الصوت</h3>
+      <label class="switch">
+        <input type="checkbox" id="ttsToggle">
+        <span class="track"><span class="knob"></span></span>
+        <span class="switch-label">يقرأ ردوده بصوت</span>
+      </label>
+      <div class="field">
+        <span>صوت من؟</span>
+        <div class="seg" id="voiceGender">
+          <button type="button" data-g="m" class="on">رجل</button>
+          <button type="button" data-g="f">امرأة</button>
+        </div>
+      </div>
+      <button class="ghost-btn" id="testVoice" type="button">اختبر الصوت</button>
+    </div>
+
+    <p class="hint" style="margin:14px 0 4px">الخصوصية</p>
+    <div class="card" id="memoryCard">
+      <h3>ذاكرتي</h3>
+      <p class="hint">ما يتذكره ونيس عنك.</p>
+      <div id="memoryLock" class="hidden">
+        <p class="hint">يتذكرك ونيس بين المحادثات — اسمك، وما تحبه، وما أخبرته عنه. في VIP.</p>
+        <button class="primary-btn" id="memoryVipBtn" type="button">عرض الباقات</button>
+      </div>
+      <div id="memoryBody">
+        <label class="set-toggle"><input type="checkbox" id="memoryToggle"><span>دع ونيس يتذكر</span></label>
+        <div id="memoryList"></div>
+        <button class="ghost-btn danger" id="memoryClearBtn" type="button">احذف كل شيء</button>
+      </div>
+    </div>
+  </div>
+</section>
 
 <!-- ============ شاشة المساعدة والدعم ============ -->
 <section class="screen" id="helpScreen" aria-hidden="true">
@@ -1179,19 +1206,19 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<script src="assets/config.js?v=134"></script>
-<script src="assets/i18n.js?v=134"></script>
-<script src="assets/data.js?v=134"></script>
-<script src="assets/serverprompt.js?v=134"></script>
-<script src="assets/providers.js?v=134"></script>
-<script src="assets/stickers.js?v=134"></script>
-<script src="assets/prompt.js?v=134"></script>
-<script src="assets/convo.js?v=134"></script>
-<script src="assets/live.js?v=134"></script>
-<script src="assets/livecall.js?v=134"></script>
-<script src="assets/stranger.js?v=134"></script>
-<script src="assets/frames.js?v=134"></script>
-<script src="assets/app.js?v=134"></script>
+<script src="assets/config.js?v=135"></script>
+<script src="assets/i18n.js?v=135"></script>
+<script src="assets/data.js?v=135"></script>
+<script src="assets/serverprompt.js?v=135"></script>
+<script src="assets/providers.js?v=135"></script>
+<script src="assets/stickers.js?v=135"></script>
+<script src="assets/prompt.js?v=135"></script>
+<script src="assets/convo.js?v=135"></script>
+<script src="assets/live.js?v=135"></script>
+<script src="assets/livecall.js?v=135"></script>
+<script src="assets/stranger.js?v=135"></script>
+<script src="assets/frames.js?v=135"></script>
+<script src="assets/app.js?v=135"></script>
 
 <!-- اختيار البلد -->
 <div class="country-sheet hidden" id="countrySheet" aria-hidden="true">
