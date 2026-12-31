@@ -167,7 +167,7 @@
      ========================================================== */
 
   var APP_VERSION = "1.0";
-  var BUILD = 126;                    /* بيتزوّد مع كل زيب */
+  var BUILD = 127;                    /* بيتزوّد مع كل زيب */
 
   /* سجل التحديثات: الأحدث فوق. زوّد سطر واحد في الأول لكل تحديث. */
   /* سجل التحديثات: إدخال واحد نضيف — التطبيق لسه بيتعرض لأول مرة،
@@ -5583,6 +5583,179 @@
     }
   }
 
+  /* ==========================================================
+     ١٢٧: قسم «الحساب» — طرق الربط (رقم / جوجل / إيميل)
+     ========================================================== */
+  var accState = { field: "", phone: "", methods: [] };
+
+  function accBackend() {
+    return (window.WANEES_CONFIG && window.WANEES_CONFIG.backend) || "";
+  }
+
+  function accSay(t) {
+    var el = $("accMsg");
+    if (el) el.textContent = t || "";
+  }
+
+  function accCall(method, path, body) {
+    var base = accBackend();
+    var sess = T.getSession && T.getSession();
+    if (!base || !sess || !sess.token) return Promise.reject({ status: 401, code: "no-session", message: "لازم تكون داخل الأول." });
+    var opts = { method: method, headers: { Authorization: "Bearer " + sess.token } };
+    if (body) {
+      opts.headers["Content-Type"] = "application/json";
+      opts.body = JSON.stringify(body);
+    }
+    return fetch(base + path, opts).then(function (res) {
+      return res.text().then(function (t) {
+        var j = {};
+        try { j = JSON.parse(t) || {}; } catch (e) { j = {}; }
+        if (!res.ok) throw { status: res.status, code: j.error || "", message: j.message || "" };
+        return j;
+      });
+    });
+  }
+
+  /* رسالة الخطأ: نص السيرفر زي ما هو، وإلا حاجة بسيطة */
+  function accErr(err) {
+    var m = String((err && err.message) || "");
+    if (m) return m;
+    var c = String((err && err.code) || "");
+    if (c === "email_not_configured" || (err && err.status === 501)) return "الربط بالإيميل لسه مش متاح.";
+    if (!navigator.onLine) return "الإنترنت مقطوع عندك. جرّب لما يرجع.";
+    return "مش قادر أكمل دلوقتي. جرّب تاني بعد شوية.";
+  }
+
+  function accTypeLabel(t) {
+    if (t === "phone") return "رقم الموبايل";
+    if (t === "google") return "جوجل";
+    if (t === "email") return "إيميل";
+    return "طريقة";
+  }
+
+  function renderAccMethods(methods) {
+    var box = $("accMethodsList");
+    if (!box) return;
+    accState.methods = methods || [];
+    if (!accState.methods.length) {
+      box.innerHTML = '<p class="hint">مفيش طرق مربوطة لسه.</p>';
+      return;
+    }
+    var onlyOne = accState.methods.length <= 1;
+    box.innerHTML = accState.methods.map(function (m) {
+      var val = String(m.value || "");
+      return '<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 0">' +
+        '<div style="display:flex;flex-direction:column;gap:2px"><b>' + escapeHtml(accTypeLabel(m.type)) + '</b>' +
+        '<span dir="ltr" style="opacity:.75;font-size:13px">' + escapeHtml(val) + '</span></div>' +
+        '<button class="ghost-btn small' + (onlyOne ? " off" : "") + '" type="button" data-unlink="' + escapeHtml(m.type) + '">افصل</button>' +
+        '</div>';
+    }).join("");
+    Array.prototype.forEach.call(box.querySelectorAll("[data-unlink]"), function (b) {
+      b.addEventListener("click", function () {
+        accUnlink(b.getAttribute("data-unlink"));
+      });
+    });
+  }
+
+  function loadAccMethods() {
+    var card = $("accMethodsCard");
+    if (!card) return Promise.resolve();
+    var sess = T.getSession && T.getSession();
+    if (!T.hasBackend() || !sess || !sess.token) { card.classList.add("hidden"); return Promise.resolve(); }
+    card.classList.remove("hidden");
+    return accCall("GET", "/api/auth/methods").then(function (j) {
+      renderAccMethods(j.methods || []);
+      var hint = $("accMethodsHint");
+      if (hint) {
+        var n = Number(j.passkeys || 0);
+        hint.textContent = n > 0
+          ? "الطرق المربوطة بحسابك. وفيه " + n + " بصمة مسجّلة للدخول."
+          : "الطرق المربوطة بحسابك. اربط أكتر من طريقة عشان تقدر تدخل دايمًا.";
+      }
+    }).catch(function (err) {
+      if (err && err.status === 401) { card.classList.add("hidden"); return; }
+      accSay(accErr(err));
+    });
+  }
+
+  function accUnlink(type) {
+    accSay("");
+    var label = accTypeLabel(type);
+    var warn = "لو فصلت " + label + " مش هتقدر تدخل بيه تاني. متأكد؟";
+    if (accState.methods.length <= 1) warn = "دي آخر طريقة مربوطة — لازم تربط طريقة تانية الأول قبل ما تفصلها. نكمل؟";
+    var ok = true;
+    try { ok = window.confirm(warn); } catch (e) { ok = true; }
+    if (!ok) return;
+    accCall("POST", "/api/auth/unlink", { type: type }).then(function (j) {
+      renderAccMethods(j.methods || []);
+      accSay("اتفصلت.");
+      toast("اتفصلت " + label);
+    }).catch(function (err) {
+      accSay(accErr(err));
+    });
+  }
+
+  function accShowField(kind) {
+    accState.field = kind;
+    accSay("");
+    var wrap = $("accFieldWrap"), lbl = $("accFieldLabel"), inp = $("accFieldInput"), go = $("accFieldGo");
+    if (!wrap) return;
+    wrap.classList.remove("hidden");
+    $("accOtpWrap").classList.add("hidden");
+    if (kind === "phone") {
+      if (lbl) lbl.textContent = "رقم الموبايل";
+      if (inp) { inp.type = "tel"; inp.setAttribute("inputmode", "tel"); inp.value = ""; inp.placeholder = "01xxxxxxxxx"; }
+      if (go) go.textContent = "ابعت الكود";
+    } else {
+      if (lbl) lbl.textContent = "الإيميل";
+      if (inp) { inp.type = "email"; inp.setAttribute("inputmode", "email"); inp.value = ""; inp.placeholder = "name@example.com"; }
+      if (go) go.textContent = "اربط";
+    }
+    try { if (inp) inp.focus(); } catch (e) {}
+  }
+
+  function accStart() {
+    var inp = $("accFieldInput");
+    var val = String((inp && inp.value) || "").trim();
+    if (!val) { accSay(accState.field === "phone" ? "اكتب رقم الموبايل الأول." : "اكتب الإيميل الأول."); return; }
+    accSay("");
+    var body = accState.field === "phone" ? { type: "phone", phone: val } : { type: "email", email: val };
+    accCall("POST", "/api/auth/link/start", body).then(function (j) {
+      if (accState.field === "phone") {
+        accState.phone = String(j.phone || val);
+        $("accFieldWrap").classList.add("hidden");
+        $("accOtpWrap").classList.remove("hidden");
+        var oh = $("accOtpHint");
+        if (oh) oh.textContent = "بعتنالك كود على واتساب على " + accState.phone + ". اكتبه هنا.";
+        var oi = $("accOtpInput");
+        if (oi) { oi.value = ""; try { oi.focus(); } catch (e) {} }
+      } else {
+        accSay("تمام، كمّل الخطوات.");
+      }
+    }).catch(function (err) { accSay(accErr(err)); });
+  }
+
+  function accOtp() {
+    var inp = $("accOtpInput");
+    var code = String((inp && inp.value) || "").trim();
+    if (!code) { accSay("اكتب الكود اللي وصلك."); return; }
+    accSay("");
+    accCall("POST", "/api/auth/link/finish", { type: "phone", phone: accState.phone, code: code }).then(function (j) {
+      renderAccMethods(j.methods || []);
+      $("accOtpWrap").classList.add("hidden");
+      accSay("تم الربط 🤍");
+      toast("اتربط رقمك");
+    }).catch(function (err) { accSay(accErr(err)); });
+  }
+
+  function accGoogle() {
+    accSay("");
+    accCall("POST", "/api/auth/link/start", { type: "google" }).then(function () {
+      /* بنكمّل بنفس تدفق جوجل اللي في التطبيق — بيرجع ويكمّل الربط لوحده */
+      startGoogleSignIn();
+    }).catch(function (err) { accSay(accErr(err)); });
+  }
+
   function linkAccount() {
     if (!googleClientId()) { toast("الربط بجوجل لم يُضبط بعد. حاول مرة أخرى بعد قليل."); return; }
     startGoogleSignIn();
@@ -5595,6 +5768,7 @@
 
     var isGuest = isGuestSession(sess);
     fillLinkCard(sess, isGuest, serverMode);
+    try { loadAccMethods(); } catch (e) {}
     $("accountCard").classList.toggle("hidden", !serverMode || !sess || isGuest);
     $("feedbackCard").classList.toggle("hidden", !serverMode || !sess);
     if (sess && sess.user && !isGuest) {
@@ -5808,6 +5982,11 @@
     });
     $("vipClose").addEventListener("click", closeVip);
     $("aboutBtn").addEventListener("click", openAbout);
+    if ($("accLinkPhone")) $("accLinkPhone").addEventListener("click", function () { accShowField("phone"); });
+    if ($("accLinkEmail")) $("accLinkEmail").addEventListener("click", function () { accShowField("email"); });
+    if ($("accLinkGoogle")) $("accLinkGoogle").addEventListener("click", accGoogle);
+    if ($("accFieldGo")) $("accFieldGo").addEventListener("click", accStart);
+    if ($("accOtpOk")) $("accOtpOk").addEventListener("click", accOtp);
     if ($("helpBtn")) $("helpBtn").addEventListener("click", openHelp);
     if ($("helpClose")) $("helpClose").addEventListener("click", closeHelp);
     $("aboutClose").addEventListener("click", closeAbout);
