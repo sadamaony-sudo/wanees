@@ -46,7 +46,7 @@
     appPath: "./"
   };
 
-  var BUILD = "146";
+  var BUILD = "147";
   var users = [];            /* آخر قايمة اتجابت */
   var filter = "all";
   var query = "";
@@ -1470,34 +1470,41 @@
     }).join("");
   }
 
-  /* ١٤٦: حالة القراءة تحت كل رسالة بعتناها — اتبعتت / وصلت / اتقرأت + وقتها */
+  /* ١٤٦/١٤٧: حالة القراءة تحت كل رسالة بعتناها — اتبعتت / وصلت / اتقرأت / فشلت + وقت الحالة
+     الحقول من GET /api/admin/wa/thread: status, status_at, sent_at, delivered_at, read_at, failed_at */
   function waTick(m) {
-    var st = String(m.status || m.wa_status || m.delivery_status || "").toLowerCase();
-    var at = m.status_at || m.statusAt || m.status_ts || 0;
-    var readAt = m.read_at || m.readAt || m.read_ts || (st === "read" ? at : 0);
-    var delivAt = m.delivered_at || m.deliveredAt || m.delivered_ts || (st === "delivered" ? at : 0);
-    var sentAt = m.sent_at || m.sentAt || m.sent_ts || m.ts;
-    var read = !!readAt || st === "read";
-    var deliv = read || !!delivAt || st === "delivered";
-    var label, when, glyph, color;
-    if (read) { label = "اتقرأت"; when = readAt || at; glyph = "✓✓"; color = "#F3AD54"; }
-    else if (deliv) { label = "وصلت"; when = delivAt || at; glyph = "✓✓"; color = "rgba(255,255,255,.6)"; }
-    else { label = "اتبعتت"; when = sentAt; glyph = "✓"; color = "rgba(255,255,255,.45)"; }
+    var st = String(m.status || m.wa_status || "").toLowerCase();
+    var at = m.status_at || m.statusAt || 0;
+    var readAt = m.read_at || m.readAt || 0;
+    var delivAt = m.delivered_at || m.deliveredAt || 0;
+    var failAt = m.failed_at || m.failedAt || 0;
+    var sentAt = m.sent_at || m.sentAt || m.ts;
+    var glyph, label, when, color;
+    if (st === "failed" || failAt) {
+      glyph = "!"; label = "فشلت"; when = failAt || at; color = "#ff8f7a";
+    } else if (readAt || st === "read") {
+      glyph = "\u2713\u2713"; label = "اتقرأت"; when = readAt || at; color = "#5AA9FF";
+    } else if (delivAt || st === "delivered") {
+      glyph = "\u2713\u2713"; label = "وصلت"; when = delivAt || at; color = "rgba(255,255,255,.62)";
+    } else {
+      glyph = "\u2713"; label = "اتبعتت"; when = at || sentAt; color = "rgba(255,255,255,.45)";
+    }
     var t = when ? timeText(when) : "";
     return '<div class="ad-wa-ticks" style="margin-top:3px;font-size:11px;color:' + color + ';letter-spacing:.3px" dir="rtl">' +
       '<span dir="ltr" style="letter-spacing:1px">' + glyph + "</span> " + esc(label) +
-      (t ? ' · <span style="opacity:.8">' + esc(t) + "</span>" : "") + "</div>";
+      (t ? ' \u00b7 <span style="opacity:.8">' + esc(t) + "</span>" : "") + "</div>";
   }
 
   function waMsgBubble(m) {
     var mine = m.direction === "out";
     var who = mine ? (m.by === "sadam" ? "صدام" : "ونيس") : "العميل";
-    var fail = (mine && Number(m.sent_ok) === 0) ? '<span class="ad-wa-fail">ما اتبعتتش' + (m.error ? " · " + esc(String(m.error).slice(0, 60)) : "") + "</span>" : "";
+    var failed = String(m.status || "").toLowerCase() === "failed" || Number(m.sent_ok) === 0;
+    var fail = (mine && failed) ? '<span class="ad-wa-fail">ما اتبعتتش' + (m.error ? " \u00b7 " + esc(String(m.error).slice(0, 60)) : "") + "</span>" : "";
     var kind = (m.kind && m.kind !== "text") ? '<span class="ad-wa-kind">[' + esc(m.kind) + "]</span> " : "";
-    var ticks = (mine && Number(m.sent_ok) !== 0) ? waTick(m) : "";
+    var ticks = mine ? waTick(m) : "";
     return '<div class="ad-wa-bub ' + (mine ? "out" : "in") + '">' +
-      '<div class="ad-wa-bub-head">' + esc(who) + " · " + esc(timeText(m.ts)) + "</div>" +
-      '<div class="ad-wa-bub-body">' + kind + esc(m.body || (m.kind === "image" ? "صورة" : m.kind === "audio" ? "رسالة صوتية" : "—")) + "</div>" +
+      '<div class="ad-wa-bub-head">' + esc(who) + " \u00b7 " + esc(timeText(m.ts)) + "</div>" +
+      '<div class="ad-wa-bub-body">' + kind + esc(m.body || (m.kind === "image" ? "صورة" : m.kind === "audio" ? "رسالة صوتية" : "\u2014")) + "</div>" +
       fail + ticks + "</div>";
   }
 
