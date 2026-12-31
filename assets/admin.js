@@ -1762,7 +1762,15 @@
       msg.textContent = "اتعملوا قالبين ترحيب — «مرحبا بك في خدمة عملاء ونيس كيف يمكنني مساعدتك اليوم ؟» و«مرحبا بك» — واتبعتوا لميتا للمراجعة.";
       msg.classList.remove("hidden");
       loadWaTemplates(true);
-    }).catch(function () { waGreetAsked = false; });
+    }).catch(function (err) {
+      waGreetAsked = false;
+      var m2 = $("waNewMsg");
+      if (m2) {
+        var code = String((err && err.code) || "");
+        m2.textContent = "مقدرتش أقدّم قوالب الترحيب لميتا: " + errText(err) + (code ? " (" + code + ")" : "") + ". جرّب الزرار تحت تاني، ولو كرر نفس الخطأ ابعت الرسالة دي لصدام.";
+        m2.classList.remove("hidden");
+      }
+    });
   }
 
   function createGreetingTpl() {
