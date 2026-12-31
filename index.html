@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>ونيس — مساعد ذكاء اصطناعي مصري بالعامية</title>
+<title>ونيس — مساعد ذكي مصري بالعامية</title>
 <meta name="description" content="تطبيق ونيس: ذكاء اصطناعي مصري بيرد عليك بالعامية — شات، صوت، مكالمات، صور وبحث. من تطوير صدام عوني (Saddam Awni).">
 
 <!-- ============ SEO: الفهرسة والمشاركة ============ -->
@@ -12,7 +12,7 @@
 <link rel="alternate" hreflang="x-default" href="https://sadamaony-sudo.github.io/wanees/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="ونيس">
-<meta property="og:title" content="ونيس — مساعد ذكاء اصطناعي مصري بالعامية">
+<meta property="og:title" content="ونيس — مساعد ذكي مصري بالعامية">
 <meta property="og:description" content="تطبيق ونيس: ذكاء اصطناعي مصري بيرد عليك بالعامية — شات، صوت، مكالمات، صور وبحث. من تطوير صدام عوني.">
 <meta property="og:url" content="https://sadamaony-sudo.github.io/wanees/">
 <meta property="og:image" content="https://sadamaony-sudo.github.io/wanees/og-image.png">
@@ -21,41 +21,59 @@
 <meta property="og:image:alt" content="ونيس — مساعد ذكاء اصطناعي مصري بالعامية">
 <meta property="og:locale" content="ar_EG">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="ونيس — مساعد ذكاء اصطناعي مصري بالعامية">
+<meta name="twitter:title" content="ونيس — مساعد ذكي مصري بالعامية">
 <meta name="twitter:description" content="تطبيق ونيس: ذكاء اصطناعي مصري بيرد عليك بالعامية — شات، صوت، مكالمات، صور وبحث. من تطوير صدام عوني.">
 <meta name="twitter:image" content="https://sadamaony-sudo.github.io/wanees/og-image.png">
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
-  "@type": "SoftwareApplication",
-  "name": "ونيس",
-  "alternateName": ["Wanees", "تطبيق ونيس"],
-  "url": "https://sadamaony-sudo.github.io/wanees/",
-  "description": "ونيس مساعد ذكاء اصطناعي مصري بالعامية: شات، صوت، مكالمات، وصف صور، وبحث على النت. بيشتغل في المتصفح وبيتثبّت على الموبايل.",
-  "applicationCategory": "LifestyleApplication",
-  "operatingSystem": "Web",
-  "inLanguage": "ar",
-  "isAccessibleForFree": true,
-  "author": {
-    "@type": "Person",
-    "name": "صدام عوني",
-    "alternateName": "Saddam Awni",
-    "url": "https://sadamaony-sudo.github.io/wanees/about.html",
-    "jobTitle": "مهندس تقني ومطوّر برمجيات"
-  },
-  "creator": {
-    "@type": "Person",
-    "name": "صدام عوني",
-    "alternateName": "Saddam Awni",
-    "url": "https://sadamaony-sudo.github.io/wanees/about.html",
-    "jobTitle": "مهندس تقني ومطوّر برمجيات"
-  },
-  "offers": {
-    "@type": "Offer",
-    "price": "0",
-    "priceCurrency": "EGP",
-    "description": "الاستخدام الأساسي مجاني (٣٠ رسالة في اليوم)، وفيه اشتراك VIP اختياري."
-  }
+  "@graph": [
+    {
+      "@type": "Organization",
+      "@id": "https://sadamaony-sudo.github.io/wanees/#organization",
+      "name": "ونيس",
+      "alternateName": "Wanees",
+      "url": "https://sadamaony-sudo.github.io/wanees/",
+      "founder": { "@id": "https://sadamaony-sudo.github.io/wanees/about.html#person" }
+    },
+    {
+      "@type": "WebSite",
+      "@id": "https://sadamaony-sudo.github.io/wanees/#website",
+      "url": "https://sadamaony-sudo.github.io/wanees/",
+      "name": "ونيس",
+      "alternateName": "Wanees",
+      "inLanguage": "ar",
+      "publisher": { "@id": "https://sadamaony-sudo.github.io/wanees/about.html#person" }
+    },
+    {
+      "@type": "SoftwareApplication",
+      "@id": "https://sadamaony-sudo.github.io/wanees/#app",
+      "name": "ونيس",
+      "alternateName": ["Wanees", "تطبيق ونيس"],
+      "url": "https://sadamaony-sudo.github.io/wanees/",
+      "description": "ونيس مساعد ذكاء اصطناعي مصري بالعامية: شات، صوت، مكالمات، وصف صور، وبحث على النت. بيشتغل في المتصفح وبيتثبّت على الموبايل.",
+      "applicationCategory": "LifestyleApplication",
+      "operatingSystem": "Web",
+      "inLanguage": "ar",
+      "isAccessibleForFree": true,
+      "provider": { "@id": "https://sadamaony-sudo.github.io/wanees/#organization" },
+      "author": { "@id": "https://sadamaony-sudo.github.io/wanees/about.html#person" },
+      "creator": { "@id": "https://sadamaony-sudo.github.io/wanees/about.html#person" },
+      "publisher": {
+        "@type": "Person",
+        "@id": "https://sadamaony-sudo.github.io/wanees/about.html#person",
+        "name": "صدام عوني",
+        "alternateName": "Saddam Awni",
+        "url": "https://sadamaony-sudo.github.io/wanees/about.html"
+      },
+      "offers": {
+        "@type": "Offer",
+        "price": "0",
+        "priceCurrency": "EGP",
+        "description": "الاستخدام الأساسي مجاني (٣٠ رسالة في اليوم)، وفيه اشتراك VIP اختياري."
+      }
+    }
+  ]
 }
 </script>
 <meta name="theme-color" content="#0C0C18">
