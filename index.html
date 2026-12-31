@@ -87,7 +87,7 @@
 <link rel="apple-touch-icon" href="icons/apple-touch-icon-180.png">
 <script>try{if(localStorage.getItem("wanees_theme")==="light")document.documentElement.setAttribute("data-theme","light");}catch(e){}</script>
 <style>html{background:#0C0C18}html[data-theme="light"]{background:#FBF6EC}</style>
-<link rel="stylesheet" href="assets/styles.css?v=117">
+<link rel="stylesheet" href="assets/styles.css?v=118">
 </head>
 <body>
 
@@ -781,11 +781,29 @@
       <div class="phone-auth-step" id="phoneNumberStep">
         <form id="phoneStartForm" novalidate>
           <label class="phone-auth-label" for="phoneNumber">رقم الهاتف</label>
-          <input id="phoneNumber" type="tel" inputmode="tel" autocomplete="tel" dir="ltr" maxlength="24"
-                 placeholder="01XXXXXXXXX">
-          <p class="phone-auth-hint">يمكنك كتابته بصيغة ٠١٠ أو +٢٠.</p>
+          <div class="phone-field">
+            <button type="button" class="phone-cc" id="phoneCountryBtn" aria-haspopup="listbox" aria-expanded="false" aria-label="اختيار الدولة">
+              <span class="phone-cc-flag" id="phoneCountryFlag" aria-hidden="true">🇪🇬</span>
+              <span class="phone-cc-dial" id="phoneCountryDial" dir="ltr">+20</span>
+              <span class="phone-cc-caret" aria-hidden="true">▾</span>
+            </button>
+            <input id="phoneNumber" type="tel" inputmode="tel" autocomplete="tel" dir="ltr" maxlength="24"
+                   placeholder="01XXXXXXXXX">
+          </div>
+          <p class="phone-auth-hint" id="phoneAuthHint">يمكنك كتابته بصيغة ٠١٠ أو +٢٠.</p>
           <button class="primary-btn phone-auth-submit" id="phoneStartButton" type="submit">أرسل رمز التحقق عبر واتساب</button>
         </form>
+        <div class="phone-cc-modal hidden" id="phoneCountrySheet">
+          <div class="phone-cc-backdrop" id="phoneCountryBackdrop"></div>
+          <div class="phone-cc-card" role="dialog" aria-modal="true" aria-label="اختيار الدولة">
+            <div class="phone-cc-head">
+              <input id="phoneCountrySearch" type="search" dir="auto" autocomplete="off" spellcheck="false"
+                     placeholder="ابحث عن الدولة" aria-label="ابحث عن الدولة">
+              <button type="button" class="phone-cc-close" id="phoneCountryClose" aria-label="إغلاق">✕</button>
+            </div>
+            <ul class="phone-cc-list" id="phoneCountryList" role="listbox" aria-label="قائمة الدول" data-no-i18n></ul>
+          </div>
+        </div>
       </div>
       <div class="phone-auth-step" id="phoneCodeStep" hidden>
         <form id="phoneVerifyForm" novalidate>
@@ -1014,19 +1032,19 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<script src="assets/config.js?v=117"></script>
-<script src="assets/i18n.js?v=117"></script>
-<script src="assets/data.js?v=117"></script>
-<script src="assets/serverprompt.js?v=117"></script>
-<script src="assets/providers.js?v=117"></script>
-<script src="assets/stickers.js?v=117"></script>
-<script src="assets/prompt.js?v=117"></script>
-<script src="assets/convo.js?v=117"></script>
-<script src="assets/live.js?v=117"></script>
-<script src="assets/livecall.js?v=117"></script>
-<script src="assets/stranger.js?v=117"></script>
-<script src="assets/frames.js?v=117"></script>
-<script src="assets/app.js?v=117"></script>
+<script src="assets/config.js?v=118"></script>
+<script src="assets/i18n.js?v=118"></script>
+<script src="assets/data.js?v=118"></script>
+<script src="assets/serverprompt.js?v=118"></script>
+<script src="assets/providers.js?v=118"></script>
+<script src="assets/stickers.js?v=118"></script>
+<script src="assets/prompt.js?v=118"></script>
+<script src="assets/convo.js?v=118"></script>
+<script src="assets/live.js?v=118"></script>
+<script src="assets/livecall.js?v=118"></script>
+<script src="assets/stranger.js?v=118"></script>
+<script src="assets/frames.js?v=118"></script>
+<script src="assets/app.js?v=118"></script>
 
 <!-- اختيار البلد -->
 <div class="country-sheet hidden" id="countrySheet" aria-hidden="true">
