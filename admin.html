@@ -9,7 +9,7 @@
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon-180.png">
 <link rel="stylesheet" href="assets/styles.css?v=112">
-<link rel="stylesheet" href="assets/admin.css?v=144">
+<link rel="stylesheet" href="assets/admin.css?v=145">
 </head>
 <body class="ad-body">
 
@@ -177,6 +177,36 @@
 
     <!-- القوائم -->
     <div id="waPaneLists" class="hidden">
+      <div class="ad-card">
+        <b class="ad-h">ضيف رقم بسرعة</b>
+        <p class="ad-note">اكتب الرقم (010… أو +20…) واختار التصنيف — بيتضاف لقايمة التصنيف على طول.</p>
+        <div class="ad-search">
+          <input id="waQuickPhone" class="ad-input" type="tel" dir="ltr" inputmode="tel" placeholder="01001234567" autocomplete="off">
+          <input id="waQuickName" class="ad-input" type="text" maxlength="60" placeholder="الاسم (اختياري)" autocomplete="off">
+          <select id="waQuickCat" class="ad-input">
+            <option value="employee">موظف</option>
+            <option value="customer" selected>عميل</option>
+            <option value="service">خدمة</option>
+          </select>
+          <button id="waQuickAdd" class="ad-btn gold" type="button">ضيف</button>
+        </div>
+        <p id="waQuickMsg" class="ad-note hidden"></p>
+        <div id="waCatCounts" class="ad-wa-badges"></div>
+      </div>
+      <div class="ad-card">
+        <b class="ad-h">ضيف أرقام كتير مرة واحدة</b>
+        <p class="ad-note">الصق الأرقام سطر لكل رقم، واختار التصنيف.</p>
+        <textarea id="waBulkText" class="ad-input ad-textarea" rows="4" placeholder="01001234567&#10;+201001234568&#10;01122334455"></textarea>
+        <div class="ad-search">
+          <select id="waBulkCat" class="ad-input">
+            <option value="employee">موظف</option>
+            <option value="customer" selected>عميل</option>
+            <option value="service">خدمة</option>
+          </select>
+          <button id="waBulkAdd" class="ad-btn gold" type="button">ضيف الأرقام</button>
+        </div>
+        <p id="waBulkMsg" class="ad-note hidden"></p>
+      </div>
       <div class="ad-card">
         <b class="ad-h">قايمة جديدة</b>
         <p class="ad-note">قوائم أرقام محفوظة: تختار منها وتبعت بضغطة.</p>
@@ -442,6 +472,6 @@
 </div>
 
 <script src="assets/config.js?v=112"></script>
-<script src="assets/admin.js?v=144"></script>
+<script src="assets/admin.js?v=145"></script>
 </body>
 </html>
