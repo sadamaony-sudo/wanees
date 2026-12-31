@@ -1767,7 +1767,7 @@
       var m2 = $("waNewMsg");
       if (m2) {
         var code = String((err && err.code) || "");
-        m2.textContent = "مقدرتش أقدّم قوالب الترحيب لميتا: " + errText(err) + (code ? " (" + code + ")" : "") + ". جرّب الزرار تحت تاني، ولو كرر نفس الخطأ ابعت الرسالة دي لصدام.";
+        m2.textContent = "مقدرتش أقدّم قوالب الترحيب لميتا. رد ميتا: " + (code || errText(err)) + ". جرّب الزرار تحت تاني، ولو كرر نفس الخطأ ابعت الرسالة دي لصدام.";
         m2.classList.remove("hidden");
       }
     });
@@ -1782,7 +1782,7 @@
       msg.classList.remove("hidden");
       loadWaTemplates(true);
     }).catch(function (err) {
-      msg.textContent = "مقدرتش أعمل القالب: " + errText(err);
+      msg.textContent = "مقدرتش أعمل القالب. رد ميتا: " + (String((err && err.code) || "") || errText(err));
       msg.classList.remove("hidden");
     });
   }
