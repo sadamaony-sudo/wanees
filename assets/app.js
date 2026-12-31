@@ -167,7 +167,7 @@
      ========================================================== */
 
   var APP_VERSION = "1.0";
-  var BUILD = 130;                    /* بيتزوّد مع كل زيب */
+  var BUILD = 131;                    /* بيتزوّد مع كل زيب */
 
   /* سجل التحديثات: الأحدث فوق. زوّد سطر واحد في الأول لكل تحديث. */
   /* سجل التحديثات: إدخال واحد نضيف — التطبيق لسه بيتعرض لأول مرة،
@@ -5690,51 +5690,83 @@
     if (otp && !accState.phone) otp.classList.add("hidden");
   }
 
+  function accMethodValue(methods, type) {
+    var hit = null;
+    (methods || []).forEach(function (m) { if (m && m.type === type && !hit) hit = m; });
+    return hit ? String(hit.value || "") : "";
+  }
+
+  /* ١٣١: شاشة «حول الحساب» — مربعات بحالة كل طريقة */
   function renderAccMethods(methods) {
-    var box = $("accMethodsList");
-    if (!box) return;
     accState.methods = methods || [];
-    paintAccLinkButtons(accState.methods);
-    if (!accState.methods.length) {
-      box.innerHTML = '<p class="hint">لا توجد طرق مرتبطة بعد.</p>';
-      return;
+    var sess = T.getSession && T.getSession();
+    var u = (sess && sess.user) || {};
+    var em = String(u.email || "");
+    var ph = String(u.phone || u.phone_number || "");
+    var fakeEm = /@(guest|bench)\.local$/.test(em.toLowerCase());
+    var linked = accLinkedTypes(accState.methods);
+
+    if ($("accWho")) {
+      var who = "";
+      if (em && !fakeEm) who = "هوية الحساب: " + em;
+      else if (ph) who = "هوية الحساب: " + ph;
+      else if (em) who = "هوية الحساب: زائر";
+      else who = "هوية الحساب غير معروفة";
+      $("accWho").textContent = who;
     }
-    var onlyOne = accState.methods.length <= 1;
-    box.innerHTML = accState.methods.map(function (m) {
-      var val = String(m.value || "");
-      return '<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 0">' +
-        '<div style="display:flex;flex-direction:column;gap:2px"><b>' + escapeHtml(accTypeLabel(m.type)) + '</b>' +
-        '<span dir="ltr" style="opacity:.75;font-size:13px">' + escapeHtml(val) + '</span></div>' +
-        '<button class="ghost-btn small' + (onlyOne ? " off" : "") + '" type="button" data-unlink="' + escapeHtml(m.type) + '">افصل</button>' +
-        '</div>';
-    }).join("");
-    Array.prototype.forEach.call(box.querySelectorAll("[data-unlink]"), function (b) {
-      b.addEventListener("click", function () {
-        accUnlink(b.getAttribute("data-unlink"));
-      });
-    });
+
+    var pv = accMethodValue(accState.methods, "phone") || (linked.phone ? ph : "");
+    if ($("accPhoneState")) $("accPhoneState").textContent = linked.phone ? (pv || "مرتبط") : "غير مرتبط";
+    if ($("accGoogleState")) $("accGoogleState").textContent = linked.google ? (accMethodValue(accState.methods, "google") || "مرتبط") : "غير مرتبط";
+    var ev = accMethodValue(accState.methods, "email") || (linked.email && !fakeEm ? em : "");
+    if ($("accEmailState")) $("accEmailState").textContent = linked.email ? (ev || "مرتبط") : "غير مرتبط";
+    var pk = Number(accState.passkeys || 0);
+    if ($("accPasskeyState")) $("accPasskeyState").textContent = pk > 0 ? ("مرتبط · " + pk) : "غير مرتبط";
   }
 
   function loadAccMethods() {
-    var card = $("accMethodsCard");
-    if (!card) return Promise.resolve();
     var sess = T.getSession && T.getSession();
-    if (!T.hasBackend() || !sess || !sess.token) { card.classList.add("hidden"); return Promise.resolve(); }
-    card.classList.remove("hidden");
-    paintAccLinkButtons(accState.methods);
+    if (!T.hasBackend() || !sess || !sess.token) {
+      if ($("accWho")) $("accWho").textContent = "يجب تسجيل الدخول أولًا.";
+      return Promise.resolve();
+    }
     return accCall("GET", "/api/auth/methods").then(function (j) {
+      accState.passkeys = Number(j.passkeys || 0);
       renderAccMethods(j.methods || []);
-      var hint = $("accMethodsHint");
-      if (hint) {
-        var n = Number(j.passkeys || 0);
-        hint.textContent = n > 0
-          ? "الطرق المرتبطة بحسابك. وهناك " + n + " بصمة مسجّلة للدخول."
-          : "الطرق المرتبطة بحسابك. اربط أكثر من طريقة لتتمكن من الدخول دائمًا.";
-      }
     }).catch(function (err) {
-      if (err && err.status === 401) { card.classList.add("hidden"); return; }
       accSay(accErr(err));
     });
+  }
+
+  function openAccountScreen() {
+    var el = $("accountScreen");
+    if (!el) return;
+    accState.field = "";
+    if ($("accFieldWrap")) $("accFieldWrap").classList.add("hidden");
+    if ($("accOtpWrap")) $("accOtpWrap").classList.add("hidden");
+    accSay("");
+    el.classList.add("open");
+    el.setAttribute("aria-hidden", "false");
+    loadAccMethods();
+  }
+
+  function closeAccountScreen() {
+    var el = $("accountScreen");
+    if (!el) return;
+    el.classList.remove("open");
+    el.setAttribute("aria-hidden", "true");
+  }
+
+  /* الضغط على مربع: مرتبط = فصل، غير مرتبط = ربط */
+  function accTile(type) {
+    var linked = accLinkedTypes(accState.methods);
+    if (type === "passkey") {
+      toast("البصمة تُدار من لوحة التحكم");
+      return;
+    }
+    if (linked[type]) { accUnlink(type); return; }
+    if (type === "google") { accGoogle(); return; }
+    accShowField(type);
   }
 
   function accUnlink(type) {
@@ -5827,7 +5859,7 @@
 
     var isGuest = isGuestSession(sess);
     fillLinkCard(sess, isGuest, serverMode);
-    try { loadAccMethods(); } catch (e) {}
+
     $("accountCard").classList.toggle("hidden", !serverMode || !sess || isGuest);
     $("feedbackCard").classList.toggle("hidden", !serverMode || !sess);
     if (sess && sess.user && !isGuest) {
@@ -6041,7 +6073,12 @@
     });
     $("vipClose").addEventListener("click", closeVip);
     $("aboutBtn").addEventListener("click", openAbout);
-    if ($("accLinkPhone")) $("accLinkPhone").addEventListener("click", function () { accShowField("phone"); });
+    if ($("accountBtn")) $("accountBtn").addEventListener("click", openAccountScreen);
+    if ($("accountClose")) $("accountClose").addEventListener("click", closeAccountScreen);
+    if ($("accTilePhone")) $("accTilePhone").addEventListener("click", function () { accTile("phone"); });
+    if ($("accTileGoogle")) $("accTileGoogle").addEventListener("click", function () { accTile("google"); });
+    if ($("accTileEmail")) $("accTileEmail").addEventListener("click", function () { accTile("email"); });
+    if ($("accTilePasskey")) $("accTilePasskey").addEventListener("click", function () { accTile("passkey"); });
     if ($("accLinkEmail")) $("accLinkEmail").addEventListener("click", function () { accShowField("email"); });
     if ($("accLinkGoogle")) $("accLinkGoogle").addEventListener("click", accGoogle);
     if ($("accFieldGo")) $("accFieldGo").addEventListener("click", accStart);
