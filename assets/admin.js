@@ -46,7 +46,7 @@
     appPath: "./"
   };
 
-  var BUILD = "143";
+  var BUILD = "145";
   var users = [];            /* آخر قايمة اتجابت */
   var filter = "all";
   var query = "";
@@ -536,12 +536,16 @@
 
   function pickUser(u) {
     if (!u) return null;
-    var provider = String(u.provider || "");
-    var em = String(u.email || "").toLowerCase();
-    /* لو السيرفر لسه النسخة القديمة (بترجّع google للكل) بنصحّح من الإيميل */
-    if (/@(guest|bench)\.local$/.test(em)) provider = "guest";
-    else if (/@wa\.local$/.test(em) || String(u.phone || "")) provider = "phone";
-    if (!provider) provider = u.guest ? "guest" : (u.email ? "email" : "");
+    /* ١٤٥: السيرفر بيرجّع link_provider — نستخدمه الأول، والاستنتاج من الإيميل للنسخ القديمة بس */
+    var lp = String(u.link_provider || "").toLowerCase();
+    if (lp === "mobile" || lp === "whatsapp" || lp === "sms") lp = "phone";
+    var provider = lp || String(u.provider || "");
+    if (!lp) {
+      var em = String(u.email || "").toLowerCase();
+      if (/@(guest|bench)\.local$/.test(em)) provider = "guest";
+      else if (/@wa\.local$/.test(em) || String(u.phone || "")) provider = "phone";
+      if (!provider) provider = u.guest ? "guest" : (u.email ? "email" : "");
+    }
     return {
       id: String(u.id || u.user_id || u.uid || ""),
       name: String(u.name || u.app_name || u.username || ""),
