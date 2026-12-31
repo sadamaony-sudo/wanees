@@ -42,7 +42,7 @@
     appPath: "./"
   };
 
-  var BUILD = "128";
+  var BUILD = "129";
   var users = [];            /* آخر قايمة اتجابت */
   var filter = "all";
   var query = "";
@@ -174,7 +174,8 @@
         /* الكود اختياري: بنعرضه بس لو مفيش جلسة */
         var codeEl = $("adPwCode");
         if (codeEl) codeEl.classList.toggle("hidden", !!appSession());
-        if (link) { link.textContent = "معايا كود تهيئة"; link.classList.remove("hidden"); }
+        /* مفيش كلمة سر لسه: خانة التحديد ظاهرة، فاللينك مالوش لزمة */
+        if (link) { link.textContent = "دخلت بكلمة السر"; link.classList.add("hidden"); }
       }
     }).catch(function (err) {
       box.classList.add("hidden");
