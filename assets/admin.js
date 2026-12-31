@@ -42,7 +42,7 @@
     appPath: "./"
   };
 
-  var BUILD = "132";
+  var BUILD = "133";
   var users = [];            /* آخر قايمة اتجابت */
   var filter = "all";
   var query = "";
@@ -1976,14 +1976,19 @@
     var btn = $("waSaveClient");
     if (!phone) return;
     if (btn) { btn.disabled = true; btn.textContent = "بيتحفظ…"; }
-    api("/api/admin/wa/thread/list", { phone: phone, category: "customer" }).then(function (j) {
+    /* ١٣٢: endpoint الحفظ المخصص (worker v186) */
+    var body = { phone: phone, category: "customer" };
+    if (waOpen && waOpen.name) body.name = String(waOpen.name);
+    api("/api/admin/wa/save-customer", body).then(function (j) {
       if (btn) { btn.textContent = "محفوظ ✓"; btn.disabled = true; }
       var msg = $("waCatMsg");
       if (msg) {
-        msg.textContent = "اتحفظ في قايمة " + (j.label || "عميل") + (j.list_name ? " (" + j.list_name + ")" : "") + ".";
+        msg.textContent = (j.added === false ? "كان محفوظ قبل كده" : "اتحفظ") +
+          (j.list_name ? " في قايمة " + j.list_name : "") +
+          (j.total != null ? " · الإجمالي " + j.total : "") + ".";
         msg.classList.remove("hidden");
       }
-      toast("اتحفظ ✓");
+      toast(j.added === false ? "كان محفوظ ✓" : "اتحفظ ✓");
       loadWaLists();
     }).catch(function (err) {
       if (btn) { btn.disabled = false; btn.textContent = "حفظ العميل"; }
