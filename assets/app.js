@@ -167,7 +167,7 @@
      ========================================================== */
 
   var APP_VERSION = "1.0";
-  var BUILD = 128;                    /* بيتزوّد مع كل زيب */
+  var BUILD = 129;                    /* بيتزوّد مع كل زيب */
 
   /* سجل التحديثات: الأحدث فوق. زوّد سطر واحد في الأول لكل تحديث. */
   /* سجل التحديثات: إدخال واحد نضيف — التطبيق لسه بيتعرض لأول مرة،
@@ -5633,12 +5633,42 @@
     return "طريقة";
   }
 
+  /* ١٢٩: بنعرض بس الطرق اللي لسه مش مرتبطة — ومفيش «اربط» لحاجة موجودة */
+  function accLinkedTypes(methods) {
+    var linked = {};
+    (methods || []).forEach(function (m) { if (m && m.type) linked[m.type] = 1; });
+    var sess = T.getSession && T.getSession();
+    var u = (sess && sess.user) || {};
+    var em = String(u.email || "").toLowerCase();
+    var isFakeEmail = /@(guest|bench)\.local$/.test(em);
+    /* البريد هو هوية الحساب؟ يبقى مش منطقي نعرض «اربط بريد» */
+    if (em && !isFakeEmail) linked.email = 1;
+    if (u.phone || u.phone_number) linked.phone = 1;
+    return linked;
+  }
+
+  function paintAccLinkButtons(methods) {
+    var linked = accLinkedTypes(methods);
+    var hide = { phone: !!linked.phone, google: !!linked.google, email: !!linked.email };
+    if ($("accLinkPhone")) $("accLinkPhone").classList.toggle("hidden", hide.phone);
+    if ($("accLinkGoogle")) $("accLinkGoogle").classList.toggle("hidden", hide.google);
+    if ($("accLinkEmail")) $("accLinkEmail").classList.toggle("hidden", hide.email);
+    /* لو كله مرتبط مفيش أزرار خالص */
+    var anyLeft = !hide.phone || !hide.google || !hide.email;
+    if ($("accLinkBtns")) $("accLinkBtns").classList.toggle("hidden", !anyLeft);
+    var wrap = $("accFieldWrap"), otp = $("accOtpWrap");
+    if (hide.phone && accState.field === "phone" && wrap) wrap.classList.add("hidden");
+    if (hide.email && accState.field === "email" && wrap) wrap.classList.add("hidden");
+    if (otp && !accState.phone) otp.classList.add("hidden");
+  }
+
   function renderAccMethods(methods) {
     var box = $("accMethodsList");
     if (!box) return;
     accState.methods = methods || [];
+    paintAccLinkButtons(accState.methods);
     if (!accState.methods.length) {
-      box.innerHTML = '<p class="hint">مفيش طرق مربوطة لسه.</p>';
+      box.innerHTML = '<p class="hint">لا توجد طرق مرتبطة بعد.</p>';
       return;
     }
     var onlyOne = accState.methods.length <= 1;
@@ -5663,6 +5693,7 @@
     var sess = T.getSession && T.getSession();
     if (!T.hasBackend() || !sess || !sess.token) { card.classList.add("hidden"); return Promise.resolve(); }
     card.classList.remove("hidden");
+    paintAccLinkButtons(accState.methods);
     return accCall("GET", "/api/auth/methods").then(function (j) {
       renderAccMethods(j.methods || []);
       var hint = $("accMethodsHint");
