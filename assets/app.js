@@ -167,7 +167,7 @@
      ========================================================== */
 
   var APP_VERSION = "1.0";
-  var BUILD = 141;                    /* بيتزوّد مع كل زيب */
+  var BUILD = 142;                    /* بيتزوّد مع كل زيب */
 
   /* سجل التحديثات: الأحدث فوق. زوّد سطر واحد في الأول لكل تحديث. */
   /* سجل التحديثات: إدخال واحد نضيف — التطبيق لسه بيتعرض لأول مرة،
@@ -5558,6 +5558,69 @@
     el.setAttribute("aria-hidden", "true");
   }
 
+  /* ١٤٢: شاشة الاقتراحات — POST /api/suggestions */
+  function openSuggest() {
+    var el = $("suggestScreen");
+    if (!el) return;
+    el.classList.add("open");
+    el.setAttribute("aria-hidden", "false");
+    var m = $("suggestMsg");
+    if (m) { m.classList.add("hidden"); m.textContent = ""; }
+  }
+
+  function closeSuggest() {
+    var el = $("suggestScreen");
+    if (!el) return;
+    el.classList.remove("open");
+    el.setAttribute("aria-hidden", "true");
+  }
+
+  function suggestSay(t, ok) {
+    var m = $("suggestMsg");
+    if (!m) return;
+    m.textContent = t;
+    m.style.color = ok ? "" : "#ff9c8a";
+    m.classList.remove("hidden");
+  }
+
+  function suggestSend() {
+    var box = $("suggestText");
+    var text = box ? String(box.value || "").trim() : "";
+    var btn = $("suggestSend");
+    if (text.length < 3) { suggestSay("اكتب اقتراحك أولًا، ثلاثة أحرف على الأقل.", false); return; }
+    var base = "";
+    try { base = T.backend ? T.backend() : ""; } catch (e) { base = ""; }
+    if (!base) { suggestSay("الإرسال غير متاح الآن. حاول بعد قليل.", false); return; }
+    var headers = { "Content-Type": "application/json" };
+    try {
+      var sess = T.getSession ? T.getSession() : null;
+      if (sess && sess.token) headers.Authorization = "Bearer " + sess.token;
+    } catch (e) {}
+    if (btn) { btn.disabled = true; btn.textContent = "جارٍ الإرسال..."; }
+    fetch(base + "/api/suggestions", {
+      method: "POST",
+      headers: headers,
+      body: JSON.stringify({ text: text.slice(0, 2000), page: "settings", version: String(BUILD) })
+    }).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (j) { return { ok: r.ok, status: r.status, j: j }; });
+    }).then(function (res) {
+      if (res.ok) {
+        if (box) box.value = "";
+        suggestSay("وصل اقتراحك. شكرًا لك 🤍", true);
+      } else if (res.status === 429) {
+        suggestSay("أرسلت اقتراحات كثيرة في وقت قصير. حاول بعد قليل.", false);
+      } else if (res.status === 400) {
+        suggestSay("اكتب اقتراحك أولًا، ثلاثة أحرف على الأقل.", false);
+      } else {
+        suggestSay("لم يصل الاقتراح. حاول مرة أخرى.", false);
+      }
+    }).catch(function () {
+      suggestSay("لا أستطيع الإرسال الآن. حاول مرة أخرى.", false);
+    }).then(function () {
+      if (btn) { btn.disabled = false; btn.textContent = "أرسل الاقتراح"; }
+    });
+  }
+
   function closeAbout() {
     $("aboutScreen").classList.remove("open");
     $("aboutScreen").setAttribute("aria-hidden", "true");
@@ -6155,6 +6218,9 @@
     if ($("qHelp")) $("qHelp").addEventListener("click", openHelp);
     if ($("qShare")) $("qShare").addEventListener("click", shareApp);
     if ($("helpClose")) $("helpClose").addEventListener("click", closeHelp);
+    if ($("qSuggest")) $("qSuggest").addEventListener("click", openSuggest);
+    if ($("suggestClose")) $("suggestClose").addEventListener("click", closeSuggest);
+    if ($("suggestSend")) $("suggestSend").addEventListener("click", suggestSend);
     $("aboutClose").addEventListener("click", closeAbout);
     $("settingsClose").addEventListener("click", closeSettings);
     els.settingsBtn.addEventListener("click", openSettings);
