@@ -26,6 +26,10 @@
       resolve: "/api/admin/reports/:id/resolve",  /* POST → {ok} */
       appeals: "/api/admin/appeals",              /* GET ?status=open → {ok, appeals:[...]} */
       appealResolve: "/api/admin/appeals/:id/resolve", /* POST {action:"unban"|"reject"} */
+      /* ١٤٣: صندوق الاقتراحات */
+      suggestions: "/api/admin/suggestions",              /* GET ?status=&q=&limit=&offset= → {ok,count,total,counts,suggestions} */
+      suggestionsCount: "/api/admin/suggestions/count",  /* GET → {ok,new,total} */
+      suggestionStatus: "/api/admin/suggestions/status", /* POST {id,status,note?} */
       /* ١٢٦: الدخول بالبصمة */
       passkeyLoginStart: "/api/auth/passkey/login/start",   /* POST {} → challenge/rpId/allowCredentials */
       passkeyLoginFinish: "/api/auth/passkey/login/finish", /* POST {id, clientDataJSON, authenticatorData, signature} */
@@ -42,7 +46,7 @@
     appPath: "./"
   };
 
-  var BUILD = "133";
+  var BUILD = "143";
   var users = [];            /* آخر قايمة اتجابت */
   var filter = "all";
   var query = "";
@@ -580,6 +584,7 @@
     loadStats();
     loadUsers();
     loadReports();
+    loadSuggestCount();
   }
 
   /* ---------- التابات ---------- */
@@ -588,14 +593,17 @@
     var rep = which === "reports";
     var ape = which === "appeals";
     var wa = which === "wa";
+    var sug = which === "suggest";
     $("tabAccounts").classList.toggle("on", acc);
     $("tabReports").classList.toggle("on", rep);
     $("tabAppeals").classList.toggle("on", ape);
     if ($("tabWa")) $("tabWa").classList.toggle("on", wa);
+    if ($("tabSuggest")) $("tabSuggest").classList.toggle("on", sug);
     $("paneAccounts").classList.toggle("hidden", !acc);
     $("paneReports").classList.toggle("hidden", !rep);
     $("paneAppeals").classList.toggle("hidden", !ape);
     if ($("paneWa")) $("paneWa").classList.toggle("hidden", !wa);
+    if ($("paneSuggest")) $("paneSuggest").classList.toggle("hidden", !sug);
   }
 
   /* ---------- الأرقام ---------- */
@@ -995,6 +1003,97 @@
   }
 
   /* ---------- البلاغات ---------- */
+  /* ================= ١٤٣: صندوق الاقتراحات ================= */
+  var sugFilter = "all";
+  var sugQuery = "";
+
+  var SUG_STATUS = { new: "جديد", read: "مقروء", done: "تم", archived: "مؤرشف" };
+
+  function sugSay(t) {
+    var m = $("sugMsg");
+    if (!m) return;
+    m.textContent = t || "";
+    m.classList.toggle("hidden", !t);
+  }
+
+  function sugBadge(n) {
+    var pill = $("tabSuggestN");
+    if (!pill) return;
+    pill.textContent = num(n);
+    pill.classList.toggle("hidden", !n);
+  }
+
+  function loadSuggestCount() {
+    api(CFG.api.suggestionsCount).then(function (j) {
+      sugBadge(Number(j && j.new) || 0);
+    }).catch(function () {});
+  }
+
+  function loadSuggestions() {
+    var box = $("sugList");
+    if (!box) return;
+    var qs = [];
+    if (sugFilter && sugFilter !== "all") qs.push("status=" + encodeURIComponent(sugFilter));
+    if (sugQuery) qs.push("q=" + encodeURIComponent(sugQuery));
+    qs.push("limit=200");
+    sugSay("");
+    api(CFG.api.suggestions + "?" + qs.join("&")).then(function (j) {
+      var list = (j && j.suggestions) || [];
+      var counts = (j && j.counts) || {};
+      sugBadge(Number(counts.new) || 0);
+      var c = $("sugCount");
+      if (c) {
+        c.textContent = "المعروض " + num(list.length) + " من " + num(j && j.total) +
+          " · جديد " + num(counts.new) + " · مقروء " + num(counts.read) +
+          " · تم " + num(counts.done) + " · مؤرشف " + num(counts.archived);
+      }
+      if (!list.length) {
+        box.innerHTML = '<p class="ad-note">لا توجد اقتراحات.</p>';
+        return;
+      }
+      box.innerHTML = list.map(function (g) {
+        var who = g.name || g.email || g.phone || (g.user_id ? "مستخدم مسجل" : "زائر");
+        var contact = [];
+        if (g.email) contact.push(g.email);
+        if (g.phone) contact.push(g.phone);
+        var st = String(g.status || "new");
+        var meta = [];
+        if (g.page) meta.push("الشاشة: " + g.page);
+        if (g.app_version) meta.push("الإصدار " + g.app_version);
+        meta.push(g.source === "anon" ? "زائر" : "مسجل");
+        var acts = "";
+        if (st !== "read" && st !== "done") acts += '<button class="ad-btn gold small" data-sug="read" type="button">مقروء</button>';
+        if (st !== "done") acts += '<button class="ad-btn gold small" data-sug="done" type="button">تم</button>';
+        if (st !== "archived") acts += '<button class="ad-btn small" data-sug="archived" type="button">أرشف</button>';
+        if (st === "archived") acts += '<button class="ad-btn small" data-sug="new" type="button">رجّعه جديد</button>';
+        return '<div class="ad-rep" data-id="' + esc(g.id || "") + '">' +
+          '<div class="ad-rep-top"><span class="ad-rep-reason">' + esc(SUG_STATUS[st] || st) + "</span>" +
+            '<span class="ad-rep-time">' + esc(timeText(g.created_at)) + "</span></div>" +
+          '<div class="ad-rep-details">' + esc(g.text || "") + "</div>" +
+          '<div class="ad-rep-who">من: <b>' + esc(who) + "</b>" +
+            (contact.length ? " · " + esc(contact.join(" · ")) : "") + "</div>" +
+          '<div class="ad-rep-who">' + esc(meta.join(" · ")) + "</div>" +
+          (g.note ? '<div class="ad-rep-details">ملاحظة: ' + esc(g.note) + "</div>" : "") +
+          '<div class="ad-acts">' + acts + "</div>" +
+          "</div>";
+      }).join("");
+    }).catch(function (err) {
+      box.innerHTML = '<p class="ad-note">' + esc(errText(err)) + "</p>";
+      if (err && (err.status === 401 || err.status === 403)) showGate(errText(err));
+    });
+  }
+
+  function setSuggestStatus(id, status) {
+    if (!id || !status) return;
+    api(CFG.api.suggestionStatus, { id: id, status: status }).then(function () {
+      sugSay("");
+      loadSuggestions();
+      loadSuggestCount();
+    }).catch(function (err) {
+      sugSay(errText(err));
+    });
+  }
+
   function loadReports() {
     var box = $("adReports");
     if (!box) return;
@@ -1546,6 +1645,29 @@
   function wireWa() {
     if (!$("tabWa")) return;
     $("tabWa").addEventListener("click", function () { showTab("wa"); loadWaList(); });
+    if ($("tabSuggest")) $("tabSuggest").addEventListener("click", function () { showTab("suggest"); loadSuggestions(); });
+    if ($("sugFilters")) $("sugFilters").addEventListener("click", function (e) {
+      var b = e.target && e.target.closest ? e.target.closest("[data-sugf]") : null;
+      if (!b) return;
+      sugFilter = b.getAttribute("data-sugf") || "all";
+      Array.prototype.forEach.call($("sugFilters").children, function (x) {
+        x.classList.toggle("on", x === b);
+      });
+      loadSuggestions();
+    });
+    if ($("sugFind")) $("sugFind").addEventListener("click", function () {
+      sugQuery = ($("sugQ") && $("sugQ").value || "").trim();
+      loadSuggestions();
+    });
+    if ($("sugQ")) $("sugQ").addEventListener("keydown", function (e) {
+      if (e.key === "Enter") { e.preventDefault(); sugQuery = ($("sugQ").value || "").trim(); loadSuggestions(); }
+    });
+    if ($("sugList")) $("sugList").addEventListener("click", function (e) {
+      var b = e.target && e.target.closest ? e.target.closest("[data-sug]") : null;
+      if (!b) return;
+      var card = b.closest("[data-id]");
+      if (card) setSuggestStatus(card.getAttribute("data-id"), b.getAttribute("data-sug"));
+    });
     if ($("waList")) $("waList").addEventListener("click", function (e) {
       var b = e.target && e.target.getAttribute ? e.target.closest("[data-waundo]") : null;
       if (!b) return;
