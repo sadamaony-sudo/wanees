@@ -167,7 +167,7 @@
      ========================================================== */
 
   var APP_VERSION = "1.0";
-  var BUILD = 129;                    /* بيتزوّد مع كل زيب */
+  var BUILD = 130;                    /* بيتزوّد مع كل زيب */
 
   /* سجل التحديثات: الأحدث فوق. زوّد سطر واحد في الأول لكل تحديث. */
   /* سجل التحديثات: إدخال واحد نضيف — التطبيق لسه بيتعرض لأول مرة،
@@ -5517,6 +5517,33 @@
   }
 
   /* ١٢٦: شاشة المساعدة — أسئلة قصيرة + واتساب الدعم */
+  /* ١٣٠: المشاركة + رقم الإصدار */
+  function shareApp() {
+    var url = "https://sadamaony-sudo.github.io/wanees/";
+    var text = "جرّب تطبيق ونيس — مساعد ذكي يرد عليك ويذكرك بمواعيدك.";
+    try {
+      if (navigator.share) {
+        navigator.share({ title: "ونيس", text: text, url: url }).catch(function () {});
+        return;
+      }
+    } catch (e) {}
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(url).then(function () { toast("تم نسخ الرابط"); }).catch(function () { toast(url); });
+        return;
+      }
+    } catch (e2) {}
+    toast(url);
+  }
+
+  function paintVersion() {
+    var el = $("verText");
+    if (!el) return;
+    var ar = "٠١٢٣٤٥٦٧٨٩";
+    var n = String(BUILD).replace(/[0-9]/g, function (d) { return ar[Number(d)]; });
+    el.textContent = "الإصدار " + n;
+  }
+
   function openHelp() {
     var el = $("helpScreen");
     if (!el) return;
@@ -5537,6 +5564,7 @@
   }
 
   function openSettings() {
+    try { paintVersion(); } catch (e) {}
     fillProfileSummary();
     fillSettingsForm();
     try { renderMemory(); } catch (e) {}
@@ -6018,7 +6046,8 @@
     if ($("accLinkGoogle")) $("accLinkGoogle").addEventListener("click", accGoogle);
     if ($("accFieldGo")) $("accFieldGo").addEventListener("click", accStart);
     if ($("accOtpOk")) $("accOtpOk").addEventListener("click", accOtp);
-    if ($("helpBtn")) $("helpBtn").addEventListener("click", openHelp);
+    if ($("qHelp")) $("qHelp").addEventListener("click", openHelp);
+    if ($("qShare")) $("qShare").addEventListener("click", shareApp);
     if ($("helpClose")) $("helpClose").addEventListener("click", closeHelp);
     $("aboutClose").addEventListener("click", closeAbout);
     $("settingsClose").addEventListener("click", closeSettings);
