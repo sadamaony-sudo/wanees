@@ -557,8 +557,9 @@
       /* الحظر وفك الحظر مسارين منفصلين، من غير body */
       path = (bannedNow ? CFG.api.unban : CFG.api.ban).replace(":id", encodeURIComponent(id));
       return api(path, null, "POST").then(function () {
-        loadUsers();
-        loadStats();
+        /* نجاح العملية مش متوقف على تحديث القوايم — لو التحديث وقع منعرضش «مشكلة» */
+        try { var p1 = loadUsers(); if (p1 && p1.catch) p1.catch(function () {}); } catch (e) { /* ignore */ }
+        try { var p2 = loadStats(); if (p2 && p2.catch) p2.catch(function () {}); } catch (e) { /* ignore */ }
         return bannedNow ? "تم فك الحظر." : "تم الحظر.";
       });
     } else {
@@ -570,8 +571,8 @@
     return api(path, body).then(function () {
       return true;
     }).then(function () {
-      loadUsers();
-      loadStats();
+      try { var p3 = loadUsers(); if (p3 && p3.catch) p3.catch(function () {}); } catch (e) { /* ignore */ }
+      try { var p4 = loadStats(); if (p4 && p4.catch) p4.catch(function () {}); } catch (e) { /* ignore */ }
       return done;
     });
   }
@@ -830,7 +831,8 @@
         if (msg) toast(msg);
       }).catch(function (err) {
         b.disabled = false;
-        toast(errText(err));
+        var c = String((err && err.code) || "");
+        toast(errText(err) + (c && c.indexOf("HTTP ") !== 0 ? " (" + c + ")" : ""));
         if (err && (err.status === 401 || err.status === 403)) showGate(errText(err));
       });
     });
