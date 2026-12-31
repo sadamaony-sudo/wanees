@@ -46,7 +46,7 @@
     appPath: "./"
   };
 
-  var BUILD = "148";
+  var BUILD = "149";
   var users = [];            /* آخر قايمة اتجابت */
   var filter = "all";
   var query = "";
@@ -572,7 +572,7 @@
   var pwReady = false;
   function showGate(msg) {
     $("adMain").classList.add("hidden");
-    $("adRefresh").classList.add("hidden");
+    if ($("adRefresh")) $("adRefresh").classList.add("hidden");
     $("adGate").classList.remove("hidden");
     var el = $("adGateMsg");
     if (el) el.textContent = msg || "";
@@ -584,7 +584,7 @@
     if ($("adPasskeyCard")) $("adPasskeyCard").classList.toggle("hidden", !passkeyOk());
     $("adGate").classList.add("hidden");
     $("adMain").classList.remove("hidden");
-    $("adRefresh").classList.remove("hidden");
+    if ($("adRefresh")) $("adRefresh").classList.remove("hidden");
     loadStats();
     loadUsers();
     loadReports();
@@ -1400,13 +1400,18 @@
       }).then(function () { b.disabled = false; });
     });
 
-    $("adRefresh").addEventListener("click", function () {
-      loadStats();
-      loadUsers();
-      loadReports();
-      loadAppeals();
-      if ($("paneWa") && !$("paneWa").classList.contains("hidden")) loadWaList();
-    });
+    /* ١٤٩: الزرار ممكن يكون اتشال أو اتغيّر اسمه بإيد صدام — ما ينفعش غيابه يوقف الصفحة */
+    if ($("adRefresh")) {
+      $("adRefresh").addEventListener("click", function () {
+        if (typeof toast === "function") toast("بنحدّث…");
+        loadStats();
+        loadUsers();
+        loadReports();
+        loadAppeals();
+        if ($("paneWa") && !$("paneWa").classList.contains("hidden")) loadWaList();
+        setTimeout(function () { if (typeof toast === "function") toast("اتحدّث."); }, 900);
+      });
+    }
 
     var link = $("adOpenApp");
     if (link) link.setAttribute("href", CFG.appPath);
