@@ -87,7 +87,7 @@
 <link rel="apple-touch-icon" href="icons/apple-touch-icon-180.png">
 <script>try{if(localStorage.getItem("wanees_theme")==="light")document.documentElement.setAttribute("data-theme","light");}catch(e){}</script>
 <style>html{background:#0C0C18}html[data-theme="light"]{background:#FBF6EC}</style>
-<link rel="stylesheet" href="assets/styles.css?v=133">
+<link rel="stylesheet" href="assets/styles.css?v=134">
 </head>
 <body>
 
@@ -440,11 +440,12 @@
   <div class="screen-body">
 
     <!-- ١٣٠: صف الأزرار السريعة -->
-    <div id="quickRow" style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:2px 0 14px">
+    <div id="quickRow" style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:2px 0 14px">
       <button class="quick-btn" id="qHelp" type="button" style="display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px 4px;border-radius:16px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.08);color:inherit;text-decoration:none;font-size:12px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" style="width:22px;height:22px" aria-hidden="true"><path d="M12 18h.01"/><path d="M9.2 9a2.8 2.8 0 1 1 4.1 2.5c-.8.5-1.3 1-1.3 2"/><circle cx="12" cy="12" r="9"/></svg><span>المساعدة</span></button>
       <button class="quick-btn" id="qShare" type="button" style="display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px 4px;border-radius:16px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.08);color:inherit;text-decoration:none;font-size:12px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" style="width:22px;height:22px" aria-hidden="true"><circle cx="18" cy="5" r="2.6"/><circle cx="6" cy="12" r="2.6"/><circle cx="18" cy="19" r="2.6"/><path d="M8.4 10.7 15.6 6.4M8.4 13.3l7.2 4.3"/></svg><span>المشاركة</span></button>
       <a class="quick-btn" id="qFacebook" href="https://www.facebook.com/share/1AKzbk5qWK/" target="_blank" rel="noopener" style="display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px 4px;border-radius:16px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.08);color:inherit;text-decoration:none;font-size:12px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" style="width:22px;height:22px" aria-hidden="true"><path d="M14.5 8.5h2.2V5.4h-2.6c-2.3 0-3.7 1.4-3.7 3.7v1.6H8.2v3h2.2V21h3.2v-7.3h2.3l.4-3h-2.7V9.5c0-.6.3-1 .9-1z"/></svg><span>الصفحة الرئيسية</span></a>
       <a class="quick-btn" id="qWhats" href="https://wa.me/201117802997?text=%D8%A7%D8%B3%D8%AA%D9%81%D8%B3%D8%A7%D8%B1%20%D8%A8%D8%AE%D8%B5%D9%88%D8%B5%20%D8%AA%D8%B7%D8%A8%D9%8A%D9%82%20%D9%88%D9%86%D9%8A%D8%B3" target="_blank" rel="noopener" style="display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px 4px;border-radius:16px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.08);color:inherit;text-decoration:none;font-size:12px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" style="width:22px;height:22px" aria-hidden="true"><path d="M12 21a9 9 0 1 0-7.7-4.4L3.5 21l4.6-1.1A9 9 0 0 0 12 21z"/><path d="M8.8 9.3c.3 2.4 2.6 4.7 5 5l.9-1.4 1.7.7c-.2 1-1.2 1.5-2.2 1.4-3-.3-5.7-3-6-6-.1-1 .4-2 1.4-2.2l.7 1.7-.9.8z"/></svg><span>راسلنا</span></a>
+      <a class="quick-btn" id="qEmail" href="mailto:sadamaony@gmail.com?subject=%D8%A7%D8%B3%D8%AA%D9%81%D8%B3%D8%A7%D8%B1%20%D8%A8%D8%AE%D8%B5%D9%88%D8%B5%20%D8%AA%D8%B7%D8%A8%D9%8A%D9%82%20%D9%88%D9%86%D9%8A%D8%B3" style="display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px 4px;border-radius:16px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.08);color:inherit;text-decoration:none;font-size:12px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" style="width:22px;height:22px" aria-hidden="true"><path d="M3.5 6.5h17v11h-17z"/><path d="m4 7 8 6 8-6"/></svg><span>البريد الإلكتروني</span></a>
     </div>
 
     <div class="card" id="linkCard">
@@ -1178,19 +1179,19 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<script src="assets/config.js?v=133"></script>
-<script src="assets/i18n.js?v=133"></script>
-<script src="assets/data.js?v=133"></script>
-<script src="assets/serverprompt.js?v=133"></script>
-<script src="assets/providers.js?v=133"></script>
-<script src="assets/stickers.js?v=133"></script>
-<script src="assets/prompt.js?v=133"></script>
-<script src="assets/convo.js?v=133"></script>
-<script src="assets/live.js?v=133"></script>
-<script src="assets/livecall.js?v=133"></script>
-<script src="assets/stranger.js?v=133"></script>
-<script src="assets/frames.js?v=133"></script>
-<script src="assets/app.js?v=133"></script>
+<script src="assets/config.js?v=134"></script>
+<script src="assets/i18n.js?v=134"></script>
+<script src="assets/data.js?v=134"></script>
+<script src="assets/serverprompt.js?v=134"></script>
+<script src="assets/providers.js?v=134"></script>
+<script src="assets/stickers.js?v=134"></script>
+<script src="assets/prompt.js?v=134"></script>
+<script src="assets/convo.js?v=134"></script>
+<script src="assets/live.js?v=134"></script>
+<script src="assets/livecall.js?v=134"></script>
+<script src="assets/stranger.js?v=134"></script>
+<script src="assets/frames.js?v=134"></script>
+<script src="assets/app.js?v=134"></script>
 
 <!-- اختيار البلد -->
 <div class="country-sheet hidden" id="countrySheet" aria-hidden="true">
