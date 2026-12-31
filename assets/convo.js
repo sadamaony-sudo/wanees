@@ -683,6 +683,7 @@ window.WaneesConvo = (function () {
           apiText: item.apiText || "",
           kind: item.kind || "text",
           ts: item.ts || Date.now(),
+          clientId: item.clientId || "",
           imageDataUrl: item.imageDataUrl || "",
           tries: 0
         };

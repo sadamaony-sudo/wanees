@@ -167,7 +167,7 @@
      ========================================================== */
 
   var APP_VERSION = "1.0";
-  var BUILD = 124;                    /* بيتزوّد مع كل زيب */
+  var BUILD = 125;                    /* بيتزوّد مع كل زيب */
 
   /* سجل التحديثات: الأحدث فوق. زوّد سطر واحد في الأول لكل تحديث. */
   /* سجل التحديثات: إدخال واحد نضيف — التطبيق لسه بيتعرض لأول مرة،
@@ -2045,6 +2045,7 @@
       text: clean,
       kind: opts.kind || "text",
       ts: Date.now(),
+      clientId: newClientId(),
       thumb: opts.thumb || "",
       audioLen: opts.audioLen || "",
       stickerPack: opts.stickerPack || "",
@@ -2142,6 +2143,7 @@
         maxTokens: maxTokensFor(),
         vision: !!opts.imageDataUrl,
         conversationId: state.convId,
+        clientMessageId: userMsg.clientId || "",
         location: state.location || null,
         signal: ctrl.signal,
         onDelta: onDelta,
@@ -2302,19 +2304,6 @@
       sessionLost("انتهى وقت الجلسة، فلم تصل الرسالة. سجّل الدخول مرة أخرى وأنا أنتظرك.");
       return;
     }
-    /* ١٢٣: الطلب عمره ما وصل للسيرفر (شبكة أو بوابة) — بنحفظه ونبعته لوحده */
-    var netFail = !navigator.onLine || !status || status === 502 || status === 503 || status === 504 ||
-      /failed to fetch|networkerror|load failed/i.test(String(code));
-    if (netFail && T.hasBackend() && T.getSession()) {
-      var last = null;
-      for (var i = state.messages.length - 1; i >= 0; i--) {
-        var m = state.messages[i];
-        if (m.role === "user" && (m.text || "") === originalText) { last = m; break; }
-      }
-      queueForLater(last || { text: originalText, ts: Date.now() }, {});
-      showTyping(false);
-      return;
-    }
     var msg;
     if (status === 429 && code.indexOf("limit_reached") >= 0) {
       /* الكوتة خلصت: بنقفل خانة الكتابة، وبندعوه لـVIP مرة واحدة في اليوم */
@@ -2342,8 +2331,17 @@
     }
     if (status === 429 || code.indexOf("quota") >= 0 || code.indexOf("limit") >= 0) {
       msg = "انتهى حدك اليوم. يعود غدًا 🤍";
-    } else if (status >= 500 && status < 600) {
-      msg = "الخادم مشغول الآن. حاول مرة أخرى بعد لحظات 🙏";
+    } else if (T.hasBackend() && T.getSession()) {
+      /* ١٢٥: السيرفر بقى idempotent، فبنحفظ الرسالة ونبعتها لوحدها بعدين
+         بدل ما نقول للمستخدم إنها فشلت. مفيش خطر تكرار. */
+      var last = null;
+      for (var i = state.messages.length - 1; i >= 0; i--) {
+        var m = state.messages[i];
+        if (m.role === "user" && (m.text || "") === originalText) { last = m; break; }
+      }
+      queueForLater(last || { text: originalText, ts: Date.now(), clientId: newClientId() }, {});
+      showTyping(false);
+      return;
     } else if (!navigator.onLine) {
       msg = "الإنترنت متوقف لديك. أعد تشغيله وحاول مرة أخرى 🙏";
     } else {
@@ -3439,6 +3437,14 @@
 
   var offlineHintShown = false;
 
+  /* ١٢٥: مفتاح تكرار لكل رسالة — ثابت مع الرسالة حتى لو اتبعتت تاني */
+  function newClientId() {
+    try {
+      if (window.crypto && typeof crypto.randomUUID === "function") return crypto.randomUUID();
+    } catch (e) {}
+    return "m-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 10);
+  }
+
   /* الرسالة اتحفظت على الجهاز خلاص (pushMessage)، هنا بنحطها في الطابور */
   function queueForLater(msg, opts) {
     opts = opts || {};
@@ -3454,6 +3460,7 @@
         apiText: msg.apiText || "",
         kind: msg.kind || "text",
         ts: msg.ts || Date.now(),
+        clientId: msg.clientId || "",
         imageDataUrl: img
       });
       if (!offlineHintShown) {
@@ -3482,7 +3489,8 @@
       return T.chat({
         messages: messages,
         maxTokens: maxTokensFor(),
-        conversationId: item.convId
+        conversationId: item.convId,
+        clientMessageId: item.clientId || ""
       });
     }).then(function (raw) {
       var parsed = P.parseReply(raw || "");

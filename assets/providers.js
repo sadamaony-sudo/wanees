@@ -297,6 +297,8 @@
               maxTokens: payload.maxTokens || 0,
               conversationId: payload.conversationId || ""
             };
+            /* ١٢٥: مفتاح تكرار لكل رسالة — السيرفر بيرجّع نفس الرد لو وصلته مرتين */
+            if (payload.clientMessageId) b.clientMessageId = payload.clientMessageId;
             /* وضع المكالمة: السيرفر بيستخدم موديل أسرع وبيتخطى البحث
                إلا لو السؤال عن حاجة حالّة */
             if (payload.call || payload.mode === "call") b.call = true;
