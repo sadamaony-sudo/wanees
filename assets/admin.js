@@ -1517,6 +1517,7 @@
 
   /* ---------- قوائم الأرقام ---------- */
   function loadWaLists() {
+    paintWaCatCounts();
     api("/api/admin/wa/lists").then(function (j) {
       waLists = (j && j.lists) || [];
       paintWaLists();
@@ -1575,6 +1576,56 @@
       loadWaLists();
     }).catch(function (err) {
       if (msg) { msg.textContent = errText(err); msg.classList.remove("hidden"); }
+    });
+  }
+
+  /* ---------- إضافة سريعة + لصق أرقام ---------- */
+  function paintWaCatCounts() {
+    var box = $("waCatCounts");
+    if (!box) return;
+    api("/api/admin/wa/lists/cats").then(function (j) {
+      var cats = (j && j.cats) || [];
+      box.innerHTML = cats.map(function (c) {
+        return '<span class="ad-badge on">' + esc(c.label) + " · " + num(c.n) + "</span>";
+      }).join("");
+    }).catch(function () { box.innerHTML = ""; });
+  }
+
+  function quickAddToList() {
+    var phone = String(($("waQuickPhone") && $("waQuickPhone").value) || "").trim();
+    var name = String(($("waQuickName") && $("waQuickName").value) || "").trim();
+    var cat = String(($("waQuickCat") && $("waQuickCat").value) || "customer");
+    var msg = $("waQuickMsg");
+    if (!phone) { if (msg) { msg.textContent = "اكتب الرقم."; msg.classList.remove("hidden"); } return; }
+    api("/api/admin/wa/thread/list", { phone: phone, name: name, category: cat }).then(function (j) {
+      if (msg) {
+        msg.textContent = "اتضاف " + (j.list_name || "") + " — " + (j.label || waCatLabel(cat)) + " · " + String(j.phone || "");
+        msg.classList.remove("hidden");
+      }
+      if ($("waQuickPhone")) $("waQuickPhone").value = "";
+      if ($("waQuickName")) $("waQuickName").value = "";
+      loadWaLists();
+      paintWaCatCounts();
+    }).catch(function (err) {
+      if (msg) { msg.textContent = "مقدرتش أضيف: " + errText(err); msg.classList.remove("hidden"); }
+    });
+  }
+
+  function bulkAddToList() {
+    var raw = String(($("waBulkText") && $("waBulkText").value) || "").trim();
+    var cat = String(($("waBulkCat") && $("waBulkCat").value) || "customer");
+    var msg = $("waBulkMsg");
+    if (!raw) { if (msg) { msg.textContent = "الصق أرقام الأول."; msg.classList.remove("hidden"); } return; }
+    api("/api/admin/wa/lists/add", { numbers: raw, category: cat }).then(function (j) {
+      if (msg) {
+        msg.textContent = "اتضاف " + num(j.added) + " رقم · مرفوض " + num(j.failed || 0) + " · إجمالي القايمة " + num(j.total) + " (" + (j.label || waCatLabel(cat)) + ")";
+        msg.classList.remove("hidden");
+      }
+      if ($("waBulkText")) $("waBulkText").value = "";
+      loadWaLists();
+      paintWaCatCounts();
+    }).catch(function (err) {
+      if (msg) { msg.textContent = "مقدرتش أضيف: " + errText(err); msg.classList.remove("hidden"); }
     });
   }
 
@@ -1858,6 +1909,8 @@
     $("waSendTag").addEventListener("input", loadWaAudienceInfo);
     $("waSendGo").addEventListener("click", sendBroadcast);
     $("waTagSave").addEventListener("click", saveWaTag);
+    if ($("waQuickAdd")) $("waQuickAdd").addEventListener("click", quickAddToList);
+    if ($("waBulkAdd")) $("waBulkAdd").addEventListener("click", bulkAddToList);
     if ($("waIgnoreBtn")) $("waIgnoreBtn").addEventListener("click", function () {
       var ig = (waOpen && waOpen.ignored_until) ? Number(waOpen.ignored_until) : 0;
       if (ig === -1 || ig > Date.now()) { setWaIgnore(0); return; }
