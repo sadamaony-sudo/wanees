@@ -154,11 +154,17 @@
   function pickUser(u) {
     if (!u) return null;
     var provider = String(u.provider || "");
-    if (!provider) provider = u.guest ? "guest" : (u.email ? "google" : "");
+    var em = String(u.email || "").toLowerCase();
+    /* لو السيرفر لسه النسخة القديمة (بترجّع google للكل) بنصحّح من الإيميل */
+    if (/@(guest|bench)\.local$/.test(em)) provider = "guest";
+    else if (/@wa\.local$/.test(em) || String(u.phone || "")) provider = "phone";
+    if (!provider) provider = u.guest ? "guest" : (u.email ? "email" : "");
     return {
       id: String(u.id || u.user_id || u.uid || ""),
       name: String(u.name || u.app_name || u.username || ""),
       email: String(u.email || ""),
+      phone: String(u.phone || ""),
+      linked: ts(u.linked_at != null ? u.linked_at : u.created_at),
       code: String(u.code || u.invite_code || ""),
       provider: provider,
       created: ts(u.created_at != null ? u.created_at : u.created),
@@ -264,7 +270,7 @@
   function loadUsers() {
     var box = $("adUsers");
     if (!box) return;
-    var all = [], offset = 0, PAGE = 200, guard = 0;
+    var all = [], offset = 0, PAGE = 200, guard = 0, lastCounts = null;
     function page() {
       var url = CFG.api.users + "?q=&filter=all&limit=" + PAGE + "&offset=" + offset;
       return api(url).then(function (j) {
@@ -273,6 +279,7 @@
           var u = pickUser(list[i]);
           if (u) all.push(u);
         }
+        lastCounts = (j && j.counts) || lastCounts;
         var total = Number(j && (j.total != null ? j.total : j.count));
         offset += list.length;
         guard++;
@@ -290,6 +297,7 @@
       }
       users = uniq;
       paintUsers();
+      paintLinkCounts(lastCounts);
       var msg = $("adListMsg");
       if (msg) { msg.textContent = ""; msg.classList.add("hidden"); }
     }).catch(function (err) {
@@ -301,7 +309,7 @@
   function matchFilter(u) {
     var q = String(query || "").trim().toLowerCase();
     if (q) {
-      var hay = (u.name + " " + u.email + " " + u.code + " " + u.id).toLowerCase();
+      var hay = (u.name + " " + u.email + " " + u.code + " " + u.id + " " + (u.phone || "")).toLowerCase();
       if (hay.indexOf(q) < 0) return false;
     }
     if (filter === "active") return u.active && !u.banned;
@@ -309,7 +317,26 @@
     if (filter === "vip") return u.vip;
     if (filter === "banned") return u.banned;
     if (filter === "new") return !!u.created && (Date.now() - u.created) < 7 * 86400000;
+    if (filter === "phone" || filter === "google" || filter === "email" || filter === "guest") return u.provider === filter;
     return true;
+  }
+
+  var LINK_LABEL = { phone: "رقم موبايل", google: "جوجل", email: "إيميل", guest: "زائر" };
+
+  function paintLinkCounts(c) {
+    var counts = c || {};
+    /* لو السيرفر مش بيرجّع عدادات الربط (نسخة قديمة) بنحسبها من القايمة نفسها */
+    if (counts.by_phone == null) {
+      counts = { by_phone: 0, by_google: 0, by_email: 0, by_guest: 0 };
+      for (var i = 0; i < users.length; i++) {
+        var k = "by_" + String(users[i].provider || "email");
+        if (counts[k] != null) counts[k]++;
+      }
+    }
+    if ($("stPhone")) $("stPhone").textContent = num(counts.by_phone);
+    if ($("stGoogle")) $("stGoogle").textContent = num(counts.by_google);
+    if ($("stEmail")) $("stEmail").textContent = num(counts.by_email);
+    if ($("stGuest")) $("stGuest").textContent = num(counts.by_guest);
   }
 
   function paintUsers() {
@@ -330,9 +357,12 @@
       var badges = "";
       if (u.banned) badges += '<span class="ad-badge bad">محظور</span>';
       if (u.appealPending) badges += '<span class="ad-badge warn">لديه طعن</span>';
+      if (u.provider === "phone") badges += '<span class="ad-badge on">رقم</span>';
+      else if (u.provider === "google") badges += '<span class="ad-badge">جوجل</span>';
+      else if (u.provider === "guest") badges += '<span class="ad-badge">زائر</span>';
       if (u.vip) badges += '<span class="ad-badge on">' + (u.until ? "VIP" : "VIP بلا نهاية") + "</span>";
       if (!u.active && !u.banned) badges += '<span class="ad-badge">غير نشط</span>';
-      var prov = u.provider === "google" ? "جوجل" : (u.provider === "guest" ? "ضيف" : "—");
+      var prov = LINK_LABEL[u.provider] || "—";
       var vipLine = u.vip ? (u.until ? ("VIP لحد " + timeText(u.until)) : "VIP بلا نهاية") : "غير مشترك";
       /* الاسم والحالة سطر واحد، وبعده الأزرار على طول — وبعدين التفاصيل.
          اللي بيحظر حد مش محتاج يقرا بياناته كلها. */
@@ -347,8 +377,8 @@
         "</div>" +
         '<div class="ad-user-mail">' + esc(u.email || u.code || u.id || "—") + "</div>" +
         '<div class="ad-meta">' +
-          "<span>الدخول: <i>" + esc(prov) + "</i></span>" +
-          "<span>سجّل: <i>" + esc(dateText(u.created)) + "</i></span>" +
+          "<span>الربط: <i>" + esc(prov) + (u.phone ? (" · " + esc(u.phone)) : "") + "</i></span>" +
+          "<span>تاريخ الربط: <i>" + esc(dateText(u.linked || u.created)) + "</i></span>" +
           "<span>آخر دخول: <i>" + esc(timeText(u.lastSeen)) + "</i></span>" +
           "<span>رسائل اليوم: <i>" + (u.chatUsed == null ? "—" : num(u.chatUsed)) + "</i></span>" +
           "<span>VIP: <i>" + esc(vipLine) + "</i></span>" +
@@ -676,6 +706,7 @@
   function wire() {
     wireCards();
     wireWa();
+    wireWaSend();
     $("tabAccounts").addEventListener("click", function () { showTab("accounts"); });
     $("tabReports").addEventListener("click", function () { showTab("reports"); loadReports(); });
     $("tabAppeals").addEventListener("click", function () { showTab("appeals"); loadAppeals(); });
@@ -932,6 +963,7 @@
     var lock = $("waLockBtn");
     if (lock) lock.textContent = (st === "closed" ? "فتح" : "قفل");
     waOpen = t;
+    if ($("waTag")) $("waTag").value = String(t.tag || "");
   }
 
   function openWaThread(phone) {
@@ -940,6 +972,7 @@
     $("waMsgs").innerHTML = '<p class="ad-note">بنجيب المحادثة…</p>';
     $("waSendMsg").classList.add("hidden");
     $("waReply").value = "";
+    if ($("waTag")) $("waTag").value = "";
     api("/api/admin/wa/thread?phone=" + encodeURIComponent(phone)).then(function (j) {
       paintWaThread(j);
     }).catch(function (err) {
@@ -1055,6 +1088,329 @@
       });
     });
     $("waSheet").addEventListener("click", function (e) { if (e.target === $("waSheet")) closeWaThread(); });
+  }
+
+
+  /* ==========================================================
+     واتساب: القوالب والإرسال (١٣٤)
+     ========================================================== */
+  var waSeg = "chat";
+  var waTpls = [];
+  var waTplCat = "UTILITY";
+  var waSending = false;
+
+  function showWaSeg(which) {
+    waSeg = which || "chat";
+    Array.prototype.forEach.call(document.querySelectorAll("#waSeg .ad-seg-btn"), function (b) {
+      b.classList.toggle("on", b.getAttribute("data-waseg") === waSeg);
+    });
+    if ($("waPaneChat")) $("waPaneChat").classList.toggle("hidden", waSeg !== "chat");
+    if ($("waPaneTpl")) $("waPaneTpl").classList.toggle("hidden", waSeg !== "tpl");
+    if ($("waPaneSend")) $("waPaneSend").classList.toggle("hidden", waSeg !== "send");
+    if (waSeg === "tpl") loadWaTemplates(false);
+    if (waSeg === "send") { loadWaSettings(); loadWaTemplates(false); loadWaBroadcasts(); }
+  }
+
+  function tplStatusText(st) {
+    var v = String(st || "").toUpperCase();
+    if (v === "APPROVED") return "موافق";
+    if (v === "PENDING") return "قيد المراجعة";
+    if (v === "REJECTED") return "مرفوض";
+    if (v === "PAUSED") return "موقوف";
+    if (v === "DISABLED") return "متوقف";
+    return v || "—";
+  }
+  function tplStatusClass(st) {
+    var v = String(st || "").toUpperCase();
+    if (v === "APPROVED") return "on";
+    if (v === "PENDING") return "warn";
+    if (v === "REJECTED" || v === "DISABLED") return "bad";
+    return "";
+  }
+
+  function loadWaTemplates(refresh) {
+    var box = $("waTplList");
+    if (!box) return;
+    var url = "/api/admin/wa/templates" + (refresh ? "?refresh=1" : "");
+    api(url).then(function (j) {
+      waTpls = (j && j.templates) || [];
+      paintWaTemplates();
+      paintWaSendTplSelect();
+      if (refresh && j && j.sync && j.sync.ok === false) {
+        var m = $("waTplMsg");
+        if (m) {
+          m.textContent = "ميتا رفضت الجلب: " + String((j.sync && j.sync.error) || "") + " — القايمة اللي تحت مخزّنة من آخر مرة.";
+          m.classList.remove("hidden");
+        }
+      }
+    }).catch(function (err) {
+      box.innerHTML = '<p class="ad-note">' + esc(errText(err)) + "</p>";
+    });
+  }
+
+  function paintWaTemplates() {
+    var box = $("waTplList");
+    if (!box) return;
+    if (!waTpls.length) { box.innerHTML = '<p class="ad-note">مفيش قوالب لسه. اعمل قالب جديد تحت.</p>'; return; }
+    box.innerHTML = waTpls.map(function (t) {
+      var why = (String(t.status).toUpperCase() === "REJECTED" && t.rejected_reason)
+        ? '<div class="ad-wa-rej">سبب الرفض: ' + esc(t.rejected_reason) + "</div>" : "";
+      return '<div class="ad-wa-row">' +
+        '<div class="ad-wa-top"><b dir="ltr">' + esc(t.name) + "</b>" +
+          '<span class="ad-badge ' + tplStatusClass(t.status) + '">' + esc(tplStatusText(t.status)) + "</span></div>" +
+        '<div class="ad-wa-last">' + esc(String(t.body || "").slice(0, 140)).replace(/\{\{(\d+)\}\}/g, "<span dir=\"ltr\" class=\"ad-tok\">{{$1}}</span>") + "</div>" +
+        '<div class="ad-wa-phone">' + esc(String(t.category || "")) + " · " + esc(String(t.lang || "")) + "</div>" +
+        why +
+        "</div>";
+    }).join("");
+  }
+
+  function createWaTemplate() {
+    var name = String($("waTplName").value || "").trim().toLowerCase();
+    var body = String($("waTplBody").value || "").trim();
+    var msg = $("waTplCreateMsg");
+    msg.classList.add("hidden");
+    if (!/^[a-z0-9_]{3,60}$/.test(name)) {
+      msg.textContent = "الاسم لازم حروف إنجليزي صغيرة وأرقام وأندر سكور بس، من ٣ لـ٦٠ حرف.";
+      msg.classList.remove("hidden");
+      return;
+    }
+    if (body.length < 5) {
+      msg.textContent = "اكتب نص القالب.";
+      msg.classList.remove("hidden");
+      return;
+    }
+    var btn = $("waTplCreate");
+    btn.disabled = true;
+    api("/api/admin/wa/templates", { name: name, category: waTplCat, lang: "ar", text: body }).then(function () {
+      $("waTplName").value = "";
+      $("waTplBody").value = "";
+      toast("اتبعت لميتا للمراجعة.");
+      loadWaTemplates(true);
+    }).catch(function (err) {
+      msg.textContent = (err && err.code === "bad_name") ? "الاسم مش مقبول عند ميتا."
+        : ("ما اتبعتش: " + String((err && err.code) || "") + ". جرّب تاني أو راجع النص.");
+      msg.classList.remove("hidden");
+    }).then(function () { btn.disabled = false; });
+  }
+
+  function loadWaSettings() {
+    api("/api/admin/wa/settings").then(function (j) {
+      var info = $("waCapInfo");
+      if (info) info.textContent = "اتبعت النهاردة " + num(j.sent_today) + " من " + num(j.daily_cap) + " · فاضل " + num(j.remaining);
+      var inp = $("waCapInput");
+      if (inp && !inp.value) inp.value = String(j.daily_cap);
+    }).catch(function () { /* ignore */ });
+  }
+
+  function saveWaCap() {
+    var n = parseInt($("waCapInput").value, 10);
+    if (!isFinite(n) || n < 0) { toast("اكتب رقم صحيح."); return; }
+    api("/api/admin/wa/settings", { daily_cap: n }).then(function () {
+      toast("تم حفظ السقف.");
+      loadWaSettings();
+    }).catch(function (err) { toast(errText(err)); });
+  }
+
+  function approvedTpls() {
+    return waTpls.filter(function (t) { return String(t.status).toUpperCase() === "APPROVED"; });
+  }
+
+  function paintWaSendTplSelect() {
+    var sel = $("waSendTpl");
+    if (!sel) return;
+    var list = approvedTpls();
+    if (!list.length) {
+      sel.innerHTML = '<option value="">مفيش قالب معتمد</option>';
+      $("waSendParams").innerHTML = "";
+      $("waSendPreview").textContent = "لازم قالب معتمد من ميتا الأول.";
+      return;
+    }
+    sel.innerHTML = list.map(function (t) {
+      return '<option value="' + esc(t.name) + "|" + esc(t.lang) + '">' + esc(t.name) + " · " + esc(t.lang) + "</option>";
+    }).join("");
+    paintWaSendParams();
+  }
+
+  function currentTpl() {
+    var sel = $("waSendTpl");
+    if (!sel || !sel.value) return null;
+    var parts = String(sel.value).split("|");
+    for (var i = 0; i < waTpls.length; i++) {
+      if (waTpls[i].name === parts[0] && String(waTpls[i].lang) === parts[1]) return waTpls[i];
+    }
+    return null;
+  }
+
+  function tplParamCount(body) {
+    var m = String(body || "").match(/\{\{\s*\d+\s*\}\}/g);
+    return m ? m.length : 0;
+  }
+
+  function paintWaSendParams() {
+    var t = currentTpl();
+    var wrap = $("waSendParams");
+    var label = $("waSendParamsWrap");
+    if (!t) { wrap.innerHTML = ""; if (label) label.textContent = ""; return; }
+    var n = tplParamCount(t.body);
+    if (label) label.textContent = n ? ("قيم المعاملات (" + num(n) + ")") : "القالب من غير معاملات";
+    var html = "";
+    for (var i = 1; i <= n; i++) {
+      html += '<input class="ad-input wa-param" data-i="' + i + '" type="text" maxlength="200" placeholder="{{' + i + '}}">';
+    }
+    wrap.innerHTML = html;
+    Array.prototype.forEach.call(wrap.querySelectorAll("input"), function (inp) {
+      inp.addEventListener("input", paintWaSendPreview);
+    });
+    paintWaSendPreview();
+  }
+
+  function sendParams() {
+    var out = [];
+    Array.prototype.forEach.call(document.querySelectorAll("#waSendParams input"), function (inp) {
+      out.push(String(inp.value || "").trim());
+    });
+    return out;
+  }
+
+  function paintWaSendPreview() {
+    var t = currentTpl();
+    var box = $("waSendPreview");
+    if (!t) { box.textContent = "اختار قالب الأول."; return; }
+    var body = String(t.body || "");
+    var vals = sendParams();
+    var i = 0;
+    var txt = body.replace(/\{\{\s*\d+\s*\}\}/g, function () {
+      var v = vals[i++];
+      return v ? v : "…";
+    });
+    box.textContent = txt;
+    if (waSeg === "send") loadWaAudienceInfo();
+  }
+
+  function currentAudience() {
+    var tag = String($("waSendTag").value || "").trim();
+    if (tag) return "tag:" + tag;
+    return String($("waSendAud").value || "all");
+  }
+
+  function loadWaAudienceInfo() {
+    var el = $("waSendAudInfo");
+    if (!el) return;
+    var aud = currentAudience();
+    api("/api/admin/wa/audience?audience=" + encodeURIComponent(aud)).then(function (j) {
+      el.textContent = num(j.count) + " رقم هيستلم الرسالة.";
+    }).catch(function () { el.textContent = "—"; });
+  }
+
+  function sendBroadcast() {
+    if (waSending) return;
+    var t = currentTpl();
+    var msg = $("waSendMsg");
+    msg.classList.add("hidden");
+    if (!t) { toast("مفيش قالب معتمد."); return; }
+    var params = sendParams();
+    if (params.length !== tplParamCount(t.body)) { toast("كمّل قيم المعاملات."); return; }
+    var aud = currentAudience();
+    var label = String(t.name) + " · " + aud;
+    var btn = $("waSendGo");
+    btn.disabled = true;
+    waSending = true;
+    $("waSendProg").textContent = "بنجهّز الإرسال…";
+    api("/api/admin/wa/broadcast", { template: t.name, lang: t.lang, params: params, audience: aud, label: label }).then(function (j) {
+      var b = (j && j.broadcast) || {};
+      if (!b.id) throw { code: "no_broadcast" };
+      $("waSendProg").textContent = "بيتبعت لـ" + num(b.total) + " رقم…";
+      return stepLoop(b.id, 0, Number(b.total) || 0);
+    }).catch(function (err) {
+      var code = String((err && (err.code || err.error)) || "");
+      var why = code === "template_not_approved" ? "القالب لسه مش معتمد من ميتا."
+        : code === "params_mismatch" ? "عدد قيم المعاملات مش مطابق للقالب."
+        : code === "empty_audience" ? "مفيش أرقام في الجمهور ده."
+        : code === "window_closed" ? "نافذة الـ٢٤ ساعة مقفولة."
+        : (errText(err) + (code ? " (" + code + ")" : ""));
+      msg.textContent = "ما اتبعتش: " + why;
+      msg.classList.remove("hidden");
+    }).then(function () {
+      btn.disabled = false;
+      waSending = false;
+      loadWaSettings();
+      loadWaBroadcasts();
+    });
+  }
+
+  function stepLoop(id, sentSoFar, total) {
+    return api("/api/admin/wa/broadcast/step", { id: id, batch: 8 }).then(function (j) {
+      var sent = Number(j.sent || 0);
+      $("waSendProg").textContent = "اتبعت " + num(sent) + " من " + num(Number(j.total || total)) +
+        (Number(j.failed) ? (" · فشل " + num(j.failed)) : "");
+      if (j.paused === "cap") {
+        $("waSendProg").textContent = "وقفت عند السقف اليومي: اتبعت " + num(sent) + " من " + num(Number(j.total || total)) + ". كمّل بكرة أو ارفع السقف.";
+        return null;
+      }
+      if (j.done) {
+        $("waSendProg").textContent = "خلص: اتبعت " + num(sent) + " من " + num(Number(j.total || total)) +
+          (Number(j.failed) ? (" · فشل " + num(j.failed)) : "");
+        return null;
+      }
+      return new Promise(function (res) { setTimeout(res, 700); }).then(function () { return stepLoop(id, sent, total); });
+    });
+  }
+
+  function loadWaBroadcasts() {
+    var box = $("waBcList");
+    if (!box) return;
+    api("/api/admin/wa/broadcasts").then(function (j) {
+      var list = (j && j.broadcasts) || [];
+      if (!list.length) { box.innerHTML = '<p class="ad-note">لسه مفيش إرسال.</p>'; return; }
+      box.innerHTML = list.map(function (b) {
+        var st = String(b.status || "");
+        var badge = st === "done" ? '<span class="ad-badge on">خلص</span>'
+          : st === "paused" ? '<span class="ad-badge warn">موقوف (سقف)</span>'
+          : '<span class="ad-badge">شغال</span>';
+        return '<div class="ad-wa-row">' +
+          '<div class="ad-wa-top"><b dir="ltr">' + esc(b.template) + "</b>" + badge + "</div>" +
+          '<div class="ad-wa-last">' + num(b.sent) + " اتبعت · " + num(b.failed) + " فشل · من " + num(b.total) + "</div>" +
+          '<div class="ad-wa-phone">' + esc(String(b.audience || "")) + " · " + esc(timeText(b.created_at)) + "</div>" +
+          "</div>";
+      }).join("");
+    }).catch(function (err) {
+      box.innerHTML = '<p class="ad-note">' + esc(errText(err)) + "</p>";
+    });
+  }
+
+  function saveWaTag() {
+    if (!waOpen) return;
+    var tag = String($("waTag").value || "").trim();
+    api("/api/admin/wa/tag", { phone: waOpen.phone, tag: tag }).then(function () {
+      toast(tag ? "تم حفظ الوسم." : "تم شيل الوسم.");
+      if (waOpen) waOpen.tag = tag;
+    }).catch(function (err) { toast(errText(err)); });
+  }
+
+  function wireWaSend() {
+    if (!$("waSeg")) return;
+    $("waSeg").addEventListener("click", function (e) {
+      var b = e.target.closest ? e.target.closest(".ad-seg-btn") : null;
+      if (!b) return;
+      showWaSeg(b.getAttribute("data-waseg"));
+    });
+    $("waTplRefresh").addEventListener("click", function () { loadWaTemplates(true); });
+    $("waTplCreate").addEventListener("click", createWaTemplate);
+    Array.prototype.forEach.call(document.querySelectorAll("#waTplCat .ad-dur"), function (b) {
+      b.addEventListener("click", function () {
+        waTplCat = String(b.getAttribute("data-cat") || "UTILITY");
+        Array.prototype.forEach.call(document.querySelectorAll("#waTplCat .ad-dur"), function (x) {
+          x.classList.toggle("on", x === b);
+        });
+      });
+    });
+    $("waCapSave").addEventListener("click", saveWaCap);
+    $("waSendTpl").addEventListener("change", function () { paintWaSendParams(); });
+    $("waSendAud").addEventListener("change", loadWaAudienceInfo);
+    $("waSendTag").addEventListener("input", loadWaAudienceInfo);
+    $("waSendGo").addEventListener("click", sendBroadcast);
+    $("waTagSave").addEventListener("click", saveWaTag);
   }
 
   /* ---------- رسالة صغيرة ---------- */
