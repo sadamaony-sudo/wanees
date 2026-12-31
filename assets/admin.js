@@ -46,7 +46,7 @@
     appPath: "./"
   };
 
-  var BUILD = "147";
+  var BUILD = "148";
   var users = [];            /* آخر قايمة اتجابت */
   var filter = "all";
   var query = "";
@@ -635,6 +635,8 @@
       $("stAppeals").textContent = num(j.appeals_open != null ? j.appeals_open : j.appeals);
       $("stNew").textContent = num(j.users_new_7d != null ? j.users_new_7d : (j.new_7d != null ? j.new_7d : j.new7));
       if (j.appeals_open != null) setAppealsN(Number(j.appeals_open) || 0);
+      /* ١٤٨: لو /api/admin/stats بيرجّع عدادات الربط، نستخدمها فورًا */
+      try { if (j && j.counts) paintLinkCounts(j.counts); } catch (e1) {}
       /* ١١٣: فتحوا / جرّبوا / حمّلوا */
       try {
         $("stOpened").textContent = num(j.opened_today);
@@ -698,6 +700,8 @@
     }).catch(function (err) {
       box.innerHTML = '<p class="ad-note">' + esc(errText(err)) + "</p>";
       if (err && (err.status === 401 || err.status === 403)) showGate(errText(err));
+      /* ١٤٨: الكروت ما تفضلش «—» لو القايمة نفسها فشلت — بتتحسب من اللي اتحمّل */
+      try { paintLinkCounts(null); } catch (e2) {}
     });
   }
 
@@ -720,8 +724,11 @@
 
   function paintLinkCounts(c) {
     var counts = c || {};
-    /* لو السيرفر مش بيرجّع عدادات الربط (نسخة قديمة) بنحسبها من القايمة نفسها */
-    if (counts.by_phone == null) {
+    var has = (counts.by_phone != null || counts.by_google != null || counts.by_email != null || counts.by_guest != null);
+    var sum = Number(counts.by_phone || 0) + Number(counts.by_google || 0) + Number(counts.by_email || 0) + Number(counts.by_guest || 0);
+    /* ١٤٨: بنحسب من القايمة نفسها لو السيرفر مش بيرجّع عدادات، أو رجّع أصفار
+       وفيه مستخدمين محمّلين بالفعل — عشان الكروت ما تفضلش «—» */
+    if (!has || (sum === 0 && users.length)) {
       counts = { by_phone: 0, by_google: 0, by_email: 0, by_guest: 0 };
       for (var i = 0; i < users.length; i++) {
         var k = "by_" + String(users[i].provider || "email");
