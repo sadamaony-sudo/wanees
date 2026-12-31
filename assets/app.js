@@ -167,7 +167,7 @@
      ========================================================== */
 
   var APP_VERSION = "1.0";
-  var BUILD = 140;                    /* بيتزوّد مع كل زيب */
+  var BUILD = 141;                    /* بيتزوّد مع كل زيب */
 
   /* سجل التحديثات: الأحدث فوق. زوّد سطر واحد في الأول لكل تحديث. */
   /* سجل التحديثات: إدخال واحد نضيف — التطبيق لسه بيتعرض لأول مرة،
@@ -8916,9 +8916,11 @@
       setTimeout(function () { try { search.focus(); } catch (e) {} }, 80);
     }
     var list = $("phoneCountryList");
-    if (list) {
-      var sel = list.querySelector('[data-iso="' + phoneCCState.iso + '"]');
-      if (sel) { try { sel.scrollIntoView({ block: "center" }); } catch (e) {} }
+    /* ١٤١: القايمة تبدأ من أولها — النزول على البلد المختار كان بيوهم إن دي كل الدول */
+    if (list) { try { list.scrollTop = 0; } catch (e) {} }
+    if (search) {
+      var n = list ? list.children.length : 0;
+      if (n > 1) search.setAttribute("placeholder", T18("ابحث بين") + " " + n + " " + T18("دولة"));
     }
   }
 
