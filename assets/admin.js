@@ -968,6 +968,63 @@
     if (lock) lock.textContent = (st === "closed" ? "فتح" : "قفل");
     waOpen = t;
     if ($("waTag")) $("waTag").value = String(t.tag || "");
+    paintWaBlockRow(j);
+  }
+
+  /* ---------- تجاهل / حظر ---------- */
+  function waDurText(ms) {
+    var m = Math.round(Number(ms || 0) / 60000);
+    if (m <= 0) return "";
+    if (m < 60) return num(m) + " دقيقة";
+    var h = Math.round(m / 60);
+    if (h < 48) return num(h) + " ساعة";
+    return num(Math.round(h / 24)) + " يوم";
+  }
+
+  function paintWaBlockRow(j) {
+    var ig = (j && j.ignore) || {};
+    var blocked = !!(j && j.blocked);
+    var st = $("waState");
+    var lbl = [];
+    if (blocked) lbl.push("محظور");
+    if (ig.ignored) lbl.push(ig.permanent ? "متجاهل دائم" : ("متجاهل · فاضل " + waDurText(ig.left_ms)));
+    if (st && lbl.length) {
+      st.textContent = st.textContent + " · " + lbl.join(" · ");
+    }
+    var ib = $("waIgnoreBtn");
+    if (ib) ib.textContent = ig.ignored ? "إلغاء التجاهل" : "تجاهل";
+    var bb = $("waBlockBtn");
+    if (bb) bb.textContent = blocked ? "فك الحظر" : "حظر فعلي";
+    var pick = $("waIgnorePick");
+    if (pick) pick.classList.add("hidden");
+  }
+
+  function setWaIgnore(minutes) {
+    var phone = (waOpen && waOpen.phone) || "";
+    if (!phone) return;
+    var msg = $("waBlockMsg");
+    api("/api/admin/wa/ignore", { phone: phone, minutes: minutes }).then(function (j) {
+      if (msg) {
+        msg.textContent = j.permanent ? "الرقم متجاهل بشكل دائم. البوت مش هيرد."
+          : (j.ignored ? ("متجاهل لمدة " + waDurText(j.left_ms) + ". البوت مش هيرد لحد ما المدة تخلص.") : "اتلغى التجاهل. البوت رجع يرد.");
+        msg.classList.remove("hidden");
+      }
+      loadWaList();
+      openWaThread(phone);
+    }).catch(function (err) { if (msg) { msg.textContent = errText(err); msg.classList.remove("hidden"); } });
+  }
+
+  function toggleWaBlock() {
+    var phone = (waOpen && waOpen.phone) || "";
+    if (!phone) return;
+    var blocked = !!(waOpen && waOpen.blocked);
+    var msg = $("waBlockMsg");
+    if (!blocked && !window.confirm("حظر فعلي عند ميتا: الرقم مش هيقدر يبعتلك رسايل خالص. نكمل؟")) return;
+    api("/api/admin/wa/block", { phone: phone, block: !blocked }).then(function (j) {
+      if (msg) { msg.textContent = j.blocked ? "الرقم اتحظر فعليًا عند ميتا." : "اتفك الحظر."; msg.classList.remove("hidden"); }
+      loadWaList();
+      openWaThread(phone);
+    }).catch(function (err) { if (msg) { msg.textContent = errText(err); msg.classList.remove("hidden"); } });
   }
 
   function openWaThread(phone) {
@@ -1754,6 +1811,15 @@
     $("waSendTag").addEventListener("input", loadWaAudienceInfo);
     $("waSendGo").addEventListener("click", sendBroadcast);
     $("waTagSave").addEventListener("click", saveWaTag);
+    if ($("waIgnoreBtn")) $("waIgnoreBtn").addEventListener("click", function () {
+      var ig = (waOpen && waOpen.ignored_until) ? Number(waOpen.ignored_until) : 0;
+      if (ig === -1 || ig > Date.now()) { setWaIgnore(0); return; }
+      $("waIgnorePick").classList.toggle("hidden");
+    });
+    if ($("waBlockBtn")) $("waBlockBtn").addEventListener("click", toggleWaBlock);
+    Array.prototype.forEach.call(document.querySelectorAll("#waIgnorePick [data-ign]"), function (b) {
+      b.addEventListener("click", function () { setWaIgnore(Number(b.getAttribute("data-ign"))); });
+    });
     Array.prototype.forEach.call(document.querySelectorAll("#waCatRow [data-wacat]"), function (b) {
       b.addEventListener("click", function () { addWaCat(b.getAttribute("data-wacat")); });
     });
