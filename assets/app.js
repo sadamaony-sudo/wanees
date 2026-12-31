@@ -167,7 +167,7 @@
      ========================================================== */
 
   var APP_VERSION = "1.0";
-  var BUILD = 127;                    /* بيتزوّد مع كل زيب */
+  var BUILD = 128;                    /* بيتزوّد مع كل زيب */
 
   /* سجل التحديثات: الأحدث فوق. زوّد سطر واحد في الأول لكل تحديث. */
   /* سجل التحديثات: إدخال واحد نضيف — التطبيق لسه بيتعرض لأول مرة،
@@ -5300,7 +5300,7 @@
       T18("أرغب في الاشتراك في ونيس VIP."),
       T18("الباقة") + ": " + plan.wa,
       name ? (T18("الاسم") + ": " + name) : "",
-      email ? (T18("الإيميل") + ": " + email) : T18("الحساب: ضيف (هبعت صورة التحويل)"),
+      email ? (T18("البريد الإلكتروني") + ": " + email) : T18("الحساب: ضيف (هبعت صورة التحويل)"),
       T18("مرفق صورة التحويل على فودافون كاش.")
     ].filter(Boolean);
     return "https://wa.me/" + WA_SUPPORT + "?text=" + encodeURIComponent(lines.join("\n"));
@@ -5600,7 +5600,7 @@
   function accCall(method, path, body) {
     var base = accBackend();
     var sess = T.getSession && T.getSession();
-    if (!base || !sess || !sess.token) return Promise.reject({ status: 401, code: "no-session", message: "لازم تكون داخل الأول." });
+    if (!base || !sess || !sess.token) return Promise.reject({ status: 401, code: "no-session", message: "يجب تسجيل الدخول أولًا." });
     var opts = { method: method, headers: { Authorization: "Bearer " + sess.token } };
     if (body) {
       opts.headers["Content-Type"] = "application/json";
@@ -5621,13 +5621,13 @@
     var m = String((err && err.message) || "");
     if (m) return m;
     var c = String((err && err.code) || "");
-    if (c === "email_not_configured" || (err && err.status === 501)) return "الربط بالإيميل لسه مش متاح.";
-    if (!navigator.onLine) return "الإنترنت مقطوع عندك. جرّب لما يرجع.";
-    return "مش قادر أكمل دلوقتي. جرّب تاني بعد شوية.";
+    if (c === "email_not_configured" || (err && err.status === 501)) return "الربط بالبريد الإلكتروني غير متاح بعد.";
+    if (!navigator.onLine) return "لا يوجد اتصال بالإنترنت. حاول عند عودته.";
+    return "لم أتمكن من إكمال الطلب. حاول بعد قليل.";
   }
 
   function accTypeLabel(t) {
-    if (t === "phone") return "رقم الموبايل";
+    if (t === "phone") return "رقم الهاتف";
     if (t === "google") return "جوجل";
     if (t === "email") return "إيميل";
     return "طريقة";
@@ -5669,8 +5669,8 @@
       if (hint) {
         var n = Number(j.passkeys || 0);
         hint.textContent = n > 0
-          ? "الطرق المربوطة بحسابك. وفيه " + n + " بصمة مسجّلة للدخول."
-          : "الطرق المربوطة بحسابك. اربط أكتر من طريقة عشان تقدر تدخل دايمًا.";
+          ? "الطرق المرتبطة بحسابك. وهناك " + n + " بصمة مسجّلة للدخول."
+          : "الطرق المرتبطة بحسابك. اربط أكثر من طريقة لتتمكن من الدخول دائمًا.";
       }
     }).catch(function (err) {
       if (err && err.status === 401) { card.classList.add("hidden"); return; }
@@ -5681,15 +5681,15 @@
   function accUnlink(type) {
     accSay("");
     var label = accTypeLabel(type);
-    var warn = "لو فصلت " + label + " مش هتقدر تدخل بيه تاني. متأكد؟";
-    if (accState.methods.length <= 1) warn = "دي آخر طريقة مربوطة — لازم تربط طريقة تانية الأول قبل ما تفصلها. نكمل؟";
+    var warn = "إذا فصلت " + label + " فلن تتمكن من الدخول به مجددًا. هل أنت متأكد؟";
+    if (accState.methods.length <= 1) warn = "هذه آخر طريقة مرتبطة — يجب ربط طريقة أخرى قبل فصلها. هل تريد المتابعة؟";
     var ok = true;
     try { ok = window.confirm(warn); } catch (e) { ok = true; }
     if (!ok) return;
     accCall("POST", "/api/auth/unlink", { type: type }).then(function (j) {
       renderAccMethods(j.methods || []);
-      accSay("اتفصلت.");
-      toast("اتفصلت " + label);
+      accSay("تم الفصل.");
+      toast("تم فصل " + label);
     }).catch(function (err) {
       accSay(accErr(err));
     });
@@ -5703,11 +5703,11 @@
     wrap.classList.remove("hidden");
     $("accOtpWrap").classList.add("hidden");
     if (kind === "phone") {
-      if (lbl) lbl.textContent = "رقم الموبايل";
+      if (lbl) lbl.textContent = "رقم الهاتف";
       if (inp) { inp.type = "tel"; inp.setAttribute("inputmode", "tel"); inp.value = ""; inp.placeholder = "01xxxxxxxxx"; }
-      if (go) go.textContent = "ابعت الكود";
+      if (go) go.textContent = "أرسل الرمز";
     } else {
-      if (lbl) lbl.textContent = "الإيميل";
+      if (lbl) lbl.textContent = "البريد الإلكتروني";
       if (inp) { inp.type = "email"; inp.setAttribute("inputmode", "email"); inp.value = ""; inp.placeholder = "name@example.com"; }
       if (go) go.textContent = "اربط";
     }
@@ -5717,7 +5717,7 @@
   function accStart() {
     var inp = $("accFieldInput");
     var val = String((inp && inp.value) || "").trim();
-    if (!val) { accSay(accState.field === "phone" ? "اكتب رقم الموبايل الأول." : "اكتب الإيميل الأول."); return; }
+    if (!val) { accSay(accState.field === "phone" ? "اكتب رقم الهاتف أولًا." : "اكتب البريد الإلكتروني أولًا."); return; }
     accSay("");
     var body = accState.field === "phone" ? { type: "phone", phone: val } : { type: "email", email: val };
     accCall("POST", "/api/auth/link/start", body).then(function (j) {
@@ -5726,11 +5726,11 @@
         $("accFieldWrap").classList.add("hidden");
         $("accOtpWrap").classList.remove("hidden");
         var oh = $("accOtpHint");
-        if (oh) oh.textContent = "بعتنالك كود على واتساب على " + accState.phone + ". اكتبه هنا.";
+        if (oh) oh.textContent = "أرسلنا رمزًا على واتساب إلى " + accState.phone + ". اكتبه هنا.";
         var oi = $("accOtpInput");
         if (oi) { oi.value = ""; try { oi.focus(); } catch (e) {} }
       } else {
-        accSay("تمام، كمّل الخطوات.");
+        accSay("تم. أكمل الخطوات.");
       }
     }).catch(function (err) { accSay(accErr(err)); });
   }
@@ -5738,13 +5738,13 @@
   function accOtp() {
     var inp = $("accOtpInput");
     var code = String((inp && inp.value) || "").trim();
-    if (!code) { accSay("اكتب الكود اللي وصلك."); return; }
+    if (!code) { accSay("اكتب الرمز الذي وصلك."); return; }
     accSay("");
     accCall("POST", "/api/auth/link/finish", { type: "phone", phone: accState.phone, code: code }).then(function (j) {
       renderAccMethods(j.methods || []);
       $("accOtpWrap").classList.add("hidden");
-      accSay("تم الربط 🤍");
-      toast("اتربط رقمك");
+      accSay("تم الربط بنجاح.");
+      toast("تم ربط رقمك");
     }).catch(function (err) { accSay(accErr(err)); });
   }
 
