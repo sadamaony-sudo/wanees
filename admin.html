@@ -24,6 +24,8 @@
   <h2>ادخل من التطبيق</h2>
   <p class="ad-note">الصفحة دي لصاحب التطبيق بس.</p>
   <a id="adOpenApp" class="ad-btn gold wide" href="./">افتح التطبيق</a>
+  <button id="adPasskey" class="ad-btn wide hidden" type="button">الدخول بالبصمة</button>
+  <p id="adPasskeyMsg" class="ad-warn"></p>
   <p id="adGateMsg" class="ad-warn"></p>
 </section>
 
@@ -108,6 +110,14 @@
     </div>
 
     <div id="adUsers" class="ad-users"><p class="ad-note">بنجيب الحسابات…</p></div>
+
+    <!-- ١٢٦: الدخول بالبصمة -->
+    <div class="ad-card" id="adPasskeyCard">
+      <b class="ad-h">الدخول بالبصمة</b>
+      <p class="ad-note">سجّل بصمة الجهاز ده (بصمة الإصبع أو الوش) عشان تدخل غرفة التحكم على طول من غير ما تفتح التطبيق.</p>
+      <button id="adPasskeyReg" class="ad-btn gold wide" type="button">سجّل بصمة على الجهاز ده</button>
+      <p id="adPasskeyRegMsg" class="ad-warn"></p>
+    </div>
   </section>
 
   <!-- ============ تاب البلاغات ============ -->
@@ -478,6 +488,6 @@
 </div>
 
 <script src="assets/config.js?v=112"></script>
-<script src="assets/admin.js?v=146"></script>
+<script src="assets/admin.js?v=126"></script>
 </body>
 </html>
