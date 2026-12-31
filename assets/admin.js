@@ -30,14 +30,19 @@
       passkeyLoginStart: "/api/auth/passkey/login/start",   /* POST {} → challenge/rpId/allowCredentials */
       passkeyLoginFinish: "/api/auth/passkey/login/finish", /* POST {id, clientDataJSON, authenticatorData, signature} */
       passkeyRegStart: "/api/auth/passkey/register/start",  /* POST {} + Bearer → challenge/rp/user/pubKeyCredParams */
-      passkeyRegFinish: "/api/auth/passkey/register/finish" /* POST {id, clientDataJSON, attestationObject} */
+      passkeyRegFinish: "/api/auth/passkey/register/finish", /* POST {id, clientDataJSON, attestationObject} */
+      /* ١٢٧: كلمة سر الأدمن */
+      pwStatus: "/api/auth/admin/pw/status",   /* GET → {ok, has_password} */
+      pwLogin: "/api/auth/admin/pw/login",     /* POST {password} → {token, expires_at, user} */
+      pwSetup: "/api/auth/admin/pw/setup",     /* POST {password, code?} + Bearer (أول مرة) */
+      pwChange: "/api/auth/admin/pw/change"    /* POST {current, password} + Bearer */
     },
     plans: { m: 30, q: 90, forever: -1, cancel: 0 },
     sessionKey: "wanees_session",
     appPath: "./"
   };
 
-  var BUILD = "126";
+  var BUILD = "127";
   var users = [];            /* آخر قايمة اتجابت */
   var filter = "all";
   var query = "";
@@ -107,6 +112,151 @@
     if (st === 429) return "نفّذت عمليات كثيرة متتابعة. انتظر قليلًا ثم حاول.";
     if (code === "no-backend") return "لا يوجد خادم مضبوط.";
     return "حصلت مشكلة. حاول مرة أخرى.";
+  }
+
+  /* ==========================================================
+     ١٢٧: كلمة سر الأدمن
+     ========================================================== */
+  function httpJson(method, url, body, auth) {
+    var base = backend();
+    if (!base) return Promise.reject({ status: 0, code: "no-backend", message: "مفيش خادم مضبوط." });
+    var headers = {};
+    if (body) headers["Content-Type"] = "application/json";
+    if (auth) {
+      var s = appSession();
+      if (!s) return Promise.reject({ status: 401, code: "no-session", message: "لازم تكون داخل الأول." });
+      headers.Authorization = "Bearer " + s.token;
+    }
+    var opts = { method: method, headers: headers };
+    if (body) opts.body = JSON.stringify(body);
+    return fetch(base + url, opts).then(function (res) {
+      return res.text().then(function (t) {
+        var j = {};
+        try { j = JSON.parse(t) || {}; } catch (e) { j = {}; }
+        if (!res.ok) throw { status: res.status, code: j.error || ("HTTP " + res.status), message: j.message || "" };
+        return j;
+      });
+    });
+  }
+
+  /* رسالة الخطأ: اللي جاي من السيرفر زي ما هو، وإلا حاجة بسيطة بالعربي */
+  function pwErr(err) {
+    var m = String((err && err.message) || "");
+    if (m) return m;
+    var st = err && err.status;
+    if (!navigator.onLine) return "الإنترنت مقطوع عندك. جرّب لما يرجع.";
+    if (st === 401) return "كلمة السر غلط.";
+    if (st === 403) return "مش مسموح. لازم تكون داخل بحساب المالك.";
+    if (st === 429) return "حاولت كتير ورا بعض. استنى شوية وجرّب تاني.";
+    if (st === 404) return "ميزة كلمة السر لسه مش متفعّلة على الخادم.";
+    return "مش قادر أكمل دلوقتي. جرّب تاني بعد شوية.";
+  }
+
+  function pwSay(id, text) {
+    var el = $(id);
+    if (el) el.textContent = text || "";
+  }
+
+  /* GET /api/auth/admin/pw/status → نعرض دخول أو تحديد أول مرة */
+  function pwInit() {
+    var box = $("adPwBox"), link = $("adPwLink");
+    if (!box) return Promise.resolve();
+    return httpJson("GET", CFG.api.pwStatus, null, false).then(function (j) {
+      var has = !!(j && j.has_password);
+      box.classList.remove("hidden");
+      if (has) {
+        $("adPwLogin").classList.remove("hidden");
+        $("adPwSetup").classList.add("hidden");
+        if (link) { link.textContent = "دخلت بكلمة السر"; link.classList.remove("hidden"); }
+      } else {
+        $("adPwLogin").classList.add("hidden");
+        $("adPwSetup").classList.remove("hidden");
+        /* الكود اختياري: بنعرضه بس لو مفيش جلسة */
+        var codeEl = $("adPwCode");
+        if (codeEl) codeEl.classList.toggle("hidden", !!appSession());
+        if (link) { link.textContent = "معايا كود تهيئة"; link.classList.remove("hidden"); }
+      }
+    }).catch(function (err) {
+      box.classList.add("hidden");
+      if (link) link.classList.add("hidden");
+      pwSay("adGateMsg", pwErr(err));
+    });
+  }
+
+  function pwLogin() {
+    var btn = $("adPwGo");
+    var val = ($("adPwInput") && $("adPwInput").value) || "";
+    pwSay("adPwMsg", "");
+    if (!val) { pwSay("adPwMsg", "اكتب كلمة السر الأول."); return; }
+    if (btn) btn.disabled = true;
+    pwSay("adPwMsg", "بنتأكد…");
+    httpJson("POST", CFG.api.pwLogin, { password: val }, false)
+      .then(function (j) {
+        var sess = passkeySession(j, "password");
+        if (!sess) throw { code: "no-token", message: "الخادم رد بشكل غير متوقع. جرّب تاني." };
+        try { localStorage.setItem(CFG.sessionKey, JSON.stringify(sess)); } catch (e) {}
+        pwSay("adPwMsg", "تمام، بنفتح اللوحة…");
+        location.reload();
+      })
+      .catch(function (err) { pwSay("adPwMsg", pwErr(err)); })
+      .then(function () { if (btn) btn.disabled = false; });
+  }
+
+  function pwSetup() {
+    var btn = $("adPwSet");
+    var p1 = ($("adPwNew") && $("adPwNew").value) || "";
+    var p2 = ($("adPwNew2") && $("adPwNew2").value) || "";
+    var code = ($("adPwCode") && $("adPwCode").value) || "";
+    pwSay("adPwMsg", "");
+    if (p1.length < 6) { pwSay("adPwMsg", "كلمة السر لازم ٦ حروف أو أرقام على الأقل."); return; }
+    if (p1 !== p2) { pwSay("adPwMsg", "التأكيد مش مطابق."); return; }
+    if (btn) btn.disabled = true;
+    pwSay("adPwMsg", "بنحفظ…");
+    var body = { password: p1 };
+    if (code) body.code = code;
+    httpJson("POST", CFG.api.pwSetup, body, !!appSession())
+      .then(function (j) {
+        var sess = passkeySession(j, "password");
+        if (sess) {
+          try { localStorage.setItem(CFG.sessionKey, JSON.stringify(sess)); } catch (e) {}
+          location.reload();
+          return;
+        }
+        if (appSession()) { location.reload(); return; }
+        /* اتحفظت بكود التهيئة: بنحوّله لشاشة الدخول */
+        pwSay("adPwMsg", "اتحددت. ادخل بكلمة السر دلوقتي.");
+        $("adPwSetup").classList.add("hidden");
+        $("adPwLogin").classList.remove("hidden");
+        var link = $("adPwLink");
+        if (link) { link.textContent = "دخلت بكلمة السر"; link.classList.remove("hidden"); }
+      })
+      .catch(function (err) { pwSay("adPwMsg", pwErr(err)); })
+      .then(function () { if (btn) btn.disabled = false; });
+  }
+
+  function pwChange() {
+    var btn = $("adPwChange");
+    var cur = ($("adPwCur") && $("adPwCur").value) || "";
+    var p1 = ($("adPwChg1") && $("adPwChg1").value) || "";
+    var p2 = ($("adPwChg2") && $("adPwChg2").value) || "";
+    pwSay("adPwChgMsg", "");
+    if (!cur) { pwSay("adPwChgMsg", "اكتب كلمة السر الحالية."); return; }
+    if (p1.length < 6) { pwSay("adPwChgMsg", "كلمة السر الجديدة لازم ٦ حروف أو أرقام على الأقل."); return; }
+    if (p1 !== p2) { pwSay("adPwChgMsg", "التأكيد مش مطابق."); return; }
+    if (btn) btn.disabled = true;
+    pwSay("adPwChgMsg", "بنغيّر…");
+    httpJson("POST", CFG.api.pwChange, { current: cur, password: p1 }, true)
+      .then(function (j) {
+        var sess = passkeySession(j, "password");
+        if (sess) { try { localStorage.setItem(CFG.sessionKey, JSON.stringify(sess)); } catch (e) {} }
+        pwSay("adPwChgMsg", "اتغيّرت 🤍");
+        if ($("adPwCur")) $("adPwCur").value = "";
+        if ($("adPwChg1")) $("adPwChg1").value = "";
+        if ($("adPwChg2")) $("adPwChg2").value = "";
+        toast("كلمة السر اتغيّرت");
+      })
+      .catch(function (err) { pwSay("adPwChgMsg", pwErr(err)); })
+      .then(function () { if (btn) btn.disabled = false; });
   }
 
   /* ==========================================================
@@ -180,11 +330,11 @@
     return pk;
   }
 
-  function passkeySession(j) {
+  function passkeySession(j, via) {
     var s = (j && (j.session || j.data)) || j || {};
     var tok = s.token || s.access_token || (j && j.token) || "";
     if (!tok) return null;
-    var out = { token: tok, expires_at: Number(s.expires_at || s.expires || (j && j.expires_at) || 0) || 0, via: "passkey" };
+    var out = { token: tok, expires_at: Number(s.expires_at || s.expires || (j && j.expires_at) || 0) || 0, via: via || "passkey" };
     var u = s.user || (j && j.user);
     if (u) out.user = u;
     if (s.caps) out.caps = s.caps;
@@ -921,6 +1071,20 @@
     wireWa();
     wireWaSend();
     wireWaNewChat();
+    /* ١٢٧: كلمة السر */
+    if ($("adPwGo")) $("adPwGo").addEventListener("click", pwLogin);
+    if ($("adPwSet")) $("adPwSet").addEventListener("click", pwSetup);
+    if ($("adPwChange")) $("adPwChange").addEventListener("click", pwChange);
+    if ($("adPwInput")) $("adPwInput").addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); pwLogin(); } });
+    if ($("adPwLink")) $("adPwLink").addEventListener("click", function (e) {
+      e.preventDefault();
+      var box = $("adPwBox");
+      if (!box) return;
+      box.classList.remove("hidden");
+      if ($("adPwSetup") && !$("adPwSetup").classList.contains("hidden")) {
+        if ($("adPwNew")) $("adPwNew").focus();
+      } else if ($("adPwInput")) $("adPwInput").focus();
+    });
     /* ١٢٦: أزرار البصمة */
     if ($("adPasskey")) $("adPasskey").addEventListener("click", passkeyLogin);
     if ($("adPasskeyReg")) $("adPasskeyReg").addEventListener("click", passkeyRegister);
@@ -2215,8 +2379,10 @@
     if (pkBtn) pkBtn.classList.toggle("hidden", !passkeyOk());
     if (!appSession()) {
       showGate(passkeyOk()
-        ? "ادخل بالبصمة من الزرار اللي تحت، أو افتح التطبيق وسجّل الدخول ثم ارجع هنا."
-        : "افتح التطبيق وسجّل الدخول بحسابك أولًا، ثم ارجع إلى هذه الصفحة.");
+        ? "ادخل بكلمة السر أو بالبصمة، أو افتح التطبيق وسجّل الدخول ثم ارجع هنا."
+        : "ادخل بكلمة السر، أو افتح التطبيق وسجّل الدخول ثم ارجع إلى هذه الصفحة.");
+      /* ١٢٧: نشوف فيه كلمة سر متحددة ولا لأ */
+      pwInit();
       return;
     }
     openPanel();
