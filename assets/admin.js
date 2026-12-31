@@ -42,7 +42,7 @@
     appPath: "./"
   };
 
-  var BUILD = "130";
+  var BUILD = "131";
   var users = [];            /* آخر قايمة اتجابت */
   var filter = "all";
   var query = "";
@@ -168,6 +168,8 @@
         $("adPwLogin").classList.remove("hidden");
         $("adPwSetup").classList.add("hidden");
         if (link) { link.textContent = "دخلت بكلمة السر"; link.classList.remove("hidden"); }
+        /* إعادة التحديد بتنفع بس لو فيه جلسة مالك */
+        if ($("adPwResetWrap")) $("adPwResetWrap").classList.toggle("hidden", !appSession());
       } else {
         $("adPwLogin").classList.add("hidden");
         $("adPwSetup").classList.remove("hidden");
@@ -235,6 +237,32 @@
       .then(function () { if (btn) btn.disabled = false; });
   }
 
+  /* ١٣١: نسيت كلمة السر — إعادة تحديد بالجلسة الحالية (setup) */
+  function pwReset() {
+    var btn = $("adPwReset");
+    var p1 = ($("adPwReset1") && $("adPwReset1").value) || "";
+    var p2 = ($("adPwReset2") && $("adPwReset2").value) || "";
+    pwSay("adPwForgotMsg", "");
+    if (p1.length < 6) { pwSay("adPwForgotMsg", "كلمة السر لازم ٦ حروف أو أرقام على الأقل."); return; }
+    if (p1 !== p2) { pwSay("adPwForgotMsg", "التأكيد مش مطابق."); return; }
+    if (btn) btn.disabled = true;
+    pwSay("adPwForgotMsg", "بنحدد…");
+    httpJson("POST", CFG.api.pwSetup, { password: p1 }, true)
+      .then(function (j) {
+        var sess = passkeySession(j, "password");
+        if (sess) {
+          try { localStorage.setItem(CFG.sessionKey, JSON.stringify(sess)); } catch (e) {}
+          location.reload();
+          return;
+        }
+        pwSay("adPwForgotMsg", "اتحددت. ادخل بكلمة السر دلوقتي.");
+        if ($("adPwForgotBox")) $("adPwForgotBox").classList.add("hidden");
+        if ($("adPwLogin")) $("adPwLogin").classList.remove("hidden");
+      })
+      .catch(function (err) { pwSay("adPwForgotMsg", pwErr(err)); })
+      .then(function () { if (btn) btn.disabled = false; });
+  }
+
   function pwChange() {
     var btn = $("adPwChange");
     var cur = ($("adPwCur") && $("adPwCur").value) || "";
@@ -246,7 +274,7 @@
     if (p1 !== p2) { pwSay("adPwChgMsg", "التأكيد مش مطابق."); return; }
     if (btn) btn.disabled = true;
     pwSay("adPwChgMsg", "بنغيّر…");
-    httpJson("POST", CFG.api.pwChange, { current: cur, password: p1 }, true)
+    httpJson("POST", CFG.api.pwChange, { current_password: cur, new_password: p1 }, true)
       .then(function (j) {
         var sess = passkeySession(j, "password");
         if (sess) { try { localStorage.setItem(CFG.sessionKey, JSON.stringify(sess)); } catch (e) {} }
@@ -1080,6 +1108,12 @@
     if ($("adPwSet")) $("adPwSet").addEventListener("click", pwSetup);
     if ($("adPwChange")) $("adPwChange").addEventListener("click", pwChange);
     if ($("adPwInput")) $("adPwInput").addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); pwLogin(); } });
+    if ($("adPwReset")) $("adPwReset").addEventListener("click", pwReset);
+    if ($("adPwForgot")) $("adPwForgot").addEventListener("click", function (e) {
+      e.preventDefault();
+      var fbox = $("adPwForgotBox");
+      if (fbox) fbox.classList.toggle("hidden");
+    });
     if ($("adPwLink")) $("adPwLink").addEventListener("click", function (e) {
       e.preventDefault();
       var box = $("adPwBox");
