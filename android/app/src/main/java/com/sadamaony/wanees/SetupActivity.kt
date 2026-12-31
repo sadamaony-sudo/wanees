@@ -2,6 +2,7 @@ package com.sadamaony.wanees
 
 import android.Manifest
 import android.app.Activity
+import android.app.AlarmManager
 import android.app.NotificationManager
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -10,6 +11,7 @@ import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.PowerManager
 import android.provider.Settings
 import android.view.Gravity
 import android.view.View
@@ -17,14 +19,16 @@ import android.widget.LinearLayout
 import android.widget.TextView
 
 /**
- * شاشة واحدة أول مرة: تقول لصدام إيه اللي ونيس محتاجه وليه،
- * وتطلب الأذونات بنفسها بدل ما يلف في إعدادات أندرويد.
+ * شاشة واحدة أول مرة (وبتظهر تاني لو حاجة اتقفلت): بتقول إيه اللي ونيس محتاجه وليه،
+ * وتطلب الأذونات بنفسها بدل ما صدام يلف في إعدادات أندرويد.
  */
 class SetupActivity : Activity() {
 
     private lateinit var notifRow: TextView
     private lateinit var micRow: TextView
     private lateinit var ringRow: TextView
+    private lateinit var battRow: TextView
+    private lateinit var exactRow: TextView
     private lateinit var mainBtn: TextView
     private lateinit var hint: TextView
 
@@ -60,7 +64,7 @@ class SetupActivity : Activity() {
         root.addView(title)
 
         val sub = TextView(this)
-        sub.text = "يحتاج ونيس إلى ثلاثة أشياء حتى يعمل كما تريد:"
+        sub.text = "يحتاج ونيس إلى هذه الأذونات حتى يعمل والتطبيق مغلق:"
         sub.setTextColor(Color.parseColor("#B3ADA4"))
         sub.textSize = 14f
         sub.gravity = Gravity.CENTER
@@ -69,6 +73,8 @@ class SetupActivity : Activity() {
         notifRow = addRow(root, "الإشعارات", "حتى يصل التذكير إلى هاتفك في وقته.")
         micRow = addRow(root, "الميكروفون", "حتى تتحدث مع ونيس بصوتك، في الرسائل والمكالمة.")
         ringRow = addRow(root, "شاشة الرنين", "حتى يظهر التذكير كمكالمة على الشاشة الكاملة.")
+        battRow = addRow(root, "البطارية", "حتى لا يوقف أندرويد المنبّه وقت نوم الهاتف.")
+        exactRow = addRow(root, "المنبهات الدقيقة", "حتى يرنّ في الميعاد بالظبط، لا متأخرًا.")
 
         hint = TextView(this)
         hint.setTextColor(Color.parseColor("#837D75"))
@@ -148,19 +154,40 @@ class SetupActivity : Activity() {
         return getSystemService(NotificationManager::class.java).canUseFullScreenIntent()
     }
 
+    private fun battOk(): Boolean {
+        return try {
+            val pm = getSystemService(PowerManager::class.java)
+            pm.isIgnoringBatteryOptimizations(packageName)
+        } catch (e: Exception) {
+            true
+        }
+    }
+
+    private fun exactOk(): Boolean {
+        if (Build.VERSION.SDK_INT < 31) return true
+        return try {
+            getSystemService(AlarmManager::class.java).canScheduleExactAlarms()
+        } catch (e: Exception) {
+            true
+        }
+    }
+
     private fun paint() {
         notifRow.text = mark("الإشعارات", notifOk())
         micRow.text = mark("الميكروفون", micOk())
         ringRow.text = mark("شاشة الرنين", ringOk())
-        val all = notifOk() && micOk() && ringOk()
+        battRow.text = mark("البطارية", battOk())
+        exactRow.text = mark("المنبهات الدقيقة", exactOk())
+
+        val all = notifOk() && micOk() && ringOk() && battOk() && exactOk()
         mainBtn.text = if (all) "ابدأ" else "السماح"
         hint.text = when {
-            all -> "كل شيء جاهز."
+            all -> "كل شيء جاهز — التذكير هيرنّ والتطبيق مقفول."
             !notifOk() && !canAsk(Manifest.permission.POST_NOTIFICATIONS) ->
-                "الإشعارات مرفوضة. اضغط «فتح الإعدادات» وفعّلها من هناك."
+                "الإشعارات مرفوضة. اضغط «السماح» وهيوديك لإعدادات الإشعارات."
             !micOk() && !canAsk(Manifest.permission.RECORD_AUDIO) ->
-                "الميكروفون مرفوض. اضغط «فتح الإعدادات» وفعّله من هناك."
-            else -> "سيظهر لك أندرويد سؤال واحد أو اثنان، اضغط «السماح» في كل مرة."
+                "الميكروفون مرفوض. اضغط «السماح» وهيوديك للإعدادات."
+            else -> "سيظهر لك أندرويد سؤال أو اثنان — اضغط «السماح» في كل مرة."
         }
     }
 
@@ -176,10 +203,7 @@ class SetupActivity : Activity() {
     // ---------------------------------------------------------------- actions
 
     private fun onPrimary() {
-        if (notifOk() && micOk() && ringOk()) {
-            done()
-            return
-        }
+        /* ١) أذونات أندرويد العادية */
         val need = ArrayList<String>()
         if (!notifOk()) need.add(Manifest.permission.POST_NOTIFICATIONS)
         if (!micOk()) need.add(Manifest.permission.RECORD_AUDIO)
@@ -190,8 +214,20 @@ class SetupActivity : Activity() {
             } catch (e: Exception) {
             }
         }
+        /* ٢) البطارية: استثناء من تحسين البطارية */
+        if (!battOk()) {
+            if (openBatteryExemption()) return
+        }
+        /* ٣) شاشة الرنين */
         if (!ringOk()) {
-            openRingSettings()
+            if (openRingSettings()) return
+        }
+        /* ٤) المنبهات الدقيقة */
+        if (!exactOk()) {
+            if (openExactSettings()) return
+        }
+        if (notifOk() && micOk()) {
+            done()
             return
         }
         openAppSettings()
@@ -200,19 +236,54 @@ class SetupActivity : Activity() {
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         if (requestCode != REQ_PERMS) return
-        if (!ringOk()) {
-            openRingSettings()
-        } else if (notifOk() && micOk()) {
-            hint.text = "تم. يمكنك البدء الآن."
-        }
         paint()
+        if (notifOk() && micOk()) {
+            hint.text = "تم. باقي خطوة أو خطوتين لو ظهرت."
+        }
     }
 
-    private fun openRingSettings() {
-        try {
-            startActivity(Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT).setData(Uri.parse("package:$packageName")))
+    private fun openBatteryExemption(): Boolean {
+        return try {
+            startActivity(
+                Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS)
+                    .setData(Uri.parse("package:$packageName"))
+            )
+            true
         } catch (e: Exception) {
-            openAppSettings()
+            try {
+                startActivity(
+                    Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
+                )
+                true
+            } catch (e2: Exception) {
+                false
+            }
+        }
+    }
+
+    private fun openExactSettings(): Boolean {
+        if (Build.VERSION.SDK_INT < 31) return false
+        return try {
+            startActivity(
+                Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM)
+                    .setData(Uri.parse("package:$packageName"))
+            )
+            true
+        } catch (e: Exception) {
+            false
+        }
+    }
+
+    private fun openRingSettings(): Boolean {
+        if (Build.VERSION.SDK_INT < 34) return false
+        return try {
+            startActivity(
+                Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT)
+                    .setData(Uri.parse("package:$packageName"))
+            )
+            true
+        } catch (e: Exception) {
+            false
         }
     }
 
@@ -224,7 +295,10 @@ class SetupActivity : Activity() {
             )
         } catch (e: Exception) {
             try {
-                startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).setData(Uri.parse("package:$packageName")))
+                startActivity(
+                    Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
+                        .setData(Uri.parse("package:$packageName"))
+                )
             } catch (e2: Exception) {
             }
         }
@@ -232,6 +306,7 @@ class SetupActivity : Activity() {
 
     private fun done() {
         Prefs.setFlag(this, "setup_done", true)
+        Prefs.setLong(this, "setup_shown", System.currentTimeMillis())
         startActivity(Intent(this, MainActivity::class.java))
         finish()
     }
