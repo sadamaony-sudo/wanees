@@ -167,7 +167,7 @@
      ========================================================== */
 
   var APP_VERSION = "1.0";
-  var BUILD = 139;                    /* بيتزوّد مع كل زيب */
+  var BUILD = 140;                    /* بيتزوّد مع كل زيب */
 
   /* سجل التحديثات: الأحدث فوق. زوّد سطر واحد في الأول لكل تحديث. */
   /* سجل التحديثات: إدخال واحد نضيف — التطبيق لسه بيتعرض لأول مرة،
@@ -5924,6 +5924,7 @@
     fillLinkCard(sess, isGuest, serverMode);
 
     $("accountCard").classList.toggle("hidden", !serverMode || !sess || isGuest);
+    if ($("logoutCard")) $("logoutCard").classList.toggle("hidden", !serverMode || !sess);
     $("feedbackCard").classList.toggle("hidden", !serverMode || !sess);
     if (sess && sess.user && !isGuest) {
       $("accountEmail").textContent = sess.user.email || "";
@@ -8506,9 +8507,6 @@
       callLine(v, "me");
       respondInCall(v);
     });
-
-    $("logoutBtn").addEventListener("click", logout);
-
 
     window.addEventListener("resize", setVH);
     if (window.visualViewport) {
