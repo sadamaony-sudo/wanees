@@ -26,6 +26,24 @@
   <a id="adOpenApp" class="ad-btn gold wide" href="./">افتح التطبيق</a>
   <button id="adPasskey" class="ad-btn wide hidden" type="button">الدخول بالبصمة</button>
   <p id="adPasskeyMsg" class="ad-warn"></p>
+  <a id="adPwLink" class="ad-note hidden" href="#" role="button">دخلت بكلمة السر</a>
+
+  <!-- ١٢٧: كلمة سر الأدمن -->
+  <div id="adPwBox" class="ad-pwbox hidden">
+    <div id="adPwLogin" class="hidden">
+      <input id="adPwInput" class="ad-input" type="password" dir="ltr" autocomplete="current-password" placeholder="كلمة السر">
+      <button id="adPwGo" class="ad-btn gold wide" type="button">دخول</button>
+    </div>
+    <div id="adPwSetup" class="hidden">
+      <p class="ad-note">أول مرة: حدد كلمة سر للأدمن. لازم تكون داخل بحساب المالك، أو معاك كود التهيئة.</p>
+      <input id="adPwNew" class="ad-input" type="password" dir="ltr" autocomplete="new-password" placeholder="كلمة سر جديدة">
+      <input id="adPwNew2" class="ad-input" type="password" dir="ltr" autocomplete="new-password" placeholder="تأكيد كلمة السر">
+      <input id="adPwCode" class="ad-input" type="text" dir="ltr" autocomplete="off" placeholder="كود التهيئة (لو مش داخل من التطبيق)">
+      <button id="adPwSet" class="ad-btn gold wide" type="button">حدد كلمة السر</button>
+    </div>
+    <p id="adPwMsg" class="ad-warn"></p>
+  </div>
+
   <p id="adGateMsg" class="ad-warn"></p>
 </section>
 
@@ -110,6 +128,17 @@
     </div>
 
     <div id="adUsers" class="ad-users"><p class="ad-note">بنجيب الحسابات…</p></div>
+
+    <!-- ١٢٧: كلمة سر الأدمن -->
+    <div class="ad-card" id="adPwCard">
+      <b class="ad-h">كلمة سر الأدمن</b>
+      <p class="ad-note">تغيير كلمة السر محتاج الكلمة الحالية.</p>
+      <input id="adPwCur" class="ad-input" type="password" dir="ltr" autocomplete="current-password" placeholder="كلمة السر الحالية">
+      <input id="adPwChg1" class="ad-input" type="password" dir="ltr" autocomplete="new-password" placeholder="كلمة سر جديدة">
+      <input id="adPwChg2" class="ad-input" type="password" dir="ltr" autocomplete="new-password" placeholder="تأكيد الجديدة">
+      <button id="adPwChange" class="ad-btn gold wide" type="button">غيّر كلمة السر</button>
+      <p id="adPwChgMsg" class="ad-warn"></p>
+    </div>
 
     <!-- ١٢٦: الدخول بالبصمة -->
     <div class="ad-card" id="adPasskeyCard">
@@ -488,6 +517,6 @@
 </div>
 
 <script src="assets/config.js?v=112"></script>
-<script src="assets/admin.js?v=126"></script>
+<script src="assets/admin.js?v=127"></script>
 </body>
 </html>
