@@ -25,14 +25,19 @@
       reports: "/api/admin/reports",             /* GET ?status= → {ok, reports:[...]} */
       resolve: "/api/admin/reports/:id/resolve",  /* POST → {ok} */
       appeals: "/api/admin/appeals",              /* GET ?status=open → {ok, appeals:[...]} */
-      appealResolve: "/api/admin/appeals/:id/resolve" /* POST {action:"unban"|"reject"} */
+      appealResolve: "/api/admin/appeals/:id/resolve", /* POST {action:"unban"|"reject"} */
+      /* ١٢٦: الدخول بالبصمة */
+      passkeyLoginStart: "/api/auth/passkey/login/start",   /* POST {} → challenge/rpId/allowCredentials */
+      passkeyLoginFinish: "/api/auth/passkey/login/finish", /* POST {id, clientDataJSON, authenticatorData, signature} */
+      passkeyRegStart: "/api/auth/passkey/register/start",  /* POST {} + Bearer → challenge/rp/user/pubKeyCredParams */
+      passkeyRegFinish: "/api/auth/passkey/register/finish" /* POST {id, clientDataJSON, attestationObject} */
     },
     plans: { m: 30, q: 90, forever: -1, cancel: 0 },
     sessionKey: "wanees_session",
     appPath: "./"
   };
 
-  var BUILD = "114";
+  var BUILD = "126";
   var users = [];            /* آخر قايمة اتجابت */
   var filter = "all";
   var query = "";
@@ -102,6 +107,201 @@
     if (st === 429) return "نفّذت عمليات كثيرة متتابعة. انتظر قليلًا ثم حاول.";
     if (code === "no-backend") return "لا يوجد خادم مضبوط.";
     return "حصلت مشكلة. حاول مرة أخرى.";
+  }
+
+  /* ==========================================================
+     ١٢٦: الدخول بالبصمة (WebAuthn / passkey)
+     ========================================================== */
+  function passkeyOk() {
+    return !!(window.PublicKeyCredential && navigator.credentials &&
+      typeof navigator.credentials.get === "function");
+  }
+
+  function b64uToBuf(v) {
+    if (v == null) return null;
+    if (v instanceof ArrayBuffer) return v;
+    if (ArrayBuffer.isView(v)) return v.buffer;
+    var str = String(v).replace(/-/g, "+").replace(/_/g, "/");
+    while (str.length % 4) str += "=";
+    var bin = atob(str);
+    var out = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+    return out.buffer;
+  }
+
+  function bufToB64u(buf) {
+    var bytes = new Uint8Array(buf || new ArrayBuffer(0));
+    var bin = "";
+    for (var i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+    return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  }
+
+  function passkeyGetOptions(j) {
+    var o = (j && (j.publicKey || j.options)) || j || {};
+    var pk = {
+      challenge: b64uToBuf(o.challenge),
+      rpId: o.rpId || o.rp_id || undefined,
+      timeout: Number(o.timeout) || 60000
+    };
+    if (o.userVerification) pk.userVerification = o.userVerification;
+    var list = o.allowCredentials || o.allow_credentials;
+    if (list && list.length) {
+      pk.allowCredentials = list.map(function (c) {
+        return { type: c.type || "public-key", id: b64uToBuf(c.id), transports: c.transports || undefined };
+      });
+    }
+    return pk;
+  }
+
+  function passkeyCreateOptions(j) {
+    var o = (j && (j.publicKey || j.options)) || j || {};
+    var u = o.user || {};
+    var params = o.pubKeyCredParams || o.pub_key_cred_params;
+    if (!params || !params.length) {
+      params = [{ type: "public-key", alg: -7 }, { type: "public-key", alg: -257 }];
+    }
+    var pk = {
+      challenge: b64uToBuf(o.challenge),
+      rp: { id: o.rpId || o.rp_id || undefined, name: (o.rp && o.rp.name) || "ونيس" },
+      user: {
+        id: b64uToBuf(u.id),
+        name: u.name || "wanees",
+        displayName: u.displayName || u.display_name || u.name || "صدام"
+      },
+      pubKeyCredParams: params,
+      timeout: Number(o.timeout) || 60000,
+      authenticatorSelection: o.authenticatorSelection || { userVerification: "preferred", residentKey: "preferred" },
+      attestation: o.attestation || "none"
+    };
+    var ex = o.excludeCredentials || o.exclude_credentials;
+    if (ex && ex.length) {
+      pk.excludeCredentials = ex.map(function (c) { return { type: c.type || "public-key", id: b64uToBuf(c.id) }; });
+    }
+    return pk;
+  }
+
+  function passkeySession(j) {
+    var s = (j && (j.session || j.data)) || j || {};
+    var tok = s.token || s.access_token || (j && j.token) || "";
+    if (!tok) return null;
+    var out = { token: tok, expires_at: Number(s.expires_at || s.expires || (j && j.expires_at) || 0) || 0, via: "passkey" };
+    var u = s.user || (j && j.user);
+    if (u) out.user = u;
+    if (s.caps) out.caps = s.caps;
+    if (s.usage) out.usage = s.usage;
+    return out;
+  }
+
+  function passkeyError(err) {
+    var name = String((err && err.name) || "");
+    var code = String((err && err.code) || "");
+    var st = err && err.status;
+    if (name === "NotAllowedError") return "مفيش بصمة متسجلة على الجهاز ده، أو قفلت النافذة. جرّب تاني، ولو أول مرة سجّل البصمة من جوه اللوحة.";
+    if (name === "InvalidStateError") return "البصمة دي متسجلة على الجهاز قبل كده.";
+    if (name === "NotSupportedError") return "الجهاز أو المتصفح ده مش بيدعم البصمة.";
+    if (name === "SecurityError") return "المتصفح مش سامح بالبصمة على العنوان ده.";
+    if (st === 401) return "البصمة دي مش معروفة للخادم. افتح التطبيق مرة واحدة وسجّل البصمة من اللوحة.";
+    if (st === 404) return "الدخول بالبصمة لسه مش متفعّل على الخادم.";
+    if (st === 429) return "حاولت كتير ورا بعض. استنى شوية وجرّب تاني.";
+    if (code === "no-challenge" || code === "no-token") return "الخادم رد بشكل غير متوقع. جرّب تاني بعد شوية.";
+    return "مش قادر أدخل بالبصمة دلوقتي. جرّب تاني، أو افتح التطبيق وسجّل الدخول عادي.";
+  }
+
+  function pkPost(url, body, auth) {
+    var base = backend();
+    if (!base) return Promise.reject({ status: 0, code: "no-backend" });
+    var headers = { "Content-Type": "application/json" };
+    if (auth) {
+      var s = appSession();
+      if (!s) return Promise.reject({ status: 401, code: "no-session" });
+      headers.Authorization = "Bearer " + s.token;
+    }
+    return fetch(base + url, { method: "POST", headers: headers, body: JSON.stringify(body || {}) })
+      .then(function (res) {
+        return res.text().then(function (t) {
+          var j = {};
+          try { j = JSON.parse(t) || {}; } catch (e) { j = {}; }
+          if (!res.ok) throw { status: res.status, code: j.error || ("HTTP " + res.status) };
+          return j;
+        });
+      });
+  }
+
+  /* دخول بالبصمة من شاشة البوابة */
+  function passkeyLogin() {
+    var msg = $("adPasskeyMsg");
+    function say(t) { if (msg) msg.textContent = t || ""; }
+    var btn = $("adPasskey");
+    say("");
+    if (!passkeyOk()) { say("الجهاز أو المتصفح ده مش بيدعم البصمة."); return; }
+    if (btn) btn.disabled = true;
+    say("بنجهّز البصمة…");
+    pkPost(CFG.api.passkeyLoginStart, {}, false)
+      .then(function (j) {
+        var pk = passkeyGetOptions(j);
+        if (!pk.challenge) throw { code: "no-challenge" };
+        return navigator.credentials.get({ publicKey: pk });
+      })
+      .then(function (cred) {
+        if (!cred) throw { name: "NotAllowedError" };
+        var r = cred.response || {};
+        say("بنتأكد من البصمة…");
+        return pkPost(CFG.api.passkeyLoginFinish, {
+          id: cred.id,
+          rawId: bufToB64u(cred.rawId),
+          type: cred.type || "public-key",
+          clientDataJSON: bufToB64u(r.clientDataJSON),
+          authenticatorData: bufToB64u(r.authenticatorData),
+          signature: bufToB64u(r.signature),
+          userHandle: r.userHandle ? bufToB64u(r.userHandle) : ""
+        }, false);
+      })
+      .then(function (j) {
+        var sess = passkeySession(j);
+        if (!sess) throw { code: "no-token" };
+        try { localStorage.setItem(CFG.sessionKey, JSON.stringify(sess)); } catch (e) {}
+        say("");
+        openPanel();
+        toast("أهلًا بيك 🤍");
+      })
+      .catch(function (err) { say(passkeyError(err)); })
+      .then(function () { if (btn) btn.disabled = false; });
+  }
+
+  /* تسجيل بصمة جديدة — لازم تكون داخل اللوحة بجلسة */
+  function passkeyRegister() {
+    var msg = $("adPasskeyRegMsg");
+    function say(t) { if (msg) msg.textContent = t || ""; }
+    var btn = $("adPasskeyReg");
+    say("");
+    if (!passkeyOk()) { say("الجهاز أو المتصفح ده مش بيدعم البصمة."); return; }
+    if (btn) btn.disabled = true;
+    say("بنجهّز التسجيل…");
+    pkPost(CFG.api.passkeyRegStart, {}, true)
+      .then(function (j) {
+        var pk = passkeyCreateOptions(j);
+        if (!pk.challenge || !pk.user.id) throw { code: "no-challenge" };
+        return navigator.credentials.create({ publicKey: pk });
+      })
+      .then(function (cred) {
+        if (!cred) throw { name: "NotAllowedError" };
+        var r = cred.response || {};
+        say("بنحفظ البصمة…");
+        return pkPost(CFG.api.passkeyRegFinish, {
+          id: cred.id,
+          rawId: bufToB64u(cred.rawId),
+          type: cred.type || "public-key",
+          clientDataJSON: bufToB64u(r.clientDataJSON),
+          attestationObject: bufToB64u(r.attestationObject),
+          transports: (cred.response && cred.response.getTransports) ? cred.response.getTransports() : []
+        }, true);
+      })
+      .then(function () {
+        say("");
+        toast("البصمة اتسجلت. هتقدر تدخل بيها من غير التطبيق 🤍");
+      })
+      .catch(function (err) { say(passkeyError(err)); })
+      .then(function () { if (btn) btn.disabled = false; });
   }
 
   /* ---------- أدوات ---------- */
@@ -191,6 +391,7 @@
   }
 
   function openPanel() {
+    if ($("adPasskeyCard")) $("adPasskeyCard").classList.toggle("hidden", !passkeyOk());
     $("adGate").classList.add("hidden");
     $("adMain").classList.remove("hidden");
     $("adRefresh").classList.remove("hidden");
@@ -720,6 +921,9 @@
     wireWa();
     wireWaSend();
     wireWaNewChat();
+    /* ١٢٦: أزرار البصمة */
+    if ($("adPasskey")) $("adPasskey").addEventListener("click", passkeyLogin);
+    if ($("adPasskeyReg")) $("adPasskeyReg").addEventListener("click", passkeyRegister);
     $("tabAccounts").addEventListener("click", function () { showTab("accounts"); });
     $("tabReports").addEventListener("click", function () { showTab("reports"); loadReports(); });
     $("tabAppeals").addEventListener("click", function () { showTab("appeals"); loadAppeals(); });
@@ -2005,9 +2209,14 @@
 
   function boot() {
     var bd = $("adBuild");
-    if (bd) bd.textContent = "نسخة ١١٤";
+    if (bd) bd.textContent = "نسخة ١٢٦";
+    /* ١٢٦: زرار البصمة بيظهر بس لو المتصفح بيدعمها */
+    var pkBtn = $("adPasskey");
+    if (pkBtn) pkBtn.classList.toggle("hidden", !passkeyOk());
     if (!appSession()) {
-      showGate("افتح التطبيق وسجّل الدخول بحسابك أولًا، ثم ارجع إلى هذه الصفحة.");
+      showGate(passkeyOk()
+        ? "ادخل بالبصمة من الزرار اللي تحت، أو افتح التطبيق وسجّل الدخول ثم ارجع هنا."
+        : "افتح التطبيق وسجّل الدخول بحسابك أولًا، ثم ارجع إلى هذه الصفحة.");
       return;
     }
     openPanel();
