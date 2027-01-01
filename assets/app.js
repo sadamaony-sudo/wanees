@@ -168,7 +168,7 @@
      ========================================================== */
 
   var APP_VERSION = "1.0";
-  var BUILD = 183;                    /* بيتزوّد مع كل زيب */
+  var BUILD = 184;                    /* بيتزوّد مع كل زيب */
 
   /* سجل التحديثات: الأحدث فوق. زوّد سطر واحد في الأول لكل تحديث. */
   /* سجل التحديثات: إدخال واحد نضيف — التطبيق لسه بيتعرض لأول مرة،
@@ -2525,18 +2525,62 @@
     return m === "natural" ? "natural" : "device";
   }
 
-  function refreshArVoices() {
+  /* ١٨٤: توحيد شكل اللغة — كروم ساعات بيبعت ar_EG أو ar أو ar-EG */
+  function normLang(v) {
+    return String((v && v.lang) || "").toLowerCase().replace(/_/g, "-");
+  }
+
+  function allVoices() {
     try {
-      var vs = (window.speechSynthesis && window.speechSynthesis.getVoices) ? window.speechSynthesis.getVoices() : [];
-      arVoiceCache = (vs || []).filter(function (v) { return /^ar/i.test(String(v.lang || "")); });
-    } catch (e) { /* سايبين الكاش زي ما هو */ }
+      return (window.speechSynthesis && window.speechSynthesis.getVoices) ? (window.speechSynthesis.getVoices() || []) : [];
+    } catch (e) { return []; }
+  }
+
+  function refreshArVoices() {
+    var vs = allVoices();
+    arVoiceCache = vs.filter(function (v) { return normLang(v).indexOf("ar") === 0; });
     return arVoiceCache;
   }
 
+  /* ١٨٤: مفيش «مفيش» متخزّن للأبد — بنعيد الفحص كل مرة */
   function arVoiceList() {
-    if (arVoiceCache && arVoiceCache.length) return arVoiceCache;
-    return refreshArVoices();
+    var fresh = refreshArVoices();
+    if (fresh && fresh.length) return fresh;
+    return (arVoiceCache && arVoiceCache.length) ? arVoiceCache : [];
   }
+
+  /* ١٨٤: بنستنى تحميل الأصوات (voiceschanged + مهلة) قبل ما نحكم */
+  function waitArabicVoices(ms) {
+    var list = arVoiceList();
+    if (list.length) return Promise.resolve(true);
+    return new Promise(function (resolve) {
+      var done = false;
+      var timer = null;
+      var poll = null;
+      function finish(ok) {
+        if (done) return;
+        done = true;
+        if (timer) clearTimeout(timer);
+        if (poll) clearInterval(poll);
+        try { window.speechSynthesis.removeEventListener("voiceschanged", onCh); } catch (e) {}
+        resolve(ok);
+      }
+      function check() {
+        if (arVoiceList().length) { finish(true); return true; }
+        return false;
+      }
+      function onCh() { check(); }
+      try { window.speechSynthesis.addEventListener("voiceschanged", onCh); } catch (e) {}
+      poll = setInterval(check, 120);
+      timer = setTimeout(function () { finish(arVoiceList().length > 0); }, ms || 900);
+      setTimeout(check, 0);
+    });
+  }
+
+  /* تشخيص: الأصوات اللي الجهاز شايفها فعلًا */
+  window.__waneesVoices = function () {
+    return allVoices().map(function (v) { return String(v.name || "") + " · " + String(v.lang || ""); });
+  };
 
   /* يختار صوت عربي: ar-EG الأول، بعدها ar-SA، بعدها أي ar — ويراعي الجنس لو الأسماء بتقول */
   function pickArabicVoice(gender) {
@@ -2611,13 +2655,14 @@
     var gender = state.settings.voiceGender === "m" ? "m" : "f";
     var wantNatural = false;
     try { wantNatural = voiceMode() === "natural" && vipActive(); } catch (e) { wantNatural = false; }
-    if (!wantNatural && arVoiceList().length) {
+    if (wantNatural) return serverSpeak(clean, msg, gender);
+    return waitArabicVoices(900).then(function (has) {
+      if (!has) return serverSpeak(clean, msg, gender);
       return speakDeviceArabic(clean, gender).then(function (ok) {
         if (ok) return true;
         return serverSpeak(clean, msg, gender);
       });
-    }
-    return serverSpeak(clean, msg, gender);
+    });
   }
 
   /* الأصوات بتحمّل بعد ما الصفحة تقوم في بعض المتصفحات */
@@ -6227,9 +6272,15 @@
     });
     if ($("voiceModeHint")) {
       var nAr = arVoiceList().length;
-      $("voiceModeHint").textContent = nAr
-        ? ("صوت الموبايل متاح (" + nAr + " صوت عربي).")
-        : "مفيش صوت عربي على الجهاز ده — هنستخدم الصوت الطبيعي.";
+      var nAll = allVoices().length;
+      if (nAr) {
+        $("voiceModeHint").textContent = "صوت الموبايل متاح (" + nAr + " صوت عربي من " + nAll + ").";
+      } else if (!nAll) {
+        $("voiceModeHint").textContent = "لسه بنحمّل أصوات الجهاز… دوس «اسمع صوت الموبايل» تاني بعد لحظة.";
+      } else {
+        var names = allVoices().slice(0, 4).map(function (v) { return String(v.name || "") + " (" + String(v.lang || "") + ")"; }).join("، ");
+        $("voiceModeHint").textContent = "الجهاز شايف " + nAll + " صوت ومفيش فيهم عربي: " + names;
+      }
     }
     paintDialects();
     paintRing();
@@ -6329,15 +6380,22 @@
     if ($("testDeviceVoice")) {
       $("testDeviceVoice").addEventListener("click", function () {
         var btn = this;
-        var has = arVoiceList().length > 0;
-        if (!has) { toast("جهازك مفيش فيه صوت عربي، هقرا بالصوت الطبيعي."); return; }
         btn.disabled = true;
         try { interruptSpeech(); } catch (e) {}
-        speakDeviceArabic("أهلاً بيك، أنا " + appName() + ". صوتي من موبايلك.", state.settings.voiceGender === "f" ? "f" : "m")
-          .then(function (ok) {
+        waitArabicVoices(1400).then(function (has) {
+          if (!has) {
             btn.disabled = false;
-            if (!ok) toast("الصوت العربي مش شغال على الجهاز ده.");
-          });
+            var n = allVoices().length;
+            toast(n ? ("الجهاز شايف " + n + " صوت ومفيش فيهم عربي.") : "الجهاز لسه ماحمّلش أي صوت. جرّب تاني بعد لحظة.");
+            try { fillSettingsForm(); } catch (e2) {}
+            return;
+          }
+          return speakDeviceArabic("أهلاً بيك، أنا " + appName() + ". صوتي من موبايلك.", state.settings.voiceGender === "f" ? "f" : "m")
+            .then(function (ok) {
+              btn.disabled = false;
+              if (!ok) toast("الصوت العربي مش شغال على الجهاز ده.");
+            });
+        });
       });
     }
 
