@@ -621,11 +621,12 @@
 .fun-card::before{width:100px; height:100px}
 .fun-card.is-soon::before{width:84px; height:84px}
 #subjGrid{max-height:none}
-.lessons-list.single{justify-content:center; align-content:center; flex:0 0 auto;
-  min-height:calc(100% - 64px); padding-block:0}
+.lessons-list.single{justify-content:flex-start; align-content:flex-start; flex:0 0 auto;
+  min-height:0; padding-block:0}
 .lessons-list.single .lesson-card{min-height:auto}
-.lessons-list.single::after{
-  content:"اسأل ونيس عن أي جزء من الدرس من شاشة الدرس نفسها.";
-  display:block; margin-top:14px; text-align:center;
-  font-size:13px; line-height:1.7; color:rgba(243,234,216,.45);
-}
+.lessons-list .ask-lesson{margin-top:12px; width:100%}
+.fun-grid{align-content:center !important}
+#memoryCard{display:flex; flex-direction:column}
+#memoryLock{order:9}
+#memoryCard > h3, #memoryCard > p.hint{order:1}
+#memoryBody{order:2}

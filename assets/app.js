@@ -168,7 +168,7 @@
      ========================================================== */
 
   var APP_VERSION = "1.0";
-  var BUILD = 203;                    /* بيتزوّد مع كل زيب */
+  var BUILD = 204;                    /* بيتزوّد مع كل زيب */
 
   /* سجل التحديثات: الأحدث فوق. زوّد سطر واحد في الأول لكل تحديث. */
   /* سجل التحديثات: إدخال واحد نضيف — التطبيق لسه بيتعرض لأول مرة،
@@ -958,14 +958,16 @@
     var list = $("memoryList"), lock = $("memoryLock"), body = $("memoryBody");
     if (!list || !lock || !body) return;
     var vip = memoryVipOk();
+    /* ٢٠٤: العرض والمسح للكل. بوابة «بلس» بقت شرحًا متقدمًا تحت القائمة. */
     lock.classList.toggle("hidden", vip);
-    body.classList.toggle("hidden", !vip);
-    if (!vip) { list.innerHTML = ""; return; }
+    body.classList.remove("hidden");
     var tg = $("memoryToggle");
-    if (tg) tg.checked = memoryOn();
+    if (tg) { tg.checked = vip && memoryOn(); tg.disabled = !vip; }
     if (!state.memory.length) {
       list.innerHTML = '<p class="empty-note">' +
-        (memoryOn() ? "لا توجد معلومات بعد. كل ما تحكيه عن نفسك سأحفظه هنا." : "الذاكرة مقفولة. افتحها وأنا هبدأ أفتكر.") +
+        (memoryVipOk()
+          ? (memoryOn() ? "لا توجد معلومات بعد. كل ما تحكيه عن نفسك سأحفظه هنا." : "الذاكرة مقفولة. افتحها وأنا هبدأ أفتكر.")
+          : "لا توجد معلومات محفوظة عنك الآن. الحفظ بين المحادثات من مزايا «بلس»، والمسح متاح لك دائمًا.") +
         "</p>";
       return;
     }
@@ -4401,7 +4403,10 @@
           (l.unit ? '<span class="lesson-u">' + escapeHtml(l.unit) + "</span>" : "") +
           (l.goal ? '<span class="lesson-g">' + escapeHtml(l.goal) + "</span>" : "") +
           "</button>";
-      }).join("");
+      }).join("") + (list.length === 1
+        ? '<button class="primary-btn ask-lesson" type="button" data-ask-lesson="' +
+          escapeHtml(String(list[0].id)) + '">اشرحلي هذا الدرس مع ونيس</button>'
+        : "");
       return;
     }
     if (view === "lesson") subjPaintLesson();
@@ -4527,6 +4532,11 @@
         SUBJ.subject = b.getAttribute("data-subject");
         SUBJ.view = "lessons";
         subjPaint();
+        return;
+      }
+      if ((b = t.closest("[data-ask-lesson]"))) {
+        var al = subjFind(subjLessons(), b.getAttribute("data-ask-lesson"));
+        if (al) subjSendLesson(al.title);
         return;
       }
       if ((b = t.closest("[data-lesson]"))) {
@@ -7162,7 +7172,7 @@
   function deleteAccount() {
     var sess = T.getSession();
     var email = sess && sess.user ? sess.user.email : "";
-    var ok = window.confirm("سنحذف كل شيء على الجهاز. ولحذف الحساب من عندنا، تواصل معنا على واتساب. هل نكمل؟");
+    var ok = window.confirm("سيُحذف كل ما هو محفوظ على هذا الجهاز من محادثات وذاكرة. ولحذف حسابك نفسه، أرسل عبارة «حذف الحساب» من رقمك المسجّل إلى sadamaony@gmail.com أو إلى واتساب 01117802997، ونستجيب خلال ثلاثين يومًا. هل نكمل؟");
     if (!ok) return;
     var wa = "https://wa.me/" + WA_SUPPORT + "?text=" +
       encodeURIComponent("أرغب في حذف حسابي" + (email ? ": " + email : ""));
