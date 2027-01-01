@@ -168,7 +168,7 @@
      ========================================================== */
 
   var APP_VERSION = "1.0";
-  var BUILD = 220;                    /* بيتزوّد مع كل زيب */
+  var BUILD = 221;                    /* بيتزوّد مع كل زيب */
 
   /* سجل التحديثات: الأحدث فوق. زوّد سطر واحد في الأول لكل تحديث. */
   /* سجل التحديثات: إدخال واحد نضيف — التطبيق لسه بيتعرض لأول مرة،
@@ -3577,7 +3577,21 @@
     return C.list({ limit: 30 }).then(function (res) {
       state.conversations = keepCounted(res.rows);
       convPage.cursor = res.cursor || "";
-      startNewChatState();
+      /* ٢٢١: بنفتح آخر محادثة فيها رسايل بدل ما نبدأ شات فاضي،
+         عشان القديم يرجع بعد الدخول أو بعد فتح التطبيق */
+      var withMsgs = state.conversations.filter(function (c) { return (c.count || 0) > 0; });
+      var want = (state.settings && state.settings.lastConv) || "";
+      var pick = null;
+      withMsgs.forEach(function (c) { if (!pick && c.id === want) pick = c; });
+      if (!pick && withMsgs.length) {
+        pick = withMsgs.slice().sort(function (a, b) {
+          return (b.updated_at || 0) - (a.updated_at || 0);
+        })[0];
+      }
+      if (pick && pick.id && pick.id !== state.convId) {
+        return openConversation(pick.id).then(function () { refreshConversationsLocal(); });
+      }
+      if (!pick) startNewChatState();
       refreshConversationsLocal();
     }).catch(function () {
       startNewChatState();
