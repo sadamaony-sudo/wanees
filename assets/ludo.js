@@ -275,7 +275,17 @@
     you: ["أنت", "You"],
     cpu: ["ونيس", "Wanees"],
     diceMine: ["نردك", "Your dice"],
-    diceHis: ["نرد ونيس", "Wanees's dice"]
+    diceHis: ["نرد ونيس", "Wanees's dice"],
+    mic: ["تحدّث مع ونيس", "Talk to Wanees"],
+    recNow: ["جارٍ التسجيل… اضغط مرة أخرى للإرسال", "Recording… tap again to send"],
+    thinking: ["ونيس بيفكر…", "Wanees is thinking…"],
+    heardNone: ["لم أسمعك. اقترب من الميكروفون وحاول مرة أخرى.", "I didn't catch that. Move closer to the mic and try again."],
+    noMic: ["هذا المتصفح لا يدعم التسجيل.", "This browser can't record audio."],
+    micDenied: ["لم يُسمح باستخدام الميكروفون. اسمح به من إعدادات المتصفح.", "Microphone access was blocked. Allow it in the browser settings."],
+    netErr: ["تعذّر الوصول الآن. تحقّق من الإنترنت وحاول مرة أخرى.", "Couldn't reach Wanees. Check your connection and try again."],
+    noSession: ["المحادثة تحتاج حسابًا مرتبطًا. سجّل الدخول من الإعدادات.", "Talking needs a linked account. Sign in from Settings."],
+    youSaid: ["قلت: ", "You: "],
+    waneesSaid: ["ونيس: ", "Wanees: "]
   };
 
   var lang = "ar";
@@ -487,12 +497,22 @@
           '</div>' +
         '</div>' +
         '<div class="ludo-foot">' +
-          '<button class="ludo-dice" id="ludoDice" type="button">' +
-            '<span class="ludo-pips" id="ludoPips"></span>' +
-            '<span class="ludo-q" id="ludoQ">؟</span>' +
-          '</button>' +
-          '<p class="ludo-dice-cap" id="ludoDiceCap"></p>' +
+          '<div class="ludo-actions">' +
+            '<button class="ludo-mic" id="ludoMic" type="button">' +
+              '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+                '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0"/><path d="M12 18v3"/>' +
+              '</svg>' +
+            '</button>' +
+            '<div class="ludo-dice-col">' +
+              '<button class="ludo-dice" id="ludoDice" type="button">' +
+                '<span class="ludo-pips" id="ludoPips"></span>' +
+                '<span class="ludo-q" id="ludoQ">؟</span>' +
+              '</button>' +
+              '<p class="ludo-dice-cap" id="ludoDiceCap"></p>' +
+            '</div>' +
+          '</div>' +
           '<p class="ludo-hint" id="ludoHint"></p>' +
+          '<p class="ludo-say hidden" id="ludoSay"></p>' +
         '</div>' +
         '</div>' +
       '</div>';
@@ -508,6 +528,8 @@
     els.pips = sec.querySelector("#ludoPips");
     els.q = sec.querySelector("#ludoQ");
     els.diceCap = sec.querySelector("#ludoDiceCap");
+    els.mic = sec.querySelector("#ludoMic");
+    els.say = sec.querySelector("#ludoSay");
     els.chipP = sec.querySelector("#ludoChipP");
     els.chipC = sec.querySelector("#ludoChipC");
     els.nameP = sec.querySelector("#ludoNameP");
@@ -534,6 +556,8 @@
     els.newBtn.addEventListener("click", startNew);
     els.overNew.addEventListener("click", startNew);
     els.dice.addEventListener("click", humanRoll);
+    els.mic.addEventListener("click", toggleMic);
+    if (!canTalk()) { els.mic.style.display = "none"; els.mic.setAttribute("aria-hidden", "true"); }
   }
 
   function refreshTexts() {
@@ -545,6 +569,7 @@
     els.newBtn.setAttribute("aria-label", T("newGame"));
     els.newBtn.setAttribute("title", T("newGame"));
     els.dice.setAttribute("aria-label", T("dice"));
+    if (els.mic) els.mic.setAttribute("aria-label", T("mic"));
     els.overNew.textContent = T("newGame");
     if (els.nameP) els.nameP.textContent = T("you");
     if (els.nameC) els.nameC.textContent = T("cpu");
@@ -836,6 +861,171 @@
     });
   }
 
+  /* ==========================================================
+     الكلام مع ونيس أثناء اللعب
+     بيمشي على نفس طبقة الصوت اللي في التطبيق (SadiqTransport):
+     تحويل الكلام لنص، وبعدين رد من الموديل، وبعدين صوت.
+     ========================================================== */
+
+  var TALK_SYS = [
+    "أنت ونيس، وبتلعب لودو دلوقتي مع صاحبك، وهو بيكلمك بصوته وأنت بترد عليه بصوتك.",
+    "اتكلم بالعامية المصرية زي شخصيتك العادية، وردودك قصيرة جدًا: سطر واحد، أقل من ٢٠ كلمة.",
+    "علّق على اللعبة بخفة: لما ياخد قطعة منك اشتكي بمزاح، ولما يقع في خطر نبهه بلطف.",
+    "ممنوع تقول إنك موديل أو ذكاء اصطناعي، وممنوع تشرح القواعد إلا لو سأل.",
+    "لو سألك عن حاجة برّه اللعبة رد باختصار في سطر ورجّع الكلام للعبة."
+  ].join("\n");
+
+  var talk = { rec: null, stream: null, chunks: [], active: false, busy: false, timer: 0, hideTimer: 0, hist: [] };
+
+  function transport() {
+    var t = root.SadiqTransport;
+    return (t && t.chat && t.transcribe) ? t : null;
+  }
+
+  function canTalk() {
+    return !!(transport() && navigator.mediaDevices && navigator.mediaDevices.getUserMedia && root.MediaRecorder);
+  }
+
+  function sayLine(text, sticky, who) {
+    if (!els.say) return;
+    clearTimeout(talk.hideTimer);
+    els.say.textContent = text || "";
+    els.say.className = "ludo-say" + (who === "me" ? " me" : (who === "them" ? " them" : ""));
+    var show = !!text;
+    if (!show) els.say.classList.add("hidden");
+    if (els.hint) els.hint.style.display = show ? "none" : "";
+    if (!show || sticky) return;
+    talk.hideTimer = setTimeout(function () {
+      if (els.say) els.say.classList.add("hidden");
+      if (els.hint) els.hint.style.display = "";
+    }, who === "them" ? 9000 : 5000);
+  }
+
+  function setMicUI(rec) {
+    if (!els.mic) return;
+    els.mic.classList.toggle("rec", !!rec);
+    els.mic.disabled = !rec && talk.busy;
+  }
+
+  function toggleMic() {
+    if (talk.busy) return;
+    if (talk.active) { stopTalk(); return; }
+    startTalk();
+  }
+
+  function startTalk() {
+    if (!canTalk()) { sayLine(T("noMic")); return; }
+    var tr = transport();
+    try { if (tr.stopSpeaking) tr.stopSpeaking(); } catch (e) {}
+
+    navigator.mediaDevices.getUserMedia({ audio: true }).then(function (stream) {
+      talk.stream = stream;
+      talk.chunks = [];
+      var mime = "";
+      ["audio/webm;codecs=opus", "audio/webm", "audio/mp4"].forEach(function (m) {
+        if (!mime && root.MediaRecorder.isTypeSupported && root.MediaRecorder.isTypeSupported(m)) mime = m;
+      });
+      try { talk.rec = new root.MediaRecorder(stream, mime ? { mimeType: mime } : undefined); }
+      catch (e) { talk.rec = new root.MediaRecorder(stream); }
+      talk.rec.ondataavailable = function (ev) {
+        if (ev.data && ev.data.size) talk.chunks.push(ev.data);
+      };
+      talk.rec.onstop = function () { finishTalk(); };
+      talk.active = true;
+      setMicUI(true);
+      sayLine(T("recNow"), true);
+      /* أول ٢٠٠ مللي في أندرويد بتبقى ساكتة */
+      setTimeout(function () { try { talk.rec.start(500); } catch (e) {} }, 200);
+      talk.timer = setTimeout(function () { if (talk.active) stopTalk(); }, 20000);
+    }).catch(function () {
+      setMicUI(false);
+      sayLine(T("micDenied"));
+    });
+  }
+
+  function stopTalk() {
+    if (!talk.active) return;
+    talk.active = false;
+    clearTimeout(talk.timer);
+    try { talk.rec.stop(); } catch (e) { finishTalk(); }
+  }
+
+  function finishTalk() {
+    try { if (talk.stream) talk.stream.getTracks().forEach(function (t) { t.stop(); }); } catch (e) {}
+    talk.stream = null;
+    var blob = null;
+    try { blob = new Blob(talk.chunks, { type: (talk.chunks[0] && talk.chunks[0].type) || "audio/webm" }); } catch (e) {}
+    talk.chunks = [];
+    setMicUI(false);
+    if (!blob || !blob.size) { sayLine(T("heardNone")); return; }
+
+    talk.busy = true;
+    setMicUI(false);
+    sayLine(T("thinking"), true);
+    var tr = transport();
+    tr.transcribe(blob).then(function (res) {
+      var text = String((res && res.text) || "").trim();
+      if (!text) { talk.busy = false; setMicUI(false); sayLine(T("heardNone")); return; }
+      askWanees(text);
+    }).catch(function (err) {
+      talk.busy = false;
+      setMicUI(false);
+      sayLine(err && err.status === 401 ? T("noSession") : T("netErr"));
+    });
+  }
+
+  function gameContext() {
+    if (!S) return "";
+    var me = countHome(S, "p"), him = countHome(S, "c");
+    return "الوضع دلوقتي: صاحبك عنده " + me + " من ٤ قطع في المنتصف، وإنت عندك " + him +
+      ". آخر رقم نرد: " + (S.dice || "لسه") + ". الدور: " + (S.turn === HUMAN ? "صاحبك" : "إنت") + ".";
+  }
+
+  function askWanees(text) {
+    var tr = transport();
+    if (!tr) { talk.busy = false; sayLine(T("noMic")); return; }
+    sayLine(T("youSaid") + text, true, "me");
+    var msgs = [{ role: "system", content: TALK_SYS + "\n" + gameContext() }];
+    for (var i = 0; i < talk.hist.length; i++) msgs.push(talk.hist[i]);
+    msgs.push({ role: "user", content: text });
+
+    tr.chat({ messages: msgs, maxTokens: 140, search: false }).then(function (raw) {
+      var reply = String(raw || "").trim();
+      talk.busy = false;
+      setMicUI(false);
+      if (!reply) { sayLine(T("netErr")); return; }
+      talk.hist.push({ role: "user", content: text }, { role: "assistant", content: reply });
+      if (talk.hist.length > 8) talk.hist = talk.hist.slice(-8);
+      sayLine(T("waneesSaid") + reply, false, "them");
+      speakIt(reply);
+    }).catch(function (err) {
+      talk.busy = false;
+      setMicUI(false);
+      sayLine(err && err.status === 401 ? T("noSession") : T("netErr"));
+    });
+  }
+
+  function speakIt(text) {
+    var tr = transport();
+    if (!tr || !tr.speak) return;
+    var st = (root.__sadiq && root.__sadiq.state && root.__sadiq.state.settings) || {};
+    var opts = {
+      voiceURI: st.voiceURI,
+      rate: 0.95,
+      dialect: st.dialect,
+      gender: st.voiceGender === "f" ? "f" : "m",
+      onFallback: function () {}
+    };
+    try {
+      var p = tr.speak(text, opts);
+      if (p && p.catch) p.catch(function () {
+        try { if (tr.speakDevice) tr.speakDevice(text, opts); } catch (e) {}
+      });
+    } catch (e) {
+      try { if (tr.speakDevice) tr.speakDevice(text, opts); } catch (e2) {}
+    }
+  }
+
   /* ---------- الحفظ ---------- */
 
   function save() {
@@ -900,6 +1090,10 @@
 
   function close() {
     if (!built) return;
+    try { if (talk.active) stopTalk(); } catch (e) {}
+    try { var tr = transport(); if (tr && tr.stopSpeaking) tr.stopSpeaking(); } catch (e2) {}
+    if (els.say) els.say.classList.add("hidden");
+    if (els.hint) els.hint.style.display = "";
     els.sec.classList.remove("open");
     els.sec.setAttribute("aria-hidden", "true");
   }
