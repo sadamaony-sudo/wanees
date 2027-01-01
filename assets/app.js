@@ -167,7 +167,7 @@
      ========================================================== */
 
   var APP_VERSION = "1.0";
-  var BUILD = 159;                    /* بيتزوّد مع كل زيب */
+  var BUILD = 174;                    /* بيتزوّد مع كل زيب */
 
   /* سجل التحديثات: الأحدث فوق. زوّد سطر واحد في الأول لكل تحديث. */
   /* سجل التحديثات: إدخال واحد نضيف — التطبيق لسه بيتعرض لأول مرة،
@@ -2107,6 +2107,68 @@
     var streamBubble = null;
     var started = false;
 
+    /* ١٧٤: الصوت جملة بجملة وإحنا لسه بنستقبل الرد */
+    var ttsQ = [], ttsBusy = false, ttsOff = false, ttsCursor = 0, ttsQueued = 0, ttsNote = false;
+    var lastVisible = "";
+    var TTS_END = ".!?\u061f\u06d4\n";
+
+    function ttsQueueFrom(visible) {
+      if (!state.settings.tts || ttsOff || !visible) return;
+      var from = ttsCursor;
+      var cut = -1, i, ch;
+      for (i = from; i < visible.length; i++) {
+        ch = visible.charAt(i);
+        if (TTS_END.indexOf(ch) >= 0) { cut = i; break; }
+      }
+      if (cut < 0) return;
+      var chunk = visible.slice(from, cut + 1).replace(/\s+/g, " ").trim();
+      ttsCursor = cut + 1;
+      if (chunk.length < 2) return;
+      ttsQ.push(chunk);
+      ttsQueued++;
+      pumpTts();
+    }
+
+    function pumpTts() {
+      if (ttsBusy || ttsOff || !ttsQ.length) return;
+      var line = ttsQ.shift();
+      ttsBusy = true;
+      var clean = P.cleanForSpeech(line);
+      if (!clean) { ttsBusy = false; pumpTts(); return; }
+      var pr;
+      try {
+        pr = T.speak(clean, {
+          voiceURI: state.settings.voiceURI,
+          rate: 0.95,
+          dialect: effectiveDialect(),
+          gender: state.settings.voiceGender === "f" ? "f" : "m",
+          onFallback: function () {}
+        });
+      } catch (e) { pr = Promise.reject(e); }
+      Promise.resolve(pr).then(function (ok) {
+        if (ok === false) { ttsOff = true; ttsQ.length = 0; showTtsNote(); }
+      }).catch(function (err) {
+        var code = String((err && (err.code || err.message)) || "");
+        if (/tts_unavailable|no_tts|unavailable/.test(code)) { ttsOff = true; ttsQ.length = 0; showTtsNote(); }
+      }).then(function () {
+        ttsBusy = false;
+        if (!ttsOff) pumpTts();
+      });
+    }
+
+    function showTtsNote() {
+      if (ttsNote) return;
+      ttsNote = true;
+      try {
+        var n = document.createElement("div");
+        n.className = "tts-note";
+        n.style.cssText = "margin:2px 4px 8px;font-size:11.5px;opacity:.65;text-align:right";
+        n.setAttribute("data-no-i18n", "");
+        n.textContent = "الصوت مش متاح دلوقتي، هكمل بالكتابة.";
+        if (els.messages) { els.messages.appendChild(n); scrollToEnd(true); }
+      } catch (e) {}
+    }
+
     function onDelta(delta, full) {
       if (!started) {
         started = true;
@@ -2125,6 +2187,8 @@
       if (cut >= 0) visible = visible.slice(0, cut);
       streamBubble.innerHTML = mdLite(visible) || "…";
       scrollToEnd(true);
+      lastVisible = visible;
+      ttsQueueFrom(visible);
     }
 
     var foundSources = [];
@@ -2180,8 +2244,19 @@
       clearTimeout(searchLabelTimer);
       showTyping(false);
       if (streamNode) streamNode.remove();
+      /* ١٧٤: آخر جملة ناقصة تتكلم كمان */
+      var handled = false;
+      try {
+        if (state.settings.tts && !ttsOff) {
+          var src2 = lastVisible || String(raw || "").replace(/\[\[[^\]]*\]?\]?/g, "");
+          var tail = src2.slice(Math.min(ttsCursor, src2.length)).replace(/\s+/g, " ").trim();
+          if (tail.length > 1) { ttsQ.push(tail); ttsQueued++; pumpTts(); }
+          handled = ttsQueued > 0;
+        }
+      } catch (eTts) {}
       finalizeBotMessage(raw || "", {
-        source: clean, sources: foundSources, images: foundImages, searchFailed: searchFailed
+        source: clean, sources: foundSources, images: foundImages, searchFailed: searchFailed,
+        speechHandled: handled
       });
     }).catch(function (err) {
       clearTimeout(searchLabelTimer);
@@ -2293,7 +2368,7 @@
         node.querySelector(".bubble").innerHTML = bubbleInner(msg);
       }
       scrollToEnd(true);
-      if (state.settings.tts && text) speak(text, msg);
+      if (state.settings.tts && text && !(ctx && ctx.speechHandled)) speak(text, msg);
       return msg;
     });
   }
