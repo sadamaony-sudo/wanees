@@ -167,7 +167,7 @@
      ========================================================== */
 
   var APP_VERSION = "1.0";
-  var BUILD = 151;                    /* بيتزوّد مع كل زيب */
+  var BUILD = 158;                    /* بيتزوّد مع كل زيب */
 
   /* سجل التحديثات: الأحدث فوق. زوّد سطر واحد في الأول لكل تحديث. */
   /* سجل التحديثات: إدخال واحد نضيف — التطبيق لسه بيتعرض لأول مرة،
@@ -6221,6 +6221,26 @@
     if ($("qShare")) $("qShare").addEventListener("click", shareApp);
     if ($("helpClose")) $("helpClose").addEventListener("click", closeHelp);
     if ($("qSuggest")) $("qSuggest").addEventListener("click", openSuggest);
+    if ($("peopleSave")) $("peopleSave").addEventListener("click", savePeopleFromForm);
+    if ($("mePhotoInput")) $("mePhotoInput").addEventListener("change", function () {
+      var f = this.files && this.files[0];
+      if (!f) return;
+      shrinkImage(f, function (d) {
+        if (!d) { peopleSay("لم أستطع قراءة الصورة. جرّب صورة أخرى.", false); return; }
+        peopleDraft.mePhoto = d; paintPeoplePhoto("me"); peopleSay("", true);
+      });
+    });
+    if ($("botPhotoInput")) $("botPhotoInput").addEventListener("change", function () {
+      var f = this.files && this.files[0];
+      if (!f) return;
+      shrinkImage(f, function (d) {
+        if (!d) { peopleSay("لم أستطع قراءة الصورة. جرّب صورة أخرى.", false); return; }
+        peopleDraft.botPhoto = d; paintPeoplePhoto("bot"); peopleSay("", true);
+      });
+    });
+    if ($("mePhotoClear")) $("mePhotoClear").addEventListener("click", function () { peopleDraft.mePhoto = ""; paintPeoplePhoto("me"); });
+    if ($("botPhotoClear")) $("botPhotoClear").addEventListener("click", function () { peopleDraft.botPhoto = ""; paintPeoplePhoto("bot"); });
+    try { paintPeople(); } catch (e) {}
     if ($("suggestClose")) $("suggestClose").addEventListener("click", closeSuggest);
     if ($("suggestSend")) $("suggestSend").addEventListener("click", suggestSend);
     $("aboutClose").addEventListener("click", closeAbout);
@@ -8685,6 +8705,110 @@
   function saveProfileLocal(p) {
     try { localStorage.setItem(PROFILE_KEY, JSON.stringify(p)); } catch (e) {}
   }
+
+  /* ==========================================================
+     ١٥٨: اسم وصورة المستخدم + اسم وصورة ونيس
+     التخزين: wanees_profile (مع البروفايل) + نسخة للعبة في wanees_people
+     الشكل: { me: {name, photo}, bot: {name, photo}, updated_at }
+     ========================================================== */
+  var PEOPLE_KEY = "wanees_people";
+  var peopleDraft = { mePhoto: null, botPhoto: null };
+
+  function loadPeople() {
+    var out = { me: { name: "", photo: "" }, bot: { name: "", photo: "" }, updated_at: 0 };
+    try {
+      var raw = JSON.parse(localStorage.getItem(PEOPLE_KEY) || "null");
+      if (raw && raw.me) out = { me: raw.me || {}, bot: raw.bot || {}, updated_at: raw.updated_at || 0 };
+    } catch (e) {}
+    var prof = loadProfile() || {};
+    if (!out.me.name && prof.name) out.me.name = prof.name;
+    if (!out.me.photo && prof.photo) out.me.photo = prof.photo;
+    if (!out.bot.name && prof.botName) out.bot.name = prof.botName;
+    if (!out.bot.photo && prof.botPhoto) out.bot.photo = prof.botPhoto;
+    return out;
+  }
+
+  function savePeople(p) {
+    var data = {
+      me: { name: String((p && p.me && p.me.name) || "").slice(0, 30), photo: String((p && p.me && p.me.photo) || "") },
+      bot: { name: String((p && p.bot && p.bot.name) || "").slice(0, 30), photo: String((p && p.bot && p.bot.photo) || "") },
+      updated_at: Date.now()
+    };
+    try { localStorage.setItem(PEOPLE_KEY, JSON.stringify(data)); } catch (e) {}
+    var prof = loadProfile() || {};
+    prof.name = data.me.name || prof.name || "";
+    prof.photo = data.me.photo;
+    prof.botName = data.bot.name;
+    prof.botPhoto = data.bot.photo;
+    saveProfileLocal(prof);
+    return data;
+  }
+
+  /* تصغير الصورة قبل التخزين: أقصى ضلع ٤٠٠ بكسل، JPEG ٠٫٨ */
+  function shrinkImage(file, cb) {
+    try {
+      var fr = new FileReader();
+      fr.onload = function () {
+        var img = new Image();
+        img.onload = function () {
+          try {
+            var max = 400;
+            var w = img.width, h = img.height;
+            var k = Math.min(1, max / Math.max(w, h));
+            w = Math.round(w * k); h = Math.round(h * k);
+            var cv = document.createElement("canvas");
+            cv.width = w; cv.height = h;
+            cv.getContext("2d").drawImage(img, 0, 0, w, h);
+            cb(cv.toDataURL("image/jpeg", 0.8));
+          } catch (e) { cb(""); }
+        };
+        img.onerror = function () { cb(""); };
+        img.src = String(fr.result || "");
+      };
+      fr.onerror = function () { cb(""); };
+      fr.readAsDataURL(file);
+    } catch (e) { cb(""); }
+  }
+
+  function paintPeople() {
+    var p = loadPeople();
+    var meN = $("meNameInput"), botN = $("botNameInput");
+    if (meN) meN.value = p.me.name || "";
+    if (botN) botN.value = p.bot.name || "";
+    peopleDraft.mePhoto = p.me.photo || "";
+    peopleDraft.botPhoto = p.bot.photo || "";
+    paintPeoplePhoto("me");
+    paintPeoplePhoto("bot");
+  }
+
+  function paintPeoplePhoto(who) {
+    var img = $(who === "me" ? "mePhotoPrev" : "botPhotoPrev");
+    var clr = $(who === "me" ? "mePhotoClear" : "botPhotoClear");
+    var src = who === "me" ? peopleDraft.mePhoto : peopleDraft.botPhoto;
+    if (img) {
+      if (src) { img.src = src; img.style.display = "block"; }
+      else { img.removeAttribute("src"); img.style.display = "none"; }
+    }
+    if (clr) clr.classList.toggle("hidden", !src);
+  }
+
+  function peopleSay(t, ok) {
+    var m = $("peopleMsg");
+    if (!m) return;
+    m.textContent = t || "";
+    m.style.color = ok ? "" : "#ff9c8a";
+    m.classList.toggle("hidden", !t);
+  }
+
+  function savePeopleFromForm() {
+    var name = String(($("meNameInput") && $("meNameInput").value) || "").trim().slice(0, 30);
+    var bot = String(($("botNameInput") && $("botNameInput").value) || "").trim().slice(0, 30);
+    savePeople({ me: { name: name, photo: peopleDraft.mePhoto }, bot: { name: bot, photo: peopleDraft.botPhoto } });
+    paintPeople();
+    peopleSay("تم الحفظ.", true);
+    /* الاسم بيتزامن مع البروفايل على السيرفر لو فيه جلسة */
+    try { if (T.hasBackend() && T.getSession() && name) T.profile.saveProfile({ name: name }).catch(function () {}); } catch (e) {}
+  }
   function hideProfileGate() {
     var g = $("profileGate");
     if (!g) return;
@@ -9921,6 +10045,14 @@
   /* ١١٠: التسليم لازم يتقرا قبل الإقلاع — الجلسة الجاية من التطبيق
      لازم تكون موجودة قبل ما boot يقرر إن مفيش حساب */
   try { captureAppHandoff(); } catch (e) {}
+
+  /* للعبة: تقرا الاسم والصورة من هنا (نفس المصدر) */
+  try {
+    window.WaneesPeople = {
+      get: function () { try { return loadPeople(); } catch (e) { return { me: {}, bot: {} }; } },
+      key: PEOPLE_KEY
+    };
+  } catch (e) {}
 
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", boot);
