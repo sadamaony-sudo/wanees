@@ -8,8 +8,8 @@
 <title>غرفة التحكم · ونيس</title>
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon-180.png">
-<link rel="stylesheet" href="assets/styles.css?v=112">
-<link rel="stylesheet" href="assets/admin.css?v=147">
+<link rel="stylesheet" href="assets/styles.css?v=186">
+<link rel="stylesheet" href="assets/admin.css?v=186">
 </head>
 <body class="ad-body">
 
@@ -62,15 +62,21 @@
 <main id="adMain" class="ad-main hidden">
 
   <div class="ad-tabs" role="tablist">
-    <button class="ad-tab on" id="tabAccounts" type="button" role="tab">الحسابات</button>
-    <button class="ad-tab" id="tabReports" type="button" role="tab">البلاغات <span id="tabReportsN" class="ad-tab-n hidden"></span></button>
-    <button class="ad-tab" id="tabAppeals" type="button" role="tab">الطعون <span id="tabAppealsN" class="ad-tab-n hidden"></span></button>
-    <button class="ad-tab" id="tabWa" type="button" role="tab">واتساب <span id="tabWaN" class="ad-tab-n hidden"></span></button>
+    <button class="ad-tab on" id="tabWa" type="button" role="tab">واتساب <span id="tabWaN" class="ad-tab-n hidden"></span></button>
     <button class="ad-tab" id="tabSuggest" type="button" role="tab">الاقتراحات <span id="tabSuggestN" class="ad-tab-n hidden"></span></button>
+    <button class="ad-tab" id="tabUsers" type="button" role="tab">المستخدمون</button>
+    <button class="ad-tab" id="tabVip" type="button" role="tab">الاشتراكات</button>
+    <button class="ad-tab" id="tabSettings" type="button" role="tab">الإعدادات</button>
   </div>
 
-  <!-- ============ تاب الحسابات ============ -->
-  <section id="paneAccounts" class="ad-pane">
+  <!-- ============ تاب المستخدمون ============ -->
+  <section id="paneUsers" class="ad-pane hidden">
+    <div class="ad-seg" id="usersSeg">
+      <button class="ad-seg-btn on" data-usub="accounts" type="button">الحسابات</button>
+      <button class="ad-seg-btn" data-usub="reports" type="button">البلاغات <span id="tabReportsN" class="ad-tab-n hidden"></span></button>
+      <button class="ad-seg-btn" data-usub="appeals" type="button">الطعون <span id="tabAppealsN" class="ad-tab-n hidden"></span></button>
+    </div>
+    <div id="usubAccounts" class="ad-sub">
     <div class="ad-stats" id="adStats">
       <div class="ad-stat" data-go="users:all" role="button" tabindex="0" aria-label="كل الحسابات"><b id="stTotal">—</b><span>إجمالي</span></div>
       <div class="ad-stat" data-go="users:active" role="button" tabindex="0" aria-label="الحسابات النشطة"><b id="stActive">—</b><span>نشط</span></div>
@@ -140,36 +146,15 @@
     </div>
 
     <div id="adUsers" class="ad-users"><p class="ad-note">بنجيب الحسابات…</p></div>
-
-    <!-- ١٢٧: كلمة سر الأدمن -->
-    <div class="ad-card" id="adPwCard">
-      <b class="ad-h">كلمة سر الأدمن</b>
-      <p class="ad-note">تغيير كلمة السر محتاج الكلمة الحالية.</p>
-      <input id="adPwCur" class="ad-input" type="password" dir="ltr" autocomplete="current-password" placeholder="كلمة السر الحالية">
-      <input id="adPwChg1" class="ad-input" type="password" dir="ltr" autocomplete="new-password" placeholder="كلمة سر جديدة">
-      <input id="adPwChg2" class="ad-input" type="password" dir="ltr" autocomplete="new-password" placeholder="تأكيد الجديدة">
-      <button id="adPwChange" class="ad-btn gold wide" type="button">غيّر كلمة السر</button>
-      <p id="adPwChgMsg" class="ad-warn"></p>
     </div>
-
-    <!-- ١٢٦: الدخول بالبصمة -->
-    <div class="ad-card" id="adPasskeyCard">
-      <b class="ad-h">الدخول بالبصمة</b>
-      <p class="ad-note">سجّل بصمة الجهاز ده (بصمة الإصبع أو الوش) عشان تدخل غرفة التحكم على طول من غير ما تفتح التطبيق.</p>
-      <button id="adPasskeyReg" class="ad-btn gold wide" type="button">سجّل بصمة على الجهاز ده</button>
-      <p id="adPasskeyRegMsg" class="ad-warn"></p>
+    <div id="usubReports" class="ad-sub hidden">
+      <div id="adReports" class="ad-reports"><p class="ad-note">بنجيب البلاغات…</p></div>
+    </div>
+    <div id="usubAppeals" class="ad-sub hidden">
+      <div id="adAppeals" class="ad-reports"><p class="ad-note">بنجيب الطعون…</p></div>
     </div>
   </section>
 
-  <!-- ============ تاب البلاغات ============ -->
-  <section id="paneReports" class="ad-pane hidden">
-    <div id="adReports" class="ad-reports"><p class="ad-note">بنجيب البلاغات…</p></div>
-  </section>
-
-  <!-- ============ تاب الطعون ============ -->
-  <section id="paneAppeals" class="ad-pane hidden">
-    <div id="adAppeals" class="ad-reports"><p class="ad-note">بنجيب الطعون…</p></div>
-  </section>
 
   <!-- ============ تاب واتساب ============ -->
   <section id="paneWa" class="ad-pane hidden">
@@ -357,6 +342,108 @@
         <b class="ad-h">آخر عمليات الإرسال</b>
         <div id="waBcList" class="ad-wa-list"><p class="ad-note">لسه مفيش إرسال.</p></div>
       </div>
+    </div>
+  </section>
+
+  <!-- ============ تاب الاشتراكات ============ -->
+  <section id="paneVip" class="ad-pane hidden">
+    <div class="ad-stats" id="vipStats">
+      <div class="ad-stat" data-vipf="active" role="button" tabindex="0" aria-label="اشتراكات نشطة"><b id="stVipActive">—</b><span>نشط</span></div>
+      <div class="ad-stat" data-vipf="soon" role="button" tabindex="0" aria-label="اشتراكات تنتهي في سبعة أيام"><b id="stVipSoon">—</b><span>بينتهي في ٧ أيام</span></div>
+      <div class="ad-stat" data-vipf="expired" role="button" tabindex="0" aria-label="اشتراكات منتهية"><b id="stVipExpired">—</b><span>منتهي</span></div>
+      <div class="ad-stat" data-vipf="all" role="button" tabindex="0" aria-label="كل الاشتراكات"><b id="stVipAll">—</b><span>الإجمالي</span></div>
+    </div>
+
+    <div class="ad-card">
+      <div class="ad-search">
+        <input id="vipQ" type="search" placeholder="اسم أو إيميل أو رقم" autocomplete="off" autocapitalize="off" spellcheck="false">
+        <button id="vipFind" class="ad-btn gold" type="button">دوّر</button>
+      </div>
+      <div class="ad-filters" id="vipFilters">
+        <button class="ad-filter on" data-vipf="active" type="button">نشط</button>
+        <button class="ad-filter" data-vipf="soon" type="button">بينتهي قريب</button>
+        <button class="ad-filter" data-vipf="expired" type="button">منتهي</button>
+        <button class="ad-filter" data-vipf="all" type="button">الكل</button>
+      </div>
+      <p id="vipCount" class="ad-count"></p>
+      <p id="vipMsg" class="ad-warn hidden"></p>
+    </div>
+
+    <div class="ad-card">
+      <b class="ad-h">تفعيل يدوي</b>
+      <p class="ad-note">اكتب إيميل الحساب أو رقمه أو كوده، وهتفتح ورقة التفعيل.</p>
+      <div class="ad-search">
+        <input id="vipManualQ" type="search" placeholder="إيميل أو رقم أو كود الحساب" autocomplete="off" spellcheck="false">
+        <button id="vipManualGo" class="ad-btn gold" type="button">افتح</button>
+      </div>
+      <p id="vipManualMsg" class="ad-warn hidden"></p>
+    </div>
+
+    <div id="vipList" class="ad-users"><p class="ad-note">بنجيب المشتركين…</p></div>
+
+    <div class="ad-card">
+      <div class="ad-row-between">
+        <b class="ad-h">سجل الدفعات</b>
+        <span class="ad-note" id="paySum">—</span>
+      </div>
+      <div class="ad-search">
+        <input id="payQ" type="search" placeholder="اسم أو رقم أو إيميل" autocomplete="off" spellcheck="false">
+        <button id="payFind" class="ad-btn gold" type="button">دوّر</button>
+      </div>
+      <div class="ad-filters" id="payFilters">
+        <button class="ad-filter on" data-payf="" type="button">الكل</button>
+        <button class="ad-filter" data-payf="pending" type="button">معلّق</button>
+        <button class="ad-filter" data-payf="confirmed" type="button">مؤكد</button>
+        <button class="ad-filter" data-payf="rejected" type="button">مرفوض</button>
+      </div>
+      <p id="payCount" class="ad-count"></p>
+      <p id="payMsg" class="ad-warn hidden"></p>
+    </div>
+
+    <div id="payList" class="ad-reports"><p class="ad-note">بنجيب الدفعات…</p></div>
+    <button id="payMore" class="ad-btn wide hidden" type="button">حمّل المزيد</button>
+
+    <div class="ad-card" id="payNewCard">
+      <b class="ad-h">تسجيل دفعة جديدة</b>
+      <p class="ad-note">التسجيل بيمدّد الاشتراك ويبعت للمستخدم رسالة تفعيل. اكتب إيميل الحساب أو رقمه أو كوده.</p>
+      <input id="payWho" class="ad-input" type="text" maxlength="80" placeholder="إيميل أو رقم أو كود الحساب" autocomplete="off">
+      <div class="ad-durs" id="payPlan">
+        <button class="ad-dur on" data-days="30" type="button">شهر</button>
+        <button class="ad-dur" data-days="90" type="button">٣ شهور</button>
+        <button class="ad-dur" data-days="180" type="button">٦ شهور</button>
+        <button class="ad-dur" data-days="365" type="button">سنة</button>
+      </div>
+      <input id="payAmount" class="ad-input" type="number" min="0" step="5" inputmode="numeric" placeholder="المبلغ بالجنيه">
+      <select id="payMethod" class="ad-input"></select>
+      <input id="payNote" class="ad-input" type="text" maxlength="200" placeholder="ملاحظة (اختياري)" autocomplete="off">
+      <button id="paySave" class="ad-btn gold wide" type="button">سجّل الدفعة</button>
+      <p id="paySaveMsg" class="ad-warn hidden"></p>
+    </div>
+  </section>
+
+  <!-- ============ تاب الإعدادات ============ -->
+  <section id="paneSettings" class="ad-pane hidden">
+    <!-- ١٢٧: كلمة سر الأدمن -->
+    <div class="ad-card" id="adPwCard">
+      <b class="ad-h">كلمة سر الأدمن</b>
+      <p class="ad-note">تغيير كلمة السر محتاج الكلمة الحالية.</p>
+      <input id="adPwCur" class="ad-input" type="password" dir="ltr" autocomplete="current-password" placeholder="كلمة السر الحالية">
+      <input id="adPwChg1" class="ad-input" type="password" dir="ltr" autocomplete="new-password" placeholder="كلمة سر جديدة">
+      <input id="adPwChg2" class="ad-input" type="password" dir="ltr" autocomplete="new-password" placeholder="تأكيد الجديدة">
+      <button id="adPwChange" class="ad-btn gold wide" type="button">غيّر كلمة السر</button>
+      <p id="adPwChgMsg" class="ad-warn"></p>
+    </div>
+
+    <!-- ١٢٦: الدخول بالبصمة -->
+    <div class="ad-card" id="adPasskeyCard">
+      <b class="ad-h">الدخول بالبصمة</b>
+      <p class="ad-note">سجّل بصمة الجهاز ده (بصمة الإصبع أو الوش) عشان تدخل غرفة التحكم على طول من غير ما تفتح التطبيق.</p>
+      <button id="adPasskeyReg" class="ad-btn gold wide" type="button">سجّل بصمة على الجهاز ده</button>
+      <p id="adPasskeyRegMsg" class="ad-warn"></p>
+    </div>
+    <div class="ad-card">
+      <b class="ad-h">قوالب واتساب</b>
+      <p class="ad-note">القوالب في تاب واتساب ← «القوالب». القالب المعتمد من ميتا هو اللي يسمح بالإعلانات، والرسالة الحرة مسموحة لمن كلّمك في آخر ٢٤ ساعة.</p>
     </div>
   </section>
 
@@ -550,7 +637,7 @@
   </div>
 </div>
 
-<script src="assets/config.js?v=112"></script>
-<script src="assets/admin.js?v=150"></script>
+<script src="assets/config.js?v=186"></script>
+<script src="assets/admin.js?v=186"></script>
 </body>
 </html>
