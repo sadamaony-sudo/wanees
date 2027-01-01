@@ -553,17 +553,23 @@
   function buildBoard() {
     var cells = els.cells, x, y, k;
 
-    /* البيوت الأربعة */
-    for (k in P) if (P.hasOwnProperty(k)) {
-      var pl = P[k];
-      var active = ACTIVE.indexOf(k) >= 0;
+    /* البيوت الأربعة: بيتين بيلعبوا + بيتين فاضيين مرسومين زي البيوت الحقيقية */
+    var HOMES = [];
+    for (k in P) if (P.hasOwnProperty(k) && ACTIVE.indexOf(k) >= 0) HOMES.push({ pl: P[k], active: true });
+    HOMES.push({ pl: { color: "#F3AD54", box: [0, 0], yard: [[2, 2], [4, 2], [2, 4], [4, 4]] }, active: false });
+    HOMES.push({ pl: { color: "#F7F1E6", box: [9, 9], yard: [[11, 11], [13, 11], [11, 13], [13, 13]] }, active: false });
+    for (var hi = 0; hi < HOMES.length; hi++) {
+      var pl = HOMES[hi].pl;
+      var active = HOMES[hi].active;
       var box = el("div", "ludo-yard" + (active ? "" : " off"));
       box.style.left = pct(pl.box[0]);
       box.style.top = pct(pl.box[1]);
       box.style.width = pct(6);
       box.style.height = pct(6);
-      box.style.background = active ? hexA(pl.color, 0.09) : "rgba(255,255,255,.018)";
-      box.style.borderColor = active ? hexA(pl.color, 0.38) : "rgba(255,255,255,.07)";
+      box.style.background = active
+        ? hexA(pl.color, 0.09)
+        : "linear-gradient(160deg, rgba(255,255,255,.055), rgba(255,255,255,.018))";
+      box.style.borderColor = active ? hexA(pl.color, 0.38) : "rgba(255,255,255,.14)";
       cells.appendChild(box);
 
       /* دوائر مكان القطع في البيت */
@@ -574,7 +580,8 @@
         slot.style.top = pct(pl.yard[i][1]);
         slot.style.width = pct(1.15);
         slot.style.height = pct(1.15);
-        slot.style.borderColor = active ? hexA(pl.color, 0.45) : "rgba(255,255,255,.09)";
+        slot.style.borderColor = active ? hexA(pl.color, 0.45) : "rgba(255,255,255,.22)";
+        if (!active) slot.classList.add("off");
         cells.appendChild(slot);
       }
     }
@@ -879,6 +886,7 @@
     els.noiseBtn = sec.querySelector("#ludoNoiseBtn");
     els.noiseHint = sec.querySelector("#ludoNoiseHint");
     els.reactRow = sec.querySelector("#ludoReactRow");
+    loadWear();
     els.nameP = sec.querySelector("#ludoNameP");
     els.nameC = sec.querySelector("#ludoNameC");
     els.bodyEl = sec.querySelector(".ludo-body");
@@ -1095,10 +1103,7 @@
     els.scoreC.textContent = num(countHome(S, "c")) + "/" + num(4);
   }
 
-  function statusKey() {
-    if (!S) return "";
-    return pending ? "choose" : "";
-  }
+  function statusKey() { return ""; }
 
   /* صيغ متنوعة لكل رسالة نظامية — ممنوع نفس الجملة مرتين ورا بعض */
   var VAR = {
@@ -1160,6 +1165,11 @@
     els.diceC.classList.toggle("locked", !(live && S.turn !== HUMAN));
     if (els.panelP) els.panelP.classList.toggle("on", live && mine);
     if (els.panelC) els.panelC.classList.toggle("on", live && !mine);
+    /* قطع صدام بتنوّر لما يبقى دوره — من غير أي كلام */
+    var lit = !!(live && S.turn === HUMAN && !busy);
+    for (var ti = 0; ti < tokenEls.length; ti++) {
+      if (tokenEls[ti].player === HUMAN) tokenEls[ti].node.classList.toggle("live", lit);
+    }
     paintUndo();
   }
 
@@ -1231,8 +1241,33 @@
 
   /* لو صدام ساب دوره ١٠ ثواني، اللعبة بتلعب مكانه */
   var TURN_SECONDS = 15;
+  /* صفارة آخر ٣ ثواني (من غير أي ملف صوت) */
+  var actx = null;
+  function beep(freq, dur, vol) {
+    try {
+      var AC = root.AudioContext || root.webkitAudioContext;
+      if (!AC) return;
+      if (!actx) actx = new AC();
+      if (actx.state === "suspended" && actx.resume) actx.resume();
+      var o = actx.createOscillator(), g = actx.createGain();
+      o.type = "triangle";
+      o.frequency.value = freq || 880;
+      o.connect(g); g.connect(actx.destination);
+      var t0 = actx.currentTime;
+      g.gain.setValueAtTime(0.0001, t0);
+      g.gain.exponentialRampToValueAtTime(vol || 0.16, t0 + 0.015);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + (dur || 0.13));
+      o.start(t0);
+      o.stop(t0 + (dur || 0.13) + 0.03);
+    } catch (e) {}
+  }
+  function beepTick() {
+    /* مبنصفّرش وقت ما المايك بيسجل عشان الصفارة متدخلش التسجيل */
+    if (call && call.on && call.state === "listen") return;
+    beep(900, 0.12, 0.16);
+  }
   /* عداد الدور: قوس بيتناقص حوالين النرد، ولما يخلص النرد بيترمي لوحده */
-  var idle = { t: 0, left: 0 };
+  var idle = { t: 0, left: 0, beeped: 0 };
   /* آخر سطر شرح للحركة التلقائية: بيفضل ظاهر شوية بدل ما يتغيّر فورًا */
   var note = null;
   /* إمكانية تغيير الحركة اللي اختارها البرنامج: بنحتفظ بالحالة قبلها */
@@ -1299,7 +1334,7 @@
     renderDiceFor("p", u.roll);
     pending = u.moves;
     paintMovable(pending);
-    setStatus("choose");
+    if (els.status) els.status.textContent = "";
     busy = false;
     paintDiceState();
     startIdle();
@@ -1328,10 +1363,13 @@
     clearIdle();
     if (!built || !S || S.winner || S.turn !== HUMAN || busy) return;
     idle.left = TURN_SECONDS;
+    idle.beeped = 0;
     paintRing();
     idle.t = setInterval(function () {
       idle.left -= 0.1;
       if (idle.left <= 0) { clearIdle(); autoPlayHuman(); return; }
+      var sec = Math.ceil(idle.left);
+      if (sec <= 3 && sec !== idle.beeped) { idle.beeped = sec; beepTick(); }
       paintRing();
     }, 100);
   }
@@ -1519,6 +1557,8 @@
     if (els.faceC) els.faceC.src = faceOf("c");
     if (els.nameP) els.nameP.textContent = nameOf("p");
     if (els.nameC) els.nameC.textContent = nameOf("c");
+    paintWear("p");
+    paintWear("c");
   }
 
   /* ---------- المحادثة: سجل الرسايل ---------- */
@@ -1708,10 +1748,13 @@
          عشان خانة الكتابة تفضل ظاهرة فوق الكيبورد */
       els.sec.style.paddingBottom = typing ? gap + "px" : "";
       if (els.bodyEl) els.bodyEl.classList.toggle("kb", typing && gap > 30);
+      if (!typing) fitBoard();
     };
     try {
       vv.addEventListener("resize", apply);
       vv.addEventListener("scroll", apply);
+      root.addEventListener("resize", function () { fitBoard(); });
+      root.addEventListener("orientationchange", function () { setTimeout(fitBoard, 250); });
       els.textIn.addEventListener("focus", apply);
       els.textIn.addEventListener("blur", function () { setTimeout(apply, 60); });
     } catch (e) {}
@@ -1799,7 +1842,91 @@
   }
 
   /* ---------- التفاعلات ---------- */
-  var REACTIONS = ["🌹", "❤️", "😂", "👍", "😮", "🔥", "🥚", "🔨", "🍅", "🥾", "💣", "🧦"];
+  /* تفاعلات مرسومة بإيدنا (SVG) — مش إيموجي واتساب */
+  var PROPS = [
+    { id: "shoe", splat: "", svg:
+      '<svg viewBox="0 0 32 32" aria-hidden="true">' +
+        '<ellipse cx="16" cy="17" rx="8" ry="11.4" fill="#474B74" stroke="#9A9FD2" stroke-width="1.3"/>' +
+        '<ellipse cx="16" cy="17.4" rx="5.4" ry="8.4" fill="#353A5C"/>' +
+        '<path d="M10.6 11.6 16 17.2l5.4-5.6" fill="none" stroke="#F3AD54" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/>' +
+      "</svg>" },
+    { id: "egg", splat: "rgba(247,222,120,.92)", svg:
+      '<svg viewBox="0 0 32 32" aria-hidden="true">' +
+        '<path d="M16 3.4c4.6 0 8.6 7.5 8.6 13.3A8.6 8.6 0 0 1 16 25.3a8.6 8.6 0 0 1-8.6-8.6C7.4 10.9 11.4 3.4 16 3.4z" fill="#FBF5E6" stroke="#CFC6B0" stroke-width="1.2"/>' +
+        '<path d="M8 17.6l2.7-1.7 2.5 2.3 2.6-2.3 2.5 2.3 2.6-2.3 2.7 1.7" fill="none" stroke="#E2C169" stroke-width="1.5" stroke-linejoin="round"/>' +
+        '<circle cx="16" cy="20.6" r="3.1" fill="#F5B93F"/>' +
+      "</svg>" },
+    { id: "tomato", splat: "rgba(198,40,40,.85)", svg:
+      '<svg viewBox="0 0 32 32" aria-hidden="true">' +
+        '<circle cx="16" cy="18.4" r="9.2" fill="#D6342F"/>' +
+        '<circle cx="12.4" cy="15" r="3" fill="#E8544E" opacity=".75"/>' +
+        '<path d="M16 9.6l-3.6-2.2 1.7 3.3-3.7.5 3.1 2-1.7 2.9 4.2-1.2 4.2 1.2-1.7-2.9 3.1-2-3.7-.5 1.7-3.3z" fill="#4E9B4A"/>' +
+      "</svg>" },
+    { id: "cake", splat: "rgba(240,150,180,.85)", svg:
+      '<svg viewBox="0 0 32 32" aria-hidden="true">' +
+        '<path d="M6.5 23.5 16 9.5l9.5 14z" fill="#F3D8A8" stroke="#D2B075" stroke-width="1.2" stroke-linejoin="round"/>' +
+        '<path d="M11.4 16.4c1.7 1.5 2.9 0 4.3 1s2.6 0 4.3-1" fill="none" stroke="#E8758F" stroke-width="2.2" stroke-linecap="round"/>' +
+        '<circle cx="16" cy="8.6" r="1.9" fill="#D6342F"/>' +
+      "</svg>" },
+    { id: "rose", splat: "", svg:
+      '<svg viewBox="0 0 32 32" aria-hidden="true">' +
+        '<path d="M16 27.5v-9.2" stroke="#4E9B4A" stroke-width="2.1" stroke-linecap="round"/>' +
+        '<path d="M16.4 22.4c2.4-.6 3.4-2 3.6-3.4-2 .2-3.2 1.2-3.6 3.4z" fill="#4E9B4A"/>' +
+        '<path d="M16 20.4c-3.7 0-6.2-2.3-6.2-5.6 0-3.7 3.1-6.4 6.2-6.4s6.2 2.7 6.2 6.4c0 3.3-2.5 5.6-6.2 5.6z" fill="#D6403C"/>' +
+        '<path d="M12.9 13.9c1.5-1.5 4.7-1.5 6.2 0" stroke="#F07A78" stroke-width="1.6" fill="none" stroke-linecap="round"/>' +
+        '<path d="M13.5 17.1c1.3-1.1 3.7-1.1 5 0" stroke="#F07A78" stroke-width="1.6" fill="none" stroke-linecap="round"/>' +
+      "</svg>" },
+    { id: "heart", splat: "", svg:
+      '<svg viewBox="0 0 32 32" aria-hidden="true">' +
+        '<path d="M16 26.5s-9.2-5.7-9.2-11.9A5.5 5.5 0 0 1 16 11.2a5.5 5.5 0 0 1 9.2 3.4c0 6.2-9.2 11.9-9.2 11.9z" fill="#E0455B"/>' +
+        '<path d="M11.6 12.2c.6-1.4 2.2-1.8 3.2-.9" stroke="#F58C9C" stroke-width="1.5" fill="none" stroke-linecap="round"/>' +
+      "</svg>" }
+  ];
+  var REACTIONS = PROPS.map(function (x) { return x.id; });
+  var PROP_MAP = {};
+  PROPS.forEach(function (x) { PROP_MAP[x.id] = x; });
+
+  /* التفاعل بيفضل على دماغ اللي اترمى عليه لحد ما يتغيّر */
+  var WEAR_KEY = "wanees_ludo_wear";
+  var wear = { p: "", c: "" };
+  function loadWear() {
+    try {
+      var w = JSON.parse(localStorage.getItem(WEAR_KEY) || "{}");
+      wear.p = PROP_MAP[w.p] ? w.p : "";
+      wear.c = PROP_MAP[w.c] ? w.c : "";
+    } catch (e) { wear = { p: "", c: "" }; }
+  }
+  function saveWear() {
+    try { localStorage.setItem(WEAR_KEY, JSON.stringify(wear)); } catch (e) {}
+  }
+  function paintWear(who) {
+    var panel = who === "p" ? els.panelP : els.panelC;
+    var face = who === "p" ? els.faceP : els.faceC;
+    if (!panel || !face) return;
+    var badge = panel.querySelector(".ludo-wear");
+    var prop = PROP_MAP[wear[who]];
+    if (!prop) { if (badge && badge.parentNode) badge.parentNode.removeChild(badge); return; }
+    if (!badge) { badge = el("span", "ludo-wear"); panel.appendChild(badge); }
+    badge.className = "ludo-wear" + (prop.splat ? " splat" : "") + " w-" + prop.id;
+    badge.innerHTML = prop.svg;
+    if (prop.splat) badge.style.setProperty("--splat", prop.splat);
+    /* على دماغه بالظبط: في نص الصورة من فوق */
+    var bw = 30;
+    badge.style.left = (face.offsetLeft + face.offsetWidth / 2 - bw / 2) + "px";
+    badge.style.top = (face.offsetTop - 11) + "px";
+  }
+  function setWear(who, id) {
+    wear[who] = id || "";
+    saveWear();
+    paintWear(who);
+    var panel = who === "p" ? els.panelP : els.panelC;
+    if (panel) {
+      panel.classList.remove("wearhit");
+      void panel.offsetWidth;
+      panel.classList.add("wearhit");
+      setTimeout(function () { panel.classList.remove("wearhit"); }, 520);
+    }
+  }
 
   /* البانل العايم: تفاعلات + ستيكرات في مكان واحد فوق صف الأزرار */
   function showEmojiTab(tab) {
@@ -1843,14 +1970,15 @@
 
   function buildReactions() {
     if (!els.reactRow || els.reactRow.childNodes.length) return;
-    els.reactRow.innerHTML = REACTIONS.map(function (e) {
-      return '<button type="button" class="ludo-react" data-emoji="' + e + '">' + e + "</button>";
+    els.reactRow.innerHTML = REACTIONS.map(function (id) {
+      var pr = PROP_MAP[id] || {};
+      return '<button type="button" class="ludo-react" data-prop="' + id + '" aria-label="' + id + '">' + (pr.svg || "") + "</button>";
     }).join("");
     els.reactRow.addEventListener("click", function (ev) {
-      var b = ev.target && ev.target.closest ? ev.target.closest("[data-emoji]") : null;
+      var b = ev.target && ev.target.closest ? ev.target.closest("[data-prop]") : null;
       if (!b) return;
       closeEmoji();
-      throwReaction(b.getAttribute("data-emoji"));
+      throwReaction(b.getAttribute("data-prop"));
     });
   }
 
@@ -1866,14 +1994,12 @@
 
   /* التفاعل بيطير من دماغ صدام لحد دماغ ونيس، وكل حاجة ليها أثرها */
   var IMPACTS = {
-    "🥚": { splat: "rgba(247,222,120,.92)", size: 52, sparks: 7 },
-    "🍅": { splat: "rgba(198,40,40,.9)", size: 52, sparks: 8 },
-    "💣": { splat: "rgba(255,150,40,.9)", size: 62, sparks: 10, burst: true },
-    "🔨": { spin: -540, size: 42, sparks: 5 },
-    "🥾": { spin: 420, size: 42, sparks: 4 },
-    "🧦": { spin: 30, size: 38 },
-    "🌹": { size: 34 },
-    "❤️": { size: 34 }
+    shoe: { spin: -420, size: 40, sparks: 3 },
+    egg: { splat: "rgba(247,222,120,.92)", size: 48, sparks: 7 },
+    tomato: { splat: "rgba(198,40,40,.9)", size: 48, sparks: 8 },
+    cake: { splat: "rgba(240,150,180,.9)", size: 46, sparks: 6 },
+    rose: { spin: 40, size: 36, sparks: 3 },
+    heart: { size: 36, sparks: 4 }
   };
 
   function spawnSplat(x, y, color, size) {
@@ -1915,23 +2041,29 @@
     }
   }
 
-  function throwAt(fromWho, emoji) {
+  function throwAt(fromWho, id) {
+    var prop = PROP_MAP[id];
+    if (!prop) return;
     var fromEl = fromWho === "c" ? els.faceC : els.faceP;
     var toEl = fromWho === "c" ? els.faceP : els.faceC;
     if (!fromEl || !toEl) return;
     var panelTo = fromWho === "c" ? els.panelP : els.panelC;
+    var targetWho = fromWho === "c" ? "p" : "c";
 
     var from = fromEl.getBoundingClientRect();
     var to = toEl.getBoundingClientRect();
     var sx = from.x + from.width / 2, sy = from.y + from.height / 2;
-    var tx = to.x + to.width / 2, ty = to.y + to.height / 2;
+    /* بنستهدف الدماغ: أعلى صورة اللي اترمى عليه */
+    var tx = to.x + to.width / 2, ty = to.y + to.height * 0.34;
     var dx = tx - sx, dy = ty - sy;
-    var cfg = IMPACTS[emoji] || {};
+    var cfg = IMPACTS[id] || {};
     var spin = cfg.spin || 0;
 
     var fly = el("span", "ludo-fly");
-    fly.textContent = emoji;
-    if (cfg.size) fly.style.fontSize = Math.max(26, Math.round(cfg.size * 0.9)) + "px";
+    fly.innerHTML = prop.svg;
+    var fs = Math.max(26, Math.round((cfg.size || 38) * 0.92));
+    fly.style.width = fs + "px";
+    fly.style.height = fs + "px";
     fly.style.left = sx + "px";
     fly.style.top = sy + "px";
     els.sec.appendChild(fly);
@@ -1969,20 +2101,14 @@
       } catch (e) {}
       setTimeout(function () { if (fly.parentNode) fly.parentNode.removeChild(fly); }, 440);
 
-      /* الإيموجي بيظهر في فقاعة اللي اترمى عليه وبيختفي لوحده — مش بيغيّر حالته */
-      var bub = fromWho === "c" ? els.bubbleP : els.bubbleC;
-      if (bub) {
-        bub.innerHTML = '<span class="ludo-emoji">' + emoji + "</span>";
-        bub.classList.remove("hidden");
-        clearTimeout(bub._hide);
-        bub._hide = setTimeout(function () { bub.classList.add("hidden"); }, 1800);
-      }
+      /* الأثر بيفضل مرسوم على دماغه لحد ما يتغيّر */
+      setWear(targetWho, id);
     };
     if (anim && anim.onfinish) anim.onfinish = done;
     setTimeout(done, 820);
   }
 
-  function throwReaction(emoji) { throwAt("p", emoji); }
+  function throwReaction(id) { throwAt("p", id); }
 
 
   /* ونيس كمان بيرمي لما يتعصب */
@@ -1992,8 +2118,8 @@
     var now = Date.now();
     if (now - lastCThrow < 12000) return;
     lastCThrow = now;
-    var angry = ["🍅", "🥚", "🔨", "🥾", "🧦"];
-    var nice = ["🌹", "❤️", "👏"];
+    var angry = ["tomato", "egg", "shoe"];
+    var nice = ["rose", "heart"];
     var list = kind === "nice" ? nice : angry;
     var e = list[Math.floor(Math.random() * list.length)];
     setTimeout(function () { if (built) throwAt("c", e); }, 450);
@@ -3057,6 +3183,28 @@
 
   /* ---------- الفتح والقفل ---------- */
 
+  /* قياس فعلي: البورد بياخد بالظبط اللي فاضل في الشاشة — مفيش سكرول أبدًا */
+  function fitBoard() {
+    if (!built || !els.board || !els.bodyEl || !els.inner || !els.sec) return;
+    if (document.activeElement === els.textIn) return;   /* الكيبورد مفتوح */
+    var vv = root.visualViewport;
+    var h = (vv && vv.height) || root.innerHeight || 0;
+    if (h) els.sec.style.height = Math.round(h) + "px";
+    var cs = getComputedStyle(els.bodyEl);
+    var padV = (parseFloat(cs.paddingTop) || 0) + (parseFloat(cs.paddingBottom) || 0);
+    var gap = parseFloat(getComputedStyle(els.inner).rowGap || "0") || 0;
+    var others = 0, n = 0, i, kids = els.inner.children;
+    for (i = 0; i < kids.length; i++) {
+      if (kids[i] === els.board) continue;
+      if (!kids[i].offsetParent) continue;
+      var rh = kids[i].getBoundingClientRect().height;
+      if (rh > 0) { others += rh; n++; }
+    }
+    var avail = els.bodyEl.clientHeight - padV - others - gap * n - 4;
+    var maxW = Math.min(430, els.bodyEl.clientWidth - 24);
+    els.board.style.width = Math.round(Math.max(140, Math.min(avail, maxW))) + "px";
+  }
+
   function open() {
     build();
     refreshTexts();
@@ -3077,6 +3225,8 @@
     }
     els.sec.classList.add("open");
     els.sec.setAttribute("aria-hidden", "false");
+    fitBoard();
+    setTimeout(fitBoard, 60);
     if (S && !S.winner && S.turn === HUMAN) startIdle();
   }
 
