@@ -223,3 +223,106 @@
   grid-auto-rows:minmax(0,1fr) !important}
 .sec{height:100% !important; aspect-ratio:auto !important; align-self:stretch !important}
 .sec.wide{height:auto !important; aspect-ratio:auto !important; min-height:104px !important}
+
+/* ===== فجوة شاشة الدخول: المحتوى يتوزع على الشاشة كلها ===== */
+.screen.auth .auth-inner{
+  min-height:100% !important; justify-content:space-between !important;
+  padding:18px 0 max(18px, env(safe-area-inset-bottom)) !important; gap:0 !important;
+}
+.screen.auth .auth-logo{margin:12px auto 10px !important}
+.screen.auth .auth-legal{margin-top:14px !important}
+.screen.auth .auth-foot{margin-top:6px !important}
+
+/* ===== سكين الشاشات الداخلية بنفس لغة الرئيسية ===== */
+.app{
+  background:
+    radial-gradient(120% 70% at 50% -10%, rgba(243,173,84,.13), transparent 60%),
+    radial-gradient(90% 60% at 90% 110%, rgba(196,86,143,.10), transparent 65%),
+    linear-gradient(180deg,#171208 0%, #100D09 42%, #0A0806 100%) !important;
+}
+.topbar{
+  background:linear-gradient(180deg, rgba(28,22,14,.96), rgba(18,15,11,.80)) !important;
+  border-bottom:1px solid rgba(243,173,84,.16) !important;
+  box-shadow:0 18px 30px -24px #000 !important;
+  backdrop-filter:saturate(1.1) blur(10px);
+}
+.topbar .icon-btn,.topbar .stranger-btn{
+  background:linear-gradient(180deg,#221B12,#15110B) !important;
+  border:1px solid rgba(243,173,84,.20) !important; color:#F3D9A8 !important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.07), 0 10px 18px -14px rgba(0,0,0,.95) !important;
+}
+.topbar .who h1{color:#FFF3DC !important; text-shadow:0 2px 10px rgba(0,0,0,.6)}
+.topbar .who p{color:rgba(243,173,84,.72) !important}
+.topbar .avatar{
+  box-shadow:0 0 0 1px rgba(243,173,84,.35), 0 10px 20px -12px rgba(243,173,84,.55) !important;
+}
+
+/* الرسائل */
+.msg .bubble{
+  background:linear-gradient(178deg,#1E1912 0%,#12100B 60%,#0C0A08 100%) !important;
+  border:1px solid rgba(243,173,84,.16) !important;
+  border-radius:22px !important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.07), 0 18px 30px -22px rgba(0,0,0,.98) !important;
+  color:#F3EAD8 !important;
+}
+.msg:not(.bot) .bubble{
+  background:linear-gradient(180deg,#F7C46A 0%,#E0A03C 55%,#C88A2A 100%) !important;
+  border:1px solid rgba(255,220,160,.55) !important;
+  color:#2A1B06 !important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.45), 0 16px 26px -18px rgba(243,173,84,.65) !important;
+}
+.msg .meta{color:rgba(243,234,216,.42) !important}
+
+/* شريط المواد وأزرار المذاكرة */
+.subjects-bar,.study-btn{
+  background:
+    radial-gradient(80% 60% at 50% 0%, rgba(243,173,84,.16), transparent 70%),
+    linear-gradient(180deg,#1D1811 0%,#100D09 100%) !important;
+  border:1px solid rgba(243,173,84,.18) !important;
+  color:#F6E8CF !important; border-radius:20px !important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.07), 0 16px 26px -20px rgba(0,0,0,.95) !important;
+}
+.subjects-bar svg,.study-btn{color:inherit}
+.subjects-bar .chev{color:rgba(243,173,84,.75) !important}
+
+/* صندوق الكتابة */
+.composer{
+  background:linear-gradient(180deg, rgba(24,19,13,.92), rgba(12,10,7,.98)) !important;
+  border-top:1px solid rgba(243,173,84,.14) !important;
+  box-shadow:0 -18px 30px -26px #000 !important;
+}
+.input-wrap{
+  background:linear-gradient(180deg,#211B12 0%,#13100B 100%) !important;
+  border:1px solid rgba(243,173,84,.20) !important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.06), inset 0 -1px 0 rgba(0,0,0,.5) !important;
+}
+.input-wrap textarea{color:#F6EBD6 !important}
+.input-wrap textarea::placeholder{color:rgba(246,235,214,.40) !important}
+.composer .round-btn{
+  background:linear-gradient(180deg,#221B12,#14110B) !important;
+  border:1px solid rgba(243,173,84,.20) !important; color:#F3D9A8 !important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.07), 0 10px 18px -14px rgba(0,0,0,.95) !important;
+}
+.composer .send-btn{
+  background:linear-gradient(180deg,#F9CB77 0%,#E0A03C 60%,#C98A2A 100%) !important;
+  color:#2A1B06 !important; border:1px solid rgba(255,224,170,.6) !important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.5), 0 14px 24px -14px rgba(243,173,84,.75) !important;
+}
+
+/* لوجو ونيس المجسّم صغير في هيدر الشات (بدل أيقونة التطبيق الافتراضية فقط) */
+.topbar .avatar img[src*="icon-192"]{
+  content:url("img/logo-cut.png") !important;
+  object-fit:contain !important; padding:2px; background:#120F0A;
+}
+.topbar .avatar{background:#120F0A !important}
+/* لمسة دفء على فقاعة ونيس */
+.msg.bot .bubble{
+  background:
+    radial-gradient(90% 70% at 50% 0%, rgba(243,173,84,.10), transparent 72%),
+    linear-gradient(178deg,#1F1A12 0%,#12100B 62%,#0C0A08 100%) !important;
+}
+
+/* نقطة الحالة على الأفاتار: تظهر بس لما يكون فيه حالة فعلية */
+.presence{opacity:0 !important; transition:opacity .2s ease}
+.presence.on,.presence.mock{opacity:1 !important}
+.presence{box-shadow:0 0 0 2px #120F0A !important}

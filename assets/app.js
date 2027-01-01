@@ -168,7 +168,7 @@
      ========================================================== */
 
   var APP_VERSION = "1.0";
-  var BUILD = 197;                    /* بيتزوّد مع كل زيب */
+  var BUILD = 198;                    /* بيتزوّد مع كل زيب */
 
   /* سجل التحديثات: الأحدث فوق. زوّد سطر واحد في الأول لكل تحديث. */
   /* سجل التحديثات: إدخال واحد نضيف — التطبيق لسه بيتعرض لأول مرة،
@@ -1286,8 +1286,8 @@
     try { en = window.WaneesI18n && window.WaneesI18n.getLang && window.WaneesI18n.getLang() === "en"; } catch (e) {}
     /* ١٨٧: ونيس بقى مساعد مذاكرة للمرحلة الابتدائية */
     wrap.innerHTML = '<div class="bubble">' + (en
-      ? ("Hi 🤍 I'm " + escapeHtml(appName()) + ", your study helper for primary school. Where shall we start?")
-      : ("أهلًا بك 🤍 أنا ونيس، مساعدك في مذاكرة المرحلة الابتدائية. من أين نبدأ؟")) + "</div>";
+      ? ("Hi, I'm " + escapeHtml(appName()) + ", your study helper for primary school. Where shall we start?")
+      : ("أهلًا بك في ونيس، مساعدك في مذاكرة المرحلة الابتدائية. من أين نبدأ؟")) + "</div>";
     els.messages.appendChild(wrap);
   }
 
