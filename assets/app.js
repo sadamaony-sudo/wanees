@@ -167,7 +167,7 @@
      ========================================================== */
 
   var APP_VERSION = "1.0";
-  var BUILD = 144;                    /* بيتزوّد مع كل زيب */
+  var BUILD = 150;                    /* بيتزوّد مع كل زيب */
 
   /* سجل التحديثات: الأحدث فوق. زوّد سطر واحد في الأول لكل تحديث. */
   /* سجل التحديثات: إدخال واحد نضيف — التطبيق لسه بيتعرض لأول مرة،
@@ -717,20 +717,22 @@
       var s = JSON.parse(raw);
       if (!s || !s.token) { localStorage.removeItem(SESSION_KEY); return null; }
       if (!sessionAlive(s)) {
-        /* جلسة ميتة: بنمسحها فورًا بدل ما التطبيق يفتح على حساب ميت */
-        localStorage.removeItem(SESSION_KEY);
+        /* ١٥٠: بدل ما نمسحها فورًا، بنسيبها ونجرّب تجديد صامت مرة واحدة.
+           لو التجديد فشل ساعتها بس بنعرض شاشة الدخول. */
         sessionExpiredAtBoot = true;
-        return null;
+        return s;
       }
       return s;
     } catch (e) { return null; }
   }
 
+  var lastGoodSess = null;   /* ١٥٠: آخر جلسة سليمة — بنستخدمها للتحقق قبل تسجيل الخروج */
   function saveSession(sess) {
     try {
       if (sess) localStorage.setItem(SESSION_KEY, JSON.stringify(sess));
       else localStorage.removeItem(SESSION_KEY);
     } catch (e) {}
+    lastGoodSess = sess || null;
     T.setSession(sess);
   }
 
@@ -8828,6 +8830,28 @@
 
   /* الجلسة خلصت في أي وقت: بنمسحها، بنقفل أي مكالمة شغالة، وبنعرض
      شاشة الدخول بجملة واضحة — مش رسالة عامة. */
+  /* ١٥٠: 401 واحد ما يسوّاش خروج. بنتأكد من /api/me الأول —
+     لو التوكن لسه شغال بنرجّع الجلسة، ولو مرفوض بنخرج بجد. */
+  var authVerifyBusy = false;
+  function verifySessionThenLogout() {
+    if (authVerifyBusy) return;
+    var sess = lastGoodSess;
+    var base = "";
+    try { base = T.backend ? T.backend() : ""; } catch (e) { base = ""; }
+    if (!sess || !sess.token || !base) { sessionLost(); return; }
+    authVerifyBusy = true;
+    fetch(base + "/api/me", { headers: { Authorization: "Bearer " + sess.token } })
+      .then(function (r) { return r.status; })
+      .catch(function () { return 0; })
+      .then(function (st) {
+        authVerifyBusy = false;
+        if (st === 401 || st === 403) { sessionLost(); return; }
+        /* لسه شغالة: بنرجّعها مكانها بدل ما نطلّع المستخدم من غير سبب */
+        saveSession(sess);
+        try { applyTransportConfig(); applyConvoAdapter(); } catch (e) {}
+      });
+  }
+
   function sessionLost(message) {
     pendingAuthMsg = message || AUTH_EXPIRED_MSG;
     try { localStorage.removeItem(SESSION_KEY); } catch (e) {}
@@ -9599,7 +9623,13 @@
           quotaResetIfNewDay();
           paintQuota();
           /* أي 401 من أي نداء = الجلسة خلصت */
-          try { T.onAuthLost(function () { sessionLost(); }); } catch (e) {}
+          try { T.onAuthLost(function () { verifySessionThenLogout(); }); } catch (e) {}
+          /* ١٥٠: جلسة عدّى وقتها وهي متخزنة؟ بنجرّب تجديد صامت قبل ما نطلب دخول */
+          if (sess && sessionExpiredAtBoot) {
+            renewSession().then(function (r) {
+              if (!r || !r.token) { try { sessionLost(); } catch (e2) {} }
+            }).catch(function () { try { sessionLost(); } catch (e3) {} });
+          }
           /* لو الجلسة قربت تخلص، بنجددها في السكات من غير ما نزعج حد */
           if (sess) {
             var exp0 = sessionExpiry(sess);
