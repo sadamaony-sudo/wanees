@@ -366,7 +366,7 @@
     modeVoice: ["صوت", "Voice"],
     modeText: ["كتابة", "Text"],
     modeHint: ["وضع الرد", "Reply mode"],
-    textPh: ["اكتب لونيس…", "Type to Wanees…"],
+    textPh: ["اكتب…", "Type…"],
     send: ["إرسال", "Send"],
     speedTitle: ["سرعة آخر رد", "Last reply timing"],
     speedNone: ["لسه مفيش قياس. اتكلم أو اكتب مرة وهيتسجل هنا.", "No reading yet. Talk or type once and it will show here."],
@@ -839,8 +839,18 @@
     els.chatBtn.addEventListener("click", function () { openSheet("chat"); });
     els.chatClose.addEventListener("click", closeSheets);
     els.pingBtn.addEventListener("click", measureTts);
+    watchViewport();
     els.textIn.addEventListener("keydown", function (ev) {
       if (ev.key === "Enter") { ev.preventDefault(); sendTyped(); }
+    });
+    /* لو الكيبورد فتح، نرفع الخانة لفوق عشان تفضل باينة */
+    els.textIn.addEventListener("focus", function () {
+      setTimeout(function () {
+        try { els.textIn.scrollIntoView({ block: "center", behavior: "smooth" }); } catch (e) {}
+      }, 280);
+    });
+    els.textIn.addEventListener("blur", function () {
+      if (els.sec) els.sec.style.paddingBottom = "";
     });
     els.sheetClose.addEventListener("click", closeSheets);
     els.newBtn.addEventListener("click", function () { closeSheets(); startNew(); });
@@ -1335,6 +1345,20 @@
       els.pingBtn.disabled = false;
       els.pingBtn.textContent = T("pingErr");
     });
+  }
+
+  /* الكيبورد بيصغّر الشاشة على الموبايل — بنسيب مساحة تحته عشان الخانة تفضل ظاهرة */
+  function watchViewport() {
+    var vv = root.visualViewport;
+    if (!vv || !els.sec) return;
+    var apply = function () {
+      var gap = Math.max(0, (root.innerHeight || 0) - vv.height - vv.offsetTop);
+      if (document.activeElement === els.textIn) els.sec.style.paddingBottom = gap + "px";
+    };
+    try {
+      vv.addEventListener("resize", apply);
+      vv.addEventListener("scroll", apply);
+    } catch (e) {}
   }
 
   /* ---------- وضع الرد: صوت أو كتابة ---------- */
