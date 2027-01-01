@@ -168,7 +168,7 @@
      ========================================================== */
 
   var APP_VERSION = "1.0";
-  var BUILD = 192;                    /* بيتزوّد مع كل زيب */
+  var BUILD = 193;                    /* بيتزوّد مع كل زيب */
 
   /* سجل التحديثات: الأحدث فوق. زوّد سطر واحد في الأول لكل تحديث. */
   /* سجل التحديثات: إدخال واحد نضيف — التطبيق لسه بيتعرض لأول مرة،
@@ -3086,7 +3086,8 @@
     call.speaking = true;
     callState("بيفكر...", "thinking");
     var t0 = Date.now();
-    var history = historyForModel(20).concat(call.history);
+    /* ١٩٢: وضع المكالمة زي الشات — آخر ٨ رسائل بس */
+    var history = historyForModel(8).concat(call.history);
     var messages = P.buildMessages({
       text: text,
       settings: Object.assign({}, state.settings, { length: "short", dialect: promptLang() }),
@@ -7221,6 +7222,12 @@
     var ci = $("strangerCodeInvalidPanel");
     var lk = $("strangerLinkPanel");
     var bn = $("strangerBannedPanel");
+    var wn = $("strangerWarnPanel");
+    var ag = $("strangerAgePanel");
+    var yg = $("strangerYoungPanel");
+    if (wn) wn.classList.toggle("hidden", kind !== "warn");
+    if (ag) ag.classList.toggle("hidden", kind !== "age");
+    if (yg) yg.classList.toggle("hidden", kind !== "young");
     if (bn) bn.classList.toggle("hidden", kind !== "banned");
     if (w) w.classList.toggle("hidden", kind !== "wait");
     if (iv) iv.classList.toggle("hidden", kind !== "invite");
@@ -7231,7 +7238,7 @@
     if (lk) lk.classList.toggle("hidden", kind !== "link");
     /* «غريب آخر» مالوش لازمة وانت لسه مربطتش */
     var nx = $("strangerNext");
-    if (nx) nx.classList.toggle("hidden", kind === "link");
+    if (nx) nx.classList.toggle("hidden", kind === "link" || kind === "warn" || kind === "age" || kind === "young");
   }
 
   function inviteExpired() {
@@ -7871,6 +7878,100 @@
     }
   }
 
+  /* ===== ١٩٣: تحذير قبل أول دخول + بوابة السن =====
+     السيرفر بيقول need_age / too_young، والتطبيق بيعرض الخانة ويبعت السن
+     وبعدها بيكمّل الاتصال. الفحص قبل الاتصال عشان الرسالة تبان من الأول. */
+  var STRANGER_WARN_KEY = "wanees.stranger.warned";
+
+  function strangerWarned() {
+    try { return window.localStorage.getItem(STRANGER_WARN_KEY) === "1"; } catch (e) { return false; }
+  }
+
+  function strangerWarnOk() {
+    try { window.localStorage.setItem(STRANGER_WARN_KEY, "1"); } catch (e) {}
+    openStranger();
+  }
+
+  function strangerApi(method, path, body) {
+    var base = T.backend();
+    var sess = T.getSession && T.getSession();
+    if (!base) return Promise.reject({ status: 0, code: "no-backend" });
+    if (!sess || !sess.token) return Promise.reject({ status: 401, code: "no-session" });
+    var opts = { method: method, headers: { Authorization: "Bearer " + sess.token } };
+    if (body) {
+      opts.headers["Content-Type"] = "application/json";
+      opts.body = JSON.stringify(body);
+    }
+    return fetch(base + path, opts).then(function (res) {
+      return res.text().then(function (t) {
+        var j = {};
+        try { j = JSON.parse(t) || {}; } catch (e) { j = {}; }
+        return { status: res.status, ok: res.ok, data: j };
+      });
+    });
+  }
+
+  /* رد السيرفر ممكن يجي بأكتر من شكل — بنقرا كل الاحتمالات */
+  function entryVerdict(res) {
+    var j = (res && res.data) || {};
+    var marks = [j.error, j.code, j.reason, j.status, j.state, j.result];
+    for (var i = 0; i < marks.length; i++) {
+      var v = String(marks[i] || "").toLowerCase();
+      if (v === "need_age") return "need_age";
+      if (v === "too_young" || v === "under_16") return "too_young";
+    }
+    if (j.need_age === true || j.needAge === true) return "need_age";
+    if (j.too_young === true || j.under_16 === true || j.underAge === true) return "too_young";
+    return "";
+  }
+
+  function strangerEntryCheck() {
+    return strangerApi("GET", "/api/stranger/entry").then(function (res) {
+      if (res.status === 401) return "auth";
+      return entryVerdict(res);
+    }).catch(function () { return ""; });   /* الشبكة وقعت: بنكمّل زي الأول */
+  }
+
+  function strangerAgeShow(msg) {
+    if (!strangerOpen) return;
+    var e = $("strangerAgeErr");
+    if (e) { e.textContent = msg || ""; e.classList.toggle("hidden", !msg); }
+    strangerState("waiting");
+    strangerPanels("age");
+    var inp = $("strangerAgeInput");
+    if (inp) setTimeout(function () { try { inp.focus(); } catch (er) {} }, 120);
+  }
+
+  function strangerYoungShow() {
+    if (!strangerOpen) return;
+    try { window.WaneesStranger.stop(); } catch (e) {}
+    strangerState("waiting");
+    strangerPanels("young");
+  }
+
+  function strangerAgeSubmit() {
+    var inp = $("strangerAgeInput");
+    var v = parseInt((inp && inp.value) || "", 10);
+    if (!isFinite(v) || v < 5 || v > 100) { strangerAgeShow("اكتب سنك بالأرقام."); return; }
+    var btn = $("strangerAgeOk");
+    if (btn) { btn.disabled = true; btn.textContent = "لحظة..."; }
+    var restore = function () { if (btn) { btn.disabled = false; btn.textContent = "متابعة"; } };
+    strangerApi("POST", "/api/profile/age", { age: v }).then(function (res) {
+      if (entryVerdict(res) === "too_young") { restore(); strangerYoungShow(); return; }
+      if (!res.ok && res.status !== 409) {
+        restore();
+        strangerAgeShow(String((res.data && (res.data.message || res.data.error)) || "لم نستطع حفظ السن الآن. حاول مرة أخرى."));
+        return;
+      }
+      restore();
+      if (inp) inp.value = "";
+      openStranger();            /* يعيد الفحص ويبدأ الاتصال */
+    }).catch(function () {
+      restore();
+      strangerAgeShow("لم نستطع الوصول للسيرفر. حاول مرة أخرى.");
+    });
+  }
+
   function openStranger() {
     var S = window.WaneesStranger;
     if (!S) { toast("هذا القسم غير متاح الآن."); return; }
@@ -7907,6 +8008,14 @@
       strangerPanels("link");
       return;
     }
+    if (!strangerWarned()) {
+      gateReset();
+      waitText = "";
+      hideWaitCode();
+      strangerState("waiting");
+      strangerPanels("warn");
+      return;
+    }
     gateReset();
     if (!pendingInviteCode) {
       inviteClear();
@@ -7921,6 +8030,11 @@
     var scr = $("strangerScreen");
     scr.classList.add("open");
     scr.setAttribute("aria-hidden", "false");
+    strangerEntryCheck().then(function (verdict) {
+      if (verdict === "need_age") { strangerAgeShow(""); return; }
+      if (verdict === "too_young") { strangerYoungShow(); return; }
+      if (verdict === "auth") { closeStranger(); sessionLost(AUTH_EXPIRED_MSG); return; }
+      if (!strangerOpen) return;
     S.start({
       invite: pendingInviteCode || "",
       vip: function () { try { return vipActive(); } catch (e) { return false; } },
@@ -7977,7 +8091,18 @@
           closeStranger();
           sessionLost("انتهى وقت الجلسة. سجّل الدخول مرة أخرى للعودة إلى «غريب».");
         }
+      },
+      /* ١٩٣: السيرفر قفل بـneed_age / under_16 */
+      needAge: function () { strangerAgeShow(""); },
+      underAge: strangerYoungShow,
+      ageOrLink: function () {
+        strangerEntryCheck().then(function (v) {
+          if (v === "need_age") strangerAgeShow("");
+          else if (v === "too_young") strangerYoungShow();
+          else strangerLinkRequired();
+        });
       }
+    });
     });
   }
 
@@ -8037,6 +8162,16 @@
     if (!inp) return;
     var text = (inp.value || "").trim();
     if (!text) return;
+    /* ١٩٣: الفلتر في المتصفح قبل التشفير — السيرفر مش شايف النص */
+    try {
+      var chk = window.WaneesStranger.checkText ? window.WaneesStranger.checkText(text) : null;
+      if (chk && chk.ok === false) {
+        strangerSys("هذه الرسالة غير مسموحة هنا.");
+        inp.value = "";
+        paintSendState();
+        return;
+      }
+    } catch (e0) {}
     var ok = false;
     try { ok = window.WaneesStranger.say(text); } catch (e) { ok = false; }
     if (!ok) { toast("لا يوجد أحد متصل الآن."); return; }
@@ -9110,6 +9245,21 @@
     });
     var bok = $("strangerBannedOk");
     if (bok) bok.addEventListener("click", function () { closeStranger(); });
+    /* ١٩٣: تحذير قبل الدخول + السن */
+    var wok = $("strangerWarnOk");
+    if (wok) wok.addEventListener("click", strangerWarnOk);
+    var wbk = $("strangerWarnBack");
+    if (wbk) wbk.addEventListener("click", closeStranger);
+    var aok = $("strangerAgeOk");
+    if (aok) aok.addEventListener("click", strangerAgeSubmit);
+    var abk = $("strangerAgeBack");
+    if (abk) abk.addEventListener("click", closeStranger);
+    var ybk = $("strangerYoungBack");
+    if (ybk) ybk.addEventListener("click", closeStranger);
+    var ain = $("strangerAgeInput");
+    if (ain) ain.addEventListener("keydown", function (e) {
+      if (e.key === "Enter") { e.preventDefault(); strangerAgeSubmit(); }
+    });
     var rc = $("reportCancel");
     if (rc) rc.addEventListener("click", closeReport);
     var rs = $("reportSend");

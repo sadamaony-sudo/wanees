@@ -181,9 +181,64 @@ window.WaneesStranger = (function () {
     } catch (e) { return ""; }
   }
 
+  /* ١٩٣: آخر رد من السيرفر عن السن — بيحدد إزاي نفسّر قفل 4403 */
+  var ageState = "";
+
   function send(obj) {
     if (!ws || ws.readyState !== 1) return false;
     try { ws.send(JSON.stringify(obj)); return true; } catch (e) { return false; }
+  }
+
+  /* ---------- فلتر الكلام (١٩٣) ----------
+     «غريب» مشفّر من طرف لطرف، فالسيرفر مش شايف النص — الفلتر لازم يبقى هنا
+     في المتصفح قبل التشفير. ده بيمنع المستخدم العادي، مش اللي بيعدّل الكود. */
+  var F_PHONE = /(?:\d[\s\-.\u0640]*){9,}/;
+  var F_LINK = /(https?:\/\/|www\.|wa\.me|t\.me|telegram\.|@[A-Za-z0-9_]{4,})/i;
+  var F_MAIL = /[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}/;
+  var F_BAD = ["كس", "كسم", "كسمك", "زبي", "زب", "طيز", "نيك", "نياك", "متناك", "منيك",
+    "شرموط", "شرموطه", "عرص", "خول", "لبوه", "قحبه", "عاهر", "عاهره", "سكس", "سيكس",
+    "جنس", "جنسي", "جنسيه", "بورن", "porn", "nude", "nudes", "sex", "sexting", "xxx"];
+  var F_BAD_SUB = ["شرموط", "متناك", "قحبه", "عاهر", "سكس", "بورن"];
+  var F_ADDR = ["شارع", "عماره", "شقه", "الدور", "مدخل", "فيلا", "كمبوند", "بلوك",
+    "عنواني", "عنوانك", "بسكن", "ساكن", "اسكن"];
+
+  function normWord(s) {
+    return String(s || "")
+      .replace(/[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED]/g, "")
+      .replace(/[أإآٱ]/g, "ا").replace(/ى/g, "ي").replace(/ة/g, "ه")
+      .replace(/ؤ/g, "و").replace(/ئ/g, "ي").replace(/\u0640/g, "")
+      .toLowerCase();
+  }
+
+  var BAD_SET = null, BAD_SUB = null, ADDR_SET = null;
+  function buildSets() {
+    if (BAD_SET) return;
+    BAD_SET = {}; BAD_SUB = []; ADDR_SET = {};
+    var i;
+    for (i = 0; i < F_BAD.length; i++) BAD_SET[normWord(F_BAD[i])] = 1;
+    for (i = 0; i < F_BAD_SUB.length; i++) BAD_SUB.push(normWord(F_BAD_SUB[i]));
+    for (i = 0; i < F_ADDR.length; i++) ADDR_SET[normWord(F_ADDR[i])] = 1;
+  }
+
+  /* بيرجع {ok:true} أو {ok:false, why} */
+  function checkText(text) {
+    var raw = String(text || "");
+    if (!raw.trim()) return { ok: true };
+    var ascii = raw.replace(/[٠-٩]/g, function (d) { return String(d.charCodeAt(0) - 0x0660); });
+    if (F_PHONE.test(ascii)) return { ok: false, why: "phone" };
+    if (F_LINK.test(raw)) return { ok: false, why: "link" };
+    if (F_MAIL.test(raw)) return { ok: false, why: "email" };
+    buildSets();
+    var n = normWord(raw), i;
+    for (i = 0; i < BAD_SUB.length; i++) if (n.indexOf(BAD_SUB[i]) >= 0) return { ok: false, why: "word" };
+    var toks = n.split(/[^\p{L}\p{N}]+/u);
+    for (i = 0; i < toks.length; i++) {
+      var t = toks[i];
+      if (!t) continue;
+      if (BAD_SET[t]) return { ok: false, why: "word" };
+      if (ADDR_SET[t]) return { ok: false, why: "address" };
+    }
+    return { ok: true };
   }
 
   /* ---------- الدعوة: لينك لصاحبك ----------
@@ -458,6 +513,16 @@ window.WaneesStranger = (function () {
       setConnected(false);
       return;
     }
+    if (t === "need_age") {
+      ageState = "need_age";
+      if (ui.needAge) ui.needAge();
+      return;
+    }
+    if (t === "under_16" || t === "too_young") {
+      ageState = "too_young";
+      if (ui.underAge) ui.underAge();
+      return;
+    }
     if (t === "media_locked") {
       /* السيرفر رفض الوسائط: الحساب غير مشترك */
       if (ui.mediaLocked) ui.mediaLocked();
@@ -713,11 +778,16 @@ window.WaneesStranger = (function () {
       switching = false;
       if (!running) return;
       if (ev && ev.code === 4403) {
-        /* link_required: مفيش طابور لغير المربوط */
+        /* ١٩٣: 4403 بقى بيقفل كمان لما السن مطلوب أو أقل من ١٦.
+           بنفسّر القفل حسب آخر فريم جه من السيرفر، ولو مفيش فريم
+           بنسأل السيرفر نفسه قبل ما نفترض إنه حساب مش مربوط. */
         running = false;
         stopPing();
         inRoom = false;
         setConnected(false);
+        if (ageState === "too_young") { if (ui.underAge) ui.underAge(); return; }
+        if (ageState === "need_age") { if (ui.needAge) ui.needAge(); return; }
+        if (ui.ageOrLink) { ui.ageOrLink(); return; }
         if (ui.linkRequired) ui.linkRequired();
         return;
       }
@@ -759,6 +829,7 @@ window.WaneesStranger = (function () {
   function start(opts) {
     ui = opts || {};
     running = true;
+    ageState = "";
     askGeo();
     inviteCode = String(ui.invite || "").trim().toUpperCase().slice(0, 40);
     setConnected(false);
@@ -819,6 +890,7 @@ window.WaneesStranger = (function () {
   function say(text) {
     var body = String(text || "").trim().slice(0, 1200);
     if (!body || !keyReady) return false;
+    if (!checkText(body).ok) return false;      /* ١٩٣: ممنوع يخرج مشفّر */
     queueOp({ t: "text", text: body, id: nextId() });
     typingStop();
     return true;
@@ -1034,6 +1106,7 @@ window.WaneesStranger = (function () {
     if (myCodeReq) { clearTimeout(myCodeReq.timer); myCodeReq.reject(new Error("stopped")); myCodeReq = null; }
     setConnected(false);
     inviteCode = "";
+    ageState = "";
     ui = {};
     peers = 0; role = ""; myId = ""; roomId = ""; peerUid = "";
   }
@@ -1057,6 +1130,7 @@ window.WaneesStranger = (function () {
     cancelInvite: cancelInvite,
     joinWithCode: joinWithCode,
     moveTo: moveTo,
+    checkText: checkText,
     hasInvite: function () { return !!inviteCode; },
     isRunning: function () { return running; },
     isConnected: function () { return connected; },
