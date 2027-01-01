@@ -168,7 +168,7 @@
      ========================================================== */
 
   var APP_VERSION = "1.0";
-  var BUILD = 207;                    /* بيتزوّد مع كل زيب */
+  var BUILD = 208;                    /* بيتزوّد مع كل زيب */
 
   /* سجل التحديثات: الأحدث فوق. زوّد سطر واحد في الأول لكل تحديث. */
   /* سجل التحديثات: إدخال واحد نضيف — التطبيق لسه بيتعرض لأول مرة،
@@ -4262,7 +4262,7 @@
      الدرس بيفتح شاشة شرح وأسئلة، وفيها زرار يبعت للسيرفر:
      «اشرحلي درس [العنوان] — [المرحلة] [الصف]».
      ========================================================== */
-  var SUBJ = { data: null, view: "stages", stage: "", grade: 0, subject: "", major: "", lessonId: "", loading: false };
+  var SUBJ = { data: null, content: null, view: "stages", stage: "", grade: 0, subject: "", major: "", lessonId: "", loading: false };
 
   var SUBJ_STAGES = [
     { id: "primary", name: "ابتدائي", grades: [1, 2, 3, 4, 5, 6] },
@@ -4365,12 +4365,19 @@
 
   function subjLessonFill(l) {
     if (!l) return "";
-    var pts = (l.steps || []).slice(0, 4).map(function (st) {
-      var t = subjTrimSent(st.t, 96);
-      return '<li><b>' + escapeHtml(st.h || "") + "</b>" + (t ? "<span>" + escapeHtml(t) + "</span>" : "") + "</li>";
-    }).join("");
-    var q = (l.questions || [])[0];
+    var w = (SUBJ.content && SUBJ.content[String(l.id)]) || null;
+    var learn = (w && w.learn) ? String(w.learn) : "";
+    var pts = (w && w.points && w.points.length)
+      ? w.points.slice(0, 4).map(function (pt) {
+          return "<li><span>" + escapeHtml(String(pt)) + "</span></li>";
+        }).join("")
+      : (l.steps || []).slice(0, 4).map(function (st) {
+          var t = subjTrimSent(st.t, 96);
+          return '<li><b>' + escapeHtml(st.h || "") + "</b>" + (t ? "<span>" + escapeHtml(t) + "</span>" : "") + "</li>";
+        }).join("");
+    var q = (w && w.qa && w.qa.q) ? w.qa : (l.questions || [])[0];
     return '<div class="card lesson-fill">' +
+      (learn ? '<h3>ماذا ستتعلم</h3><p class="lesson-goal">' + escapeHtml(learn) + "</p>" : "") +
       (pts ? '<h3>أهم النقاط</h3><ul class="lesson-points">' + pts + "</ul>" : "") +
       (q ? '<h3>سؤال للتأكد</h3><p class="lesson-ask-q">' + escapeHtml(q.q || "") + "</p>" +
         '<button class="ghost-btn" type="button" data-show-a="1">اعرض الإجابة</button>' +
@@ -4400,16 +4407,21 @@
 
   function subjLoad() {
     SUBJ.loading = true;
-    fetch("assets/lessons.json?v=" + BUILD, { cache: "no-store" })
+    var pLessons = fetch("assets/lessons.json?v=" + BUILD, { cache: "no-store" })
       .then(function (r) { return r.ok ? r.json() : null; })
       .then(function (j) {
         SUBJ.data = (j && j.lessons && j.lessons.length) ? j : { lessons: [] };
       })
-      .catch(function () { SUBJ.data = { lessons: [] }; })
-      .then(function () {
-        SUBJ.loading = false;
-        subjPaint();
-      });
+      .catch(function () { SUBJ.data = { lessons: [] }; });
+    /* ٢٠٨: النصوص المكتوبة هي الأساس. لو الملف مش موجود أو فشل، بنرجع للمولّد. */
+    var pContent = fetch("assets/lessons-content.json?v=" + BUILD, { cache: "no-store" })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (j) { SUBJ.content = (j && j.lessons) ? j.lessons : {}; })
+      .catch(function () { SUBJ.content = {}; });
+    return Promise.all([pLessons, pContent]).then(function () {
+      SUBJ.loading = false;
+      subjPaint();
+    });
   }
 
   function subjCards(items, attr) {
