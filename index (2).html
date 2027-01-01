@@ -87,7 +87,8 @@
 <link rel="apple-touch-icon" href="icons/apple-touch-icon-180.png">
 <script>try{if(localStorage.getItem("wanees_theme")==="light")document.documentElement.setAttribute("data-theme","light");}catch(e){}</script>
 <style>html{background:#0C0C18}html[data-theme="light"]{background:#FBF6EC}</style>
-<link rel="stylesheet" href="assets/styles.css?v=142">
+<link rel="stylesheet" href="assets/styles.css?v=195">
+<link rel="stylesheet" href="assets/ludo.css?v=195">
 </head>
 <body>
 
@@ -99,6 +100,9 @@
   </div>
 
   <header class="topbar">
+    <button class="icon-btn" id="homeBtn" type="button" aria-label="الرئيسية">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10.5 12 4l8 6.5V20a1 1 0 0 1-1 1h-4.4v-6H9.4v6H5a1 1 0 0 1-1-1z"/></svg>
+    </button>
     <button class="icon-btn" id="historyBtn" type="button" aria-label="المحادثات">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h11M4 17h16"/></svg>
     </button>
@@ -155,6 +159,20 @@
   </div>
 
   <div class="quota-note hidden" id="quotaNote"></div>
+  <!-- ١٨٩: شاشة المواد -->
+  <button class="subjects-bar" id="subjectsBtn" type="button" aria-label="المواد">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H19v18H6.5A2.5 2.5 0 0 1 4 18.5z"/><path d="M8 7.5h7M8 11.5h7"/></svg>
+    <span>المواد</span>
+    <svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m14 6-6 6 6 6"/></svg>
+  </button>
+
+  <!-- ١٨٧: أزرار المذاكرة السريعة -->
+  <div class="study-row" id="studyRow" role="group" aria-label="ابدأ المذاكرة">
+    <button class="study-btn" type="button" data-prompt="اشرحلي درس">اشرحلي درس</button>
+    <button class="study-btn" type="button" data-prompt="حل معايا">حل معايا</button>
+    <button class="study-btn" type="button" data-prompt="امتحنّي">امتحنّي</button>
+  </div>
+
   <form class="composer" id="composer" autocomplete="off">
     <button class="round-btn" id="attachBtn" type="button" aria-label="صورة">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6.5A2.5 2.5 0 0 1 6.5 4h11A2.5 2.5 0 0 1 20 6.5v11a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 17.5z"/><circle cx="9" cy="10" r="1.6"/><path d="m5 17 4.5-4.5 3 3L16 12l4 4"/></svg>
@@ -174,6 +192,124 @@
     <input type="file" id="fileInput" accept="image/*" hidden>
   </form>
 </div>
+
+<!-- ============ ١٩٤: الشاشة الرئيسية ============ -->
+<section class="screen home" id="homeScreen" aria-hidden="true">
+  <div class="home-wrap">
+    <header class="home-top">
+      <button class="home-av" id="homeAvatar" type="button" aria-label="حسابي">
+        <img src="icons/icon-192.png?v=195" alt="">
+      </button>
+      <div class="home-who">
+        <span class="home-name" id="homeName">أهلًا</span>
+        <span class="home-sub">إلى أين نذهب اليوم؟</span>
+      </div>
+      <button class="home-ic" id="homeSettings" type="button" aria-label="الإعدادات">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z"/><path d="M19.4 13a7.6 7.6 0 0 0 0-2l2-1.6-2-3.4-2.4 1a7.7 7.7 0 0 0-1.7-1L15 3.4h-4l-.4 2.6a7.7 7.7 0 0 0-1.7 1l-2.4-1-2 3.4L4.6 11a7.6 7.6 0 0 0 0 2l-2 1.6 2 3.4 2.4-1c.5.4 1.1.7 1.7 1l.4 2.6h4l.4-2.6c.6-.3 1.2-.6 1.7-1l2.4 1 2-3.4z"/></svg>
+      </button>
+    </header>
+
+    <div class="home-logo">
+      <h1 data-no-i18n>ونيس</h1>
+      <p>رفيقك في المذاكرة والحياة</p>
+    </div>
+
+    <div class="home-grid">
+      <button class="home-card card-ai" type="button" data-go="chat">
+        <span class="hc-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.4l1.9 5.1 5.1 1.9-5.1 1.9L12 17.4l-1.9-5.1L5 10.4l5.1-1.9z"/><path d="M18.4 16.4l.8 2.1 2.1.8-2.1.8-.8 2.1-.8-2.1-2.1-.8 2.1-.8z"/></svg></span>
+        <span class="hc-t">ونيس</span>
+        <span class="hc-s">الذكاء الاصطناعي</span>
+      </button>
+      <button class="home-card card-study" type="button" data-go="study">
+        <span class="hc-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H19v18H6.5A2.5 2.5 0 0 1 4 18.5z"/><path d="M8 7.5h7M8 11.5h7"/></svg></span>
+        <span class="hc-t">المواد</span>
+        <span class="hc-s">المذاكرة والدروس</span>
+      </button>
+      <button class="home-card card-fun" type="button" data-go="fun">
+        <span class="hc-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="7" width="18" height="11" rx="4"/><path d="M8.2 11.2v3.6M6.4 13h3.6"/><circle cx="15.6" cy="12" r="1"/><circle cx="17.8" cy="14.2" r="1"/></svg></span>
+        <span class="hc-t">الترفيه</span>
+        <span class="hc-s">لودو وغريب والمزيد</span>
+      </button>
+      <button class="home-card card-more" type="button" data-go="soon">
+        <span class="hc-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></span>
+        <span class="hc-t">قريبًا</span>
+        <span class="hc-s">أقسام جديدة</span>
+      </button>
+    </div>
+
+    <nav class="home-nav" aria-label="التنقل">
+      <button class="hn-item" type="button" data-nav="home">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10.5 12 4l8 6.5V20a1 1 0 0 1-1 1h-4.4v-6H9.4v6H5a1 1 0 0 1-1-1z"/></svg>
+        <span>الرئيسية</span>
+      </button>
+      <button class="hn-item" type="button" data-nav="chat">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 11.5a8.5 8.5 0 1 1-8.5-8.5 8.5 8.5 0 0 1 8.5 8.5Z"/><path d="M7.5 17.6c.6-2.1 2.4-3.6 4.5-3.6s3.9 1.5 4.5 3.6"/><circle cx="9" cy="9.6" r="1.1"/><circle cx="15" cy="9.6" r="1.1"/></svg>
+        <span>ونيس</span>
+      </button>
+      <button class="hn-item" type="button" data-nav="study">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H19v18H6.5A2.5 2.5 0 0 1 4 18.5z"/><path d="M8 7.5h7M8 11.5h7"/></svg>
+        <span>المواد</span>
+      </button>
+      <button class="hn-item" type="button" data-nav="fun">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="7" width="18" height="11" rx="4"/><path d="M8.2 11.2v3.6M6.4 13h3.6"/><circle cx="15.6" cy="12" r="1"/><circle cx="17.8" cy="14.2" r="1"/></svg>
+        <span>الترفيه</span>
+      </button>
+    </nav>
+  </div>
+</section>
+
+<!-- ============ ١٩٤: الترفيه ============ -->
+<section class="screen fun" id="funScreen" aria-hidden="true">
+  <div class="home-wrap">
+    <header class="fun-top">
+      <button class="home-ic" id="funBack" type="button" aria-label="رجوع">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
+      </button>
+      <h2>الترفيه</h2>
+      <span class="fun-spacer"></span>
+    </header>
+
+    <div class="fun-grid">
+      <button class="fun-card fc-ludo" id="funLudo" type="button">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="4"/><circle cx="9" cy="9" r="1.2"/><circle cx="15" cy="9" r="1.2"/><circle cx="9" cy="15" r="1.2"/><circle cx="15" cy="15" r="1.2"/><circle cx="12" cy="12" r="1.2"/></svg>
+        <span>يلا لودو</span>
+      </button>
+      <button class="fun-card fc-stranger" id="funStranger" type="button">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16.5 20v-1.6a3.4 3.4 0 0 0-3.4-3.4H6.9A3.4 3.4 0 0 0 3.5 18.4V20"/><circle cx="10" cy="8" r="3.4"/><path d="M20.5 20v-1.6a3.4 3.4 0 0 0-2.6-3.3"/><path d="M15.4 4.7a3.4 3.4 0 0 1 0 6.6"/></svg>
+        <span>غريب</span>
+      </button>
+      <button class="fun-card is-soon" type="button" disabled>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/></svg>
+        <span>الغرفة الصوتية</span>
+        <em>قريبًا</em>
+      </button>
+      <button class="fun-card is-soon" type="button" disabled>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><path d="M16.5 13.5v6M13.5 16.5h6"/></svg>
+        <span>ألعاب أخرى</span>
+        <em>قريبًا</em>
+      </button>
+    </div>
+
+    <nav class="home-nav" aria-label="التنقل">
+      <button class="hn-item" type="button" data-nav="home">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10.5 12 4l8 6.5V20a1 1 0 0 1-1 1h-4.4v-6H9.4v6H5a1 1 0 0 1-1-1z"/></svg>
+        <span>الرئيسية</span>
+      </button>
+      <button class="hn-item" type="button" data-nav="chat">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 11.5a8.5 8.5 0 1 1-8.5-8.5 8.5 8.5 0 0 1 8.5 8.5Z"/><path d="M7.5 17.6c.6-2.1 2.4-3.6 4.5-3.6s3.9 1.5 4.5 3.6"/><circle cx="9" cy="9.6" r="1.1"/><circle cx="15" cy="9.6" r="1.1"/></svg>
+        <span>ونيس</span>
+      </button>
+      <button class="hn-item" type="button" data-nav="study">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H19v18H6.5A2.5 2.5 0 0 1 4 18.5z"/><path d="M8 7.5h7M8 11.5h7"/></svg>
+        <span>المواد</span>
+      </button>
+      <button class="hn-item" type="button" data-nav="fun">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="7" width="18" height="11" rx="4"/><path d="M8.2 11.2v3.6M6.4 13h3.6"/><circle cx="15.6" cy="12" r="1"/><circle cx="17.8" cy="14.2" r="1"/></svg>
+        <span>الترفيه</span>
+      </button>
+    </nav>
+  </div>
+</section>
 
 <!-- ============ المحادثات ============ -->
 <section class="screen stranger" id="strangerScreen" aria-hidden="true">
@@ -267,6 +403,31 @@
       <div class="st-wait-actions">
         <button id="strangerMissWait" class="gold" type="button">انتظر</button>
         <button id="strangerMissQueue" type="button">ابحث عن غريب</button>
+      </div>
+    </div>
+    <div class="stranger-wait hidden" id="strangerWarnPanel">
+      <p class="st-invite-title">قبل ما تدخل</p>
+      <p class="st-invite-note">هذه محادثة مع أشخاص لا تعرفهم. لا تشارك رقمك ولا عنوانك. يمكنك الحظر والإبلاغ في أي وقت.</p>
+      <div class="st-wait-actions">
+        <button id="strangerWarnOk" class="gold" type="button">فهمت، لنبدأ</button>
+        <button id="strangerWarnBack" type="button">رجوع</button>
+      </div>
+    </div>
+    <div class="stranger-wait hidden" id="strangerAgePanel">
+      <p class="st-invite-title">اكتب سنك</p>
+      <p class="st-invite-note">هذا القسم لمن هم في السادسة عشرة أو أكثر. اكتب سنك حتى نكمل.</p>
+      <input class="st-age-input" id="strangerAgeInput" type="number" inputmode="numeric" min="5" max="99" placeholder="السن" dir="ltr">
+      <p class="st-age-err hidden" id="strangerAgeErr"></p>
+      <div class="st-wait-actions">
+        <button id="strangerAgeOk" class="gold" type="button">متابعة</button>
+        <button id="strangerAgeBack" type="button">رجوع</button>
+      </div>
+    </div>
+    <div class="stranger-wait hidden" id="strangerYoungPanel">
+      <p class="st-invite-title">هذا القسم لمن هم في السادسة عشرة أو أكثر.</p>
+      <p class="st-invite-note">لم يحن دورك بعد. يمكنك استخدام باقي التطبيق كما هو.</p>
+      <div class="st-wait-actions">
+        <button id="strangerYoungBack" class="gold" type="button">رجوع</button>
       </div>
     </div>
     <div class="stranger-typing hidden" id="strangerTyping"><span></span><span></span><span></span></div>
@@ -583,6 +744,15 @@
           <button type="button" data-g="f">امرأة</button>
         </div>
       </div>
+      <div class="field">
+        <span>نوع الصوت</span>
+        <div class="seg" id="voiceModeSeg">
+          <button type="button" data-vm="device">من الموبايل</button>
+          <button type="button" data-vm="natural" class="on">طبيعي</button>
+        </div>
+      </div>
+      <button class="ghost-btn" id="testDeviceVoice" type="button">اسمع صوت الموبايل</button>
+      <p class="hint" id="voiceModeHint"></p>
       <button class="ghost-btn" id="testVoice" type="button">اختبر الصوت</button>
     </div>
 
@@ -644,6 +814,40 @@
       <p class="hint">الاسم والسن والبلد — ونيس يتحدث بلغة بلدك.</p>
       <p class="prof-summary" id="profileSummary"></p>
       <button class="ghost-btn" id="profileEditBtn" type="button">عدّل بياناتك</button>
+    </div>
+
+    <div class="card" id="peopleCard">
+      <h3>اسمك وصورتك</h3>
+      <p class="hint">الاسم والصورة يظهران في اللعبة وفي التطبيق. صور من هاتفك تُصغَّر قبل الحفظ.</p>
+
+      <div class="field">
+        <span>اسمك</span>
+        <input id="meNameInput" type="text" maxlength="30" autocomplete="off" spellcheck="false" placeholder="اسمك">
+      </div>
+      <div style="display:flex;align-items:center;gap:10px;margin:8px 0 4px">
+        <img id="mePhotoPrev" alt="" style="width:52px;height:52px;border-radius:50%;object-fit:cover;background:rgba(255,255,255,.08);display:none">
+        <label class="ghost-btn file-btn" id="mePhotoBtn" style="flex:1">
+          <span>اختر صورتك</span>
+          <input id="mePhotoInput" type="file" accept="image/*">
+        </label>
+        <button class="ghost-btn small hidden" id="mePhotoClear" type="button">مسح</button>
+      </div>
+
+      <div class="field" style="margin-top:14px">
+        <span>اسم ونيس</span>
+        <input id="botNameInput" type="text" maxlength="30" autocomplete="off" spellcheck="false" placeholder="ونيس">
+      </div>
+      <div style="display:flex;align-items:center;gap:10px;margin:8px 0 4px">
+        <img id="botPhotoPrev" alt="" style="width:52px;height:52px;border-radius:50%;object-fit:cover;background:rgba(255,255,255,.08);display:none">
+        <label class="ghost-btn file-btn" id="botPhotoBtn" style="flex:1">
+          <span>اختر صورة ونيس</span>
+          <input id="botPhotoInput" type="file" accept="image/*">
+        </label>
+        <button class="ghost-btn small hidden" id="botPhotoClear" type="button">مسح</button>
+      </div>
+
+      <button class="primary-btn" id="peopleSave" type="button" style="margin-top:12px">احفظ الاسم والصورة</button>
+      <p class="hint hidden" id="peopleMsg"></p>
     </div>
 
     <p class="hint" style="margin:14px 0 4px">اسم التطبيق</p>
@@ -724,7 +928,7 @@
     <button class="icon-btn" id="suggestClose" type="button" aria-label="رجوع">
       <svg class="ic-back" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
     </button>
-    <h2>اقتراحاتك</h2>
+    <h2>اقتراح أو ملاحظة</h2>
     <span class="head-spacer"></span>
   </header>
   <div class="screen-body">
@@ -732,7 +936,7 @@
     <div class="card">
       <h3>اقتراح جديد</h3>
       <p class="hint">اكتب اقتراحك في سطور، وكلما كان أوضح كان أنفع.</p>
-      <textarea id="suggestText" rows="5" maxlength="2000" placeholder="اكتب اقتراحك هنا..."></textarea>
+      <textarea id="suggestText" rows="5" maxlength="2000" placeholder="اكتب اقتراحك هنا..." style="width:100%;box-sizing:border-box;background:rgba(0,0,0,.28);border:1px solid rgba(255,255,255,.14);border-radius:14px;padding:11px 12px;font:inherit;font-size:14px;color:inherit;outline:0;resize:vertical;min-height:100px;margin-bottom:10px;text-align:right;direction:rtl;display:block"></textarea>
       <button class="primary-btn" id="suggestSend" type="button">أرسل الاقتراح</button>
       <p class="hint hidden" id="suggestMsg"></p>
     </div>
@@ -954,7 +1158,10 @@
 <!-- ============ تسجيل الدخول بجوجل ============ -->
 <section class="screen auth" id="authScreen" aria-hidden="true">
   <div class="auth-inner">
-    <img src="icons/icon-192.png" alt="" class="auth-avatar">
+    <span class="auth-logo">
+      <img src="icons/icon-192.png?v=195" alt="" class="auth-avatar" data-auth-logo>
+      <span class="auth-avatar auth-avatar-letter hidden" data-auth-letter aria-hidden="true">و</span>
+    </span>
     <h2 id="authTitle">أهلًا بك</h2>
     <p class="auth-sub" id="authSub">سجّل الدخول للمتابعة.</p>
     <div class="auth-methods" id="authMethods">
@@ -1011,6 +1218,7 @@
       </div>
       <p class="phone-auth-msg" id="phoneAuthMsg" role="status" aria-live="polite"></p>
     </div>
+    <p class="auth-legal">باستخدامك التطبيق أنت توافق على <a href="terms.html" target="_blank" rel="noopener">الشروط</a> و<a href="privacy.html" target="_blank" rel="noopener">سياسة الخصوصية</a>.</p>
     <p class="auth-foot">للتواصل: <a href="https://wa.me/201117802997" target="_blank" rel="noopener">واتساب</a></p>
   </div>
 </section>
@@ -1065,7 +1273,10 @@
     <button class="icon-btn profile-back hidden" id="profileBack" type="button" aria-label="رجوع">
       <svg class="ic-back" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
     </button>
-    <img src="icons/icon-192.png" alt="" class="auth-avatar">
+    <span class="auth-logo">
+      <img src="icons/icon-192.png?v=195" alt="" class="auth-avatar" data-auth-logo>
+      <span class="auth-avatar auth-avatar-letter hidden" data-auth-letter aria-hidden="true">و</span>
+    </span>
     <h2>قبل أن نبدأ</h2>
     <p class="auth-sub">عرّفني بنفسك سريعًا، ثم نبدأ على الفور.</p>
     <div class="prof-form">
@@ -1207,6 +1418,44 @@
   </div>
 </section>
 
+<!-- ============ المواد ============ -->
+<section class="screen" id="subjectsScreen" aria-hidden="true">
+  <header class="screen-head">
+    <button class="icon-btn" id="subjectsBack" type="button" aria-label="رجوع">
+      <svg class="ic-back" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
+    </button>
+    <h2 id="subjectsTitle">المواد</h2>
+    <span class="head-spacer"></span>
+  </header>
+  <div class="screen-body">
+    <p class="hint" id="subjectsHint">اختر المرحلة الدراسية.</p>
+    <div class="subj-grid" id="subjGrid"></div>
+    <div class="lessons-list hidden" id="lessonsList"></div>
+    <p class="hint hidden" id="lessonsEmpty">الدروس جاية قريب.</p>
+
+    <div class="subj-free hidden" id="subjFree">
+      <p class="hint" id="subjFreeHint"></p>
+      <textarea id="subjFreeInput" rows="3" maxlength="300" placeholder="اكتب المادة أو السؤال الذي تريد شرحه"></textarea>
+      <button class="primary-btn" id="subjFreeGo" type="button">اشرحلي</button>
+    </div>
+
+    <div class="lesson-view hidden" id="lessonView">
+      <div class="card">
+        <h3 id="lessonTitle"></h3>
+        <p class="hint" id="lessonMeta"></p>
+        <p class="lesson-goal" id="lessonGoal"></p>
+      </div>
+      <div class="lesson-steps" id="lessonSteps"></div>
+      <div class="card" id="lessonQCard">
+        <h3>أسئلة</h3>
+        <div id="lessonQs"></div>
+      </div>
+      <p class="hint" id="lessonParent"></p>
+      <button class="primary-btn" id="lessonAsk" type="button">اسأل ونيس عن الدرس</button>
+    </div>
+  </div>
+</section>
+
 <!-- ============ الترحيب ============ -->
 <section class="sheet hidden" id="welcomeSheet" aria-hidden="true">
   <div class="sheet-card welcome">
@@ -1225,19 +1474,20 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<script src="assets/config.js?v=142"></script>
-<script src="assets/i18n.js?v=142"></script>
-<script src="assets/data.js?v=142"></script>
-<script src="assets/serverprompt.js?v=142"></script>
-<script src="assets/providers.js?v=142"></script>
-<script src="assets/stickers.js?v=142"></script>
-<script src="assets/prompt.js?v=142"></script>
-<script src="assets/convo.js?v=142"></script>
-<script src="assets/live.js?v=142"></script>
-<script src="assets/livecall.js?v=142"></script>
-<script src="assets/stranger.js?v=142"></script>
-<script src="assets/frames.js?v=142"></script>
-<script src="assets/app.js?v=142"></script>
+<script src="assets/config.js?v=195"></script>
+<script src="assets/i18n.js?v=195"></script>
+<script src="assets/data.js?v=195"></script>
+<script src="assets/serverprompt.js?v=195"></script>
+<script src="assets/providers.js?v=195"></script>
+<script src="assets/stickers.js?v=195"></script>
+<script src="assets/prompt.js?v=195"></script>
+<script src="assets/convo.js?v=195"></script>
+<script src="assets/live.js?v=195"></script>
+<script src="assets/livecall.js?v=195"></script>
+<script src="assets/stranger.js?v=195"></script>
+<script src="assets/frames.js?v=195"></script>
+<script src="assets/app.js?v=195"></script>
+<script src="assets/ludo.js?v=195"></script>
 
 <!-- اختيار البلد -->
 <div class="country-sheet hidden" id="countrySheet" aria-hidden="true">
