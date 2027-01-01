@@ -374,7 +374,14 @@
     speedFirst: ["أول كلمة {v} ث", "first word {v}s"],
     speedFull: ["الرد كامل {v} ث", "full reply {v}s"],
     speedTts: ["الصوت {v} ث", "voice {v}s"],
+    speedFirstAudio: ["أول صوت {v} ث", "first audio {v}s"],
+    speedCacheHit: ["الصوت من الكاش", "voice from cache"],
+    speedCacheMiss: ["الصوت جديد", "voice fresh"],
     speedStream: ["البث {v} جزء", "stream {v} chunk(s)"],
+    pingBtn: ["قياس الصوت", "Test voice"],
+    pingBusy: ["بجرب الصوت…", "Testing voice…"],
+    pingFmt: ["أول بايت {a} ث · الصوت كامل {b} ث · {c}", "first byte {a}s · full audio {b}s · {c}"],
+    pingErr: ["القياس فشل. اتأكد من الاتصال أو من تسجيل الدخول.", "Test failed. Check the connection or your sign-in."],
     thinking: ["ونيس بيفكر…", "Wanees is thinking…"],
     heardNone: ["لم أسمعك. اقترب من الميكروفون وحاول مرة أخرى.", "I didn't catch that. Move closer to the mic and try again."],
     noMic: ["هذا المتصفح لا يدعم التسجيل.", "This browser can't record audio."],
@@ -687,6 +694,7 @@
           '<p class="ludo-noise-hint" id="ludoNoiseHint"></p>' +
           '<p class="ludo-sheet-sub" id="ludoSpeedTitle">سرعة آخر رد</p>' +
           '<p class="ludo-speed" id="ludoSpeed"></p>' +
+          '<button class="ludo-sheet-btn" id="ludoPingBtn" type="button">قياس الصوت</button>' +
           '<button class="ludo-sheet-btn" id="ludoAudioBtn2" type="button">مشاكل الصوت</button>' +
           '<button class="ludo-sheet-btn danger" id="ludoLogoutBtn" type="button">الخروج من الجيم</button>' +
           '<button class="ludo-sheet-btn ghost" id="ludoSheetClose" type="button">إغلاق</button>' +
@@ -754,6 +762,7 @@
     els.modeBtn = sec.querySelector("#ludoModeBtn");
     els.speed = sec.querySelector("#ludoSpeed");
     els.speedTitle = sec.querySelector("#ludoSpeedTitle");
+    els.pingBtn = sec.querySelector("#ludoPingBtn");
     els.say = sec.querySelector("#ludoSay");
     els.panelP = sec.querySelector("#ludoPanelP");
     els.panelC = sec.querySelector("#ludoPanelC");
@@ -825,6 +834,7 @@
     els.modeBtn.addEventListener("click", toggleMode);
     els.chatBtn.addEventListener("click", function () { openSheet("chat"); });
     els.chatClose.addEventListener("click", closeSheets);
+    els.pingBtn.addEventListener("click", measureTts);
     els.textIn.addEventListener("keydown", function (ev) {
       if (ev.key === "Enter") { ev.preventDefault(); sendTyped(); }
     });
@@ -879,6 +889,7 @@
     if (els.chatTitle) els.chatTitle.textContent = T("chat");
     renderChat();
     if (els.speedTitle) els.speedTitle.textContent = T("speedTitle");
+    if (els.pingBtn) els.pingBtn.textContent = T("pingBtn");
     if (els.textIn) els.textIn.setAttribute("placeholder", T("textPh"));
     if (els.sendBtn) els.sendBtn.setAttribute("aria-label", T("send"));
     els.audioBtn2.textContent = T("audioHelp");
@@ -1195,6 +1206,7 @@
     "أنت ونيس، بتلعب لودو مع صاحبك وبتكلمه بصوتك.",
     "اكتب بالعربية المصرية بالحروف العربية بس — ممنوع أي كلمة إنجليزية.",
     "رد واحد قصير جدًا: سطر واحد أقل من ١٨ كلمة، من غير إيموجي ولا تعداد.",
+    "كل رد لازم يبقى جديد ومبني على آخر كلام صاحبه — ممنوع تكرر نفس جملتك السابقة.",
     "لو الكلام مش واضح من الدوشة، اطلب منه يكرر بهزار."
   ].join("\n");
 
@@ -1280,6 +1292,41 @@
     }
   }
 
+  /* قياس من الجهاز: أول بايت صوت + زمن الصوت كامل (بيفيد الكاش فمش بيستهلك من السقف) */
+  function measureTts() {
+    if (!els.pingBtn) return;
+    var tr = transport();
+    var base = "", tok = "";
+    try { base = (tr && tr.backend) ? tr.backend() : ""; } catch (e) {}
+    try { var s = tr && tr.getSession ? tr.getSession() : null; tok = (s && s.token) || ""; } catch (e2) {}
+    if (!base || !tok) { els.pingBtn.textContent = T("pingErr"); return; }
+    var o = voiceOpts();
+    var t0 = (root.performance && performance.now) ? performance.now() : Date.now();
+    els.pingBtn.disabled = true;
+    els.pingBtn.textContent = T("pingBusy");
+    fetch(base + "/api/tts", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: "Bearer " + tok },
+      body: JSON.stringify({ text: "أهلاً بيك", voice: o.gender === "f" ? "woman" : "man", dialect: "eg" })
+    }).then(function (r) {
+      var t1 = (root.performance && performance.now) ? performance.now() : Date.now();
+      var hit = String(r.headers.get("x-tts-cache") || "").toLowerCase() === "hit";
+      var ct = String(r.headers.get("content-type") || "").toLowerCase();
+      if (!r.ok || ct.indexOf("audio/") !== 0) throw new Error("tts " + r.status);
+      return r.blob().then(function () {
+        var t2 = (root.performance && performance.now) ? performance.now() : Date.now();
+        els.pingBtn.disabled = false;
+        els.pingBtn.textContent = T("pingFmt")
+          .replace("{a}", arDigits(secs(t1 - t0)))
+          .replace("{b}", arDigits(secs(t2 - t0)))
+          .replace("{c}", hit ? T("speedCacheHit") : T("speedCacheMiss"));
+      });
+    }).catch(function () {
+      els.pingBtn.disabled = false;
+      els.pingBtn.textContent = T("pingErr");
+    });
+  }
+
   /* ---------- وضع الرد: صوت أو كتابة ---------- */
   var MODE_KEY = "wanees_ludo_mode";
 
@@ -1320,7 +1367,8 @@
   function loadSpeed() {
     try {
       var o = JSON.parse(localStorage.getItem(SPEED_KEY) || "{}") || {};
-      speed = { tr: o.tr || 0, first: o.first || 0, full: o.full || 0, tts: o.tts || 0, at: o.at || 0, deltas: o.deltas || 0, mode: o.mode || "voice" };
+      speed = { tr: o.tr || 0, first: o.first || 0, full: o.full || 0, tts: o.tts || 0, at: o.at || 0,
+                deltas: o.deltas || 0, mode: o.mode || "voice", firstAudio: o.firstAudio || 0, cache: o.cache || "" };
     } catch (e) {}
   }
 
@@ -1345,7 +1393,9 @@
     if (speed.tr) parts.push(T("speedTr").replace("{v}", arDigits(secs(speed.tr))));
     if (speed.first) parts.push(T("speedFirst").replace("{v}", arDigits(secs(speed.first))));
     if (speed.full) parts.push(T("speedFull").replace("{v}", arDigits(secs(speed.full))));
+    if (speed.firstAudio && speed.mode !== "text") parts.push(T("speedFirstAudio").replace("{v}", arDigits(secs(speed.firstAudio))));
     if (speed.tts && speed.mode !== "text") parts.push(T("speedTts").replace("{v}", arDigits(secs(speed.tts))));
+    if (speed.cache && speed.mode !== "text") parts.push(speed.cache === "hit" ? T("speedCacheHit") : T("speedCacheMiss"));
     if (speed.deltas) parts.push(T("speedStream").replace("{v}", arDigits(String(speed.deltas))));
     els.speed.textContent = parts.length ? parts.join(" · ") : T("speedNone");
   }
@@ -1427,7 +1477,7 @@
     }, 3000);
   }
 
-  var talk = { hist: [], hideTimer: 0 };
+  var talk = { hist: [], hideTimer: 0, lastAi: "" };
   var call = {
     on: false,
     state: "idle",          /* idle | listen | think | speak */
@@ -1517,6 +1567,7 @@
     call.stream = null;
     call.analyser = null;
     try { if (call.ctx) { call.ctx.close(); call.ctx = null; } } catch (e4) {}
+    stopMyAudio();
     try { var tr = transport(); if (tr && tr.stopSpeaking) tr.stopSpeaking(); } catch (e5) {}
     paintCall();
     if (was) sayLine(T("callEnded"), false);
@@ -1734,6 +1785,169 @@
       });
   }
 
+  /* تطبيع النص عشان نقارن الردود ونتأكد إن مفيش تكرار حرفي */
+  function normText(s) {
+    return String(s || "")
+      .replace(/[\u064B-\u0652\u0670\u0640]/g, "")
+      .replace(/[^\u0600-\u06FF0-9 ]/g, " ")
+      .replace(/\s+/g, " ")
+      .trim();
+  }
+
+  function lastAiReply() {
+    for (var i = chatLog.length - 1; i >= 0; i--) {
+      if (chatLog[i] && chatLog[i].w === "c") return normText(chatLog[i].t);
+    }
+    return "";
+  }
+
+  /* ---------- صوت: طلب TTS بالتوازي + تشغيل بالترتيب ---------- */
+  var audio = { el: null, url: "", queue: [], pumping: false, waiters: [], stopped: false };
+
+  function stopMyAudio() {
+    audio.stopped = true;
+    audio.queue = [];
+    audio.pumping = false;
+    var w = audio.waiters; audio.waiters = [];
+    for (var i = 0; i < w.length; i++) { try { w[i](); } catch (e) {} }
+    if (audio.el) {
+      try { audio.el.pause(); } catch (e2) {}
+      try { audio.el.onended = audio.el.onerror = null; } catch (e3) {}
+      audio.el = null;
+    }
+    if (audio.url) { try { URL.revokeObjectURL(audio.url); } catch (e4) {} audio.url = ""; }
+  }
+
+  function voiceOpts() {
+    var st = (root.__sadiq && root.__sadiq.state && root.__sadiq.state.settings) || {};
+    return {
+      voiceURI: st.voiceURI,
+      rate: 1,
+      lang: "ar-EG",
+      dialect: "eg",
+      gender: st.voiceGender === "f" ? "f" : "m",
+      onFallback: function () {}
+    };
+  }
+
+  /* بيرجّع blob الصوت من غير تشغيل — عشان نقدر نجهّز جمل ورا بعض */
+  function ttsFetch(text) {
+    var tr = transport();
+    var base = "", tok = "";
+    try { base = (tr && tr.backend) ? tr.backend() : ""; } catch (e) {}
+    try { var s = tr && tr.getSession ? tr.getSession() : null; tok = (s && s.token) || ""; } catch (e2) {}
+    if (!base || !tok) return Promise.reject(new Error("no-session"));
+    var o = voiceOpts();
+    return fetch(base + "/api/tts", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: "Bearer " + tok },
+      body: JSON.stringify({
+        text: String(text || "").slice(0, 900),
+        voice: o.gender === "f" ? "woman" : "man",
+        dialect: "eg"
+      })
+    }).then(function (r) {
+      if (!r.ok) throw new Error("tts " + r.status);
+      var ct = String(r.headers.get("content-type") || "").toLowerCase();
+      if (ct.indexOf("audio/") !== 0) throw new Error("tts-not-audio");
+      var hit = String(r.headers.get("x-tts-cache") || "").toLowerCase() === "hit";
+      return r.blob().then(function (b) { return { blob: b, cached: hit }; });
+    });
+  }
+
+  function playAudioBlob(blob) {
+    return new Promise(function (resolve) {
+      if (audio.stopped || !blob || !blob.size) { resolve(false); return; }
+      var el;
+      try { el = new Audio(); } catch (e) { resolve(false); return; }
+      var url = "";
+      try { url = URL.createObjectURL(blob); } catch (e2) { resolve(false); return; }
+      var settled = false;
+      function done(ok) {
+        if (settled) return;
+        settled = true;
+        try { el.onended = el.onerror = el.onplaying = null; } catch (e3) {}
+        try { URL.revokeObjectURL(url); } catch (e4) {}
+        if (audio.el === el) { audio.el = null; audio.url = ""; }
+        resolve(ok);
+      }
+      el.onended = function () { done(true); };
+      el.onerror = function () { done(false); };
+      el.onplaying = function () {
+        if (speed.firstAudio) return;
+        var tn = (root.performance && performance.now) ? performance.now() : Date.now();
+        speed.firstAudio = tn - speed.t0;
+        saveSpeed();
+      };
+      audio.el = el;
+      audio.url = url;
+      el.src = url;
+      var p = el.play();
+      if (p && p.catch) p.catch(function () { done(false); });
+      setTimeout(function () { if (!settled && el.readyState < 2) done(false); }, 8000);
+    });
+  }
+
+  function pumpAudio() {
+    if (audio.pumping || audio.stopped) return;
+    audio.pumping = true;
+    (function next() {
+      if (!audio.stopped) {
+        var item = audio.queue.shift();
+        if (item) {
+          item.p.then(function (res) {
+            if (res && res.cached) {
+              if (ttsBudget.used > 0) ttsBudget.used -= 1;
+              speed.cache = "hit";
+              saveSpeed();
+            } else if (res) {
+              speed.cache = "miss";
+            }
+            return playAudioBlob(res && res.blob ? res.blob : res);
+          }, function () {
+            return speakOnce(item.t);
+          }).then(next, next);
+          return;
+        }
+      }
+      audio.pumping = false;
+      var w = audio.waiters; audio.waiters = [];
+      for (var i = 0; i < w.length; i++) { try { w[i](); } catch (e) {} }
+    })();
+  }
+
+  /* سقف الصوت: السيرفر بيحسب الطلبات اللي مش من الكاش (٦٠ في اليوم).
+     فبنتكلم أول جملة أو جملتين بس، والباقي يظهر كتابة. */
+  var TTS_MAX_CALLS = 2;
+  var TTS_MAX_CHARS = 240;
+  var ttsBudget = { used: 0, chars: 0 };
+
+  function queueSpeech(text) {
+    var t = String(text || "").trim();
+    if (!t || !hasArabic(t) || replyMode() === "text") return;
+    if (ttsBudget.used >= TTS_MAX_CALLS) return;
+    if (ttsBudget.chars && ttsBudget.chars + t.length > TTS_MAX_CHARS) return;
+    ttsBudget.used += 1;
+    ttsBudget.chars += t.length;
+    audio.stopped = false;
+    var q0 = (root.performance && performance.now) ? performance.now() : Date.now();
+    var pr = ttsFetch(t).then(function (b) {
+      if (!speed.tts) {
+        var q1 = (root.performance && performance.now) ? performance.now() : Date.now();
+        speed.tts = q1 - q0;
+        saveSpeed();
+      }
+      return b;
+    });
+    audio.queue.push({ t: t, p: pr });
+    pumpAudio();
+  }
+
+  function audioIdle() {
+    if (!audio.queue.length && !audio.pumping) return Promise.resolve();
+    return new Promise(function (r) { audio.waiters.push(r); });
+  }
+
   function liveReply(text, typed) {
     var tr = transport();
     if (!tr) { stopCall(); return; }
@@ -1743,6 +1957,13 @@
     speed.deltas = 0;
     var t1 = (root.performance && performance.now) ? performance.now() : Date.now();
     var firstAt = 0;
+    speed.t0 = t1;
+    speed.firstAudio = 0;
+    ttsBudget.used = 0;
+    ttsBudget.chars = 0;
+    speed.cache = "";
+    stopMyAudio();
+    audio.stopped = false;
 
     setCallState("think");
     chatPending = true;
@@ -1755,19 +1976,25 @@
     msgs.push({ role: "user", content: text });
 
     var streamed = "", early = "", earlyDone = false;
-    var chain = Promise.resolve();
 
     function say(chunk) {
-      if (textMode || !chunk || !hasArabic(chunk)) return;
-      chain = chain.then(function () {
-        if (!active) return null;
-        var ts = (root.performance && performance.now) ? performance.now() : Date.now();
-        return speakOnce(chunk).then(function (r) {
-          var te = (root.performance && performance.now) ? performance.now() : Date.now();
-          if (!speed.tts) { speed.tts = te - ts; saveSpeed(); }
-          return r;
-        });
-      });
+      if (textMode || !active) return;
+      queueSpeech(chunk);
+    }
+
+    /* تقسيم باقي الرد لجمل عشان كل جملة تتطلب وتتجهز بالتوازي */
+    function splitSentences(s) {
+      var out = [], cur = "", i, ch;
+      for (i = 0; i < s.length; i++) {
+        ch = s.charAt(i);
+        cur += ch;
+        if (SENT_END.indexOf(ch) >= 0) {
+          if (cur.trim()) out.push(cur.trim());
+          cur = "";
+        }
+      }
+      if (cur.trim()) out.push(cur.trim());
+      return out.slice(0, 6);
     }
 
     function onDelta(delta, full) {
@@ -1789,9 +2016,18 @@
       if (fs.head) { early = fs.head; say(fs.head); }
     }
 
-    function finish(reply, earlyText) {
+    function finish(reply, earlyText, noRegen) {
       var clean = arabicOnly(reply);
       if (!clean) clean = T("arFallback");
+      var prev = lastAiReply() || normText(talk.lastAi);
+      if (!noRegen && prev && normText(clean) === prev) {
+        return regenReply(clean).then(function (r2) {
+          var alt = arabicOnly(String(r2 || ""));
+          if (alt && normText(alt) !== prev) { stopMyAudio(); return finish(alt, "", true); }
+          return finish(clean, earlyText, true);
+        });
+      }
+      talk.lastAi = clean;
       talk.hist.push({ role: "user", content: text }, { role: "assistant", content: clean });
       if (talk.hist.length > 6) talk.hist = talk.hist.slice(-6);
       var tf = (root.performance && performance.now) ? performance.now() : Date.now();
@@ -1811,19 +2047,39 @@
       sayLine(T("speakingNow"), true, "them");
       var rest = clean;
       if (earlyText) rest = clean.indexOf(earlyText) === 0 ? clean.slice(earlyText.length).trim() : "";
-      if (rest) say(rest);
-      return chain.then(function () { if (call.on) resumeListening(); });
+      if (rest) {
+        var parts = splitSentences(rest), i2;
+        for (i2 = 0; i2 < parts.length; i2++) say(parts[i2]);
+      }
+      return audioIdle().then(function () { if (call.on) resumeListening(); });
+    }
+
+    /* لو الرد طلع نفس آخر رد بالحرف: بنطلب توليد تاني بسياق مختلف */
+    function regenReply(prev) {
+      var m3 = msgs.concat([
+        { role: "assistant", content: prev },
+        { role: "user", content: "الرد ده نفس اللي قلته قبل كده بالحرف. اكتب رد مختلف تمامًا على آخر رسالة، سطر واحد قصير بالعربية المصرية." }
+      ]);
+      return tr.chat({ messages: m3, maxTokens: 90, search: false, call: !textMode })
+        .then(function (r) { return String(r || ""); })
+        .catch(function () { return ""; });
     }
 
     /* لو الرد رجع إنجليزي بالكامل: محاولة تانية سريعة بحد صريح */
     function retryArabic() {
       var m2 = msgs.concat([{ role: "user", content: "ردك كان مش عربي. اكتب الرد بالعربية المصرية بالحروف العربية بس، سطر واحد قصير." }]);
-      return tr.chat({ messages: m2, maxTokens: 60, search: false }).then(function (r) {
+      return tr.chat({ messages: m2, maxTokens: 60, search: false, call: !textMode }).then(function (r) {
         return String(r || "");
       }).catch(function () { return ""; });
     }
 
-    return tr.chat({ messages: msgs, maxTokens: 90, search: false, onDelta: onDelta })
+    return tr.chat({
+      messages: msgs,
+      maxTokens: 90,
+      search: false,
+      call: !textMode,
+      onDelta: onDelta
+    })
       .then(function (raw) {
         var reply = String(raw || streamed || "").trim();
         if (arabicOnly(reply)) return finish(reply, early);
@@ -1967,7 +2223,7 @@
         text: ("[لودو] " + text).slice(0, 2000),
         page: "ludo",
         version: String(appBuild()),
-        speed: (speed.at ? { tr: speed.tr, first: speed.first, full: speed.full, tts: speed.tts } : null),
+        speed: (speed.at ? { tr: speed.tr, first: speed.first, full: speed.full, firstAudio: speed.firstAudio, tts: speed.tts, deltas: speed.deltas } : null),
         replyMode: replyMode()
       })
     }).then(function (r) {
@@ -2055,6 +2311,7 @@
 
   function close() {
     if (!built) return;
+    try { stopMyAudio(); } catch (e0) {}
     try { if (call.on) stopCall(); } catch (e) {}
     try { var tr = transport(); if (tr && tr.stopSpeaking) tr.stopSpeaking(); } catch (e2) {}
     if (els.say) els.say.classList.add("hidden");
