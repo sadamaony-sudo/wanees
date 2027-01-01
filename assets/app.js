@@ -168,7 +168,7 @@
      ========================================================== */
 
   var APP_VERSION = "1.0";
-  var BUILD = 216;                    /* بيتزوّد مع كل زيب */
+  var BUILD = 218;                    /* بيتزوّد مع كل زيب */
 
   /* سجل التحديثات: الأحدث فوق. زوّد سطر واحد في الأول لكل تحديث. */
   /* سجل التحديثات: إدخال واحد نضيف — التطبيق لسه بيتعرض لأول مرة،
@@ -11162,7 +11162,7 @@
     phoneAuthState.requestId += 1;
     phoneAuthSetStep("phone");
     var start = $("phoneStartButton");
-    if (start) { start.disabled = false; start.textContent = T18("أرسل رمز التحقق عبر واتساب"); }
+    if (start) { start.disabled = false; start.textContent = T18("إرسال كود"); }
     var input = $("phoneNumber");
     if (input) { input.value = ""; setTimeout(function () { try { input.focus(); } catch (e) {} }, 120); }
   }
@@ -11193,7 +11193,7 @@
     var resend = $("phoneResendButton");
     if (resend) { resend.disabled = true; resend.textContent = T18("إعادة إرسال الرمز"); }
     var startBtn = $("phoneStartButton");
-    if (startBtn) { startBtn.disabled = false; startBtn.textContent = T18("أرسل رمز التحقق عبر واتساب"); }
+    if (startBtn) { startBtn.disabled = false; startBtn.textContent = T18("إرسال كود"); }
     var verifyBtn = $("phoneVerifyButton");
     if (verifyBtn) { verifyBtn.disabled = false; verifyBtn.textContent = T18("تأكيد الرمز"); }
     ["phoneAuthBack", "phoneChangeNumber"].forEach(function (id) { var el = $(id); if (el) el.disabled = false; });
@@ -11249,7 +11249,7 @@
   }
 
   /* ٢١٩: الباب الشغال للتسجيل — المستخدم هو اللي يبعت الرمز لرقم ونيس،
-     وإحنا بنستنى الرد على /api/auth/wa/link/status?link_id= (أو status?phone=) */
+     ومفيش أي استعلام عن توكن — السيرفر مش بيصدر توكن على المسار ده */
   /* ٢٩١: الرابط بييجي من السيرفر جاهز — مفيش أي كود بنقراه أو بنخزنه أو بنعرضه هنا */
   function phoneAuthWaSend(waLink, linkId) {
     if (!waLink) return false;
@@ -11367,7 +11367,7 @@
     }).then(function () {
       if (requestId !== phoneAuthState.requestId) return;
       phoneAuthLock(false);
-      if (btn) { btn.disabled = false; btn.textContent = T18("أرسل رمز التحقق عبر واتساب"); }
+      if (btn) { btn.disabled = false; btn.textContent = T18("إرسال كود"); }
     });
   }
 

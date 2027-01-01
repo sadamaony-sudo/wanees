@@ -160,6 +160,7 @@
  "رقم الهاتف": "Phone number",
  "يمكنك كتابته بصيغة ٠١٠ أو +٢٠.": "You can enter it in the 010 or +20 format.",
  "أرسل رمز التحقق عبر واتساب": "Send a verification code on WhatsApp",
+ "إرسال كود": "Send code",
  "أرسلنا الرمز عبر واتساب. أدخله للمتابعة.": "We sent the code on WhatsApp. Enter it to continue.",
  "أدخل الرمز المرسل إليك عبر واتساب.": "Enter the code sent to you on WhatsApp.",
  "رمز التحقق": "Verification code",
