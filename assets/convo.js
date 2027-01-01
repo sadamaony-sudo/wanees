@@ -514,8 +514,18 @@ window.WaneesConvo = (function () {
                 var seen = {};
                 var all = rows.map(function (r) {
                   seen[r.id] = 1;
-                  /* عدد الرسايل من الكاش لو موجود، عشان القايمة متفضاش */
-                  return byId[r.id] || r;
+                  var c = byId[r.id];
+                  if (!c) return r;
+                  /* ٢٢٣: السيرفر هو المصدر — الكاش بيكمّل بس (تثبيت/عنوان)،
+                     وعمره ما يقلّل عدد الرسايل اللي السيرفر رجّعه */
+                  return {
+                    id: r.id,
+                    title: r.title || c.title || "",
+                    created_at: r.created_at || c.created_at || 0,
+                    updated_at: Math.max(r.updated_at || 0, c.updated_at || 0),
+                    count: Math.max(r.count || 0, c.count || 0),
+                    pinned: (c.pinned || r.pinned) ? 1 : 0
+                  };
                 });
                 (l.rows || []).forEach(function (r) {
                   if (!seen[r.id] && (r.count || 0) > 0) all.push(r);

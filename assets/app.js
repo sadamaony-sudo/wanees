@@ -168,7 +168,7 @@
      ========================================================== */
 
   var APP_VERSION = "1.0";
-  var BUILD = 222;                    /* بيتزوّد مع كل زيب */
+  var BUILD = 223;                    /* بيتزوّد مع كل زيب */
 
   /* سجل التحديثات: الأحدث فوق. زوّد سطر واحد في الأول لكل تحديث. */
   /* سجل التحديثات: إدخال واحد نضيف — التطبيق لسه بيتعرض لأول مرة،
@@ -3577,19 +3577,23 @@
     return C.list({ limit: 30 }).then(function (res) {
       state.conversations = keepCounted(res.rows);
       convPage.cursor = res.cursor || "";
-      /* ٢٢١: بنفتح آخر محادثة فيها رسايل بدل ما نبدأ شات فاضي،
-         عشان القديم يرجع بعد الدخول أو بعد فتح التطبيق */
-      var withMsgs = state.conversations.filter(function (c) { return (c.count || 0) > 0; });
+      /* ٢٢٣: بنفتح آخر محادثة (المحفوظة، وإلا الأحدث) بدل شات فاضي.
+         مش بنشترط عدد الرسايل من الكاش لأنه ممكن يكون قديم. */
+      var allRows = (res.rows || []).slice();
       var want = (state.settings && state.settings.lastConv) || "";
       var pick = null;
-      withMsgs.forEach(function (c) { if (!pick && c.id === want) pick = c; });
-      if (!pick && withMsgs.length) {
-        pick = withMsgs.slice().sort(function (a, b) {
+      allRows.forEach(function (c) { if (!pick && c.id === want) pick = c; });
+      if (!pick) {
+        pick = allRows.slice().sort(function (a, b) {
           return (b.updated_at || 0) - (a.updated_at || 0);
-        })[0];
+        })[0] || null;
       }
       if (pick && pick.id && pick.id !== state.convId) {
-        return openConversation(pick.id).then(function () { refreshConversationsLocal(); });
+        return openConversation(pick.id).then(function () {
+          /* المحادثة فاضية فعلًا؟ نبدأ واحدة جديدة */
+          if (!state.messages.length) startNewChatState();
+          refreshConversationsLocal();
+        });
       }
       if (!pick) startNewChatState();
       refreshConversationsLocal();
