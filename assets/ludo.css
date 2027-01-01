@@ -1,7 +1,7 @@
 /* ============================================================
    Wanees · لودو — التنسيق
    ------------------------------------------------------------
-   الهوية: كحلي غامق + ذهبي + عاجي (نفس ألوان التطبيق).
+   الهوية: بني غامق + ذهبي + عاجي (نفس ألوان التطبيق).
    كل القواعد محصورة جوه #ludoScreen و.ludo-* عشان مفيش أي تعارض
    مع styles.css.
    ============================================================ */
@@ -10,6 +10,29 @@
 #ludoEntryBtn .ludo-entry-l{display:flex;align-items:center;gap:10px}
 #ludoEntryBtn .ludo-entry-l svg{width:19px;height:19px;stroke:var(--amber,#F3AD54);fill:none;stroke-width:1.7;flex:0 0 auto}
 #ludoEntryBtn .ludo-entry-t{font-size:14px}
+
+/* ---------- خلفية الشاشة والهيدر: بني/ذهبي زي باقي التطبيق ---------- */
+#ludoScreen{
+  background:
+    radial-gradient(120% 55% at 50% -8%, rgba(243,173,84,.13), rgba(243,173,84,0) 62%),
+    linear-gradient(180deg, #0A0906 0%, #0B0A08 44%, #070605 100%);
+  color:#F5F2EA;
+}
+#ludoScreen .screen-head{
+  background:linear-gradient(180deg, rgba(24,19,13,.97) 0%, rgba(11,10,7,.94) 100%);
+  border-bottom:1px solid rgba(243,173,84,.18);
+  box-shadow:inset 0 -1px 0 rgba(0,0,0,.6), inset 0 1px 0 rgba(255,214,150,.07);
+  color:#F5F2EA;
+}
+#ludoScreen .screen-head h2,
+#ludoScreen #ludoTitle{color:#F5F2EA}
+#ludoScreen .screen-head .icon-btn{
+  color:#F5F2EA;
+  background:linear-gradient(178deg, rgba(243,173,84,.14), rgba(243,173,84,.04));
+  border:1px solid rgba(243,173,84,.24);
+  box-shadow:inset 0 1px 0 rgba(255,214,150,.14), 0 6px 14px -10px rgba(0,0,0,.9);
+}
+#ludoScreen .screen-head .icon-btn:active{background:rgba(243,173,84,.22)}
 
 /* ---------- الشاشة ---------- */
 #ludoScreen{z-index:70}
@@ -93,17 +116,34 @@
      والبانلات وسطر الحالة وأزرار الشات — عشان مفيش سكرول */
   width:min(92vw, calc(100dvh - 388px), 430px);
   aspect-ratio:1 / 1;
-  border-radius:22px;
+  border-radius:24px;
   background:
-    radial-gradient(135% 95% at 50% -12%, #24244A 0%, #191934 46%, #101021 100%);
+    radial-gradient(120% 76% at 50% -14%, rgba(243,173,84,.16), rgba(243,173,84,0) 60%),
+    radial-gradient(90% 60% at 50% 118%, rgba(196,86,143,.10), rgba(196,86,143,0) 62%),
+    linear-gradient(178deg, #211A12 0%, #15100A 52%, #0A0705 100%);
   box-shadow:
-    0 18px 44px rgba(0,0,0,.55),
+    inset 0 1px 0 rgba(255,255,255,.10),
+    inset 0 -2px 0 rgba(0,0,0,.62),
+    0 20px 40px -16px rgba(0,0,0,.95),
     0 0 0 1px rgba(243,173,84,.22),
-    inset 0 1px 0 rgba(255,255,255,.06);
+    0 0 34px -12px rgba(243,173,84,.35);
   overflow:hidden;
   touch-action:manipulation;
   -webkit-tap-highlight-color:transparent;
   flex:0 0 auto;
+}
+#ludoScreen .ludo-board::before{
+  content:"";
+  position:absolute;
+  inset:0;
+  border-radius:inherit;
+  box-shadow:
+    inset 0 0 0 1px rgba(243,173,84,.16),
+    inset 0 2px 0 rgba(255,255,255,.07),
+    inset 0 -3px 0 rgba(0,0,0,.55),
+    inset 0 0 60px rgba(0,0,0,.55);
+  pointer-events:none;
+  z-index:0;
 }
 #ludoScreen .ludo-cells,
 #ludoScreen .ludo-tokens{position:absolute;inset:0}
@@ -111,11 +151,26 @@
 #ludoScreen .ludo-cell{
   position:absolute;
   box-sizing:border-box;
-  border:1px solid rgba(255,255,255,.055);
-  background:rgba(255,255,255,.045);
+  border:1px solid rgba(0,0,0,.42);
+  background:linear-gradient(178deg, #2E2519 0%, #1C150E 100%);
   border-radius:4px;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.07), inset 0 -1px 0 rgba(0,0,0,.45);
 }
-#ludoScreen .ludo-cell.safe{background:rgba(243,173,84,.13);border-color:rgba(243,173,84,.28)}
+#ludoScreen .ludo-cell.safe{
+  background:linear-gradient(178deg, #4A3618 0%, #2B1D0C 100%);
+  border-color:rgba(243,173,84,.42);
+  box-shadow:inset 0 1px 0 rgba(255,214,150,.22), inset 0 -1px 0 rgba(0,0,0,.5), 0 0 10px -2px rgba(243,173,84,.35);
+}
+/* مسار البيت الملوّن */
+#ludoScreen .ludo-cell.lane{border-color:rgba(0,0,0,.35)}
+#ludoScreen .ludo-cell.lane-p{
+  background:linear-gradient(178deg,#F9CE8E 0%,#E5A34B 52%,#B9791F 100%);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.55), inset 0 -2px 0 rgba(0,0,0,.28);
+}
+#ludoScreen .ludo-cell.lane-c{
+  background:linear-gradient(178deg,#FFFBF1 0%,#E8DFCC 52%,#BCAF95 100%);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.7), inset 0 -2px 0 rgba(0,0,0,.22);
+}
 #ludoScreen .ludo-cell.safe::after{
   content:"★";
   position:absolute;
@@ -131,20 +186,54 @@
 #ludoScreen .ludo-yard{
   position:absolute;
   box-sizing:border-box;
-  border:1.5px solid;
-  border-radius:16px;
+  border:1.5px solid rgba(243,173,84,.34);
+  border-radius:18px;
+  background:
+    radial-gradient(80% 70% at 50% 18%, rgba(243,173,84,.20), rgba(243,173,84,0) 66%),
+    linear-gradient(178deg, #3A2C1B 0%, #241A10 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,.10),
+    inset 0 -2px 0 rgba(0,0,0,.55),
+    0 6px 14px -8px rgba(0,0,0,.9);
+}
+#ludoScreen .ludo-yard.yard-p{
+  border-color:rgba(243,173,84,.55);
+  background:
+    radial-gradient(78% 66% at 50% 14%, rgba(243,173,84,.40), rgba(243,173,84,.06) 64%, rgba(0,0,0,0) 100%),
+    linear-gradient(178deg, #4E3A20 0%, #2E2214 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255,214,150,.28),
+    inset 0 -2px 0 rgba(0,0,0,.6),
+    0 8px 18px -10px rgba(0,0,0,.95),
+    0 0 18px -6px rgba(243,173,84,.45);
+}
+#ludoScreen .ludo-yard.yard-c{
+  border-color:rgba(247,241,230,.45);
+  background:
+    radial-gradient(78% 66% at 50% 14%, rgba(247,241,230,.32), rgba(247,241,230,.05) 64%, rgba(0,0,0,0) 100%),
+    linear-gradient(178deg, #473A29 0%, #292218 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,.26),
+    inset 0 -2px 0 rgba(0,0,0,.6),
+    0 8px 18px -10px rgba(0,0,0,.95);
+}
+#ludoScreen .ludo-yard.yard-off{
+  border-color:rgba(255,255,255,.10);
+  background:linear-gradient(178deg, #2A2118 0%, #191309 100%);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.05), inset 0 -2px 0 rgba(0,0,0,.5);
 }
 #ludoScreen .ludo-slot{
   position:absolute;
   transform:translate(-50%,-50%);
   border-radius:50%;
-  border:1.5px dashed;
+  border:1.5px dashed rgba(255,214,150,.50);
   box-sizing:border-box;
+  background:none;
+  box-shadow:none;
 }
-/* بيوت فاضية (مش بتلعب) — بتبان بيوت حقيقية مش مربعات مقطوعة */
 #ludoScreen .ludo-slot.off{
-  background:radial-gradient(circle at 40% 34%, rgba(255,255,255,.10), rgba(255,255,255,.02) 70%);
-  border-style:dashed;
+  border:1.5px dashed rgba(255,255,255,.16);
+  background:none;
 }
 
 #ludoScreen .ludo-center{
@@ -153,10 +242,15 @@
   top:40%;
   width:20%;
   height:20%;
-  background:rgba(255,255,255,.04);
-  box-shadow:inset 0 0 0 1px rgba(243,173,84,.25);
+  background:rgba(0,0,0,.35);
+  box-shadow:inset 0 0 0 1px rgba(243,173,84,.35), inset 0 0 18px rgba(0,0,0,.6);
   overflow:hidden;
 }
+#ludoScreen .ludo-tri.off{opacity:.35}
+#ludoScreen .tri-p{background:linear-gradient(180deg,#F9CE8E,#DE8C2A)}
+#ludoScreen .tri-c{background:linear-gradient(180deg,#FFFBF1,#D8CDB6)}
+#ludoScreen .tri-g{background:linear-gradient(180deg,#3A3126,#241D14)}
+#ludoScreen .tri-b{background:linear-gradient(180deg,#2A2118,#1A140D)}
 #ludoScreen .ludo-tri{position:absolute;inset:0}
 #ludoScreen .tri-p{clip-path:polygon(0 0,50% 50%,0 100%)}
 #ludoScreen .tri-c{clip-path:polygon(100% 0,100% 100%,50% 50%)}
@@ -167,21 +261,31 @@
 #ludoScreen .ludo-tokens{pointer-events:none}
 #ludoScreen .ludo-token{
   position:absolute;
-  width:6.6%;
-  height:6.6%;
+  width:7.2%;
+  height:7.2%;
   border-radius:50%;
   transform:translate(-50%,-50%);
+  --tok-l:#FFE3AC;
+  --tok:#F0A63F;
+  --tok-d:#7E4708;
+  --tok-rim:rgba(84,46,4,.9);
   background:
-    radial-gradient(circle at 34% 28%, rgba(255,255,255,.5) 0%, rgba(255,255,255,0) 58%),
-    var(--tok,#F3AD54);
-  border:2px solid rgba(8,8,18,.75);
-  box-sizing:border-box;
-  box-shadow:0 2px 6px rgba(0,0,0,.55), 0 0 0 1px rgba(255,255,255,.14);
+    radial-gradient(circle at 33% 23%, rgba(255,255,255,.98) 0%, rgba(255,255,255,.60) 6%, rgba(255,255,255,.16) 19%, rgba(255,255,255,0) 40%),
+    radial-gradient(circle at 50% 116%, rgba(0,0,0,.62) 0%, rgba(0,0,0,.20) 44%, rgba(0,0,0,0) 74%),
+    radial-gradient(circle at 50% 40%, var(--tok-l) 0%, var(--tok) 54%, var(--tok-d) 100%);
+  box-shadow:
+    0 0 0 1px var(--tok-rim),
+    0 2px 4px rgba(0,0,0,.55),
+    0 7px 12px -4px rgba(0,0,0,.65),
+    inset -3px -5px 9px rgba(0,0,0,.40),
+    inset 2px 3px 7px rgba(255,255,255,.28);
   transition:left .09s linear, top .09s linear, transform .12s ease;
   pointer-events:none;
   will-change:left,top;
 }
-/* نور خفيف على قطع اللاعب وقت دوره */
+/* صدام: كرة ذهبية — ونيس: كرة عاجية، الفرق واضح من بعيد */
+#ludoScreen .ludo-token[data-player="p"]{--tok-l:#FFE3AC;--tok:#EFA23A;--tok-d:#7A4306;--tok-rim:rgba(80,44,3,.92)}
+#ludoScreen .ludo-token[data-player="c"]{--tok-l:#FFFFFF;--tok:#EFE7D6;--tok-d:#8B8271;--tok-rim:rgba(48,43,34,.92)}
 #ludoScreen .ludo-token.live{
   box-shadow:0 0 0 2px rgba(243,173,84,.45), 0 0 14px rgba(243,173,84,.55), 0 2px 6px rgba(0,0,0,.55);
   animation:ludoLive 2.2s ease-in-out infinite;
@@ -193,11 +297,15 @@
 #ludoScreen .ludo-token::after{
   content:"";
   position:absolute;
-  inset:32%;
+  left:50%;
+  top:88%;
+  width:92%;
+  height:42%;
+  transform:translate(-50%,-50%);
   border-radius:50%;
-  background:rgba(12,12,24,.45);
+  background:radial-gradient(ellipse at 50% 50%, rgba(0,0,0,.55) 0%, rgba(0,0,0,.22) 58%, rgba(0,0,0,0) 80%);
+  pointer-events:none;
 }
-#ludoScreen .ludo-token[data-player="c"]::after{background:rgba(12,12,24,.35)}
 #ludoScreen .ludo-token.can-move::before{
   content:"";
   position:absolute;
@@ -251,13 +359,21 @@
   align-items:center;
   gap:10px;
   padding:7px 10px;
-  border-radius:16px;
-  background:rgba(255,255,255,.04);
-  border:1px solid rgba(255,255,255,.07);
-  transition:border-color .2s, background .2s;
+  border-radius:18px;
+  background:linear-gradient(178deg, #241C13 0%, #16110B 100%);
+  border:1px solid rgba(243,173,84,.20);
+  box-shadow:inset 0 1px 0 rgba(255,214,150,.14), inset 0 -1px 0 rgba(0,0,0,.55), 0 10px 22px -16px rgba(0,0,0,.95);
+  transition:border-color .2s, background .2s, box-shadow .2s;
 }
-#ludoScreen .ludo-panel.on{border-color:rgba(243,173,84,.45);background:rgba(243,173,84,.09)}
-#ludoScreen .ludo-panel-c.on{border-color:rgba(247,241,230,.35);background:rgba(247,241,230,.07)}
+#ludoScreen .ludo-panel.on{
+  border-color:rgba(243,173,84,.55);
+  background:linear-gradient(178deg, rgba(243,173,84,.16) 0%, rgba(243,173,84,.04) 100%);
+  box-shadow:inset 0 1px 0 rgba(255,214,150,.28), inset 0 -1px 0 rgba(0,0,0,.45), 0 10px 24px -14px rgba(243,173,84,.45);
+}
+#ludoScreen .ludo-panel-c.on{
+  border-color:rgba(247,241,230,.45);
+  background:linear-gradient(178deg, rgba(247,241,230,.12) 0%, rgba(247,241,230,.03) 100%);
+}
 #ludoScreen .ludo-face{
   width:42px;
   height:42px;
@@ -265,7 +381,7 @@
   object-fit:cover;
   flex:0 0 auto;
   border:1.5px solid rgba(255,255,255,.18);
-  background:#0C0C18;
+  background:#1A140D;
 }
 #ludoScreen .ludo-panel-p .ludo-face{border-color:rgba(243,173,84,.55)}
 #ludoScreen .ludo-panel-c .ludo-face{border-color:rgba(247,241,230,.45)}
@@ -273,7 +389,6 @@
 #ludoScreen .ludo-pinfo b{font-size:13.5px;font-weight:600;color:var(--ivory,#f7f1e6)}
 #ludoScreen .ludo-pinfo span{font-size:11.5px;color:var(--muted-2,#837D75);direction:ltr}
 #ludoScreen .ludo-panel .ludo-dice{width:58px;height:58px;padding:9px;border-radius:17px}
-#ludoScreen .ludo-panel .ludo-dice.turn-c{border-radius:50%}
 #ludoScreen .ludo-panel .ludo-report{margin-inline-start:auto}
 
 /* فقاعة فوق دماغ الشخص */
@@ -284,7 +399,7 @@
   z-index:6;
   padding:6px 8px;
   border-radius:14px;
-  background:rgba(12,12,24,.96);
+  background:rgba(16,12,8,.97);
   border:1px solid rgba(243,173,84,.3);
   box-shadow:0 8px 20px rgba(0,0,0,.5);
   animation:ludoPop .18s ease-out;
@@ -295,7 +410,7 @@
   top:100%;
   inset-inline-start:16px;
   border:6px solid transparent;
-  border-top-color:rgba(12,12,24,.96);
+  border-top-color:rgba(16,12,8,.97);
 }
 /* بانل ونيس فوق: الفقاعة تحته عشان متتقصّش عند حدود الشاشة */
 #ludoScreen .ludo-panel-c .ludo-bubble{bottom:auto;top:calc(100% + 8px)}
@@ -303,7 +418,7 @@
   top:auto;
   bottom:100%;
   border-top-color:transparent;
-  border-bottom-color:rgba(12,12,24,.96);
+  border-bottom-color:rgba(16,12,8,.97);
 }
 #ludoScreen .ludo-bubble.hidden{display:none}
 #ludoScreen .ludo-bubble img{width:auto;max-width:100px;height:auto;max-height:68px;display:block}
@@ -403,77 +518,109 @@
   height:72px;
   border:0;
   border-radius:20px;
-  padding:11px;
-  display:block;
+  padding:0;
+  display:grid;
+  place-items:center;
   cursor:pointer;
   -webkit-tap-highlight-color:transparent;
-  transition:transform .12s ease, box-shadow .25s, background .25s, border-radius .25s;
-  background:linear-gradient(180deg,#FFD696,#F3AD54);
-  box-shadow:0 10px 22px rgba(243,173,84,.30), inset 0 -2px 0 rgba(12,12,24,.18);
+  background:transparent;
+  box-shadow:none;
+  transition:transform .12s ease, filter .25s;
+  perspective:200px;
 }
-#ludoScreen .ludo-dice:disabled{cursor:default;opacity:.55}
-#ludoScreen .ludo-dice:active{transform:scale(.94)}
-#ludoScreen .ludo-dice.ready{
-  animation:ludoReady 2.1s ease-in-out infinite;
-  box-shadow:0 10px 26px rgba(243,173,84,.5), inset 0 -2px 0 rgba(12,12,24,.18);
-}
+#ludoScreen .ludo-dice:disabled{cursor:default;filter:grayscale(.25) brightness(.82)}
+#ludoScreen .ludo-dice:active{transform:scale(.95)}
+#ludoScreen .ludo-dice.ready{animation:ludoReady 2.4s ease-in-out infinite}
 @keyframes ludoReady{
   0%,100%{transform:translateY(0)}
   50%{transform:translateY(-3px)}
 }
-#ludoScreen .ludo-dice.rolling{animation:ludoShake .28s linear infinite}
-@keyframes ludoShake{
-  0%{transform:rotate(0deg) scale(1)}
-  25%{transform:rotate(-9deg) scale(1.04)}
-  75%{transform:rotate(9deg) scale(1.04)}
-  100%{transform:rotate(0deg) scale(1)}
-}
-/* نرد ونيس: دائري غامق، مبيتضغطش */
-#ludoScreen .ludo-dice.turn-c{
-  border-radius:50%;
-  background:radial-gradient(circle at 34% 26%, #2E2E52 0%, #1A1A32 62%, #14142A 100%);
-  box-shadow:0 10px 22px rgba(0,0,0,.55), inset 0 0 0 1.5px rgba(247,241,230,.55), inset 0 0 18px rgba(247,241,230,.07);
-  cursor:default;
-}
-#ludoScreen .ludo-dice.turn-c:disabled{opacity:1}
-#ludoScreen .ludo-dice.turn-c.locked{opacity:.62}
-#ludoScreen .ludo-dice.turn-c.ready{box-shadow:0 10px 24px rgba(247,241,230,.22), inset 0 0 0 1.5px rgba(247,241,230,.7)}
 
-#ludoScreen .ludo-pips{
+/* ---------- مكعب النرد ٣D ---------- */
+#ludoScreen .ludo-die3d{
+  width:42px;
+  height:42px;
+  position:relative;
+  transform-style:preserve-3d;
+  display:block;
+}
+#ludoScreen .ludo-cube{
+  position:absolute;
+  inset:0;
+  transform-style:preserve-3d;
+  transform:rotateX(-18deg) rotateY(-22deg);
+  transition:transform .26s cubic-bezier(.2,1.3,.4,1);
+  will-change:transform;
+}
+#ludoScreen .ludo-cube.tumbling{
+  animation:ludoTumble .62s cubic-bezier(.35,.05,.4,1);
+}
+@keyframes ludoTumble{
+  0%{transform:rotateX(-18deg) rotateY(-22deg) scale(1)}
+  30%{transform:rotateX(-198deg) rotateY(-262deg) scale(1.06)}
+  62%{transform:rotateX(-386deg) rotateY(-562deg) scale(1.02)}
+  100%{transform:rotateX(-558deg) rotateY(-742deg) scale(1)}
+}
+#ludoScreen .ludo-cf{
+  position:absolute;
+  inset:0;
   display:grid;
   grid-template-columns:repeat(3,1fr);
   grid-template-rows:repeat(3,1fr);
-  gap:3px;
-  width:100%;
-  height:100%;
+  gap:2px;
+  padding:5px;
+  border-radius:9px;
+  background:
+    radial-gradient(80% 70% at 30% 22%, #FFFDF6 0%, #F3ECDC 42%, #D9CDB4 100%);
+  border:1px solid rgba(140,120,88,.55);
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,.9),
+    inset 0 -2px 3px rgba(120,98,66,.35),
+    0 1px 2px rgba(0,0,0,.35);
+  backface-visibility:hidden;
 }
+#ludoScreen .ludo-cf.f1{transform:translateZ(21px)}
+#ludoScreen .ludo-cf.f2{transform:rotateY(90deg) translateZ(21px)}
+#ludoScreen .ludo-cf.f3{transform:rotateY(180deg) translateZ(21px)}
+#ludoScreen .ludo-cf.f4{transform:rotateY(-90deg) translateZ(21px)}
+#ludoScreen .ludo-cf.f5{transform:rotateX(90deg) translateZ(21px)}
+#ludoScreen .ludo-cf.f6{transform:rotateX(-90deg) translateZ(21px)}
 #ludoScreen .ludo-pip{
   display:block;
   width:100%;
   height:100%;
-  max-width:13px;
-  max-height:13px;
+  max-width:9px;
+  max-height:9px;
   align-self:center;
   justify-self:center;
   border-radius:50%;
-  background:#17172C;
-  transition:background .1s;
+  background:radial-gradient(circle at 34% 30%, #4A3520 0%, #1E1408 70%);
+  box-shadow:inset 0 1px 1px rgba(0,0,0,.6), 0 1px 0 rgba(255,255,255,.35);
 }
-#ludoScreen .ludo-pip.off{background:transparent}
-#ludoScreen .ludo-dice.turn-c .ludo-pip{background:#F7F1E6}
-#ludoScreen .ludo-dice.turn-c .ludo-pip.off{background:transparent}
+#ludoScreen .ludo-pip.off{background:transparent;box-shadow:none}
+
+/* نرد ونيس: عاجي بحدود ذهبية، مبيتضغطش */
+#ludoScreen .ludo-dice.turn-c{cursor:default}
+#ludoScreen .ludo-dice.turn-c .ludo-cf{
+  background:radial-gradient(80% 70% at 30% 22%, #FFFFFF 0%, #F6EFE0 44%, #DFD3BC 100%);
+  border-color:rgba(243,173,84,.55);
+}
+#ludoScreen .ludo-dice.turn-c.locked{filter:brightness(.72) saturate(.85)}
+
 #ludoScreen .ludo-q{
   position:absolute;
   inset:0;
   display:none;
   align-items:center;
   justify-content:center;
-  font-size:26px;
-  font-weight:700;
-  color:rgba(23,23,44,.5);
+  font-size:22px;
+  font-weight:800;
+  color:#FFD696;
+  text-shadow:0 2px 8px rgba(0,0,0,.75);
+  z-index:4;
+  pointer-events:none;
 }
-#ludoScreen .ludo-dice.turn-c .ludo-q{color:rgba(247,241,230,.75)}
-#ludoScreen .ludo-dice.empty .ludo-pips{visibility:hidden}
+#ludoScreen .ludo-dice.empty .ludo-cube{opacity:.14}
 #ludoScreen .ludo-dice.empty .ludo-q{display:flex}
 
 /* ---------- عداد الدور حوالين النرد (١٥ ثانية) ---------- */
@@ -512,7 +659,7 @@
   display:flex;
   align-items:center;
   justify-content:center;
-  background:#12122A;
+  background:#171208;
   color:#FFD696;
   border:1px solid rgba(243,173,84,.75);
   font-size:12px;
@@ -522,7 +669,7 @@
   box-shadow:0 2px 8px rgba(0,0,0,.35);
 }
 #ludoScreen .ludo-count.hidden{display:none}
-#ludoScreen .ludo-dice.counting .ludo-pips{opacity:.22}
+#ludoScreen .ludo-dice.counting .ludo-cube{opacity:.94}
 #ludoScreen .ludo-dice.counting .ludo-q{opacity:.25}
 
 /* ---------- المايك ---------- */
@@ -607,7 +754,8 @@
   height:46px;
   border-radius:50%;
   border:1px solid rgba(243,173,84,.42);
-  background:rgba(255,255,255,.05);
+  background:linear-gradient(178deg, rgba(255,255,255,.09), rgba(255,255,255,.02));
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.12), 0 8px 18px -12px rgba(0,0,0,.95);
   color:var(--amber,#F3AD54);
   display:flex;
   align-items:center;
@@ -620,7 +768,7 @@
 #ludoScreen .ludo-fab:active{transform:scale(.94)}
 #ludoScreen .ludo-fab.open{
   background:linear-gradient(180deg,#FFD696,#F3AD54);
-  color:#17172C;
+  color:#2A1B0C;
   border-color:transparent;
 }
 #ludoScreen .ludo-x{font-size:22px;line-height:1;font-weight:600}
@@ -667,7 +815,7 @@
   align-items:center;
   justify-content:center;
   padding:20px;
-  background:rgba(8,8,18,.74);
+  background:rgba(12,9,5,.80);
   -webkit-backdrop-filter:blur(3px);
   backdrop-filter:blur(3px);
 }
@@ -677,7 +825,7 @@
   max-width:340px;
   max-height:82%;
   overflow-y:auto;
-  background:#1B1B33;
+  background:#241B12;
   border:1px solid rgba(243,173,84,.22);
   border-radius:20px;
   padding:18px;
@@ -735,7 +883,7 @@
   right:0;
   bottom:0;
   z-index:55;
-  background:#161630;
+  background:#1E1710;
   border-top:1px solid rgba(243,173,84,.22);
   border-radius:20px 20px 0 0;
   padding:10px 12px calc(14px + var(--safe-b, 0px));
@@ -790,7 +938,7 @@
   justify-content:center;
   gap:14px;
   padding:20px;
-  background:rgba(10,10,22,.9);
+  background:rgba(14,11,7,.92);
   backdrop-filter:blur(3px);
   -webkit-backdrop-filter:blur(3px);
 }
@@ -838,7 +986,6 @@
   #ludoScreen .ludo-face{width:36px;height:36px}
   #ludoScreen .ludo-panel .ludo-dice{width:50px;height:50px;padding:7px;border-radius:15px}
   #ludoScreen .ludo-dice{width:62px;height:62px;padding:9px;border-radius:17px}
-  #ludoScreen .ludo-dice.turn-c{border-radius:50%}
   #ludoScreen .ludo-mic{width:52px;height:52px}
   #ludoScreen .ludo-mic svg{width:22px;height:22px}
   #ludoScreen .ludo-hint{font-size:10.5px}
@@ -951,7 +1098,7 @@
   flex-wrap:wrap;
   justify-content:center;
   gap:6px;
-  background:rgba(24,24,40,.97);
+  background:rgba(24,19,13,.97);
   border:1px solid rgba(243,173,84,.3);
   border-radius:18px;
   padding:10px 12px;
@@ -978,8 +1125,8 @@
   height:min(80vh,620px);
   display:flex;
   flex-direction:column;
-  background:#15152400;
-  background-color:#151524;
+  background:#18120900;
+  background-color:#181209;
   border:1px solid rgba(243,173,84,.22);
   border-bottom:0;
   border-radius:22px 22px 0 0;
@@ -1046,7 +1193,7 @@
 #ludoScreen .ludo-chat-slot{
   padding:10px 12px 14px;
   border-top:1px solid rgba(255,255,255,.08);
-  background:#151524;
+  background:#181209;
 }
 #ludoScreen .ludo-chat-slot .ludo-compose{margin-top:0}
 
@@ -1090,7 +1237,7 @@
   right:10px;
   bottom:104px;
   z-index:66;
-  background:rgba(22,22,40,.98);
+  background:rgba(22,17,11,.98);
   border:1px solid rgba(243,173,84,.3);
   border-radius:20px;
   box-shadow:0 16px 36px rgba(0,0,0,.55);
@@ -1190,11 +1337,14 @@
   background:linear-gradient(90deg,rgba(243,173,84,.9),rgba(243,173,84,.55));
   color:#22160A;
 }
+/* المركز الثاني: بني هادي، أوضح إنه أقل من صف الفايز الذهبي */
 #ludoScreen .ludo-rank.teal{
-  background:rgba(46,160,140,.28);
-  border:1px solid rgba(46,160,140,.4);
-  color:#EAF7F3;
+  background:linear-gradient(90deg,rgba(122,96,64,.52),rgba(88,70,48,.34));
+  border:1px solid rgba(243,173,84,.16);
+  color:rgba(245,242,234,.80);
 }
+#ludoScreen .ludo-rank.teal .ludo-rank-pos{background:rgba(0,0,0,.32);color:rgba(245,242,234,.72)}
+#ludoScreen .ludo-rank.teal .ludo-rank-score{opacity:.7}
 #ludoScreen .ludo-rank-pos{
   width:20px;height:20px;
   display:grid;place-items:center;

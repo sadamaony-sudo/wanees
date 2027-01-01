@@ -391,18 +391,18 @@
     reactions: ["تفاعلات", "Reactions"],
     noiseOn: ["إلغاء الضوضاء: مُفعّل", "Noise suppression: on"],
     noiseOff: ["إلغاء الضوضاء: متوقف", "Noise suppression: off"],
-    noiseHint: ["مُفعّل = استماع أدق في الزحمة (طلب إضافي لكل جملة). متوقف = استماع أسرع وأوفر.",
+    noiseHint: ["مُفعّل = استماع أدق في الضوضاء (طلب إضافي لكل جملة). متوقف = استماع أسرع وأوفر.",
                 "On = steadier listening in noise (one extra request per sentence). Off = faster and cheaper."],
     arFallback: ["معلش، مخدتش بالي. قول تاني؟", "Sorry, I missed that. Say it again?"],
     chat: ["المحادثة", "Conversation"],
-    chatEmpty: ["لسه مفيش رسايل. اكتب أو اتكلم وهنبدأ.", "No messages yet. Type or talk and we'll start."],
+    chatEmpty: ["لا توجد رسائل بعد. اكتب أو تحدّث وسنبدأ.", "No messages yet. Type or talk and we'll start."],
     modeVoice: ["صوت", "Voice"],
     modeText: ["كتابة", "Text"],
     modeHint: ["وضع الرد", "Reply mode"],
     textPh: ["اكتب…", "Type…"],
     send: ["إرسال", "Send"],
     speedTitle: ["سرعة آخر رد", "Last reply timing"],
-    speedNone: ["لسه مفيش قياس. اتكلم أو اكتب مرة وهيتسجل هنا.", "No reading yet. Talk or type once and it will show here."],
+    speedNone: ["لا يوجد قياس بعد. تحدّث أو اكتب مرة وسيظهر هنا.", "No reading yet. Talk or type once and it will show here."],
     speedTr: ["تحويل الكلام {v} ث", "speech {v}s"],
     speedFirst: ["أول كلمة {v} ث", "first word {v}s"],
     speedFull: ["الرد كامل {v} ث", "full reply {v}s"],
@@ -413,24 +413,25 @@
     speedStream: ["البث {v} جزء", "stream {v} chunk(s)"],
     speedHeard: ["سمع: {t}", "heard: {t}"],
     pingBtn: ["قياس الصوت", "Test voice"],
-    pingBusy: ["بجرب الصوت…", "Testing voice…"],
+    pingBusy: ["جارٍ اختبار الصوت…", "Testing voice…"],
     pingFmt: ["أول بايت {a} ث · الصوت كامل {b} ث · {c}", "first byte {a}s · full audio {b}s · {c}"],
-    pingErr: ["القياس فشل. اتأكد من الاتصال أو من تسجيل الدخول.", "Test failed. Check the connection or your sign-in."],
-    thinking: ["ونيس بيفكر…", "Wanees is thinking…"],
-    heardNone: ["مسعتكش، جرّب تاني.", "Didn't catch you, try again."],
-    voiceFail: ["مشكلة في الصوت، جرّب تاني.", "Audio problem, try again."],
-    tooShort: ["التسجيل قصير جدًا — اضغط واتكلم شوية أطول.", "That was too short — hold on and speak a bit longer."],
+    pingErr: ["فشل القياس. تحقّق من الاتصال أو من تسجيل الدخول.", "Test failed. Check the connection or your sign-in."],
+    thinking: ["ونيس يفكّر…", "Wanees is thinking…"],
+    heardNone: ["لم أسمعك، حاول مرة أخرى.", "Didn't catch you, try again."],
+    voiceFail: ["مشكلة في الصوت، حاول مرة أخرى.", "Audio problem, try again."],
+    tooShort: ["التسجيل قصير جدًا — تكلّم مدة أطول قليلًا.", "That was too short — hold on and speak a bit longer."],
     retryBtn: ["إعادة المحاولة", "Try again"],
-    micDiagNone: ["لسه مفيش تسجيل.", "No recording yet."],
+    micDiagNone: ["لا يوجد تسجيل بعد.", "No recording yet."],
+    dailyCapNote: ["سقف الصوت اليومي انتهى. حاول غدًا أو اكتب رسالتك نصًا.", "The daily voice limit is used up. Try tomorrow or type your message."],
     diagOn: ["مفعّل", "on"],
     diagOff: ["مقفول", "off"],
-    micTestBtn: ["اختبار المايك (٣ ث)", "Test mic (3s)"],
-    micTestRec: ["بسجّل ٣ ثواني… اتكلم دلوقتي. المستوى:", "Recording 3s… speak now. Level:"],
-    micTestGot: ["الحجم {a} كيلو · أعلى {b}\nالمتوسط قبل الجين {q} · بعد الجين {d}\nأول بايتات: {c}", "Size {a} KB · peak {b}\navg before gain {q} · after {d}\nfirst bytes: {c}"],
-    micTestHeard: ["السيرفر سمع: {t}", "Server heard: {t}"],
-    micTestEmpty: ["السيرفر رجّع نص فاضي (سمع ملف بس مفيش كلام).", "Server returned empty text (got the file but no speech)."],
-    micTestFail: ["السيرفر رفض الملف (كود {c}).", "Server rejected the file (code {c})."],
-    micDiagFmt: ["آخر تسجيل: {a} · {b} كيلو · {c} ث\nالمتوسط قبل الجين {q} · بعد الجين {d} · أعلى {p}\nقيود المايك: {f}\nأول بايتات: {e}", "Last recording: {a} · {b} KB · {c}s\navg before gain {q} · after {d} · peak {p}\nmic constraints: {f}\nfirst bytes: {e}"],
+    micTestBtn: ["اختبار الميكروفون (٣ ث)", "Test mic (3s)"],
+    micTestRec: ["جارٍ التسجيل ٣ ثوانٍ… تحدّث الآن. المستوى:", "Recording 3s… speak now. Level:"],
+    micTestGot: ["الحجم {a} ك.ب · الأعلى {b}\nالمتوسط قبل التضخيم {q} · بعده {d}\nأول بايتات: {c}", "Size {a} KB · peak {b}\navg before gain {q} · after {d}\nfirst bytes: {c}"],
+    micTestHeard: ["سمع الخادم: {t}", "Server heard: {t}"],
+    micTestEmpty: ["أعاد الخادم نصًا فارغًا (استلم الملف لكن بلا كلام).", "Server returned empty text (got the file but no speech)."],
+    micTestFail: ["رفض الخادم الملف (الرمز {c}).", "Server rejected the file (code {c})."],
+    micDiagFmt: ["آخر تسجيل: {a} · {b} ك.ب · {c} ث\nالمتوسط قبل التضخيم {q} · بعده {d} · الأعلى {p}\nقيود الميكروفون: {f}\nأول بايتات: {e}", "Last recording: {a} · {b} KB · {c}s\navg before gain {q} · after {d} · peak {p}\nmic constraints: {f}\nfirst bytes: {e}"],
     noMic: ["هذا المتصفح لا يدعم التسجيل.", "This browser can't record audio."],
     micDenied: ["لم يُسمح باستخدام الميكروفون. اسمح به من إعدادات المتصفح.", "Microphone access was blocked. Allow it in the browser settings."],
     netErr: ["تعذّر الوصول الآن. تحقّق من الإنترنت وحاول مرة أخرى.", "Couldn't reach Wanees. Check your connection and try again."],
@@ -440,9 +441,9 @@
     playAgain: ["العب مرة أخرى", "Play again"],
     exitGame: ["خروج", "Exit"],
     audioHelp: ["مشاكل الصوت", "Audio problems"],
-    logout: ["الخروج من الجيم", "Exit the game"],
+    logout: ["الخروج من اللعبة", "Exit the game"],
     close: ["إغلاق", "Close"],
-    stickers: ["ستيكرات", "Stickers"],
+    stickers: ["ملصقات", "Stickers"],
     report: ["بلاغ", "Report"],
     reportTitle: ["ما المشكلة؟", "What went wrong?"],
     reportPh: ["اكتب ما حدث…", "Describe what happened…"],
@@ -556,21 +557,17 @@
 
     /* البيوت الأربعة: بيتين بيلعبوا + بيتين فاضيين مرسومين زي البيوت الحقيقية */
     var HOMES = [];
-    for (k in P) if (P.hasOwnProperty(k) && ACTIVE.indexOf(k) >= 0) HOMES.push({ pl: P[k], active: true });
-    HOMES.push({ pl: { color: "#F3AD54", box: [0, 0], yard: [[2, 2], [4, 2], [2, 4], [4, 4]] }, active: false });
-    HOMES.push({ pl: { color: "#F7F1E6", box: [9, 9], yard: [[11, 11], [13, 11], [11, 13], [13, 13]] }, active: false });
+    for (k in P) if (P.hasOwnProperty(k) && ACTIVE.indexOf(k) >= 0) HOMES.push({ pl: P[k], key: k, active: true });
+    HOMES.push({ pl: { color: "#F3AD54", box: [0, 0], yard: [[2, 2], [4, 2], [2, 4], [4, 4]] }, key: "", active: false });
+    HOMES.push({ pl: { color: "#F7F1E6", box: [9, 9], yard: [[11, 11], [13, 11], [11, 13], [13, 13]] }, key: "", active: false });
     for (var hi = 0; hi < HOMES.length; hi++) {
       var pl = HOMES[hi].pl;
       var active = HOMES[hi].active;
-      var box = el("div", "ludo-yard" + (active ? "" : " off"));
+      var box = el("div", "ludo-yard " + (active ? ("yard-" + HOMES[hi].key) : "yard-off"));
       box.style.left = pct(pl.box[0]);
       box.style.top = pct(pl.box[1]);
       box.style.width = pct(6);
       box.style.height = pct(6);
-      box.style.background = active
-        ? hexA(pl.color, 0.09)
-        : "linear-gradient(160deg, rgba(255,255,255,.055), rgba(255,255,255,.018))";
-      box.style.borderColor = active ? hexA(pl.color, 0.38) : "rgba(255,255,255,.14)";
       cells.appendChild(box);
 
       /* دوائر مكان القطع في البيت */
@@ -581,7 +578,6 @@
         slot.style.top = pct(pl.yard[i][1]);
         slot.style.width = pct(1.15);
         slot.style.height = pct(1.15);
-        slot.style.borderColor = active ? hexA(pl.color, 0.45) : "rgba(255,255,255,.22)";
         if (!active) slot.classList.add("off");
         cells.appendChild(slot);
       }
@@ -597,18 +593,11 @@
           if (SAFE[ti]) {
             d.className += " safe";
             var own = startOwnerAt(ti);
-            if (own && ACTIVE.indexOf(own) >= 0) {
-              d.style.background = hexA(P[own].color, 0.34);
-              d.style.borderColor = hexA(P[own].color, 0.6);
-            }
+            if (own && ACTIVE.indexOf(own) >= 0) d.className += " safe-" + own;
           }
         } else {
           var owner = homeOwnerAt(x, y);
-          if (owner && ACTIVE.indexOf(owner) >= 0) {
-            d.className += " lane";
-            d.style.background = hexA(P[owner].color, owner === "c" ? 0.80 : 0.72);
-            d.style.borderColor = hexA(P[owner].color, 0.35);
-          }
+          if (owner && ACTIVE.indexOf(owner) >= 0) d.className += " lane lane-" + owner;
         }
         place(d, x, y);
         cells.appendChild(d);
@@ -619,8 +608,7 @@
     var center = els.center;
     ["p", "g", "b", "c"].forEach(function (key) {
       var tri = el("span", "ludo-tri tri-" + key);
-      var active = ACTIVE.indexOf(key) >= 0;
-      tri.style.background = hexA(P[key].color, active ? 0.9 : 0.14);
+      if (ACTIVE.indexOf(key) < 0) tri.className += " off";
       center.appendChild(tri);
     });
 
@@ -686,7 +674,7 @@
               '<span>بلاغ</span>' +
             '</button>' +
             '<button class="ludo-dice turn-c locked" id="ludoDiceC" type="button" disabled>' +
-              '<span class="ludo-pips" id="ludoPipsC"></span>' +
+              cubeHTML("ludoCubeC") +
               '<span class="ludo-q" id="ludoQC">؟</span>' +
             '</button>' +
           '</div>' +
@@ -735,7 +723,7 @@
                 '<circle class="ludo-ring-bg" cx="50" cy="50" r="46"/>' +
                 '<circle class="ludo-ring-fg" id="ludoRingP" cx="50" cy="50" r="46"/>' +
               '</svg>' +
-              '<span class="ludo-pips" id="ludoPipsP"></span>' +
+              cubeHTML("ludoCubeP") +
               '<span class="ludo-q" id="ludoQP">؟</span>' +
               '<span class="ludo-count hidden" id="ludoCountP"></span>' +
             '</button>' +
@@ -774,7 +762,7 @@
             '<div class="ludo-float-head">' +
               '<div class="ludo-tabs">' +
                 '<button class="ludo-tab on" id="ludoTabReact" type="button">تفاعلات</button>' +
-                '<button class="ludo-tab" id="ludoTabStick" type="button">ستيكرات</button>' +
+                '<button class="ludo-tab" id="ludoTabStick" type="button">ملصقات</button>' +
               '</div>' +
               '<button class="ludo-float-x" id="ludoFloatClose" type="button" aria-label="إغلاق">×</button>' +
             '</div>' +
@@ -796,10 +784,10 @@
           '<p class="ludo-speed" id="ludoSpeed"></p>' +
           '<button class="ludo-sheet-btn" id="ludoPingBtn" type="button">قياس الصوت</button>' +
           '<p class="ludo-speed" id="ludoMicDiag"></p>' +
-          '<button class="ludo-sheet-btn" id="ludoMicTestBtn" type="button">اختبار المايك (٣ ث)</button>' +
+          '<button class="ludo-sheet-btn" id="ludoMicTestBtn" type="button">اختبار الميكروفون (٣ ث)</button>' +
           '<p class="ludo-speed" id="ludoMicTestMsg"></p>' +
           '<button class="ludo-sheet-btn" id="ludoAudioBtn2" type="button">مشاكل الصوت</button>' +
-          '<button class="ludo-sheet-btn danger" id="ludoLogoutBtn" type="button">الخروج من الجيم</button>' +
+          '<button class="ludo-sheet-btn danger" id="ludoLogoutBtn" type="button">الخروج من اللعبة</button>' +
           '<button class="ludo-sheet-btn ghost" id="ludoSheetClose" type="button">إغلاق</button>' +
         '</div>' +
       '</div>' +
@@ -840,7 +828,8 @@
     els.board = sec.querySelector("#ludoBoard");
     els.diceP = sec.querySelector("#ludoDiceP");
     els.diceC = sec.querySelector("#ludoDiceC");
-    els.pipsP = sec.querySelector("#ludoPipsP");
+    els.cubeP = sec.querySelector("#ludoCubeP");
+    els.cubeC = sec.querySelector("#ludoCubeC");
     els.pipsC = sec.querySelector("#ludoPipsC");
     els.qP = sec.querySelector("#ludoQP");
     els.qC = sec.querySelector("#ludoQC");
@@ -925,12 +914,6 @@
     els.reportSend = sec.querySelector("#ludoReportSend");
     els.reportClose = sec.querySelector("#ludoReportClose");
     els.stickerGrid = sec.querySelector("#ludoStickerGrid");
-
-    /* النرد: ٩ نقط لكل واحد */
-    var pips = "", i;
-    for (i = 0; i < 9; i++) pips += '<span class="ludo-pip off"></span>';
-    els.pipsP.innerHTML = pips;
-    els.pipsC.innerHTML = pips;
 
     loadSpeed();
     loadChat();
@@ -1071,6 +1054,29 @@
     }
   }
 
+  /* أوجه المكعب: كل وش ٩ خانات، والنقط بتظهر حسب الرقم */
+  var DICE_FACES = [
+    { cls: "f1", pips: [4] },
+    { cls: "f2", pips: [0, 8] },
+    { cls: "f3", pips: [0, 4, 8] },
+    { cls: "f4", pips: [0, 2, 6, 8] },
+    { cls: "f5", pips: [0, 2, 4, 6, 8] },
+    { cls: "f6", pips: [0, 2, 3, 5, 6, 8] }
+  ];
+  /* زاوية دوران المكعب عشان الرقم يبان في الوش */
+  var FACE_ROT = { 1: [0, 0], 2: [0, -90], 3: [0, 180], 4: [0, 90], 5: [-90, 0], 6: [90, 0] };
+  var DIE_TILT_X = -18, DIE_TILT_Y = -22;
+
+  function cubeHTML(id) {
+    var out = '<span class="ludo-die3d"><span class="ludo-cube" id="' + id + '">', i, j;
+    for (i = 0; i < DICE_FACES.length; i++) {
+      out += '<span class="ludo-cf ' + DICE_FACES[i].cls + '">';
+      for (j = 0; j < 9; j++) out += '<i class="ludo-pip' + (DICE_FACES[i].pips.indexOf(j) >= 0 ? "" : " off") + '"></i>';
+      out += "</span>";
+    }
+    return out + "</span></span>";
+  }
+
   var DICE_MAP = {
     1: [4],
     2: [0, 8],
@@ -1081,13 +1087,11 @@
   };
 
   function renderDiceFor(who, v) {
-    var box = who === "p" ? els.pipsP : els.pipsC;
+    var cube = who === "p" ? els.cubeP : els.cubeC;
     var die = who === "p" ? els.diceP : els.diceC;
-    if (!box || !die) return;
-    var on = DICE_MAP[v] || [], pips = box.children, i;
-    for (i = 0; i < 9; i++) {
-      pips[i].className = "ludo-pip" + (on.indexOf(i) >= 0 ? "" : " off");
-    }
+    if (!cube || !die) return;
+    var rot = FACE_ROT[v] || [0, 0];
+    cube.style.transform = "rotateX(" + (DIE_TILT_X + rot[0]) + "deg) rotateY(" + (DIE_TILT_Y + rot[1]) + "deg)";
     die.classList.toggle("empty", !v);
   }
 
@@ -1100,15 +1104,15 @@
 
   /* صيغ متنوعة لكل رسالة نظامية — ممنوع نفس الجملة مرتين ورا بعض */
   var VAR = {
-    yourTurn: ["دورك — اضغط النرد", "يلا يا بطل، ارمي النرد", "الدور دورك، اضغط النرد", "النرد مستنيك، اضغط", "تفضل، ارمي"],
-    choose: ["اختر قطعة", "اختار القطعة اللي تتحرك", "يلا اختار قطعة", "أي قطعة تحركها؟", "اختار حركتك"],
-    autoYard: ["حرّكت قطعة من البيت", "خرجت قطعة من البيت", "حرّكت القطعة وطلعت من البيت", "قطعة طلعت على اللوح", "حرّكت قطعة وخرجتها"],
-    autoEat: ["حرّكت القطعة وأكلت قطعة", "أكلت قطعة من ونيس", "حرّكت وأكلت", "القطعة أكلت واحدة", "أكلتلك قطعة"],
-    autoHome: ["حرّكت القطعة ودخلت المنتصف", "قطعة وصلت المنتصف", "وصلت قطعة للمنتصف", "حرّكتها ودخلت المنتصف", "قطعة دخلت المنتصف"],
-    autoStep: ["حرّكت القطعة", "حرّكت قطعة خطوة", "حرّكت القطعة للأمام", "مشيت القطعة", "حرّكت قطعة على اللوح"],
-    cpuTurn: ["دور ونيس", "ونيس بيرمي", "دور ونيس دلوقتي", "استنى ونيس", "ونيس بيلعب"],
-    noMove: ["مفيش حركة بالنرد ده", "الرقم ده مايفيدش", "مفيش قطعة تقدر تتحرك", "النرد جاب رقم مش مناسب", "مش قادر أحرك حاجة"],
-    extra: ["رميت ٦ — ترمي تاني", "ستة! دور كمان", "٦ يعني ليك رمية زيادة", "ستة يا معلم، ارمي تاني", "دور إضافي بفضل الستة"],
+    yourTurn: ["دورك — اضغط النرد", "حان دورك، اضغط النرد", "دورك الآن، اضغط النرد", "النرد بانتظارك، اضغط", "تفضّل، اضغط النرد"],
+    choose: ["اختر قطعة لتحريكها", "اختر القطعة التي تريد تحريكها", "اختر قطعة من قطعك", "أي قطعة تريد تحريكها؟", "اختر حركتك الآن"],
+    autoYard: ["حرّكت قطعة من البيت", "أخرجت قطعة من البيت", "خرجت قطعة إلى اللوح", "حرّكت قطعة وأخرجتها", "قطعة غادرت البيت"],
+    autoEat: ["حرّكت القطعة وأكلت قطعة", "أكلت قطعة من ونيس", "القطعة أكلت قطعة أخرى", "أكلت لك قطعة", "حرّكت وأكلت قطعة"],
+    autoHome: ["حرّكت القطعة إلى المنتصف", "دخلت قطعة إلى المنتصف", "وصلت قطعة إلى المنتصف", "أدخلت قطعة إلى المنتصف", "قطعة بلغت المنتصف"],
+    autoStep: ["حرّكت القطعة", "حرّكت قطعة خطوة واحدة", "تحرّكت قطعة إلى الأمام", "حرّكت قطعة على اللوح", "تقدّمت قطعة خطوة"],
+    cpuTurn: ["دور ونيس", "يلعب ونيس الآن", "حان دور ونيس", "انتظر ونيس", "ونيس يرمي النرد"],
+    noMove: ["لا توجد حركة ممكنة", "هذا الرقم لا يفيد", "لا توجد قطعة تستطيع التحرك", "الرقم لا يسمح بحركة", "لا يمكن تحريك أي قطعة"],
+    extra: ["ألقيت ٦ — ترمي مرة أخرى", "ستة! دور إضافي", "٦ تعني رمية إضافية", "ستة، ارمِ مرة أخرى", "دور إضافي بفضل الستة"],
     listening: ["أستمع إليك… تكلّم بحرية", "أنا سامعك، اتكلم", "قول اللي في بالك", "مستمع لك", "اتفضل، بسمعك"],
     thinking: ["ونيس بيفكر…", "لحظة أفكر…", "بفكر في رد…", "سيبني أفكر شوية…", "همم، لحظة…"],
     speakingNow: ["ونيس يتكلم…", "ونيس بيرد عليك…", "بيتكلم…"],
@@ -1118,7 +1122,7 @@
     voiceFail: ["في مشكلة في الصوت، جرّب تاني", "الصوت بيلخبط، جرّب كمان مرة", "حصلت مشكلة وأنا بسمعك، جرّب تاني", "مش عارف أسمع كويس، جرّب تاني", "في حاجة في الصوت، عيد"],
     tooShort: ["التسجيل قصير أوي — اتكلم شوية أطول", "لسه ماكملتش كلام — اتكلم أكتر", "مسمعتش غير حاجة صغيرة، اتكلم أطول", "اضغط واتكلم شوية أطول", "خد وقتك واتكلم جملة كاملة"],
     tooQuiet: ["صوتك واطي، قرّب المايك", "قرّب المايك شوية، صوتك واصل واطي", "مش سامعك كويس — قرّب المايك من بقك", "اتكلم أعلى شوية أو قرّب المايك", "الصوت واطي، قرّب المايك من بقك"],
-    cpuWin: ["فاز ونيس هذه المرة", "ونيس كسب الجولة دي", "المرة دي لونيس", "ونيس وصل الأول", "خسارة، بس الجاي ليك"]
+    cpuWin: ["فاز ونيس هذه المرة", "خسرت هذه الجولة", "هذه المرة لونيس", "وصل ونيس أولًا", "خسارة، والجولة القادمة لك"]
   };
   var lastVar = {};
 
@@ -1194,18 +1198,18 @@
 
   function rollAnim(who) {
     var die = who === "p" ? els.diceP : els.diceC;
+    var cube = who === "p" ? els.cubeP : els.cubeC;
+    if (!die) return Promise.resolve(1);
     die.classList.add("rolling");
-    var ticks = 5, i, chain = Promise.resolve();
-    for (i = 0; i < ticks; i++) {
-      (function () {
-        chain = chain.then(function () {
-          renderDiceFor(who, 1 + Math.floor(Math.random() * 6));
-          return wait(65);
-        });
-      })();
+    die.classList.remove("empty");
+    if (cube) {
+      cube.classList.remove("tumbling");
+      void cube.offsetWidth;
+      cube.classList.add("tumbling");
     }
-    return chain.then(function () {
+    return wait(620).then(function () {
       die.classList.remove("rolling");
+      if (cube) cube.classList.remove("tumbling");
       var v = 1 + Math.floor(Math.random() * 6);
       renderDiceFor(who, v);
       lastRoll[who] = v;
@@ -1621,7 +1625,7 @@
             els.micTestBtn.disabled = false;
           }).catch(function (err) {
             var cc = String((err && (err.code || err.status)) || "?");
-            els.micTestMsg.textContent += "\n" + ((cc === "daily_cap" || cc === "voice_daily_cap") ? pick("dailyCap") : T("micTestFail").replace("{c}", cc));
+            els.micTestMsg.textContent += "\n" + ((cc === "daily_cap" || cc === "voice_daily_cap") ? T("dailyCapNote") : T("micTestFail").replace("{c}", cc));
             els.micTestBtn.disabled = false;
           });
         });
@@ -3051,7 +3055,7 @@
   }
 
   function doLogout() {
-    /* «الخروج من الجيم» = نطفي اللعبة ونرجع للتطبيق (مش تسجيل خروج من الحساب) */
+    /* «الخروج من اللعبة» = نطفي اللعبة ونرجع للتطبيق (مش تسجيل خروج من الحساب) */
     closeSheets();
     close();
   }
