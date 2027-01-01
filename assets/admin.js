@@ -60,7 +60,7 @@
     appPath: "./"
   };
 
-  var BUILD = "213";
+  var BUILD = "214";
   var users = [];            /* آخر قايمة اتجابت */
   var filter = "all";
   var query = "";
@@ -920,7 +920,7 @@
         : (num(list.length) + " من" + num(vipRows.length));
     }
     if (!list.length) {
-      box.innerHTML = '<p class="ad-note">مفيش اشتراكات في القسم ده.</p>';
+      box.innerHTML = '<p class="ad-note">لا توجد اشتراكات في هذا القسم.</p>';
       return;
     }
     box.innerHTML = list.map(function (v) {
@@ -1106,7 +1106,7 @@
     var box = $("payList");
     if (!box) return;
     if (!payRows.length) {
-      box.innerHTML = '<p class="ad-note">مفيش دفعات في القسم ده.</p>';
+      box.innerHTML = '<p class="ad-note">لا توجد دفعات في هذا القسم.</p>';
     } else {
       box.innerHTML = payRows.map(function (p) {
         var st = payStatusInfo(p.status);
@@ -2147,7 +2147,7 @@
     var box = $("waMsgs");
     var byId = {};
     msgs.forEach(function (x) { var k = waMsgId(x); if (k) byId[k] = x; });
-    box.innerHTML = msgs.length ? msgs.map(function (x) { return waMsgBubble(x, byId); }).join("") : '<p class="ad-note">مفيش رسايل.</p>';
+    box.innerHTML = msgs.length ? msgs.map(function (x) { return waMsgBubble(x, byId); }).join("") : '<p class="ad-note">لا توجد رسائل.</p>';
     hydrateWaMedia(box);
     box.scrollTop = box.scrollHeight;
     var vipBtn = $("waVipBtn");
@@ -2456,7 +2456,7 @@
   function paintWaTemplates() {
     var box = $("waTplList");
     if (!box) return;
-    if (!waTpls.length) { box.innerHTML = '<p class="ad-note">مفيش قوالب ما زال. اعمل قالب جديد تحت.</p>'; return; }
+    if (!waTpls.length) { box.innerHTML = '<p class="ad-note">لا توجد قوالب بعد. أنشئ قالبًا جديدًا أدناه.</p>'; return; }
     box.innerHTML = waTpls.map(function (t) {
       var why = (String(t.status).toUpperCase() === "REJECTED" && t.rejected_reason)
         ? '<div class="ad-wa-rej">سبب الرفض: ' + esc(t.rejected_reason) + "</div>" : "";
@@ -2735,7 +2735,7 @@
   function paintWaLists() {
     var box = $("waListsBox");
     if (!box) return;
-    if (!waLists.length) { box.innerHTML = '<p class="ad-note">مفيش قوائم ما زال. اعمل قايمة تحت.</p>'; return; }
+    if (!waLists.length) { box.innerHTML = '<p class="ad-note">لا توجد قوائم بعد. أنشئ قائمة أدناه.</p>'; return; }
     box.innerHTML = waLists.map(function (l) {
       var catb = waCatLabel(l.category) ? '<span class="ad-badge on">' + esc(waCatLabel(l.category)) + "</span>" : "";
       return '<div class="ad-wa-row" data-list="' + esc(l.id) + '">' +
@@ -2978,7 +2978,7 @@
           '<span class="ad-badge ' + cls + '">' + esc(st === "sent" ? "اتبعت" : st === "failed" ? "فشل" : "اتخطى") + "</span>" +
           (t.error ? ' <span class="ad-wa-fail">' + esc(String(t.error).slice(0, 70)) + "</span>" : "") +
           "</div>";
-      }).join("") : '<p class="ad-note">مفيش أرقام في العملية دي.</p>';
+      }).join("") : '<p class="ad-note">لا توجد أرقام في هذه العملية.</p>';
     }).catch(function (err) {
       $("waBcTargets").innerHTML = '<p class="ad-note">' + esc(errText(err)) + "</p>";
     });
