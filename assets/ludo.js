@@ -1478,17 +1478,8 @@
   }
 
   function doLogout() {
+    /* «الخروج من الجيم» = نطفي اللعبة ونرجع للتطبيق (مش تسجيل خروج من الحساب) */
     closeSheets();
-    var b = document.getElementById("logoutBtn");
-    try { if (b) b.click(); } catch (e) {}
-    /* لو التطبيق ماوصلش لشاشة الدخول لأي سبب، بنعمل إعادة تحميل كاملة —
-       الجلسة بتكون اتمسحت، فالتطبيق هيفتح على شاشة الدخول. */
-    setTimeout(function () {
-      try {
-        var a = document.getElementById("authScreen");
-        if (!a || !a.classList.contains("open")) { location.reload(); return; }
-      } catch (e2) { try { location.reload(); } catch (e3) {} }
-    }, 400);
     close();
   }
 
