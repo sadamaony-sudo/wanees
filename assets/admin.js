@@ -13,7 +13,7 @@
 
   /* ==========================================================
      كل مسارات السيرفر في المكان الواحد ده.
-     (اللي عليه * لسه مستني تأكيد الاسم النهائي من السيرفر)
+     (اللي عليه * ما زال مستني تأكيد الاسم النهائي من السيرفر)
      ========================================================== */
   var CFG = {
     api: {
@@ -40,7 +40,7 @@
       passkeyLoginFinish: "/api/auth/passkey/login/finish", /* POST {id, clientDataJSON, authenticatorData, signature} */
       passkeyRegStart: "/api/auth/passkey/register/start",  /* POST {} + Bearer → challenge/rp/user/pubKeyCredParams */
       passkeyRegFinish: "/api/auth/passkey/register/finish", /* POST {id, clientDataJSON, attestationObject} */
-      /* ١٢٧: كلمة سر الأدمن */
+      /* ١٢٧: كلمة سر المشرف */
       pwStatus: "/api/auth/admin/pw/status",   /* GET → {ok, has_password} */
       pwLogin: "/api/auth/admin/pw/login",     /* POST {password} → {token, expires_at, user} */
       pwSetup: "/api/auth/admin/pw/setup",     /* POST {password, code?} + Bearer (أول مرة) */
@@ -60,7 +60,7 @@
     appPath: "./"
   };
 
-  var BUILD = "197";
+  var BUILD = "201";
   var users = [];            /* آخر قايمة اتجابت */
   var filter = "all";
   var query = "";
@@ -106,7 +106,7 @@
     var s = appSession();
     if (!s) return Promise.reject({ status: 401, code: "no-session" });
     var opts = { method: method || (body ? "POST" : "GET"), headers: {} };
-    opts.headers.Authorization = "Bearer " + s.token;
+    opts.headers.Authorization = "Bearer" + s.token;
     if (body) {
       opts.headers["Content-Type"] = "application/json";
       opts.body = JSON.stringify(body);
@@ -115,7 +115,7 @@
       return res.text().then(function (t) {
         var j = {};
         try { j = JSON.parse(t) || {}; } catch (e) { j = {}; }
-        if (!res.ok) throw { status: res.status, code: j.error || ("HTTP " + res.status) };
+        if (!res.ok) throw { status: res.status, code: j.error || ("HTTP" + res.status) };
         return j;
       });
     });
@@ -124,26 +124,28 @@
   function errText(err) {
     var st = err && err.status;
     var code = String((err && err.code) || "");
+    if (!navigator.onLine) return "تعذّر الاتصال بالإنترنت. تحقق من الشبكة ثم حاول مرة أخرى.";
+    if (st === 0) return "تعذّر الاتصال بالخادم. حاول مرة أخرى.";
     if (st === 401) return "يجب تسجيل الدخول في التطبيق أولًا.";
     if (st === 403) return "غير مسموح. هذه الصفحة لحساب صاحب التطبيق فقط.";
     if (st === 404 || st === 501) return "هذه الخدمة لم تُضبط على الخادم بعد.";
-    if (st === 429) return "نفّذت عمليات كثيرة متتابعة. انتظر قليلًا ثم حاول.";
+    if (st === 429) return "تم تنفيذ عمليات كثيرة متتابعة. انتظر قليلًا ثم حاول.";
     if (code === "no-backend") return "لا يوجد خادم مضبوط.";
-    return "حصلت مشكلة. حاول مرة أخرى.";
+    return "حدثت مشكلة. حاول مرة أخرى.";
   }
 
   /* ==========================================================
-     ١٢٧: كلمة سر الأدمن
+     ١٢٧: كلمة سر المشرف
      ========================================================== */
   function httpJson(method, url, body, auth) {
     var base = backend();
-    if (!base) return Promise.reject({ status: 0, code: "no-backend", message: "مفيش خادم مضبوط." });
+    if (!base) return Promise.reject({ status: 0, code: "no-backend", message: "لا يوجد خادم مضبوط." });
     var headers = {};
     if (body) headers["Content-Type"] = "application/json";
     if (auth) {
       var s = appSession();
-      if (!s) return Promise.reject({ status: 401, code: "no-session", message: "لازم تكون داخل الأول." });
-      headers.Authorization = "Bearer " + s.token;
+      if (!s) return Promise.reject({ status: 401, code: "no-session", message: "يجب أن تكون داخلًا الأول." });
+      headers.Authorization = "Bearer" + s.token;
     }
     var opts = { method: method, headers: headers };
     if (body) opts.body = JSON.stringify(body);
@@ -151,7 +153,7 @@
       return res.text().then(function (t) {
         var j = {};
         try { j = JSON.parse(t) || {}; } catch (e) { j = {}; }
-        if (!res.ok) throw { status: res.status, code: j.error || ("HTTP " + res.status), message: j.message || "" };
+        if (!res.ok) throw { status: res.status, code: j.error || ("HTTP" + res.status), message: j.message || "" };
         return j;
       });
     });
@@ -159,15 +161,16 @@
 
   /* رسالة الخطأ: اللي جاي من السيرفر زي ما هو، وإلا حاجة بسيطة بالعربي */
   function pwErr(err) {
-    var m = String((err && err.message) || "");
-    if (m) return m;
     var st = err && err.status;
-    if (!navigator.onLine) return "الإنترنت مقطوع عندك. جرّب لما يرجع.";
-    if (st === 401) return "كلمة السر غلط.";
-    if (st === 403) return "مش مسموح. لازم تكون داخل بحساب المالك.";
-    if (st === 429) return "حاولت كتير ورا بعض. استنى شوية وجرّب تاني.";
-    if (st === 404) return "ميزة كلمة السر لسه مش متفعّلة على الخادم.";
-    return "مش قادر أكمل دلوقتي. جرّب تاني بعد شوية.";
+    var m = String((err && err.message) || "");
+    /* ٢٠١: ممنوع أي نص إنجليزي خام (زي Failed to fetch) يوصل للشاشة */
+    if (/[\u0600-\u06FF]/.test(m) && !/failed to fetch|network|load failed/i.test(m)) return m;
+    if (!navigator.onLine) return "تعذّر الاتصال بالإنترنت. تحقق من الشبكة ثم حاول مرة أخرى.";
+    if (st === 401) return "كلمة السر غير صحيحة.";
+    if (st === 403) return "غير مسموح. يجب أن تكون داخلًا بحساب المالك.";
+    if (st === 429) return "تمت محاولات كثيرة متتابعة. انتظر قليلًا ثم حاول مرة أخرى.";
+    if (st === 404) return "ميزة كلمة السر غير مفعّلة على الخادم بعد.";
+    return "تعذّر إتمام الطلب الآن. حاول مرة أخرى بعد قليل.";
   }
 
   function pwSay(id, text) {
@@ -185,7 +188,7 @@
       if (has) {
         $("adPwLogin").classList.remove("hidden");
         $("adPwSetup").classList.add("hidden");
-        if (link) { link.textContent = "دخلت بكلمة السر"; link.classList.remove("hidden"); }
+        if (link) { link.textContent = "الدخول بكلمة السر"; link.classList.remove("hidden"); }
         /* إعادة التحديد بتنفع بس لو فيه جلسة مالك */
         if ($("adPwResetWrap")) $("adPwResetWrap").classList.toggle("hidden", !appSession());
       } else {
@@ -194,8 +197,8 @@
         /* الكود اختياري: بنعرضه بس لو مفيش جلسة */
         var codeEl = $("adPwCode");
         if (codeEl) codeEl.classList.toggle("hidden", !!appSession());
-        /* مفيش كلمة سر لسه: خانة التحديد ظاهرة، فاللينك مالوش لزمة */
-        if (link) { link.textContent = "دخلت بكلمة السر"; link.classList.add("hidden"); }
+        /* مفيش كلمة سر ما زال: خانة التحديد ظاهرة، فاللينك مالوش لزمة */
+        if (link) { link.textContent = "الدخول بكلمة السر"; link.classList.add("hidden"); }
       }
     }).catch(function (err) {
       box.classList.add("hidden");
@@ -214,7 +217,7 @@
     httpJson("POST", CFG.api.pwLogin, { password: val }, false)
       .then(function (j) {
         var sess = passkeySession(j, "password");
-        if (!sess) throw { code: "no-token", message: "الخادم رد بشكل غير متوقع. جرّب تاني." };
+        if (!sess) throw { code: "no-token", message: "الخادم رد بشكل غير متوقع. حاول مرة أخرى." };
         try { localStorage.setItem(CFG.sessionKey, JSON.stringify(sess)); } catch (e) {}
         pwSay("adPwMsg", "تمام، بنفتح اللوحة…");
         location.reload();
@@ -230,7 +233,7 @@
     var code = ($("adPwCode") && $("adPwCode").value) || "";
     pwSay("adPwMsg", "");
     if (p1.length < 6) { pwSay("adPwMsg", "كلمة السر لازم ٦ حروف أو أرقام على الأقل."); return; }
-    if (p1 !== p2) { pwSay("adPwMsg", "التأكيد مش مطابق."); return; }
+    if (p1 !== p2) { pwSay("adPwMsg", "التأكيد غير مطابق."); return; }
     if (btn) btn.disabled = true;
     pwSay("adPwMsg", "بنحفظ…");
     var body = { password: p1 };
@@ -245,11 +248,11 @@
         }
         if (appSession()) { location.reload(); return; }
         /* اتحفظت بكود التهيئة: بنحوّله لشاشة الدخول */
-        pwSay("adPwMsg", "اتحددت. ادخل بكلمة السر دلوقتي.");
+        pwSay("adPwMsg", "اتحددت. ادخل بكلمة السر الآن.");
         $("adPwSetup").classList.add("hidden");
         $("adPwLogin").classList.remove("hidden");
         var link = $("adPwLink");
-        if (link) { link.textContent = "دخلت بكلمة السر"; link.classList.remove("hidden"); }
+        if (link) { link.textContent = "الدخول بكلمة السر"; link.classList.remove("hidden"); }
       })
       .catch(function (err) { pwSay("adPwMsg", pwErr(err)); })
       .then(function () { if (btn) btn.disabled = false; });
@@ -262,7 +265,7 @@
     var p2 = ($("adPwReset2") && $("adPwReset2").value) || "";
     pwSay("adPwForgotMsg", "");
     if (p1.length < 6) { pwSay("adPwForgotMsg", "كلمة السر لازم ٦ حروف أو أرقام على الأقل."); return; }
-    if (p1 !== p2) { pwSay("adPwForgotMsg", "التأكيد مش مطابق."); return; }
+    if (p1 !== p2) { pwSay("adPwForgotMsg", "التأكيد غير مطابق."); return; }
     if (btn) btn.disabled = true;
     pwSay("adPwForgotMsg", "بنحدد…");
     httpJson("POST", CFG.api.pwSetup, { password: p1 }, true)
@@ -273,7 +276,7 @@
           location.reload();
           return;
         }
-        pwSay("adPwForgotMsg", "اتحددت. ادخل بكلمة السر دلوقتي.");
+        pwSay("adPwForgotMsg", "اتحددت. ادخل بكلمة السر الآن.");
         if ($("adPwForgotBox")) $("adPwForgotBox").classList.add("hidden");
         if ($("adPwLogin")) $("adPwLogin").classList.remove("hidden");
       })
@@ -289,14 +292,14 @@
     pwSay("adPwChgMsg", "");
     if (!cur) { pwSay("adPwChgMsg", "اكتب كلمة السر الحالية."); return; }
     if (p1.length < 6) { pwSay("adPwChgMsg", "كلمة السر الجديدة لازم ٦ حروف أو أرقام على الأقل."); return; }
-    if (p1 !== p2) { pwSay("adPwChgMsg", "التأكيد مش مطابق."); return; }
+    if (p1 !== p2) { pwSay("adPwChgMsg", "التأكيد غير مطابق."); return; }
     if (btn) btn.disabled = true;
     pwSay("adPwChgMsg", "بنغيّر…");
     httpJson("POST", CFG.api.pwChange, { current_password: cur, new_password: p1 }, true)
       .then(function (j) {
         var sess = passkeySession(j, "password");
         if (sess) { try { localStorage.setItem(CFG.sessionKey, JSON.stringify(sess)); } catch (e) {} }
-        pwSay("adPwChgMsg", "اتغيّرت 🤍");
+        pwSay("adPwChgMsg", "اتغيّرت");
         if ($("adPwCur")) $("adPwCur").value = "";
         if ($("adPwChg1")) $("adPwChg1").value = "";
         if ($("adPwChg2")) $("adPwChg2").value = "";
@@ -393,15 +396,15 @@
     var name = String((err && err.name) || "");
     var code = String((err && err.code) || "");
     var st = err && err.status;
-    if (name === "NotAllowedError") return "مفيش بصمة متسجلة على الجهاز ده، أو قفلت النافذة. جرّب تاني، ولو أول مرة سجّل البصمة من جوه اللوحة.";
-    if (name === "InvalidStateError") return "البصمة دي متسجلة على الجهاز قبل كده.";
-    if (name === "NotSupportedError") return "الجهاز أو المتصفح ده مش بيدعم البصمة.";
-    if (name === "SecurityError") return "المتصفح مش سامح بالبصمة على العنوان ده.";
-    if (st === 401) return "البصمة دي مش معروفة للخادم. افتح التطبيق مرة واحدة وسجّل البصمة من اللوحة.";
-    if (st === 404) return "الدخول بالبصمة لسه مش متفعّل على الخادم.";
-    if (st === 429) return "حاولت كتير ورا بعض. استنى شوية وجرّب تاني.";
-    if (code === "no-challenge" || code === "no-token") return "الخادم رد بشكل غير متوقع. جرّب تاني بعد شوية.";
-    return "مش قادر أدخل بالبصمة دلوقتي. جرّب تاني، أو افتح التطبيق وسجّل الدخول عادي.";
+    if (name === "NotAllowedError") return "لا توجد بصمة مسجّلة على هذا الجهاز، أو أُغلقت النافذة. حاول مرة أخرى، وإن كانت المرة الأولى فسجّل البصمة من داخل اللوحة.";
+    if (name === "InvalidStateError") return "هذه البصمة مسجّلة على الجهاز من قبل.";
+    if (name === "NotSupportedError") return "هذا الجهاز أو المتصفح لا يدعم البصمة.";
+    if (name === "SecurityError") return "المتصفح لا يسمح بالبصمة على هذا العنوان.";
+    if (st === 401) return "هذه البصمة غير معروفة للخادم. افتح التطبيق مرة واحدة وسجّل البصمة من اللوحة.";
+    if (st === 404) return "الدخول بالبصمة ما زال غير مفعّل على الخادم.";
+    if (st === 429) return "حاولت كتير ورا بعض. انتظر قليلًا وحاول مرة أخرى.";
+    if (code === "no-challenge" || code === "no-token") return "ردّ الخادم بشكل غير متوقع. حاول مرة أخرى بعد قليل.";
+    return "غير قادر أدخل بالبصمة الآن. حاول مرة أخرى، أو افتح التطبيق وسجّل الدخول عادي.";
   }
 
   function pkPost(url, body, auth) {
@@ -411,14 +414,14 @@
     if (auth) {
       var s = appSession();
       if (!s) return Promise.reject({ status: 401, code: "no-session" });
-      headers.Authorization = "Bearer " + s.token;
+      headers.Authorization = "Bearer" + s.token;
     }
     return fetch(base + url, { method: "POST", headers: headers, body: JSON.stringify(body || {}) })
       .then(function (res) {
         return res.text().then(function (t) {
           var j = {};
           try { j = JSON.parse(t) || {}; } catch (e) { j = {}; }
-          if (!res.ok) throw { status: res.status, code: j.error || ("HTTP " + res.status) };
+          if (!res.ok) throw { status: res.status, code: j.error || ("HTTP" + res.status) };
           return j;
         });
       });
@@ -430,7 +433,7 @@
     function say(t) { if (msg) msg.textContent = t || ""; }
     var btn = $("adPasskey");
     say("");
-    if (!passkeyOk()) { say("الجهاز أو المتصفح ده مش بيدعم البصمة."); return; }
+    if (!passkeyOk()) { say("هذا الجهاز أو المتصفح لا يدعم البصمة."); return; }
     if (btn) btn.disabled = true;
     say("بنجهّز البصمة…");
     pkPost(CFG.api.passkeyLoginStart, {}, false)
@@ -459,19 +462,19 @@
         try { localStorage.setItem(CFG.sessionKey, JSON.stringify(sess)); } catch (e) {}
         say("");
         openPanel();
-        toast("أهلًا بيك 🤍");
+        toast("أهلًا بيك");
       })
       .catch(function (err) { say(passkeyError(err)); })
       .then(function () { if (btn) btn.disabled = false; });
   }
 
-  /* تسجيل بصمة جديدة — لازم تكون داخل اللوحة بجلسة */
+  /* تسجيل بصمة جديدة — يجب أن تكون داخلًا اللوحة بجلسة */
   function passkeyRegister() {
     var msg = $("adPasskeyRegMsg");
     function say(t) { if (msg) msg.textContent = t || ""; }
     var btn = $("adPasskeyReg");
     say("");
-    if (!passkeyOk()) { say("الجهاز أو المتصفح ده مش بيدعم البصمة."); return; }
+    if (!passkeyOk()) { say("هذا الجهاز أو المتصفح لا يدعم البصمة."); return; }
     if (btn) btn.disabled = true;
     say("بنجهّز التسجيل…");
     pkPost(CFG.api.passkeyRegStart, {}, true)
@@ -495,7 +498,7 @@
       })
       .then(function () {
         say("");
-        toast("البصمة اتسجلت. هتقدر تدخل بيها من غير التطبيق 🤍");
+        toast("البصمة اتسجلت. هتقدر تدخل بيها من غير التطبيق");
       })
       .catch(function (err) { say(passkeyError(err)); })
       .then(function () { if (btn) btn.disabled = false; });
@@ -504,10 +507,14 @@
   /* ---------- أدوات ---------- */
   function esc(s) {
     return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
-      return ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c];
+      return ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"':"&quot;","'":"&#39;" })[c];
     });
   }
 
+  function statNum(v) {
+    if (v == null || v === "") return "لا توجد بيانات";
+    return num(v);
+  }
   function num(v) {
     if (v == null || v === "") return "—";
     try { return new Intl.NumberFormat("ar-EG").format(Number(v)); } catch (e) { return String(v); }
@@ -646,49 +653,56 @@
 
   /* ---------- الأرقام ---------- */
   function loadStats() {
+    var STAT_IDS = ["stTotal", "stActive", "stInactive", "stVip", "stBanned", "stBannedNow", "stAppeals", "stNew", "stOpened", "stTried", "stDl"];
+    STAT_IDS.forEach(function (id) {
+      var el = $(id);
+      if (el) { el.textContent = "…"; el.classList.add("ad-loading"); }
+    });
     api(CFG.api.stats).then(function (j) {
       /* ١١٤: السيرفر بيرجّع users_total / users_active_7d / vip_count / banned_now / users_new_7d
          (مش total/active/inactive/banned/new_7d) — الكروت كانت بتقرا أسماء مش موجودة وبتطلع «—». */
       var totN = (j.users_total != null ? j.users_total : (j.total != null ? j.total : j.users));
       var actN = (j.users_active_7d != null ? j.users_active_7d : j.active);
       var banN = (j.banned_now != null ? j.banned_now : j.banned);
-      $("stTotal").textContent = num(totN);
-      $("stActive").textContent = num(actN);
+      STAT_IDS.forEach(function (id) { var el = $(id); if (el) el.classList.remove("ad-loading"); });
+      $("stTotal").textContent = statNum(totN);
+      $("stActive").textContent = statNum(actN);
       $("stInactive").textContent = (totN != null && actN != null && isFinite(Number(totN)) && isFinite(Number(actN)))
         ? num(Number(totN) - Number(actN))
         : num(j.inactive);
-      $("stVip").textContent = num(j.vip_count != null ? j.vip_count : j.vip);
-      $("stBanned").textContent = num(banN);
-      $("stBannedNow").textContent = num(j.banned_now != null ? j.banned_now : j.banned);
+      $("stVip").textContent = statNum(j.vip_count != null ? j.vip_count : j.vip);
+      $("stBanned").textContent = statNum(banN);
+      $("stBannedNow").textContent = statNum(j.banned_now != null ? j.banned_now : j.banned);
       /* فلتر «محظور» بيوريك العدد على طول */
       try {
         var chip = document.querySelector('#adFilters .ad-filter[data-filter="banned"]');
         var bn = j.banned_now != null ? j.banned_now : j.banned;
-        if (chip) chip.textContent = (bn ? ("محظور · " + num(bn)) : "محظور");
+        if (chip) chip.textContent = (bn ? ("محظور ·" + num(bn)) : "محظور");
       } catch (e) {}
-      $("stAppeals").textContent = num(j.appeals_open != null ? j.appeals_open : j.appeals);
-      $("stNew").textContent = num(j.users_new_7d != null ? j.users_new_7d : (j.new_7d != null ? j.new_7d : j.new7));
+      $("stAppeals").textContent = statNum(j.appeals_open != null ? j.appeals_open : j.appeals);
+      $("stNew").textContent = statNum(j.users_new_7d != null ? j.users_new_7d : (j.new_7d != null ? j.new_7d : j.new7));
       if (j.appeals_open != null) setAppealsN(Number(j.appeals_open) || 0);
       /* ١٤٨: لو /api/admin/stats بيرجّع عدادات الربط، نستخدمها فورًا */
       try { if (j && j.counts) paintLinkCounts(j.counts); } catch (e1) {}
       /* ١١٣: فتحوا / جرّبوا / حمّلوا */
       try {
-        $("stOpened").textContent = num(j.opened_today);
-        $("stOpenedSub").textContent = "النهاردة " + num(j.opened_today) + " · آخر ٧ أيام " + num(j.opened_7d) + " · الإجمالي " + num(j.opened_all);
-        $("stTried").textContent = num(j.tried_users);
+        $("stOpened").textContent = statNum(j.opened_today);
+        $("stOpenedSub").textContent = "اليوم" + num(j.opened_today) + " · آخر ٧ أيام" + num(j.opened_7d) + " · الإجمالي" + num(j.opened_all);
+        $("stTried").textContent = statNum(j.tried_users);
         var signups = (j.signups_total != null ? j.signups_total : (j.users_total != null ? j.users_total : j.total));
-        $("stTriedSub").textContent = "بعتوا رسالة واحدة على الأقل · من إجمالي " + num(signups) + " حساب";
+        $("stTriedSub").textContent = "بعتوا رسالة واحدة على الأقل · من إجمالي" + num(signups) + " حساب";
         if (j.downloads_total == null) {
-          $("stDl").textContent = "—";
+          $("stDl").textContent = "لا توجد بيانات";
           $("stDlSub").textContent = "تعذّر جلب التحميلات من GitHub";
         } else {
-          $("stDl").textContent = num(j.downloads_total);
-          $("stDlSub").textContent = "تحميلات الـAPK · آخر إصدار " + (j.downloads_latest_tag ? ("(" + j.downloads_latest_tag + ") ") : "") + num(j.downloads_latest);
+          $("stDl").textContent = statNum(j.downloads_total);
+          $("stDlSub").textContent = "تحميلات الـAPK · آخر إصدار" + (j.downloads_latest_tag ? ("(" + j.downloads_latest_tag + ")") : "") + num(j.downloads_latest);
         }
       } catch (e0) {}
     }).catch(function (err) {
-      ["stTotal", "stActive", "stInactive", "stVip", "stBanned", "stBannedNow", "stAppeals", "stNew", "stOpened", "stTried", "stDl"].forEach(function (id) {
-        if ($(id)) $(id).textContent = "—";
+      STAT_IDS.forEach(function (id) {
+        var el = $(id);
+        if (el) { el.textContent = "لا توجد بيانات"; el.classList.remove("ad-loading"); }
       });
       if (err && (err.status === 401 || err.status === 403)) showGate(errText(err));
     });
@@ -744,7 +758,7 @@
   function matchFilter(u) {
     var q = String(query || "").trim().toLowerCase();
     if (q) {
-      var hay = (u.name + " " + u.email + " " + u.code + " " + u.id + " " + (u.phone || "")).toLowerCase();
+      var hay = (u.name + "" + u.email + "" + u.code + "" + u.id + "" + (u.phone || "")).toLowerCase();
       if (hay.indexOf(q) < 0) return false;
     }
     if (filter === "active") return u.active && !u.banned;
@@ -789,7 +803,7 @@
     if (count) {
       count.textContent = (list.length === users.length)
         ? (num(users.length) + " حساب")
-        : (num(list.length) + " من " + num(users.length) + " حساب");
+        : (num(list.length) + " من" + num(users.length) + " حساب");
     }
     box.innerHTML = list.map(function (u) {
       var badges = "";
@@ -801,21 +815,21 @@
       if (u.vip) badges += '<span class="ad-badge on">' + (u.until ? "VIP" : "VIP بلا نهاية") + "</span>";
       if (!u.active && !u.banned) badges += '<span class="ad-badge">غير نشط</span>';
       var prov = LINK_LABEL[u.provider] || "—";
-      var vipLine = u.vip ? (u.until ? ("VIP لحد " + timeText(u.until)) : "VIP بلا نهاية") : "غير مشترك";
+      var vipLine = u.vip ? (u.until ? ("VIP لحد" + timeText(u.until)) : "VIP بلا نهاية") : "غير مشترك";
       /* الاسم والحالة سطر واحد، وبعده الأزرار على طول — وبعدين التفاصيل.
          اللي بيحظر حد مش محتاج يقرا بياناته كلها. */
-      return '<div class="ad-user" data-id="' + esc(u.id) + '" data-banned="' + (u.banned ? "1" : "0") + '">' +
+      return '<div class="ad-user" data-id="' + esc(u.id) + '" data-banned="' + (u.banned ?"1" :"0") + '">' +
         '<div class="ad-user-top"><b>' + esc(u.name || "بدون اسم") + "</b>" +
           '<span class="ad-badges">' + badges + "</span></div>" +
         '<div class="ad-acts">' +
           '<button class="ad-btn gold small" data-act="vip" type="button">اشترك VIP</button>' +
           (u.vip ? '<button class="ad-btn small" data-act="vipcancel" type="button">إلغاء VIP</button>' : "") +
-          '<button class="ad-btn small ' + (u.banned ? "" : "danger") + '" data-act="ban" type="button">' +
+          '<button class="ad-btn small ' + (u.banned ?"" :"danger") + '" data-act="ban" type="button">' +
             (u.banned ? "فك الحظر" : "حظر") + "</button>" +
         "</div>" +
         '<div class="ad-user-mail">' + esc(u.email || u.code || u.id || "—") + "</div>" +
         '<div class="ad-meta">' +
-          "<span>الربط: <i>" + esc(prov) + (u.phone ? (" · " + esc(u.phone)) : "") + "</i></span>" +
+          "<span>الربط: <i>" + esc(prov) + (u.phone ? (" ·" + esc(u.phone)) : "") + "</i></span>" +
           "<span>تاريخ الربط: <i>" + esc(dateText(u.linked || u.created)) + "</i></span>" +
           "<span>آخر دخول: <i>" + esc(timeText(u.lastSeen)) + "</i></span>" +
           "<span>رسائل اليوم: <i>" + (u.chatUsed == null ? "—" : num(u.chatUsed)) + "</i></span>" +
@@ -877,9 +891,9 @@
     var b = bucketOf(v);
     var d = v.days_left;
     if (v.expires_at) {
-      if (b === "expired") return "انتهى " + timeText(v.expires_at);
-      if (d != null) return "باقي " + num(d) + " يوم · لحد " + timeText(v.expires_at);
-      return "لحد " + timeText(v.expires_at);
+      if (b === "expired") return "انتهى" + timeText(v.expires_at);
+      if (d != null) return "باقي" + num(d) + " يوم · لحد" + timeText(v.expires_at);
+      return "لحد" + timeText(v.expires_at);
     }
     return b === "expired" ? "منتهي" : "بلا نهاية";
   }
@@ -893,7 +907,7 @@
     var list = vipRows.filter(function (v) {
       if (vipFilter !== "all" && bucketOf(v) !== vipFilter) return false;
       if (!q) return true;
-      var hay = ((v.name || "") + " " + (v.email || "") + " " + (v.phone || "") + " " + (v.id || "")).toLowerCase();
+      var hay = ((v.name || "") + "" + (v.email || "") + "" + (v.phone || "") + "" + (v.id || "")).toLowerCase();
       return hay.indexOf(q) >= 0;
     });
     list.sort(function (a, b) { return (a.expires_at || 9e15) - (b.expires_at || 9e15); });
@@ -902,7 +916,7 @@
     if (c) {
       c.textContent = (list.length === vipRows.length)
         ? (num(vipRows.length) + " اشتراك")
-        : (num(list.length) + " من " + num(vipRows.length));
+        : (num(list.length) + " من" + num(vipRows.length));
     }
     if (!list.length) {
       box.innerHTML = '<p class="ad-note">مفيش اشتراكات في القسم ده.</p>';
@@ -961,7 +975,7 @@
     }
     var q = box ? String(box.value || "").trim().toLowerCase() : "";
     if (q.length < 3) { say("اكتب ٣ حروف على الأقل."); return; }
-    if (!users.length) { say("الحسابات لسه بتتحمّل، جرّب بعد لحظة."); return; }
+    if (!users.length) { say("الحسابات ما زال بتتحمّل، جرّب بعد لحظة."); return; }
     var hits = users.filter(function (u) {
       return String(u.email || "").toLowerCase() === q ||
         String(u.phone || "") === q ||
@@ -970,11 +984,11 @@
     });
     if (!hits.length) {
       hits = users.filter(function (u) {
-        var hay = (u.name + " " + u.email + " " + (u.phone || "") + " " + (u.code || "") + " " + u.id).toLowerCase();
+        var hay = (u.name + "" + u.email + "" + (u.phone || "") + "" + (u.code || "") + "" + u.id).toLowerCase();
         return hay.indexOf(q) >= 0;
       });
     }
-    if (!hits.length) { say("مفيش حساب بالبيانات دي."); return; }
+    if (!hits.length) { say("لا يوجد حساب بهذه البيانات."); return; }
     say("");
     if (box) box.value = "";
     openVipSheet(hits[0], "vip");
@@ -998,7 +1012,7 @@
       if (c) setVipFilter(c.getAttribute("data-vipf"));
     });
     if ($("vipStats")) $("vipStats").addEventListener("keydown", function (e) {
-      if (e.key !== "Enter" && e.key !== " ") return;
+      if (e.key !== "Enter" && e.key !== "") return;
       var c = e.target.closest ? e.target.closest(".ad-stat[data-vipf]") : null;
       if (!c) return;
       e.preventDefault();
@@ -1047,7 +1061,7 @@
     if (!isFinite(n)) return "—";
     var c = String(cur || "EGP").toUpperCase();
     if (c === "EGP") return num(Math.round(n)) + " جنيه";
-    return num(Math.round(n)) + " " + c;
+    return num(Math.round(n)) + "" + c;
   }
 
   function paySay(elId, t) {
@@ -1079,9 +1093,9 @@
   function payErrText(err, fallback) {
     var st = err && err.status;
     var code = String((err && err.code) || "");
-    if (st === 404 || code === "user_not_found") return "مفيش حساب بالبيانات دي.";
+    if (st === 404 || code === "user_not_found") return "لا يوجد حساب بهذه البيانات.";
     if (code === "bad_amount") return "المبلغ غير صحيح.";
-    if (code === "bad_status") return "الحالة غير مقبولة. جرّب تاني.";
+    if (code === "bad_status") return "الحالة غير مقبولة. حاول مرة أخرى.";
     if (st === 403) return "غير مسموح.";
     if (st === 401) return "الجلسة انتهت. سجّل الدخول من جديد.";
     return fallback;
@@ -1106,15 +1120,15 @@
         return '<div class="ad-user" data-payid="' + esc(p.id) + '">' +
           '<div class="ad-user-top"><b>' + esc(payName(p)) + "</b>" +
             '<span class="ad-badges"><span class="ad-badge ' + st.c + '">' + st.t + "</span></span></div>" +
-          '<div class="ad-user-mail">' + esc(moneyText(p.amount, p.currency)) + " · " + esc(methodText(p.method)) +
-            " · " + esc(daysTxt) + " · " + esc(timeText(p.ts)) + "</div>" +
+          '<div class="ad-user-mail">' + esc(moneyText(p.amount, p.currency)) + " ·" + esc(methodText(p.method)) +
+            " ·" + esc(daysTxt) + " ·" + esc(timeText(p.ts)) + "</div>" +
           (p.note ? '<div class="ad-meta"><span>ملاحظة: <i>' + esc(p.note) + "</i></span></div>" : "") +
           acts +
           "</div>";
       }).join("");
     }
     var c = $("payCount");
-    if (c) c.textContent = num(payRows.length) + (payTotal > payRows.length ? (" من " + num(payTotal)) : "") + " دفعة";
+    if (c) c.textContent = num(payRows.length) + (payTotal > payRows.length ? (" من" + num(payTotal)) : "") + " دفعة";
     var more = $("payMore");
     if (more) more.classList.toggle("hidden", !(payTotal > payRows.length));
   }
@@ -1123,8 +1137,8 @@
     api(CFG.api.paymentsCount).then(function (j) {
       var el = $("paySum");
       if (!el) return;
-      el.textContent = "الإجمالي " + num(j.total) + " · معلّق " + num(j.pending) +
-        " · محصّل " + moneyText(j.confirmed_sum);
+      el.textContent = "الإجمالي" + num(j.total) + " · معلّق" + num(j.pending) +
+        " · محصّل" + moneyText(j.confirmed_sum);
     }).catch(function () {});
   }
 
@@ -1256,7 +1270,7 @@
     vipTarget = u;
     vipMode = mode === "cancel" ? "cancel" : "vip";
     vipDays = 30;
-    $("vipSheetWho").textContent = (u.name || "بدون اسم") + (u.email ? " · " + u.email : "");
+    $("vipSheetWho").textContent = (u.name || "بدون اسم") + (u.email ? " ·" + u.email : "");
     var cancel = vipMode === "cancel";
     $("vipSheetTitle").textContent = cancel ? "إلغاء الاشتراك" : "اشتراك VIP";
     $("vipDurs").classList.toggle("hidden", cancel);
@@ -1297,14 +1311,14 @@
   /* «هيفك إمتى» بنفس منطق التطبيق */
   function banLine(u) {
     var why = u.banReason || "دون سبب مكتوب";
-    if (!u.bannedUntil) return why + " · " + timeText((u.bannedAt || u.banned_at || Date.now()) + 7 * 365 * 86400000);
-    return why + " · يُفكّ " + timeText(u.bannedUntil);
+    if (!u.bannedUntil) return why + " ·" + timeText((u.bannedAt || u.banned_at || Date.now()) + 7 * 365 * 86400000);
+    return why + " · يُفكّ" + timeText(u.bannedUntil);
   }
 
   function openBanSheet(u) {
     banTarget = u;
     banDays = 3;
-    $("banSheetWho").textContent = (u.name || "بدون اسم") + (u.email ? " · " + u.email : "");
+    $("banSheetWho").textContent = (u.name || "بدون اسم") + (u.email ? " ·" + u.email : "");
     Array.prototype.forEach.call(document.querySelectorAll("#banDurs .ad-dur"), function (b) {
       b.classList.toggle("on", Number(b.getAttribute("data-days")) === banDays);
     });
@@ -1342,7 +1356,7 @@
     var note = String((($("banNoteInput") || {}).value) || "").trim().slice(0, 200);
     if (!r) return "";
     if (banReasonKey === "other") return note;
-    return note ? (r.text + " " + note) : r.text;
+    return note ? (r.text + "" + note) : r.text;
   }
 
   function doBan() {
@@ -1362,7 +1376,7 @@
         : (banDays === 30 ? "٣٠ يوم"
         : (banDays === 90 ? "٣ شهور"
         : (banDays === 365 ? "سنة" : num(banDays) + " يوم")))));
-      toast("تم الحظر: " + label + ".");
+      toast("تم الحظر:" + label + ".");
       loadUsers();
       loadStats();
     }).catch(function (err) {
@@ -1392,10 +1406,10 @@
         var mail = a.email || "";
         var when = a.created_at != null ? a.created_at : a.created;
         var until = a.banned_until != null ? ts(a.banned_until) : 0;
-        return '<div class="ad-rep ad-appeal" data-id="' + esc(a.id || "") + '" data-uid="' + esc(a.user_id || a.uid || "") + '">' +
+        return '<div class="ad-rep ad-appeal" data-id="' + esc(a.id ||"") + '" data-uid="' + esc(a.user_id || a.uid ||"") + '">' +
           '<div class="ad-rep-top"><span class="ad-rep-reason">طعن</span>' +
             '<span class="ad-rep-time">' + esc(timeText(when)) + "</span></div>" +
-          '<div class="ad-appeal-who"><b>' + esc(who) + "</b>" + (mail ? " · " + esc(mail) : "") + "</div>" +
+          '<div class="ad-appeal-who"><b>' + esc(who) + "</b>" + (mail ? " ·" + esc(mail) : "") + "</div>" +
           '<div class="ad-appeal-txt">' + esc(String(a.message || a.text || "—")) + "</div>" +
           '<div class="ad-meta">' +
             "<span>سبب الحظر: <i>" + esc(a.ban_reason || "—") + "</i></span>" +
@@ -1516,9 +1530,9 @@
       sugBadge(Number(counts.new) || 0);
       var c = $("sugCount");
       if (c) {
-        c.textContent = "المعروض " + num(list.length) + " من " + num(j && j.total) +
-          " · جديد " + num(counts.new) + " · مقروء " + num(counts.read) +
-          " · تم " + num(counts.done) + " · مؤرشف " + num(counts.archived);
+        c.textContent = "المعروض" + num(list.length) + " من" + num(j && j.total) +
+          " · جديد" + num(counts.new) + " · مقروء" + num(counts.read) +
+          " · تم" + num(counts.done) + " · مؤرشف" + num(counts.archived);
       }
       if (!list.length) {
         box.innerHTML = '<p class="ad-note">لا توجد اقتراحات.</p>';
@@ -1531,21 +1545,21 @@
         if (g.phone) contact.push(g.phone);
         var st = String(g.status || "new");
         var meta = [];
-        if (g.page) meta.push("الشاشة: " + g.page);
-        if (g.app_version) meta.push("الإصدار " + g.app_version);
+        if (g.page) meta.push("الشاشة:" + g.page);
+        if (g.app_version) meta.push("الإصدار" + g.app_version);
         meta.push(g.source === "anon" ? "زائر" : "مسجل");
         var acts = "";
         if (st !== "read" && st !== "done") acts += '<button class="ad-btn gold small" data-sug="read" type="button">مقروء</button>';
         if (st !== "done") acts += '<button class="ad-btn gold small" data-sug="done" type="button">تم</button>';
         if (st !== "archived") acts += '<button class="ad-btn small" data-sug="archived" type="button">أرشف</button>';
         if (st === "archived") acts += '<button class="ad-btn small" data-sug="new" type="button">رجّعه جديد</button>';
-        return '<div class="ad-rep" data-id="' + esc(g.id || "") + '">' +
+        return '<div class="ad-rep" data-id="' + esc(g.id ||"") + '">' +
           '<div class="ad-rep-top"><span class="ad-rep-reason">' + esc(SUG_STATUS[st] || st) + "</span>" +
             '<span class="ad-rep-time">' + esc(timeText(g.created_at)) + "</span></div>" +
           '<div class="ad-rep-details">' + esc(g.text || "") + "</div>" +
           '<div class="ad-rep-who">من: <b>' + esc(who) + "</b>" +
-            (contact.length ? " · " + esc(contact.join(" · ")) : "") + "</div>" +
-          '<div class="ad-rep-who">' + esc(meta.join(" · ")) + "</div>" +
+            (contact.length ? " ·" + esc(contact.join(" ·")) : "") + "</div>" +
+          '<div class="ad-rep-who">' + esc(meta.join(" ·")) + "</div>" +
           (g.note ? '<div class="ad-rep-details">ملاحظة: ' + esc(g.note) + "</div>" : "") +
           '<div class="ad-acts">' + acts + "</div>" +
           "</div>";
@@ -1591,25 +1605,25 @@
         if (msgs.items.length) {
           var shown = msgs.items.slice(-20);
           var head = shown.length < msgs.items.length
-            ? ("آخر " + num(shown.length) + " من " + num(msgs.items.length) + " رسالة")
+            ? ("آخر" + num(shown.length) + " من" + num(msgs.items.length) + " رسالة")
             : ("الرسائل المشتركة (" + num(msgs.items.length) + ")");
           msgsHtml = '<details class="ad-msgs"><summary>' + head + "</summary>" +
             shown.map(function (m) {
               var who = m.from === "me" ? "المُبلِّغ" : (m.from === "them" ? "الطرف التاني" : "");
-              return '<div class="ad-msg ' + (m.from === "me" ? "me" : "") + '">' +
-                (who ? "<b>" + who + ":</b> " : "") + esc(m.text) + "</div>";
+              return '<div class="ad-msg ' + (m.from ==="me" ?"me" :"") + '">' +
+                (who ? "<b>" + who + ":</b>" : "") + esc(m.text) + "</div>";
             }).join("") + "</details>";
         } else if (msgs.raw) {
           /* السيرفر بيرجّع نص مش JSON صالح: بنعرضه زي ما هو */
           msgsHtml = '<details class="ad-msgs"><summary>الرسائل المشتركة</summary>' +
             '<div class="ad-msg">' + esc(msgs.raw) + "</div></details>";
         }
-        return '<div class="ad-rep" data-id="' + esc(r.id || "") + '" data-uid="' + esc(who.id || r.reported_id || "") + '">' +
+        return '<div class="ad-rep" data-id="' + esc(r.id ||"") + '" data-uid="' + esc(who.id || r.reported_id ||"") + '">' +
           '<div class="ad-rep-top"><span class="ad-rep-reason">' + esc(r.reason || "بلاغ") + "</span>" +
             '<span class="ad-rep-time">' + esc(timeText(r.created_at != null ? r.created_at : r.created)) + "</span></div>" +
           (r.details ? '<div class="ad-rep-details">' + esc(r.details) + "</div>" : "") +
           '<div class="ad-rep-who">عن: <b>' + esc(whoName || whoMail || "—") + "</b>" +
-            (whoMail && whoName ? " · " + esc(whoMail) : "") + "</div>" +
+            (whoMail && whoName ? " ·" + esc(whoMail) : "") + "</div>" +
           msgsHtml +
           '<div class="ad-acts">' +
             '<button class="ad-btn gold small" data-act="resolve" type="button">تم الحل</button>' +
@@ -1662,7 +1676,7 @@
       goFromCard(card.getAttribute("data-go"));
     });
     stats.addEventListener("keydown", function (e) {
-      if (e.key !== "Enter" && e.key !== " " && e.key !== "Spacebar") return;
+      if (e.key !== "Enter" && e.key !== "" && e.key !== "Spacebar") return;
       var card = e.target.closest ? e.target.closest(".ad-stat[data-go]") : null;
       if (!card) return;
       e.preventDefault();
@@ -1831,7 +1845,7 @@
       }).catch(function (err) {
         b.disabled = false;
         var c = String((err && err.code) || "");
-        toast(errText(err) + (c && c.indexOf("HTTP ") !== 0 ? " (" + c + ")" : ""));
+        toast(errText(err) + (c && c.indexOf("HTTP") !== 0 ? " (" + c + ")" : ""));
         if (err && (err.status === 401 || err.status === 403)) showGate(errText(err));
       });
     });
@@ -1905,7 +1919,7 @@
     var pill = $("tabWaN");
     if (pill) { pill.textContent = num(n); pill.classList.toggle("hidden", !n); }
     var el = $("waCount");
-    if (el) el.textContent = num(c.all || 0) + " محادثة · " + num(c.needs || 0) + " محتاج صدام · " + num(c.payment || 0) + " دفع";
+    if (el) el.textContent = num(c.all || 0) + " محادثة ·" + num(c.needs || 0) + " بحاجة إلى صدام ·" + num(c.payment || 0) + " دفع";
   }
 
   function loadWaList() {
@@ -1929,7 +1943,7 @@
     box.innerHTML = waThreads.map(function (t) {
       var badges = "";
       if (t.payment) badges += '<span class="ad-badge warn">دفع محتاج تفعيل</span>';
-      if (t.needs_human) badges += '<span class="ad-badge bad">محتاج صدام</span>';
+      if (t.needs_human) badges += '<span class="ad-badge bad">بحاجة إلى صدام</span>';
       if (t.status === "closed") badges += '<span class="ad-badge">مقفولة</span>';
       else if (t.status === "new" && !(Number(t.unread) > 0)) badges += '<span class="ad-badge on">جديدة</span>';
       if (Number(t.unread) > 0) badges += '<span class="ad-badge on">' + num(t.unread) + " جديد</span>";
@@ -1940,7 +1954,7 @@
       var ignOn = ign === -1 || (ign > 0 && ign > Date.now());
       var blk = Number(t.blocked || 0) === 1;
       if (blk) badges += '<span class="ad-badge bad">محظور</span>';
-      if (ignOn) badges += '<span class="ad-badge warn">متجاهل' + (ign === -1 ? " دائم" : " · " + waDurText(ign - Date.now())) + "</span>";
+      if (ignOn) badges += '<span class="ad-badge warn">متجاهل' + (ign === -1 ? " دائم" : " ·" + waDurText(ign - Date.now())) + "</span>";
       var undo = "";
       if (ignOn) undo += '<button class="ad-btn small" data-waundo="ignore" type="button">إلغاء التجاهل</button>';
       if (blk) undo += '<button class="ad-btn small" data-waundo="block" type="button">فك الحظر</button>';
@@ -1950,7 +1964,7 @@
           '<span class="ad-wa-time">' + esc(timeText(t.last_at)) + "</span></div>" +
         '<div class="ad-wa-last">' + (t.last_dir === "out" ? '<span class="ad-wa-dir">أنت: </span>' : "") + esc(last || "—") + "</div>" +
         '<div class="ad-wa-badges">' + badges + undo + "</div>" +
-        '<div class="ad-wa-phone" dir="ltr">' + esc(t.phone) + (t.uemail ? " · " + esc(t.uemail) : "") + "</div>" +
+        '<div class="ad-wa-phone" dir="ltr">' + esc(t.phone) + (t.uemail ? " ·" + esc(t.uemail) : "") + "</div>" +
         "</div>";
     }).join("");
   }
@@ -1976,7 +1990,7 @@
     }
     var t = when ? timeText(when) : "";
     return '<div class="ad-wa-ticks" style="margin-top:3px;font-size:11px;color:' + color + ';letter-spacing:.3px" dir="rtl">' +
-      '<span dir="ltr" style="letter-spacing:1px">' + glyph + "</span> " + esc(label) +
+      '<span dir="ltr" style="letter-spacing:1px">' + glyph + "</span>" + esc(label) +
       (t ? ' \u00b7 <span style="opacity:.8">' + esc(t) + "</span>" : "") + "</div>";
   }
 
@@ -2058,21 +2072,21 @@
     var mine = m.direction === "out";
     var who = mine ? (m.by === "sadam" ? "صدام" : "ونيس") : "العميل";
     var failed = String(m.status || "").toLowerCase() === "failed" || Number(m.sent_ok) === 0;
-    var fail = (mine && failed) ? '<span class="ad-wa-fail">ما اتبعتتش' + (m.error ? " \u00b7 " + esc(String(m.error).slice(0, 60)) : "") + "</span>" : "";
+    var fail = (mine && failed) ? '<span class="ad-wa-fail">ما اتبعتتش' + (m.error ? " \u00b7" + esc(String(m.error).slice(0, 60)) : "") + "</span>" : "";
     var kl = waKindLabel(m.kind);
     var isMediaKind = (kl === "ستيكر" || kl === "صورة");
     var ticks = mine ? waTick(m) : "";
     var quote = waQuoteBubble(m, byId);
     var media = isMediaKind ? waMediaBubble(m, kl) : "";
-    var tag = (kl && !isMediaKind) ? '<span class="ad-wa-kind">[' + esc(m.kind) + "]</span> " : "";
+    var tag = (kl && !isMediaKind) ? '<span class="ad-wa-kind">[' + esc(m.kind) + "]</span>" : "";
     var bodyText = String(m.body || "");
     /* ١٦٩: لو الصورة/الستيكر موجود مش بنعرض نص زي [sticker] مكانها */
     if (isMediaKind && media && /^\s*\[[^\]]+\]\s*$/.test(bodyText)) bodyText = "";
     var showText = bodyText || (isMediaKind ? (media ? "" : kl) : (kl || "\u2014"));
     var id = waMsgId(m);
     var rep = id ? '<button class="ad-wa-rep" type="button" data-rep="' + esc(id) + '">رد</button>' : "";
-    return '<div class="ad-wa-bub ' + (mine ? "out" : "in") + '">' +
-      '<div class="ad-wa-bub-head">' + esc(who) + " \u00b7 " + esc(timeText(m.ts)) + "</div>" +
+    return '<div class="ad-wa-bub ' + (mine ?"out" :"in") + '">' +
+      '<div class="ad-wa-bub-head">' + esc(who) + " \u00b7" + esc(timeText(m.ts)) + "</div>" +
       quote + media +
       (showText ? '<div class="ad-wa-bub-body">' + tag + esc(showText) + "</div>" : (tag ? '<div class="ad-wa-bub-body">' + tag + "</div>" : "")) +
       fail + ticks + rep + "</div>";
@@ -2100,7 +2114,7 @@
     var bar = $("waReplyQuote");
     if (!bar) return;
     if (!waReplyTo) { bar.classList.add("hidden"); bar.innerHTML = ""; return; }
-    bar.innerHTML = '<div class="ad-wa-quote-txt"><b>' + esc(waReplyTo.who || "رسالة") + ":</b> " +
+    bar.innerHTML = '<div class="ad-wa-quote-txt"><b>' + esc(waReplyTo.who || "رسالة") + ":</b>" +
       esc(String(waReplyTo.text || "ستيكر").slice(0, 90)) + "</div>" +
       '<button type="button" id="waReplyCancel" class="ad-wa-quote-x" aria-label="إلغاء الرد">\u2715</button>';
     bar.classList.remove("hidden");
@@ -2125,10 +2139,10 @@
     var t = (j && j.thread) || {};
     var msgs = (j && j.messages) || [];
     var tkHdr = String(t.ticket || t.code || "");
-    $("waWho").textContent = (t.name || t.phone || "—") + " · " + (t.phone || "") + (tkHdr ? (" · " + tkHdr) : "");
+    $("waWho").textContent = (t.name || t.phone || "—") + " ·" + (t.phone || "") + (tkHdr ? (" ·" + tkHdr) : "");
     var st = String(t.status || "new");
     $("waState").textContent = st === "closed" ? "مقفولة" : (st === "read" ? "مفتوحة" : "منتظرة");
-    $("waState").className = "ad-wa-state " + (st === "closed" ? "closed" : (st === "read" ? "read" : "new"));
+    $("waState").className = "ad-wa-state" + (st === "closed" ? "closed" : (st === "read" ? "read" : "new"));
     var box = $("waMsgs");
     var byId = {};
     msgs.forEach(function (x) { var k = waMsgId(x); if (k) byId[k] = x; });
@@ -2160,9 +2174,9 @@
     var st = $("waState");
     var lbl = [];
     if (blocked) lbl.push("محظور");
-    if (ig.ignored) lbl.push(ig.permanent ? "متجاهل دائم" : ("متجاهل · فاضل " + waDurText(ig.left_ms)));
+    if (ig.ignored) lbl.push(ig.permanent ? "متجاهل دائم" : ("متجاهل · فاضل" + waDurText(ig.left_ms)));
     if (st && lbl.length) {
-      st.textContent = st.textContent + " · " + lbl.join(" · ");
+      st.textContent = st.textContent + " ·" + lbl.join(" ·");
     }
     var ib = $("waIgnoreBtn");
     if (ib) ib.textContent = ig.ignored ? "إلغاء التجاهل" : "تجاهل";
@@ -2178,8 +2192,8 @@
     var msg = $("waBlockMsg");
     api("/api/admin/wa/ignore", { phone: phone, minutes: minutes }).then(function (j) {
       if (msg) {
-        msg.textContent = j.permanent ? "الرقم متجاهل بشكل دائم. البوت مش هيرد."
-          : (j.ignored ? ("متجاهل لمدة " + waDurText(j.left_ms) + ". البوت مش هيرد لحد ما المدة تخلص.") : "اتلغى التجاهل. البوت رجع يرد.");
+        msg.textContent = j.permanent ? "الرقم متجاهل بشكل دائم. لن يرد البوت."
+          : (j.ignored ? ("متجاهل لمدة" + waDurText(j.left_ms) + ". لن يرد البوت حتى تنتهي المدة.") : "اتلغى التجاهل. البوت رجع يرد.");
         msg.classList.remove("hidden");
       }
       loadWaList();
@@ -2192,7 +2206,7 @@
     if (!phone) return;
     var blocked = !!(waOpen && waOpen.blocked);
     var msg = $("waBlockMsg");
-    if (!blocked && !window.confirm("حظر فعلي عند ميتا: الرقم مش هيقدر يبعتلك رسايل خالص. نكمل؟")) return;
+    if (!blocked && !window.confirm("حظر فعلي عند ميتا: لن يتمكن الرقم من إرسال رسائل إليك إطلاقًا. هل نكمل؟")) return;
     api("/api/admin/wa/block", { phone: phone, block: !blocked }).then(function (j) {
       if (msg) { msg.textContent = j.blocked ? "الرقم اتحظر فعليًا عند ميتا." : "اتفك الحظر."; msg.classList.remove("hidden"); }
       loadWaList();
@@ -2241,8 +2255,8 @@
       }
       var why = String((j && j.error) || "");
       var msg = why.indexOf("133010") >= 0
-        ? "ميتا رفضت الإرسال (#133010): الرقم لسه معلّق ومحتاج يتفعّل. الرسالة اتخزنت وهتظهر في المحادثة."
-        : ("ما اتبعتتش: " + (why || "خطأ غير معروف"));
+        ? "رفضت ميتا الإرسال (#133010): الرقم ما زال معلّقًا ويحتاج إلى تفعيل. تم تخزين الرسالة وستظهر في المحادثة."
+        : ("ما اتبعتتش:" + (why || "خطأ غير معروف"));
       var el = $("waSendMsg");
       el.textContent = msg;
       el.classList.remove("hidden");
@@ -2266,7 +2280,7 @@
   function openWaVipSheet() {
     if (!waOpen) return;
     waVipDays = 30;
-    $("waVipWho").textContent = (waOpen.name || waOpen.phone) + " · " + waOpen.phone + (waOpen.uemail ? " · " + waOpen.uemail : "");
+    $("waVipWho").textContent = (waOpen.name || waOpen.phone) + " ·" + waOpen.phone + (waOpen.uemail ? " ·" + waOpen.uemail : "");
     $("waVipEmail").value = waOpen.uemail || "";
     Array.prototype.forEach.call(document.querySelectorAll("#waVipDurs .ad-dur"), function (b) {
       b.classList.toggle("on", Number(b.getAttribute("data-days")) === 30);
@@ -2284,11 +2298,11 @@
     api("/api/admin/wa/vip", payload).then(function (j) {
       $("waVipSheet").classList.add("hidden");
       if (j && j.wa_sent) toast("تم تفعيل VIP واتبعتت رسالة التأكيد.");
-      else toast("تم تفعيل VIP. رسالة التأكيد ما اتبعتتش (الرقم لسه معلّق في ميتا).");
+      else toast("تم تفعيل VIP. لم تُرسل رسالة التأكيد (الرقم ما زال معلّقًا في ميتا).");
       openWaThread(waOpen.phone);
       loadWaList();
     }).catch(function (err) {
-      if (err && err.status === 404) toast("مفيش حساب بالرقم ده. اكتب إيميل الحساب في الخانة.");
+      if (err && err.status === 404) toast("لا يوجد حساب بهذا الرقم. اكتب بريد الحساب في الخانة.");
       else toast(errText(err));
     }).then(function () { btn.disabled = false; });
   }
@@ -2429,7 +2443,7 @@
       if (refresh && j && j.sync && j.sync.ok === false) {
         var m = $("waTplMsg");
         if (m) {
-          m.textContent = "ميتا رفضت الجلب: " + String((j.sync && j.sync.error) || "") + " — القايمة اللي تحت مخزّنة من آخر مرة.";
+          m.textContent = "ميتا رفضت الجلب:" + String((j.sync && j.sync.error) || "") + " — القايمة اللي تحت مخزّنة من آخر مرة.";
           m.classList.remove("hidden");
         }
       }
@@ -2441,7 +2455,7 @@
   function paintWaTemplates() {
     var box = $("waTplList");
     if (!box) return;
-    if (!waTpls.length) { box.innerHTML = '<p class="ad-note">مفيش قوالب لسه. اعمل قالب جديد تحت.</p>'; return; }
+    if (!waTpls.length) { box.innerHTML = '<p class="ad-note">مفيش قوالب ما زال. اعمل قالب جديد تحت.</p>'; return; }
     box.innerHTML = waTpls.map(function (t) {
       var why = (String(t.status).toUpperCase() === "REJECTED" && t.rejected_reason)
         ? '<div class="ad-wa-rej">سبب الرفض: ' + esc(t.rejected_reason) + "</div>" : "";
@@ -2449,7 +2463,7 @@
         '<div class="ad-wa-top"><b dir="ltr">' + esc(t.name) + "</b>" +
           '<span class="ad-badge ' + tplStatusClass(t.status) + '">' + esc(tplStatusText(t.status)) + "</span></div>" +
         '<div class="ad-wa-last">' + esc(String(t.body || "").slice(0, 140)).replace(/\{\{(\d+)\}\}/g, "<span dir=\"ltr\" class=\"ad-tok\">{{$1}}</span>") + "</div>" +
-        '<div class="ad-wa-phone">' + esc(String(t.category || "")) + " · " + esc(String(t.lang || "")) + "</div>" +
+        '<div class="ad-wa-phone">' + esc(String(t.category || "")) + " ·" + esc(String(t.lang || "")) + "</div>" +
         why +
         "</div>";
     }).join("");
@@ -2461,7 +2475,7 @@
     var msg = $("waTplCreateMsg");
     msg.classList.add("hidden");
     if (!/^[a-z0-9_]{3,60}$/.test(name)) {
-      msg.textContent = "الاسم لازم حروف إنجليزي صغيرة وأرقام وأندر سكور بس، من ٣ لـ٦٠ حرف.";
+      msg.textContent = "يجب أن يتكوّن الاسم من حروف إنجليزية صغيرة وأرقام وشرطة سفلية فقط، من ٣ إلى ٦٠ حرفًا.";
       msg.classList.remove("hidden");
       return;
     }
@@ -2478,8 +2492,8 @@
       toast("اتبعت لميتا للمراجعة.");
       loadWaTemplates(true);
     }).catch(function (err) {
-      msg.textContent = (err && err.code === "bad_name") ? "الاسم مش مقبول عند ميتا."
-        : ("ما اتبعتش: " + String((err && err.code) || "") + ". جرّب تاني أو راجع النص.");
+      msg.textContent = (err && err.code === "bad_name") ? "الاسم غير مقبول عند ميتا."
+        : ("ما اتبعتش:" + String((err && err.code) || "") + ". حاول مرة أخرى أو راجع النص.");
       msg.classList.remove("hidden");
     }).then(function () { btn.disabled = false; });
   }
@@ -2487,7 +2501,7 @@
   function loadWaSettings() {
     api("/api/admin/wa/settings").then(function (j) {
       var info = $("waCapInfo");
-      if (info) info.textContent = "اتبعت النهاردة " + num(j.sent_today) + " من " + num(j.daily_cap) + " · فاضل " + num(j.remaining);
+      if (info) info.textContent = "اتبعت اليوم" + num(j.sent_today) + " من" + num(j.daily_cap) + " · فاضل" + num(j.remaining);
       var inp = $("waCapInput");
       if (inp && !inp.value) inp.value = String(j.daily_cap);
     }).catch(function () { /* ignore */ });
@@ -2517,7 +2531,7 @@
       return;
     }
     sel.innerHTML = list.map(function (t) {
-      return '<option value="' + esc(t.name) + "|" + esc(t.lang) + '">' + esc(t.name) + " · " + esc(t.lang) + "</option>";
+      return '<option value="' + esc(t.name) +"|" + esc(t.lang) + '">' + esc(t.name) + " ·" + esc(t.lang) + "</option>";
     }).join("");
     paintWaSendParams();
   }
@@ -2572,7 +2586,7 @@
       return;
     }
     var t = currentTpl();
-    if (!t) { box.textContent = "اختار قالب الأول."; return; }
+    if (!t) { box.textContent = "اختر قالبًا أولًا."; return; }
     var body = String(t.body || "");
     var vals = sendParams();
     var i = 0;
@@ -2605,17 +2619,17 @@
       btnF.disabled = true;
       waSending = true;
       $("waSendProg").textContent = "بنجهّز الإرسال…";
-      api("/api/admin/wa/broadcast", { text: txt, audience: aud, label: "نص حر · " + aud }).then(function (j) {
+      api("/api/admin/wa/broadcast", { text: txt, audience: aud, label: "نص حر ·" + aud }).then(function (j) {
         var b = (j && j.broadcast) || {};
         if (!b.id) throw { code: "no_broadcast" };
-        $("waSendProg").textContent = "بيتبعت لـ" + num(b.total) + " رقم" + (b.skipped ? (" (واتخطى " + num(b.skipped) + " بره نافذة الـ٢٤ ساعة)") : "") + "…";
+        $("waSendProg").textContent = "بيتبعت لـ" + num(b.total) + " رقم" + (b.skipped ? (" (واتخطى" + num(b.skipped) + " بره نافذة الـ٢٤ ساعة)") : "") + "…";
         return stepLoop(b.id, 0, Number(b.total) || 0);
       }).catch(function (err) {
         var code = String((err && (err.code || err.error)) || "");
-        var why = code === "no_open_window" ? "مفيش ولا رقم نافذة الـ٢٤ ساعة مفتوحة معاه — استخدم قالب."
-          : code === "empty_audience" ? "مفيش أرقام في الجمهور ده."
+        var why = code === "no_open_window" ? "لا يوجد أي رقم نافذة الـ٢٤ ساعة مفتوحة معه — استخدم قالبًا."
+          : code === "empty_audience" ? "لا توجد أرقام في هذا الجمهور."
           : (errText(err) + (code ? " (" + code + ")" : ""));
-        msg.textContent = "ما اتبعتش: " + why;
+        msg.textContent = "ما اتبعتش:" + why;
         msg.classList.remove("hidden");
       }).then(function () {
         btnF.disabled = false;
@@ -2626,10 +2640,10 @@
       return;
     }
     var t = currentTpl();
-    if (!t) { toast("مفيش قالب معتمد."); return; }
+    if (!t) { toast("لا يوجد قالب معتمد."); return; }
     var params = sendParams();
     if (params.length !== tplParamCount(t.body)) { toast("كمّل قيم المعاملات."); return; }
-    var label = String(t.name) + " · " + aud;
+    var label = String(t.name) + " ·" + aud;
     var btn = $("waSendGo");
     btn.disabled = true;
     waSending = true;
@@ -2641,12 +2655,12 @@
       return stepLoop(b.id, 0, Number(b.total) || 0);
     }).catch(function (err) {
       var code = String((err && (err.code || err.error)) || "");
-      var why = code === "template_not_approved" ? "القالب لسه مش معتمد من ميتا."
-        : code === "params_mismatch" ? "عدد قيم المعاملات مش مطابق للقالب."
-        : code === "empty_audience" ? "مفيش أرقام في الجمهور ده."
+      var why = code === "template_not_approved" ? "القالب ما زال غير معتمد من ميتا."
+        : code === "params_mismatch" ? "عدد قيم المعاملات غير مطابق للقالب."
+        : code === "empty_audience" ? "لا توجد أرقام في هذا الجمهور."
         : code === "window_closed" ? "نافذة الـ٢٤ ساعة مقفولة."
         : (errText(err) + (code ? " (" + code + ")" : ""));
-      msg.textContent = "ما اتبعتش: " + why;
+      msg.textContent = "ما اتبعتش:" + why;
       msg.classList.remove("hidden");
     }).then(function () {
       btn.disabled = false;
@@ -2659,15 +2673,15 @@
   function stepLoop(id, sentSoFar, total) {
     return api("/api/admin/wa/broadcast/step", { id: id, batch: 8 }).then(function (j) {
       var sent = Number(j.sent || 0);
-      $("waSendProg").textContent = "اتبعت " + num(sent) + " من " + num(Number(j.total || total)) +
-        (Number(j.failed) ? (" · فشل " + num(j.failed)) : "");
+      $("waSendProg").textContent = "اتبعت" + num(sent) + " من" + num(Number(j.total || total)) +
+        (Number(j.failed) ? (" · فشل" + num(j.failed)) : "");
       if (j.paused === "cap") {
-        $("waSendProg").textContent = "وقفت عند السقف اليومي: اتبعت " + num(sent) + " من " + num(Number(j.total || total)) + ". كمّل بكرة أو ارفع السقف.";
+        $("waSendProg").textContent = "وقفت عند السقف اليومي: اتبعت" + num(sent) + " من" + num(Number(j.total || total)) + ". أكمل غدًا أو ارفع السقف.";
         return null;
       }
       if (j.done) {
-        $("waSendProg").textContent = "خلص: اتبعت " + num(sent) + " من " + num(Number(j.total || total)) +
-          (Number(j.failed) ? (" · فشل " + num(j.failed)) : "");
+        $("waSendProg").textContent = "خلص: اتبعت" + num(sent) + " من" + num(Number(j.total || total)) +
+          (Number(j.failed) ? (" · فشل" + num(j.failed)) : "");
         return null;
       }
       return new Promise(function (res) { setTimeout(res, 700); }).then(function () { return stepLoop(id, sent, total); });
@@ -2679,7 +2693,7 @@
     if (!box) return;
     api("/api/admin/wa/broadcasts").then(function (j) {
       var list = (j && j.broadcasts) || [];
-      if (!list.length) { box.innerHTML = '<p class="ad-note">لسه مفيش إرسال.</p>'; return; }
+      if (!list.length) { box.innerHTML = '<p class="ad-note">لا توجد عمليات إرسال بعد.</p>'; return; }
       box.innerHTML = list.map(function (b) {
         var st = String(b.status || "");
         var badge = st === "done" ? '<span class="ad-badge on">خلص</span>'
@@ -2687,8 +2701,8 @@
           : '<span class="ad-badge">شغال</span>';
         return '<div class="ad-wa-row" data-bc="' + esc(b.id) + '">' +
           '<div class="ad-wa-top"><b dir="ltr">' + esc(b.template === "freetext" ? "رسالة حرة" : b.template) + "</b>" + badge + "</div>" +
-          '<div class="ad-wa-last">' + num(b.sent) + " اتبعت · " + num(b.failed) + " فشل · من " + num(b.total) + "</div>" +
-          '<div class="ad-wa-phone">' + esc(String(b.audience || "")) + " · " + esc(timeText(b.created_at)) + "</div>" +
+          '<div class="ad-wa-last">' + num(b.sent) + " اتبعت ·" + num(b.failed) + " فشل · من" + num(b.total) + "</div>" +
+          '<div class="ad-wa-phone">' + esc(String(b.audience || "")) + " ·" + esc(timeText(b.created_at)) + "</div>" +
           "</div>";
       }).join("");
     }).catch(function (err) {
@@ -2720,7 +2734,7 @@
   function paintWaLists() {
     var box = $("waListsBox");
     if (!box) return;
-    if (!waLists.length) { box.innerHTML = '<p class="ad-note">مفيش قوائم لسه. اعمل قايمة تحت.</p>'; return; }
+    if (!waLists.length) { box.innerHTML = '<p class="ad-note">مفيش قوائم ما زال. اعمل قايمة تحت.</p>'; return; }
     box.innerHTML = waLists.map(function (l) {
       var catb = waCatLabel(l.category) ? '<span class="ad-badge on">' + esc(waCatLabel(l.category)) + "</span>" : "";
       return '<div class="ad-wa-row" data-list="' + esc(l.id) + '">' +
@@ -2737,13 +2751,13 @@
     var sel = $("waListPick");
     if (sel) {
       sel.innerHTML = waLists.length
-        ? waLists.map(function (l) { return '<option value="' + esc(l.id) + '">' + esc(l.name) + " · " + num(l.n) + "</option>"; }).join("")
+        ? waLists.map(function (l) { return '<option value="' + esc(l.id) + '">' + esc(l.name) + " ·" + num(l.n) + "</option>"; }).join("")
         : '<option value="">مفيش قوائم</option>';
     }
     var sel2 = $("waSendList");
     if (sel2) {
       sel2.innerHTML = waLists.length
-        ? waLists.map(function (l) { return '<option value="' + esc(l.id) + '">' + esc(l.name) + " · " + num(l.n) + "</option>"; }).join("")
+        ? waLists.map(function (l) { return '<option value="' + esc(l.id) + '">' + esc(l.name) + " ·" + num(l.n) + "</option>"; }).join("")
         : '<option value="">مفيش قوائم</option>';
     }
   }
@@ -2765,9 +2779,9 @@
       if (btn) { btn.textContent = "محفوظ ✓"; btn.disabled = true; }
       var msg = $("waCatMsg");
       if (msg) {
-        msg.textContent = (j.added === false ? "كان محفوظ قبل كده" : "اتحفظ") +
-          (j.list_name ? " في قايمة " + j.list_name : "") +
-          (j.total != null ? " · الإجمالي " + j.total : "") + ".";
+        msg.textContent = (j.added === false ? "كان محفوظًا من قبل" : "اتحفظ") +
+          (j.list_name ? " في قايمة" + j.list_name : "") +
+          (j.total != null ? " · الإجمالي" + j.total : "") + ".";
         msg.classList.remove("hidden");
       }
       toast(j.added === false ? "كان محفوظ ✓" : "اتحفظ ✓");
@@ -2786,10 +2800,10 @@
     if (!phone) return;
     api("/api/admin/wa/thread/list", { phone: phone, category: cat }).then(function (j) {
       if (msg) {
-        msg.textContent = "اتضاف لقايمة " + (j.label || waCatLabel(cat)) + " (" + (j.list_name || "") + ").";
+        msg.textContent = "اتضاف لقايمة" + (j.label || waCatLabel(cat)) + " (" + (j.list_name || "") + ").";
         msg.classList.remove("hidden");
       }
-      toast("اتضاف لقايمة " + (j.label || waCatLabel(cat)) + ".");
+      toast("اتضاف لقايمة" + (j.label || waCatLabel(cat)) + ".");
       loadWaLists();
     }).catch(function (err) {
       if (msg) { msg.textContent = errText(err); msg.classList.remove("hidden"); }
@@ -2803,7 +2817,7 @@
     api("/api/admin/wa/lists/cats").then(function (j) {
       var cats = (j && j.cats) || [];
       box.innerHTML = cats.map(function (c) {
-        return '<span class="ad-badge on">' + esc(c.label) + " · " + num(c.n) + "</span>";
+        return '<span class="ad-badge on">' + esc(c.label) + " ·" + num(c.n) + "</span>";
       }).join("");
     }).catch(function () { box.innerHTML = ""; });
   }
@@ -2836,7 +2850,7 @@
     if (!phone) { if (msg) { msg.textContent = "اكتب الرقم."; msg.classList.remove("hidden"); } return; }
     api("/api/admin/wa/thread/list", { phone: phone, name: name, category: cat }).then(function (j) {
       if (msg) {
-        msg.textContent = "اتضاف " + (j.list_name || "") + " — " + (j.label || waCatLabel(cat)) + " · " + String(j.phone || "");
+        msg.textContent = "اتضاف" + (j.list_name || "") + " —" + (j.label || waCatLabel(cat)) + " ·" + String(j.phone || "");
         msg.classList.remove("hidden");
       }
       if ($("waQuickPhone")) $("waQuickPhone").value = "";
@@ -2844,7 +2858,7 @@
       loadWaLists();
       paintWaCatCounts();
     }).catch(function (err) {
-      if (msg) { msg.textContent = "مقدرتش أضيف: " + errText(err); msg.classList.remove("hidden"); }
+      if (msg) { msg.textContent = "مقدرتش أضيف:" + errText(err); msg.classList.remove("hidden"); }
     });
   }
 
@@ -2855,14 +2869,14 @@
     if (!raw) { if (msg) { msg.textContent = "الصق أرقام الأول."; msg.classList.remove("hidden"); } return; }
     api("/api/admin/wa/lists/add", { numbers: raw, category: cat }).then(function (j) {
       if (msg) {
-        msg.textContent = "اتضاف " + num(j.added) + " رقم · مرفوض " + num(j.failed || 0) + " · إجمالي القايمة " + num(j.total) + " (" + (j.label || waCatLabel(cat)) + ")";
+        msg.textContent = "اتضاف" + num(j.added) + " رقم · مرفوض" + num(j.failed || 0) + " · إجمالي القايمة" + num(j.total) + " (" + (j.label || waCatLabel(cat)) + ")";
         msg.classList.remove("hidden");
       }
       if ($("waBulkText")) $("waBulkText").value = "";
       loadWaLists();
       paintWaCatCounts();
     }).catch(function (err) {
-      if (msg) { msg.textContent = "مقدرتش أضيف: " + errText(err); msg.classList.remove("hidden"); }
+      if (msg) { msg.textContent = "مقدرتش أضيف:" + errText(err); msg.classList.remove("hidden"); }
     });
   }
 
@@ -2888,14 +2902,14 @@
     if (!raw) { msg.textContent = "الصق أرقام."; msg.classList.remove("hidden"); return; }
     api("/api/admin/wa/lists/add", { id: id, numbers: raw }).then(function (j) {
       $("waListNumbers").value = "";
-      msg.textContent = "اتضاف " + num(j.added) + " رقم · إجمالي القايمة " + num(j.total);
+      msg.textContent = "اتضاف" + num(j.added) + " رقم · إجمالي القايمة" + num(j.total);
       msg.classList.remove("hidden");
       loadWaLists();
     }).catch(function (err) { toast(errText(err)); });
   }
 
   function deleteWaList(id) {
-    if (!window.confirm("تمسح القايمة كلها؟ الأرقام هتتشال من القايمة بس، مش من المحادثات.")) return;
+    if (!window.confirm("هل تريد حذف القائمة كلها؟ ستُزال الأرقام من القائمة فقط، وليس من المحادثات.")) return;
     api("/api/admin/wa/lists/delete", { id: id }).then(function () {
       toast("اتمسحت القايمة.");
       loadWaLists();
@@ -2924,11 +2938,11 @@
     var tplCard = $("waSendTpl") ? $("waSendTpl").closest(".ad-card") : null;
     if (tplCard) tplCard.style.display = waMode === "free" ? "none" : "";
     var btn = $("waSendGo");
-    if (btn) btn.textContent = waMode === "free" ? "ابعت الرسالة الحرة" : "ابعت القالب";
+    if (btn) btn.textContent = waMode === "free" ? "أرسل الرسالة الحرة" : "أرسل القالب";
     if ($("waModeNote")) {
       $("waModeNote").textContent = waMode === "free"
-        ? "الرسالة الحرة بتوصل بس للناس اللي كلّمتك في آخر ٢٤ ساعة. اللي بره المدة لازم قالب."
-        : "الإعلانات والتسويق لازم قالب معتمد من ميتا. الرسالة الحرة مسموحة بس للناس اللي كلّمتك في آخر ٢٤ ساعة.";
+        ? "الرسالة الحرة تصل فقط لمن تحدّث معك خلال آخر ٢٤ ساعة. ومن كان خارج المدة يلزمه قالب."
+        : "الإعلانات والتسويق تتطلب قالبًا معتمدًا من ميتا. الرسالة الحرة مسموحة فقط لمن تحدّث معك خلال آخر ٢٤ ساعة.";
     }
     paintWaSendPreview();
   }
@@ -2952,14 +2966,14 @@
     api("/api/admin/wa/broadcast/detail?id=" + encodeURIComponent(id)).then(function (j) {
       var b = (j && j.broadcast) || {};
       var list = (j && j.targets) || [];
-      $("waBcWho").textContent = String(b.template === "freetext" ? "رسالة حرة" : (b.template || "")) + " · " + String(b.audience || "");
-      $("waBcState").textContent = num(b.sent) + " اتبعت · " + num(b.failed) + " فشل · من " + num(b.total);
-      $("waBcState").className = "ad-wa-state " + (String(b.status) === "done" ? "read" : "new");
+      $("waBcWho").textContent = String(b.template === "freetext" ? "رسالة حرة" : (b.template || "")) + " ·" + String(b.audience || "");
+      $("waBcState").textContent = num(b.sent) + " اتبعت ·" + num(b.failed) + " فشل · من" + num(b.total);
+      $("waBcState").className = "ad-wa-state" + (String(b.status) === "done" ? "read" : "new");
       $("waBcTargets").innerHTML = list.length ? list.map(function (t) {
         var st = String(t.status || "");
         var cls = st === "sent" ? "on" : (st === "failed" ? "bad" : "warn");
         return '<div class="ad-wa-bub in">' +
-          '<div class="ad-wa-bub-head"><span dir="ltr">' + esc(t.phone) + "</span> · " + esc(timeText(t.ts)) + "</div>" +
+          '<div class="ad-wa-bub-head"><span dir="ltr">' + esc(t.phone) + "</span> ·" + esc(timeText(t.ts)) + "</div>" +
           '<span class="ad-badge ' + cls + '">' + esc(st === "sent" ? "اتبعت" : st === "failed" ? "فشل" : "اتخطى") + "</span>" +
           (t.error ? ' <span class="ad-wa-fail">' + esc(String(t.error).slice(0, 70)) + "</span>" : "") +
           "</div>";
@@ -2989,14 +3003,14 @@
     if (!list.length) {
       sel.innerHTML = '<option value="">مفيش قالب معتمد</option>';
       $("waNewParams").innerHTML = "";
-      $("waNewPreview").textContent = "مفيش قالب معتمد — بنقدّم قوالب الترحيب لميتا للمراجعة، ولما توافق ابعت منها: «مرحبا بك في خدمة عملاء ونيس كيف يمكنني مساعدتك اليوم ؟» أو «مرحبا بك».";
+      $("waNewPreview").textContent = "لا يوجد قالب معتمد — نقدّم قوالب الترحيب لميتا للمراجعة، وعند الموافقة أرسل منها: «مرحبا بك في خدمة عملاء ونيس كيف يمكنني مساعدتك اليوم ؟» أو «مرحبا بك».";
       if (greet) greet.classList.remove("hidden");
       autoGreetingTpl();
       return;
     }
     if (greet) greet.classList.add("hidden");
     sel.innerHTML = list.map(function (t) {
-      return '<option value="' + esc(t.name) + "|" + esc(t.lang) + '">' + esc(t.name) + " · " + esc(t.lang) + "</option>";
+      return '<option value="' + esc(t.name) +"|" + esc(t.lang) + '">' + esc(t.name) + " ·" + esc(t.lang) + "</option>";
     }).join("");
     paintWaNewParams();
   }
@@ -3031,7 +3045,7 @@
   function paintWaNewPreview() {
     var t = waNewTplObj();
     var box = $("waNewPreview");
-    if (!t) { box.textContent = "اختار قالب."; return; }
+    if (!t) { box.textContent = "اختر قالبًا."; return; }
     var vals = [];
     Array.prototype.forEach.call(document.querySelectorAll("#waNewParams input"), function (inp) {
       vals.push(String(inp.value || "").trim());
@@ -3048,7 +3062,7 @@
     msg.classList.add("hidden");
     var tplName = String(($("waNewTplName") && $("waNewTplName").value) || "").trim();
     var lang = String(($("waNewLang") && $("waNewLang").value) || "ar").trim() || "ar";
-    if (!tplName) { msg.textContent = "اكتب اسم القالب زي ما هو في واتساب مانجر."; msg.classList.remove("hidden"); return; }
+    if (!tplName) { msg.textContent = "اكتب اسم القالب كما هو في واتساب مانجر."; msg.classList.remove("hidden"); return; }
     var phone = String($("waNewPhone").value || "").trim();
     if (!phone) { msg.textContent = "اكتب رقم الموبايل."; msg.classList.remove("hidden"); return; }
     var vals = String(($("waNewParamsTxt") && $("waNewParamsTxt").value) || "").split(",")
@@ -3062,10 +3076,10 @@
       openWaThread(j.phone);
     }).catch(function (err) {
       var code = String((err && err.code) || "");
-      msg.textContent = code === "bad_phone" ? "الرقم مش مفهوم. اكتبه 01001234567 أو +201001234567."
-        : code === "template_rejected" ? "ميتا رافضة القالب ده. جرّب قالب تاني أو عدّله في واتساب مانجر."
-        : code === "params_mismatch" ? "عدد قيم المتغيرات مش مطابق للقالب."
-        : (code && code !== "HTTP 502" ? ("رد ميتا: " + code) : errText(err));
+      msg.textContent = code === "bad_phone" ? "الرقم غير مفهوم. اكتبه 01001234567 أو +201001234567."
+        : code === "template_rejected" ? "ميتا رافضة هذا القالب. جرّب قالبًا آخر أو عدّله في واتساب مانجر."
+        : code === "params_mismatch" ? "عدد قيم المتغيرات غير مطابق للقالب."
+        : (code && code !== "HTTP 502" ? ("رد ميتا:" + code) : errText(err));
       msg.classList.remove("hidden");
     }).then(function () { btn.disabled = false; });
   }
@@ -3088,7 +3102,7 @@
       var m2 = $("waNewMsg");
       if (m2) {
         var code = String((err && err.code) || "");
-        m2.textContent = "مقدرتش أقدّم قوالب الترحيب لميتا. رد ميتا: " + (code || errText(err)) + ". جرّب الزرار تحت تاني، ولو كرر نفس الخطأ ابعت الرسالة دي لصدام.";
+        m2.textContent = "مقدرتش أقدّم قوالب الترحيب لميتا. رد ميتا:" + (code || errText(err)) + ". حاول الزر أدناه مرة أخرى، وإن تكرر الخطأ نفسه فأرسل هذه الرسالة إلى صدام.";
         m2.classList.remove("hidden");
       }
     });
@@ -3098,12 +3112,12 @@
     var msg = $("waNewMsg");
     api("/api/admin/wa/newchat/greeting", {}).then(function (j) {
       msg.textContent = j && j.existing
-        ? ("القوالب موجودة بالفعل وحالتها: " + tplStatusText(j.status))
+        ? ("القوالب موجودة بالفعل وحالتها:" + tplStatusText(j.status))
         : "اتعملوا قوالب الترحيب واتبعتوا لميتا للمراجعة. أول ما يتوافقوا هيظهروا في القايمة.";
       msg.classList.remove("hidden");
       loadWaTemplates(true);
     }).catch(function (err) {
-      msg.textContent = "مقدرتش أعمل القالب. رد ميتا: " + (String((err && err.code) || "") || errText(err));
+      msg.textContent = "مقدرتش أعمل القالب. رد ميتا:" + (String((err && err.code) || "") || errText(err));
       msg.classList.remove("hidden");
     });
   }
@@ -3223,7 +3237,7 @@
 
   function boot() {
     var bd = $("adBuild");
-    if (bd) bd.textContent = "نسخة " + String(BUILD).replace(/[0-9]/g, function (d) { return "٠١٢٣٤٥٦٧٨٩"[Number(d)]; });
+    if (bd) bd.textContent = "نسخة" + String(BUILD).replace(/[0-9]/g, function (d) { return "٠١٢٣٤٥٦٧٨٩"[Number(d)]; });
     /* ١٢٦: زرار البصمة بيظهر بس لو المتصفح بيدعمها */
     var pkBtn = $("adPasskey");
     if (pkBtn) pkBtn.classList.toggle("hidden", !passkeyOk());

@@ -49,6 +49,8 @@
         var bd0 = document.createElement('span'); bd0.className = 'sec-badge'; bd0.textContent = s.badge;
         b.appendChild(bd0);
       }
+      /* ٢٠١: اسم واحد واضح لقارئ الشاشة بدل ما يقرأ ثلاث جمل ورا بعض */
+      b.setAttribute('aria-label', s.label + ' — ' + (s.tag || s.sub || ''));
       return b;
     }
 

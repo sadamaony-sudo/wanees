@@ -168,7 +168,7 @@
      ========================================================== */
 
   var APP_VERSION = "1.0";
-  var BUILD = 200;                    /* بيتزوّد مع كل زيب */
+  var BUILD = 201;                    /* بيتزوّد مع كل زيب */
 
   /* سجل التحديثات: الأحدث فوق. زوّد سطر واحد في الأول لكل تحديث. */
   /* سجل التحديثات: إدخال واحد نضيف — التطبيق لسه بيتعرض لأول مرة،
@@ -435,10 +435,7 @@
     var box = $("guestNudge");
     if (!box) return;
     if (!sess || !sess.guest) { box.classList.add("hidden"); return; }
-    var n = 0;
-    try { n = parseInt(localStorage.getItem(SESSIONS_KEY) || "0", 10) || 0; } catch (e) {}
-    if (!n || n % 3 !== 0) { box.classList.add("hidden"); return; }
-    try { if (localStorage.getItem(NUDGE_KEY) === sessionId()) { box.classList.add("hidden"); return; } } catch (e) {}
+    /* ٢٠١: الضيف مالوش أي طريقة تانية يدخل بيها — الشريط يفضل ظاهر طول ما هو ضيف */
     box.classList.remove("hidden");
   }
 
@@ -1151,7 +1148,7 @@
   }
 
   function appName() {
-    return state.appName || "Wanees";
+    return state.appName || "ونيس";
   }
 
   /* الاسم الكبير في الهيدر = اسم المستخدم من البروفايل.
@@ -2408,7 +2405,7 @@
                 "يمكنك الاشتراك في VIP والمتابعة فورًا، أو الانتظار حتى صباح الغد.",
           ts: Date.now(),
           chips: [
-            { label: "اشترك في VIP", act: "vip" },
+            { label: "اشترك في بلس", act: "vip" },
             { label: "غدًا", act: "quota-ok", muted: true }
           ]
         });
@@ -4774,7 +4771,7 @@
       var homeName = (LANG_NAMES[home] || { ar: "لغتك", en: "your language" });
       note.textContent = vip
         ? T18("اللغة تغيّر كلامه في المكالمة أيضًا — الصوت واحد، والكلام هو الذي يتغيّر.")
-        : T18("لغتك مجانية دائمًا:") + " " + (en ? homeName.en : homeName.ar) + ". " + T18("اللغات واللهجات الأخرى في VIP.");
+        : T18("لغتك مجانية دائمًا:") + " " + (en ? homeName.en : homeName.ar) + ". " + T18("اللغات واللهجات الأخرى في بلس.");
     }
     /* كان VIP وخلص اشتراكه والإعداد لسه على لغة تانية:
        مينفعش يتحول للغة بلده في صمت — بنقول له بالحرف */
@@ -4864,8 +4861,14 @@
       else paintMsgBadge(unreadCount());
     }).catch(function (err) {
       if (maybeBan(err)) return;
-      box.innerHTML = '<p class="inbox-empty">' +
-        (err && err.status === 401 ? "انتهت الجلسة. سجّل الدخول مرة أخرى." : "لا أستطيع جلب الرسائل الآن.") + "</p>";
+      if (err && err.status === 401) {
+        box.innerHTML = '<p class="inbox-empty">انتهت الجلسة. سجّل الدخول مرة أخرى لعرض رسائلك.</p>' +
+          '<button class="primary-btn inbox-signin" id="inboxSignIn" type="button">تسجيل الدخول</button>';
+        var ib = document.getElementById("inboxSignIn");
+        if (ib) ib.addEventListener("click", function () { closeInboxScreen(); showAuth("سجّل الدخول لمتابعة رسائلك."); });
+      } else {
+        box.innerHTML = '<p class="inbox-empty">تعذّر جلب الرسائل الآن. حاول مرة أخرى.</p>';
+      }
     });
   }
 
@@ -5868,7 +5871,7 @@
     var p = loadProfile() || {};
     var name = (p && p.name) || (state.settings && state.settings.name) || "";
     var lines = [
-      "أرغب في الاشتراك في ونيس VIP.",
+      "أرغب في الاشتراك في ونيس بلس.",
       "الباقة: " + plan.wa,
       name ? ("الاسم: " + name) : "",
       email ? ("الإيميل: " + email) : "الحساب: ضيف (هبعت صورة التحويل)",
@@ -5893,7 +5896,7 @@
     var p = loadProfile() || {};
     var name = (p && p.name) || (state.settings && state.settings.name) || "";
     var lines = [
-      T18("أرغب في الاشتراك في ونيس VIP."),
+      T18("أرغب في الاشتراك في ونيس بلس."),
       T18("الباقة") + ": " + plan.wa,
       name ? (T18("الاسم") + ": " + name) : "",
       email ? (T18("البريد الإلكتروني") + ": " + email) : T18("الحساب: ضيف (هبعت صورة التحويل)"),
@@ -5921,7 +5924,7 @@
     var html = "";
 
     if (!active) {
-      html += '<h3 class="vs-title">' + escapeHtml(T18("اشترك في VIP")) + "</h3>";
+      html += '<h3 class="vs-title">' + escapeHtml(T18("اشترك في بلس")) + "</h3>";
       html += '<p class="vs-sub">' + escapeHtml(T18("بلا أي حد للرسائل — تحدّث مع ونيس براحتك طوال اليوم.")) + "</p>";
       var order = ["m", "q", "h", "y"];
       html += '<div class="vs-plans">';
@@ -5940,7 +5943,7 @@
         '<button class="vs-btn ghost" id="vipSheetCloseBtn" type="button">' + escapeHtml(T18("لاحقًا")) + "</button>" +
         "</div>";
     } else {
-      html += '<h3 class="vs-title">' + escapeHtml(T18("أنت بالفعل مشترك في VIP")) + vipBadgeHtml(tier) + "</h3>";
+      html += '<h3 class="vs-title">' + escapeHtml(T18("أنت بالفعل مشترك في بلس")) + vipBadgeHtml(tier) + "</h3>";
       if (until) {
         html += '<p class="vs-left">' + escapeHtml(T18("المدة المتبقية") + ": " + vipLeftText(until)) + "</p>";
       } else {
@@ -5949,7 +5952,7 @@
       html += '<ul class="vs-feats">' +
         '<li><span class="vs-tick">✓</span><span>' + escapeHtml(T18("بلا أي حد للرسائل — تحدّث مع ونيس براحتك طوال اليوم.")) + "</span></li>" +
         '<li><span class="vs-tick">✓</span><span>' + escapeHtml(T18("الصور والتسجيلات الصوتية داخل «غريب».")) + "</span></li>" +
-        '<li><span class="vs-tick">✓</span><span>' + escapeHtml(T18("شارة VIP حسب مدة الاشتراك.")) + "</span></li>" +
+        '<li><span class="vs-tick">✓</span><span>' + escapeHtml(T18("شارة بلس حسب مدة الاشتراك.")) + "</span></li>" +
         "</ul>";
       if (until && (until - Date.now()) < 7 * 86400000) {
         html += '<p class="vs-warn">' + escapeHtml(T18("اشتراكك ينتهي في") + " " + vipDateText(until) + " — " + T18("تحب تجدده؟")) + "</p>";
@@ -6378,6 +6381,14 @@
     try { paintDiag(); } catch (e) {}
     try { loadAppointments(false); } catch (e) {}
     try { if (isIOS() && !isStandalone()) showPushHint(); } catch (e) {}
+    try {
+      var si = $("settingsSignIn");
+      if (si) {
+        var ss = T.getSession && T.getSession();
+        var need = !T.hasBackend() || !ss || !ss.token || ss.guest === true;
+        si.classList.toggle("hidden", !need);
+      }
+    } catch (e) {}
     els.settingsScreen.classList.add("open");
     els.settingsScreen.setAttribute("aria-hidden", "false");
   }
@@ -6545,6 +6556,8 @@
   function openAccountScreen() {
     var el = $("accountScreen");
     if (!el) return;
+    var sessA = T.getSession && T.getSession();
+    if (!T.hasBackend() || !sessA || !sessA.token) { showAuth("سجّل الدخول لعرض حسابك وربط طرق الدخول."); return; }
     accState.field = "";
     if ($("accFieldWrap")) $("accFieldWrap").classList.add("hidden");
     if ($("accOtpWrap")) $("accOtpWrap").classList.add("hidden");
@@ -6594,6 +6607,13 @@
 
   /* الضغط على مربع: مرتبط = فصل، غير مرتبط = ربط */
   function accTile(type) {
+    /* ٢٠١: من غير جلسة مفيش ربط — نفتح تسجيل الدخول بدل ما نفضل في نفس الشاشة */
+    var sess0 = T.getSession && T.getSession();
+    if (!T.hasBackend() || !sess0 || !sess0.token) {
+      try { closeAccountScreen(); } catch (e) {}
+      showAuth("سجّل الدخول أولًا لتتمكن من ربط حسابك.");
+      return;
+    }
     var linked = accLinkedTypes(accState.methods);
     if (type === "passkey") {
       toast("البصمة تُدار من لوحة التحكم");
@@ -6753,12 +6773,11 @@
       var nAr = arVoiceList().length;
       var nAll = allVoices().length;
       if (nAr) {
-        $("voiceModeHint").textContent = "صوت الموبايل متاح (" + nAr + " صوت عربي من " + nAll + ").";
+        $("voiceModeHint").textContent = "أصوات الجهاز متاحة: " + arNum(nAr) + " صوت عربي من أصل " + arNum(nAll) + ". أما الصوت الطبيعي فينطق العربية بنبرة طبيعية، وهو المختار افتراضيًا.";
       } else if (!nAll) {
-        $("voiceModeHint").textContent = "لسه بنحمّل أصوات الجهاز… دوس «اسمع صوت الموبايل» تاني بعد لحظة.";
+        $("voiceModeHint").textContent = "جارٍ تحميل أصوات الجهاز… اضغط «اسمع صوت الموبايل» مرة أخرى بعد لحظة.";
       } else {
-        var names = allVoices().slice(0, 4).map(function (v) { return String(v.name || "") + " (" + String(v.lang || "") + ")"; }).join("، ");
-        $("voiceModeHint").textContent = "الجهاز شايف " + nAll + " صوت ومفيش فيهم عربي: " + names;
+        $("voiceModeHint").textContent = "الجهاز يعرض " + arNum(nAll) + " صوتًا، وليس فيها صوت عربي. اختر «طبيعي» لتسمع العربية بصوت ونيس الطبيعي.";
       }
     }
     paintDialects();
@@ -6797,6 +6816,22 @@
 
   function bindSettings() {
     try { bindVipSheet(); } catch (e) {}
+    try {
+      var siBtn = $("settingsSignIn");
+      if (siBtn) siBtn.addEventListener("click", function () {
+        closeSettings();
+        showAuth("سجّل الدخول لتحفظ محادثاتك وتستخدم كل الميزات.");
+      });
+      var prBtn = $("settingsProfile");
+      if (prBtn) prBtn.addEventListener("click", function () {
+        closeSettings();
+        openPrivacy();
+        setTimeout(function () {
+          var nm = $("meNameInput") || $("appNameInput");
+          if (nm && nm.scrollIntoView) { try { nm.scrollIntoView({ block: "center" }); } catch (e) {} try { nm.focus(); } catch (e) {} }
+        }, 260);
+      });
+    } catch (e) {}
     $("appNameSave").addEventListener("click", function () {
       var name = normalizeName($("appNameInput").value);
       if (!name) {
@@ -9994,6 +10029,12 @@
   function authErrorMessage(err) {
     var code = String((err && err.message) || "").toLowerCase();
     var st = err && err.status;
+    var srvMsg = String((err && err.payload && err.payload.message) || "").trim();
+    /* ٢٠١: لو السيرفر رفض الضيف، نعرض سببه هو مش رسالة عامة */
+    if (code.indexOf("guest_disabled") >= 0 || code.indexOf("guest") >= 0 && st === 403) {
+      return /[\u0600-\u06FF]/.test(srvMsg) ? srvMsg : "الدخول كضيف غير متاح الآن. سجّل بحساب جوجل أو برقم الهاتف للمتابعة.";
+    }
+    if (st === 403 && /[\u0600-\u06FF]/.test(srvMsg)) return srvMsg;
     if (code.indexOf("bad_token") >= 0 || st === 401) return T18("تعذر التحقق من حساب جوجل. حاول تسجيل الدخول مرة أخرى.");
     if (code.indexOf("no-backend") >= 0) return T18("التطبيق غير متاح الآن. حاول مرة أخرى بعد قليل.");
     if (st >= 500) return T18("الخادم مشغول الآن. حاول مرة أخرى بعد لحظات.");

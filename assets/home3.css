@@ -563,3 +563,52 @@
 /* الإعدادات: النجوم */
 .stars button{color:rgba(243,173,84,.30) !important}
 .stars button.on{color:#F9CB77 !important}
+
+/* ==========================================================
+   ٢٠١: إصلاحات وظيفية
+   ========================================================== */
+
+/* شاشة الدخول كانت position:relative فبتروح تحت الصفحة — لازم fixed */
+.screen.auth{position:fixed !important; inset:0 !important; overflow:hidden}
+
+/* الرئيسية: منع أي تجاوز أفقي */
+.home-wrap{overflow-x:hidden !important}
+.home-amb{left:0 !important; right:0 !important}
+
+/* زرار تسجيل الدخول جوه شاشة الرسائل */
+.inbox-signin{margin:12px auto 0; display:block}
+
+/* الإعدادات: صفوف الدخول والملف الشخصي */
+#settingsSignIn .ic-fwd, #settingsProfile .ic-fwd{stroke:rgba(243,173,84,.55)}
+
+/* ==========================================================
+   لودو: عدّاد النرد كان بيدخل في «؟» — والبلاغ كان مقصوص
+   (تعديل من برّه ludo.css، الشاشة بس — منطق اللعبة مالوش لازمة)
+   ========================================================== */
+#ludoScreen .ludo-panel .ludo-dice{
+  width:58px; height:58px; min-width:58px; min-height:58px;
+  display:flex; align-items:center; justify-content:center;
+  overflow:visible; padding:6px;
+}
+#ludoScreen .ludo-panel .ludo-dice .ludo-pips{width:100%; height:100%}
+#ludoScreen .ludo-count{
+  position:absolute; inset-inline-end:-6px; top:-8px;
+  min-width:20px; height:20px; padding:0 5px;
+  display:flex; align-items:center; justify-content:center;
+  font-size:11px; font-weight:800; line-height:1;
+  border-radius:999px; background:#F3AD54; color:#20160A;
+  box-shadow:0 4px 10px rgba(0,0,0,.5); z-index:3;
+}
+#ludoScreen .ludo-panel .ludo-dice{position:relative}
+#ludoScreen .ludo-report{
+  min-height:30px; height:auto; padding:4px 8px;
+  font-size:11.5px; line-height:1.25; white-space:nowrap;
+}
+
+/* ٢٠١: الإعدادات — «أرسل» مايتقطعش بعد ما اتضاف صفّين جداد */
+#settingsScreen .screen-body{gap:10px; padding-top:12px; padding-bottom:calc(34px + var(--safe-b))}
+#settingsScreen .card{padding:13px 14px}
+#settingsScreen #quickRow{margin:0 0 6px !important}
+#settingsScreen .card .hint:empty{display:none}
+#settingsScreen .card.row-link{padding:12px 14px}
+#settingsScreen #feedbackText{min-height:56px}

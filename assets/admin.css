@@ -418,3 +418,17 @@ body{height:auto;min-height:100%;overflow:visible}
 
 /* تبويبات أضيق شوية عشان تبان كلها على شاشة الموبايل */
 .ad-tab{padding:8px 11px !important; font-size:12.5px !important}
+
+/* ٢٠١: التبويبات تلتف بدل ما تتقطع، وحالة تحميل الأرقام */
+.ad-tabs{flex-wrap:wrap; overflow:visible; row-gap:6px}
+.ad-stat b.ad-loading{opacity:.5}
+.ad-stat b{font-size:17px; line-height:1.35}
+
+/* ٢٠١: صندوق كلمة السر في البوابة — كان اللينك يركب على الزرار */
+#adPwBox{display:flex; flex-direction:column; gap:10px; width:100%; max-width:320px; margin:10px auto 0}
+#adPwLogin,#adPwSetup,#adPwForgotBox,#adPwResetWrap{display:flex; flex-direction:column; gap:10px; width:100%}
+#adPwLogin.hidden,#adPwSetup.hidden,#adPwForgotBox.hidden,#adPwResetWrap.hidden{display:none}
+#adPwLink{display:block; position:static; margin:12px auto 0; text-align:center}
+#adPwBox .ad-btn.wide{width:100%; max-width:none; margin:0}
+#adPwBox .ad-input{width:100%; box-sizing:border-box}
+#adPwForgot,#adPwLink{line-height:1.6}
