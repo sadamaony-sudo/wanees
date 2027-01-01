@@ -70,7 +70,7 @@
         "@type": "Offer",
         "price": "0",
         "priceCurrency": "EGP",
-        "description": "الاستخدام الأساسي مجاني (٣٠ رسالة في اليوم)، وفيه اشتراك VIP اختياري."
+        "description": "الاستخدام الأساسي مجاني (٣٠ رسالة في اليوم)، وفيه اشتراك «بلس» اختياري."
       }
     }
   ]
@@ -87,9 +87,9 @@
 <link rel="apple-touch-icon" href="icons/apple-touch-icon-180.png">
 <script>try{if(localStorage.getItem("wanees_theme")==="light")document.documentElement.setAttribute("data-theme","light");}catch(e){}</script>
 <style>html{background:#0C0C18}html[data-theme="light"]{background:#FBF6EC}</style>
-<link rel="stylesheet" href="assets/styles.css?v=200">
-<link rel="stylesheet" href="assets/home3.css?v=200">
-<link rel="stylesheet" href="assets/ludo.css?v=200">
+<link rel="stylesheet" href="assets/styles.css?v=201">
+<link rel="stylesheet" href="assets/home3.css?v=201">
+<link rel="stylesheet" href="assets/ludo.css?v=201">
 </head>
 <body>
 
@@ -593,6 +593,16 @@
       
     </div>
 
+    <button class="card row-link" id="settingsSignIn" type="button" hidden>
+      <span>تسجيل الدخول</span>
+      <svg class="ic-fwd" viewBox="0 0 24 24" aria-hidden="true"><path d="m14 6-6 6 6 6"/></svg>
+    </button>
+
+    <button class="card row-link" id="settingsProfile" type="button">
+      <span>الملف الشخصي</span>
+      <svg class="ic-fwd" viewBox="0 0 24 24" aria-hidden="true"><path d="m14 6-6 6 6 6"/></svg>
+    </button>
+
     <div class="card" id="linkCard">
       <h3 id="linkTitle">اربط حسابك</h3>
       <p class="hint" id="linkHint"></p>
@@ -662,7 +672,7 @@
     
 
     <button class="card row-link" id="vipBtn" type="button">
-      <span>ونيس VIP</span>
+      <span>ونيس بلس</span>
       <svg class="ic-fwd" viewBox="0 0 24 24" aria-hidden="true"><path d="m14 6-6 6 6 6"/></svg>
     </button>
 
@@ -705,7 +715,7 @@
         <button type="button" data-d="magh">مغربي<span class="lk" aria-hidden="true"></span></button>
         <button type="button" data-d="iq">عراقي<span class="lk" aria-hidden="true"></span></button>
       </div>
-      <p class="hint" id="dialectNote" style="margin-top:10px">لغتك مجانية دائمًا. اللغات واللهجات الأخرى في VIP.</p>
+      <p class="hint" id="dialectNote" style="margin-top:10px">لغتك مجانية دائمًا. اللغات واللهجات الأخرى في «بلس».</p>
       <div class="dialect-stale hidden" id="dialectStale">
         <p class="hint" id="dialectStaleText"></p>
         <button class="primary-btn" id="dialectVipBtn" type="button">أعد الاشتراك</button>
@@ -752,9 +762,9 @@
 
     <div class="card" id="ringCard">
       <h3>الرنة</h3>
-      <p class="hint">عندما يحين موعد تذكيرك، يرن عليك ونيس بنغمة تختارها. الرنة في VIP، والإشعار العادي للجميع.</p>
+      <p class="hint">عندما يحين موعد تذكيرك، يرن عليك ونيس بنغمة تختارها. الرنة في بلس، والإشعار العادي للجميع.</p>
       <div id="ringLock" class="hidden">
-        <p class="hint">الرنة في VIP.</p>
+        <p class="hint">الرنة في بلس.</p>
         <button class="primary-btn" id="ringVipBtn" type="button">عرض الباقات</button>
       </div>
       <div id="ringBody">
@@ -848,7 +858,7 @@
       <h3>ذاكرتي</h3>
       <p class="hint">ما يتذكره ونيس عنك.</p>
       <div id="memoryLock" class="hidden">
-        <p class="hint">يتذكرك ونيس بين المحادثات — اسمك، وما تحبه، وما أخبرته عنه. في VIP.</p>
+        <p class="hint">يتذكرك ونيس بين المحادثات — اسمك، وما تحبه، وما أخبرته عنه. في «بلس».</p>
         <button class="primary-btn" id="memoryVipBtn" type="button">عرض الباقات</button>
       </div>
       <div id="memoryBody">
@@ -878,8 +888,8 @@
     </details>
 
     <details class="card help-q">
-      <summary>ما هو VIP وماذا يقدم؟</summary>
-      <p class="hint">بلا حد للرسائل، والصور والتسجيلات الصوتية داخل «غريب»، وشارة VIP على حسابك. الاشتراك من الإعدادات ← ونيس VIP، والدفع بتحويل فودافون كاش ونؤكده معك على واتساب.</p>
+      <summary>ما هو «بلس» وماذا يقدم؟</summary>
+      <p class="hint">بلا حد للرسائل، والصور والتسجيلات الصوتية داخل «غريب»، وشارة «بلس» على حسابك. الاشتراك من الإعدادات ← ونيس بلس، والدفع بتحويل فودافون كاش ونؤكده معك على واتساب.</p>
     </details>
 
     <details class="card help-q">
@@ -944,7 +954,7 @@
       </a>
       <a class="support-link" href="https://www.facebook.com/share/1AKzbk5qWK/" target="_blank" rel="noopener">
         <span class="s-label">صفحتنا على فيسبوك</span>
-        <span class="s-value" dir="ltr">facebook.com</span>
+        <span class="s-value">فيسبوك</span>
       </a>
     </div>
 
@@ -1080,7 +1090,7 @@
     <div class="live-who">
       <span class="live-avatar-wrap"><span class="live-frame" id="liveFrame" aria-hidden="true"></span><img src="icons/icon-192.png" alt="" class="live-avatar"></span>
       <div>
-        <p class="live-name" id="liveName">Wanees<span class="vip-tag-mini hidden" id="liveVipTag">VIP</span></p>
+        <p class="live-name" id="liveName">ونيس<span class="vip-tag-mini hidden" id="liveVipTag">بلس</span></p>
         <p class="live-state" id="liveState">يستمع إليك...</p>
       </div>
     </div>
@@ -1273,7 +1283,6 @@
       <div class="prof-field">
         <span>البلد</span>
         <button class="prof-country" id="profileCountryBtn" type="button">
-          <span class="pc-flag" id="profileCountryFlag">🇪🇬</span>
           <span class="pc-name" id="profileCountryName">مصر</span>
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 10l6 6 6-6"/></svg>
         </button>
@@ -1298,15 +1307,15 @@
     <button class="icon-btn" id="vipClose" type="button" aria-label="رجوع">
       <svg class="ic-back" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
     </button>
-    <h2>ونيس VIP</h2>
+    <h2>ونيس بلس</h2>
     <span class="head-spacer"></span>
   </header>
   <div class="screen-body">
     <div class="card vip-card">
-      <div class="vip-badge" id="vipBadge">VIP</div>
-      <h3 class="vip-title">ونيس VIP</h3>
+      <div class="vip-badge" id="vipBadge">بلس</div>
+      <h3 class="vip-title">ونيس بلس</h3>
       <p class="vip-line">بلا أي حد للرسائل — تحدّث مع ونيس براحتك طوال اليوم.</p>
-      <p class="vip-line muted" id="vipFreeNote">بدون VIP لديك ٣٠ رسالة في اليوم على الشات.</p>
+      <p class="vip-line muted" id="vipFreeNote">بدون بلس لديك ٣٠ رسالة في اليوم على الشات.</p>
     </div>
 
     <div class="card hidden" id="vipActiveCard">
@@ -1456,20 +1465,20 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<script src="assets/config.js?v=200"></script>
-<script src="assets/i18n.js?v=200"></script>
-<script src="assets/data.js?v=200"></script>
-<script src="assets/serverprompt.js?v=200"></script>
-<script src="assets/providers.js?v=200"></script>
-<script src="assets/stickers.js?v=200"></script>
-<script src="assets/prompt.js?v=200"></script>
-<script src="assets/convo.js?v=200"></script>
-<script src="assets/live.js?v=200"></script>
-<script src="assets/livecall.js?v=200"></script>
-<script src="assets/stranger.js?v=200"></script>
-<script src="assets/frames.js?v=200"></script>
-<script src="assets/app.js?v=200"></script>
-<script src="assets/ludo.js?v=200"></script>
+<script src="assets/config.js?v=201"></script>
+<script src="assets/i18n.js?v=201"></script>
+<script src="assets/data.js?v=201"></script>
+<script src="assets/serverprompt.js?v=201"></script>
+<script src="assets/providers.js?v=201"></script>
+<script src="assets/stickers.js?v=201"></script>
+<script src="assets/prompt.js?v=201"></script>
+<script src="assets/convo.js?v=201"></script>
+<script src="assets/live.js?v=201"></script>
+<script src="assets/livecall.js?v=201"></script>
+<script src="assets/stranger.js?v=201"></script>
+<script src="assets/frames.js?v=201"></script>
+<script src="assets/app.js?v=201"></script>
+<script src="assets/ludo.js?v=201"></script>
 
 <!-- اختيار البلد -->
 <div class="country-sheet hidden" id="countrySheet" aria-hidden="true">
@@ -1495,6 +1504,6 @@
             <ul class="phone-cc-list" id="phoneCountryList" role="listbox" aria-label="قائمة الدول" data-no-i18n></ul>
           </div>
         </div>
-<script src="assets/sections.js?v=200"></script>
+<script src="assets/sections.js?v=201"></script>
 </body>
 </html>
