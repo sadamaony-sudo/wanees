@@ -168,7 +168,7 @@
      ========================================================== */
 
   var APP_VERSION = "1.0";
-  var BUILD = 195;                    /* بيتزوّد مع كل زيب */
+  var BUILD = 196;                    /* بيتزوّد مع كل زيب */
 
   /* سجل التحديثات: الأحدث فوق. زوّد سطر واحد في الأول لكل تحديث. */
   /* سجل التحديثات: إدخال واحد نضيف — التطبيق لسه بيتعرض لأول مرة،
@@ -6237,15 +6237,42 @@
   function homeUserName() {
     var n = "";
     try {
-      var p = loadProfile();
-      n = (state.settings && state.settings.name) || (p && p.name) || "";
-    } catch (e) { n = (state.settings && state.settings.name) || ""; }
+      var pp = loadPeople();
+      n = String((pp.me && pp.me.name) || "");
+    } catch (e0) {}
+    if (!n) {
+      try {
+        var p = loadProfile();
+        n = (state.settings && state.settings.name) || (p && p.name) || "";
+      } catch (e) { n = (state.settings && state.settings.name) || ""; }
+    }
     return n || "أهلًا";
   }
 
   function homePaint() {
     var el = $("homeName");
     if (el) { el.textContent = homeUserName(); el.setAttribute("dir", "auto"); }
+    /* ١٩٦: صورة المستخدم، وإلا أول حرف من اسمه، وإلا أيقونة شخص — مش أيقونة التطبيق */
+    var photo = "", nm = "";
+    try {
+      var p = loadPeople();
+      photo = String((p.me && p.me.photo) || "");
+      nm = String((p.me && p.me.name) || "");
+    } catch (e) {}
+    if (!nm) { try { nm = String((state.settings && state.settings.name) || ""); } catch (e2) {} }
+    if (!nm) { try { var pr = loadProfile(); nm = String((pr && pr.name) || ""); } catch (e3) {} }
+    nm = String(nm || "").trim();
+    var img = $("homeAvatarImg"), letter = $("homeAvatarLetter"), icon = $("homeAvatarIcon");
+    if (img) {
+      if (photo) { img.src = photo; img.classList.remove("hidden"); }
+      else { img.removeAttribute("src"); img.classList.add("hidden"); }
+    }
+    var initial = nm ? nm.charAt(0) : "";
+    if (letter) {
+      letter.textContent = initial;
+      letter.classList.toggle("hidden", !!photo || !initial);
+    }
+    if (icon) icon.classList.toggle("hidden", !!photo || !!initial);
   }
 
   function homeNavPaint(where) {

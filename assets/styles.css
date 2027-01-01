@@ -3025,3 +3025,13 @@ html[data-theme="light"] .phone-cc-item[aria-selected="true"]{background:rgba(19
 .fc-ludo{background:linear-gradient(160deg,#F9C378,#DE8C2A);color:#241708}
 .fc-stranger{background:linear-gradient(160deg,#6180FF,#2C3EB0)}
 .fun-card.is-soon{background:linear-gradient(160deg,#2C2C44,#1A1A2C);color:#9A97B6;border-style:dashed;box-shadow:none}
+
+/* ١٩٦: أفاتار الرئيسية — صورة المستخدم، وإلا أول حرف، وإلا أيقونة شخص */
+.home-av{display:grid;place-items:center;position:relative}
+.home-av img.hidden,.home-av .home-av-letter.hidden,.home-av .home-av-icon.hidden{display:none}
+.home-av-letter{
+  width:100%;height:100%;display:grid;place-items:center;
+  font-size:19px;font-weight:900;color:#1A1204;
+  background:linear-gradient(160deg,#F9C378,#DE8C2A);
+}
+.home-av-icon{width:24px;height:24px;color:#C9C6DE}
