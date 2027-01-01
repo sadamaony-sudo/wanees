@@ -168,7 +168,7 @@
      ========================================================== */
 
   var APP_VERSION = "1.0";
-  var BUILD = 202;                    /* بيتزوّد مع كل زيب */
+  var BUILD = 203;                    /* بيتزوّد مع كل زيب */
 
   /* سجل التحديثات: الأحدث فوق. زوّد سطر واحد في الأول لكل تحديث. */
   /* سجل التحديثات: إدخال واحد نضيف — التطبيق لسه بيتعرض لأول مرة،
@@ -4281,6 +4281,7 @@
       var mj = subjMajor();
       return (subjStage().name + (mj ? " / " + mj.name : "")).trim();
     }
+    if (Number(SUBJ.grade) === 14) return "دراسات عليا";
     return (subjStageNameOf(SUBJ.grade) + " " + subjNum(SUBJ.grade)).trim();
   }
 
@@ -4388,6 +4389,7 @@
       var list = subjByGrade(SUBJ.grade).filter(function (l) {
         return String(l.subject || "").trim() === String(SUBJ.subject || "").trim();
       });
+      lessonsBox.classList.toggle("single", list.length === 1);
       if (!list.length) {
         lessonsBox.innerHTML = "";
         if (empty) empty.classList.remove("hidden");
