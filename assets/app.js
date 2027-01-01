@@ -168,7 +168,7 @@
      ========================================================== */
 
   var APP_VERSION = "1.0";
-  var BUILD = 221;                    /* بيتزوّد مع كل زيب */
+  var BUILD = 222;                    /* بيتزوّد مع كل زيب */
 
   /* سجل التحديثات: الأحدث فوق. زوّد سطر واحد في الأول لكل تحديث. */
   /* سجل التحديثات: إدخال واحد نضيف — التطبيق لسه بيتعرض لأول مرة،
@@ -12044,9 +12044,9 @@
           registerSW();
           return;
         }
-        return C.list({ limit: 30 }).then(function (res) {
-          state.conversations = keepCounted(res.rows);
-          convPage.cursor = res.cursor || "";
+        /* ٢٢٢: بعد ما السيرفر يرد، بنفتح آخر محادثة فيها رسايل
+           بدل ما نسيب الشاشة فاضية. لو مفيش، بنفضل على محادثة جديدة. */
+        return openLatestOrNew().then(function () {
           refreshConversationsLocal();
           /* السيرفر رد: بنبعت أي رسايل كانت مستنية */
           replayOutbox();
