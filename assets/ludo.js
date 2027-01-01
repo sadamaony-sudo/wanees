@@ -354,6 +354,7 @@
     diceMine: ["نردك", "Your dice"],
     diceHis: ["نرد ونيس", "Wanees's dice"],
     mic: ["تحدّث مع ونيس", "Talk to Wanees"],
+    micOn: ["مستمع", "Listening"],
     listening: ["أستمع إليك… تكلّم بحرية وسأرد عندما تسكت.", "Listening… speak freely, I'll answer when you pause."],
     callEnded: ["انتهت المكالمة.", "Call ended."],
     speakingNow: ["ونيس يتكلم…", "Wanees is speaking…"],
@@ -710,10 +711,12 @@
             '</div>' +
           '</div>' +
             '<div class="ludo-actions">' +
-              '<button class="ludo-fab" id="ludoMic" type="button">' +
+              '<button class="ludo-fab ludo-mic" id="ludoMic" type="button">' +
+                '<i class="ludo-dot" aria-hidden="true"></i>' +
                 '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
                   '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0"/><path d="M12 18v3"/>' +
                 '</svg>' +
+                '<span class="ludo-mic-txt" id="ludoMicTxt">مستمع</span>' +
               '</button>' +
               '<button class="ludo-fab" id="ludoEmojiBtn" type="button">' +
                 '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
@@ -803,6 +806,7 @@
     els.capP = sec.querySelector("#ludoCapP");
     els.capC = sec.querySelector("#ludoCapC");
     els.mic = sec.querySelector("#ludoMic");
+    els.micTxt = sec.querySelector("#ludoMicTxt");
     els.textIn = sec.querySelector("#ludoTextIn");
     els.compose = sec.querySelector("#ludoCompose");
     els.bottom = sec.querySelector("#ludoBottom");
@@ -1902,7 +1906,10 @@
 
   function paintCall() {
     if (!els.mic) return;
-    els.mic.classList.toggle("rec", !!(call.on && call.state === "listen"));
+    var listening = !!(call.on && call.state === "listen");
+    els.mic.classList.toggle("rec", listening);
+    if (els.micTxt) els.micTxt.textContent = T("micOn");
+    els.mic.setAttribute("aria-label", listening ? T("micOn") : T("mic"));
     els.mic.classList.toggle("busy", !!(call.on && (call.state === "think" || call.state === "speak")));
     els.mic.classList.toggle("muted", !call.on);
     els.mic.setAttribute("aria-pressed", call.on ? "true" : "false");
