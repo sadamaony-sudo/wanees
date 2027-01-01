@@ -168,7 +168,7 @@
      ========================================================== */
 
   var APP_VERSION = "1.0";
-  var BUILD = 188;                    /* بيتزوّد مع كل زيب */
+  var BUILD = 189;                    /* بيتزوّد مع كل زيب */
 
   /* سجل التحديثات: الأحدث فوق. زوّد سطر واحد في الأول لكل تحديث. */
   /* سجل التحديثات: إدخال واحد نضيف — التطبيق لسه بيتعرض لأول مرة،
@@ -4204,6 +4204,335 @@
   /* ==========================================================
      الإعدادات: ربط العناصر
      ========================================================== */
+
+  /* ==========================================================
+     ١٨٩: شاشة المواد — المرحلة ← الصف ← المادة ← الدرس.
+     البيانات من assets/lessons.json (stage/grade/subject/title/goal/steps/questions).
+     الدرس بيفتح شاشة شرح وأسئلة، وفيها زرار يبعت للسيرفر:
+     «اشرحلي درس [العنوان] — [المرحلة] [الصف]».
+     ========================================================== */
+  var SUBJ = { data: null, view: "stages", stage: "", grade: 0, subject: "", lessonId: "", loading: false };
+
+  var SUBJ_STAGES = [
+    { id: "primary", name: "ابتدائي", grades: [1, 2, 3, 4, 5, 6] },
+    { id: "prep", name: "إعدادي", grades: [7, 8, 9] },
+    { id: "secondary", name: "ثانوي", grades: [10, 11, 12] },
+    { id: "college", name: "كلية/معهد", grades: [13] },
+    { id: "grad", name: "دراسات عليا", free: true, majors: [
+      { id: "mba", name: "إدارة أعمال" }, { id: "meng", name: "هندسة" }, { id: "mcs", name: "حاسبات" },
+      { id: "mlaw", name: "قانون" }, { id: "mmed", name: "طب" }
+    ] }
+  ];
+
+  var SUBJ_ORD = ["", "الأول", "الثاني", "الثالث", "الرابع", "الخامس", "السادس"];
+
+  function subjNum(n) {
+    return String(n == null ? "" : n).replace(/[0-9]/g, function (d) { return "٠١٢٣٤٥٦٧٨٩"[Number(d)]; });
+  }
+
+  function subjGradeLabel(n) {
+    n = Number(n);
+    if (n >= 1 && n <= 6) return SUBJ_ORD[n] + " الابتدائي";
+    if (n >= 7 && n <= 9) return SUBJ_ORD[n - 6] + " الإعدادي";
+    if (n >= 10 && n <= 12) return SUBJ_ORD[n - 9] + " الثانوي";
+    if (n === 13) return "السنة الجامعية الأولى";
+    return "الصف " + subjNum(n);
+  }
+
+  function subjScreen() { return $("subjectsScreen"); }
+
+  function subjFind(list, id) {
+    for (var i = 0; i < (list || []).length; i++) if (String(list[i].id) === String(id)) return list[i];
+    return null;
+  }
+
+  function subjStage() { return subjFind(SUBJ_STAGES, SUBJ.stage); }
+
+  function subjMajor() {
+    var st = subjStage();
+    return st && st.majors ? subjFind(st.majors, SUBJ.grade) : null;
+  }
+
+  function subjLessons() { return (SUBJ.data && SUBJ.data.lessons) || []; }
+
+  function subjByGrade(n) {
+    return subjLessons().filter(function (l) { return Number(l.grade) === Number(n); });
+  }
+
+  function subjSubjectsOf(n) {
+    var out = [], seen = {};
+    subjByGrade(n).forEach(function (l) {
+      var s = String(l.subject || "").trim();
+      if (s && !seen[s]) { seen[s] = 1; out.push(s); }
+    });
+    return out;
+  }
+
+  function subjStageNameOf(n) {
+    var ls = subjByGrade(n);
+    if (ls.length && ls[0].stage) return String(ls[0].stage);
+    var st = subjStage();
+    return st ? st.name : "";
+  }
+
+  /* «[المرحلة] [الصف]» اللي بتتبعت مع نص الدرس */
+  function subjLabel() {
+    if (subjStage() && subjStage().free) {
+      var mj = subjMajor();
+      return (subjStage().name + (mj ? " / " + mj.name : "")).trim();
+    }
+    return (subjStageNameOf(SUBJ.grade) + " " + subjNum(SUBJ.grade)).trim();
+  }
+
+  function subjOpen() {
+    var el = subjScreen();
+    if (!el) return;
+    el.classList.add("open");
+    el.setAttribute("aria-hidden", "false");
+    SUBJ.stage = ""; SUBJ.grade = 0; SUBJ.subject = ""; SUBJ.lessonId = "";
+    SUBJ.view = "stages";
+    subjPaint();
+    if (!SUBJ.data && !SUBJ.loading) subjLoad();
+  }
+
+  function subjClose() {
+    var el = subjScreen();
+    if (!el) return;
+    el.classList.remove("open");
+    el.setAttribute("aria-hidden", "true");
+  }
+
+  function subjLoad() {
+    SUBJ.loading = true;
+    fetch("assets/lessons.json?v=" + BUILD, { cache: "no-store" })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (j) {
+        SUBJ.data = (j && j.lessons && j.lessons.length) ? j : { lessons: [] };
+      })
+      .catch(function () { SUBJ.data = { lessons: [] }; })
+      .then(function () {
+        SUBJ.loading = false;
+        subjPaint();
+      });
+  }
+
+  function subjCards(items, attr) {
+    return (items || []).map(function (x) {
+      return '<button class="subj-card" type="button" data-' + attr + '="' + escapeHtml(String(x.id)) + '">' +
+        '<span class="subj-card-t">' + escapeHtml(x.name || "") + "</span></button>";
+    }).join("");
+  }
+
+  function subjPaint() {
+    var grid = $("subjGrid");
+    var lessonsBox = $("lessonsList");
+    var freeBox = $("subjFree");
+    var lessonView = $("lessonView");
+    var empty = $("lessonsEmpty");
+    var title = $("subjectsTitle");
+    var hint = $("subjectsHint");
+    if (!grid || !lessonsBox || !freeBox || !lessonView) return;
+
+    var view = SUBJ.view;
+    grid.classList.toggle("hidden", view === "lessons" || view === "free" || view === "lesson");
+    lessonsBox.classList.toggle("hidden", view !== "lessons");
+    freeBox.classList.toggle("hidden", view !== "free");
+    lessonView.classList.toggle("hidden", view !== "lesson");
+    if (empty) empty.classList.add("hidden");
+
+    var t = "المواد", hn = "";
+    var st = subjStage();
+    if (view === "stages") { hn = "اختر المرحلة الدراسية."; }
+    else if (view === "grades") { t = st ? st.name : t; hn = "اختر الصف."; }
+    else if (view === "majors") { t = st ? st.name : t; hn = "اختر التخصص."; }
+    else if (view === "subjects") {
+      t = st ? st.name : t;
+      var subs = subjSubjectsOf(SUBJ.grade);
+      hn = subs.length ? "اختر المادة." : "الدروس جاية قريب.";
+    } else if (view === "lessons") { t = SUBJ.subject || t; hn = subjLabel(); }
+    else if (view === "lesson") { t = "الدرس"; hn = ""; }
+    else if (view === "free") {
+      t = st ? st.name : t;
+      hn = "اكتب المادة أو السؤال، وونيس يشرحه لك.";
+      var fh = $("subjFreeHint");
+      if (fh) fh.textContent = "أنا معك في " + subjLabel() + ".";
+    }
+    if (title) title.textContent = t;
+    if (hint) { hint.textContent = hn; hint.classList.toggle("hidden", !hn); }
+
+    if (view === "stages") {
+      grid.innerHTML = subjCards(SUBJ_STAGES, "stage");
+      return;
+    }
+    if (view === "grades") {
+      grid.innerHTML = (st ? st.grades : []).map(function (n) {
+        return '<button class="subj-card" type="button" data-grade="' + n + '">' +
+          '<span class="subj-card-t">' + escapeHtml(subjGradeLabel(n)) + "</span></button>";
+      }).join("");
+      return;
+    }
+    if (view === "majors") {
+      grid.innerHTML = subjCards(st ? st.majors : [], "major");
+      return;
+    }
+    if (view === "subjects") {
+      var names = subjSubjectsOf(SUBJ.grade);
+      grid.innerHTML = names.map(function (name) {
+        return '<button class="subj-card" type="button" data-subject="' + escapeHtml(name) + '">' +
+          '<span class="subj-card-t">' + escapeHtml(name) + "</span></button>";
+      }).join("");
+      if (!names.length && empty) empty.classList.remove("hidden");
+      return;
+    }
+    if (view === "lessons") {
+      var list = subjByGrade(SUBJ.grade).filter(function (l) {
+        return String(l.subject || "").trim() === String(SUBJ.subject || "").trim();
+      });
+      if (!list.length) {
+        lessonsBox.innerHTML = "";
+        if (empty) empty.classList.remove("hidden");
+        return;
+      }
+      lessonsBox.innerHTML = list.map(function (l) {
+        return '<button class="lesson-card" type="button" data-lesson="' + escapeHtml(String(l.id)) + '">' +
+          '<span class="lesson-t">' + escapeHtml(l.title || "") + "</span>" +
+          (l.unit ? '<span class="lesson-u">' + escapeHtml(l.unit) + "</span>" : "") +
+          (l.goal ? '<span class="lesson-g">' + escapeHtml(l.goal) + "</span>" : "") +
+          "</button>";
+      }).join("");
+      return;
+    }
+    if (view === "lesson") subjPaintLesson();
+  }
+
+  function subjPaintLesson() {
+    var l = subjFind(subjLessons(), SUBJ.lessonId);
+    if (!l) { SUBJ.view = "lessons"; subjPaint(); return; }
+
+    if ($("lessonTitle")) $("lessonTitle").textContent = l.title || "";
+    if ($("lessonMeta")) {
+      $("lessonMeta").textContent = [l.unit || "", SUBJ.subject || "", subjLabel()].filter(Boolean).join(" · ");
+    }
+    if ($("lessonGoal")) $("lessonGoal").textContent = l.goal || "";
+
+    var steps = l.steps || [];
+    if ($("lessonSteps")) {
+      $("lessonSteps").innerHTML = steps.map(function (s, i) {
+        return '<div class="lesson-step"><b>' + escapeHtml(s.h || ("الخطوة " + subjNum(i + 1))) + "</b>" +
+          '<span>' + escapeHtml(s.t || "") + "</span></div>";
+      }).join("");
+    }
+
+    var qs = l.questions || [];
+    if ($("lessonQs")) {
+      $("lessonQs").innerHTML = qs.map(function (q) {
+        return '<div class="lesson-q"><b>' + escapeHtml(q.q || "") + "</b>" +
+          '<span>' + escapeHtml(q.a || "") + "</span></div>";
+      }).join("");
+    }
+    if ($("lessonQCard")) $("lessonQCard").classList.toggle("hidden", !qs.length);
+    if ($("lessonParent")) {
+      $("lessonParent").textContent = l.parent_note ? ("لولي الأمر: " + l.parent_note) : "";
+      $("lessonParent").classList.toggle("hidden", !l.parent_note);
+    }
+  }
+
+  function subjBack() {
+    if (SUBJ.view === "lesson") { SUBJ.view = "lessons"; SUBJ.lessonId = ""; subjPaint(); return; }
+    if (SUBJ.view === "lessons") { SUBJ.view = "subjects"; SUBJ.subject = ""; subjPaint(); return; }
+    if (SUBJ.view === "subjects") { SUBJ.view = "grades"; SUBJ.grade = 0; subjPaint(); return; }
+    if (SUBJ.view === "grades") { SUBJ.view = "stages"; SUBJ.stage = ""; subjPaint(); return; }
+    if (SUBJ.view === "free") { SUBJ.view = "majors"; SUBJ.grade = 0; subjPaint(); return; }
+    if (SUBJ.view === "majors") { SUBJ.view = "stages"; SUBJ.grade = 0; subjPaint(); return; }
+    subjClose();
+  }
+
+  function subjSendLesson(title) {
+    var name = String(title || "").trim();
+    if (!name) return;
+    var label = subjLabel();
+    subjClose();
+    send("اشرحلي درس " + name + (label ? " — " + label : ""));
+  }
+
+  function subjOpenLesson(id) {
+    var l = subjFind(subjLessons(), id);
+    if (!l) return;
+    SUBJ.lessonId = String(l.id);
+    SUBJ.view = "lesson";
+    subjPaint();
+    var body = $("subjectsScreen") ? $("subjectsScreen").querySelector(".screen-body") : null;
+    if (body && body.scrollTo) { try { body.scrollTo({ top: 0 }); } catch (e) { body.scrollTop = 0; } }
+  }
+
+  function subjAskLesson() {
+    var l = subjFind(subjLessons(), SUBJ.lessonId);
+    if (!l) return;
+    subjSendLesson(l.title);
+  }
+
+  function subjFreeSend() {
+    var box = $("subjFreeInput");
+    var text = box ? String(box.value || "").trim() : "";
+    if (text.length < 3) {
+      var fh = $("subjFreeHint");
+      if (fh) fh.textContent = "اكتب المادة أو السؤال أولًا.";
+      return;
+    }
+    if (box) box.value = "";
+    subjSendLesson(text);
+  }
+
+  function subjWire() {
+    var btn = $("subjectsBtn");
+    if (btn) btn.addEventListener("click", subjOpen);
+    var back = $("subjectsBack");
+    if (back) back.addEventListener("click", subjBack);
+    var go = $("subjFreeGo");
+    if (go) go.addEventListener("click", subjFreeSend);
+    var ask = $("lessonAsk");
+    if (ask) ask.addEventListener("click", subjAskLesson);
+    var el = subjScreen();
+    if (!el) return;
+    el.addEventListener("click", function (e) {
+      var t = e.target;
+      if (!t || !t.closest) return;
+      var b;
+      if ((b = t.closest("[data-stage]"))) {
+        var st = subjFind(SUBJ_STAGES, b.getAttribute("data-stage"));
+        if (!st) return;
+        SUBJ.stage = st.id; SUBJ.grade = 0; SUBJ.subject = "";
+        SUBJ.view = st.free ? "majors" : "grades";
+        subjPaint();
+        return;
+      }
+      if ((b = t.closest("[data-grade]"))) {
+        SUBJ.grade = Number(b.getAttribute("data-grade"));
+        SUBJ.subject = "";
+        SUBJ.view = "subjects";
+        subjPaint();
+        return;
+      }
+      if ((b = t.closest("[data-major]"))) {
+        SUBJ.grade = b.getAttribute("data-major");
+        SUBJ.view = "free";
+        subjPaint();
+        var box = $("subjFreeInput");
+        if (box) { try { box.focus(); } catch (err) {} }
+        return;
+      }
+      if ((b = t.closest("[data-subject]"))) {
+        SUBJ.subject = b.getAttribute("data-subject");
+        SUBJ.view = "lessons";
+        subjPaint();
+        return;
+      }
+      if ((b = t.closest("[data-lesson]"))) {
+        subjOpenLesson(b.getAttribute("data-lesson"));
+        return;
+      }
+    });
+  }
 
   /* ================= عن التطبيق ================= */
   function renderAbout() {
@@ -8806,6 +9135,9 @@
         send(text);
       });
     }
+
+    /* ١٨٩: شاشة المواد */
+    subjWire();
 
     els.input.addEventListener("input", autoGrow);
     els.input.addEventListener("keydown", function (e) {
