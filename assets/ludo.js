@@ -920,12 +920,30 @@
     buildBoard();
     paintProfiles();
     buildReactions();
+    startWatchdog();
 
     els.back.addEventListener("click", close);
     els.gear.addEventListener("click", function () { openSheet("main"); });
     els.overNew.addEventListener("click", startNew);
     els.overExit.addEventListener("click", close);
     els.diceP.addEventListener("click", humanRoll);
+    /* احتياطي: أي لمسة على خانة النرد أو البانل بترمي — عشان الضغطة
+       اللي بتفلت من المكعب نفسه ماتقفلش الدور */
+    if (els.panelP) {
+      els.panelP.addEventListener("click", function (ev) {
+        var t = ev.target;
+        if (t && t.closest && t.closest("button")) return;
+        humanRoll();
+      });
+    }
+    /* لمسة على مقعد الخصم بتفتح التفاعلات — ترميها على مقعده */
+    if (els.panelC) {
+      els.panelC.addEventListener("click", function (ev) {
+        var t = ev.target;
+        if (t && t.closest && t.closest("button")) return;
+        toggleEmoji("react");
+      });
+    }
     els.mic.addEventListener("click", toggleMic);
     els.sendBtn.addEventListener("click", sendTyped);
     els.modeBtn.addEventListener("click", toggleMode);
@@ -1292,32 +1310,88 @@
   }
 
 
+  /* ---------- محرك الدور ----------
+     كل خطوة ليها رقم (seq). أي كول باك بيرجع بعد ما الدور اتغيّر بيتجاهل
+     نفسه، وأي استثناء جوه أي وعد بيمسك نفسه ويرجّع الدور لصاحبه. ومؤقت
+     إنقاذ بيراقب: لو اللعبة قعدت مشغولة من غير تقدّم، بيفكّها. عشان كده
+     مستحيل النرد يقفل والشاشة تفضل ساكتة. */
+
+  var turnSeq = 0;      /* رقم الخطوة الحالية */
+  var lastBeat = 0;     /* آخر لحظة حصل فيها تقدّم */
+  var watch = 0;        /* مؤقت الإنقاذ */
+
+  function beat() { lastBeat = Date.now(); }
+  function alive(seq) { return seq === turnSeq && !!S && !S.winner; }
+
+  function finish() {
+    busy = false;
+    pending = null;
+    clearMovable();
+    paintDiceState();
+    paintOver();
+    if (els.over) els.over.classList.remove("hidden");
+    setStatus("");
+    beat();
+  }
+
+  /* أي حاجة باظت: بنفكّ الحالة ونسلّم الدور لصاحبه — اللعبة ماتقفش أبدًا */
+  function recover(seq, why) {
+    if (seq !== undefined && seq !== turnSeq) return;
+    turnSeq++;
+    busy = false;
+    pending = null;
+    clearMovable();
+    if (!S || S.winner) { paintDiceState(); return; }
+    if (S.turn === HUMAN) backToHuman();
+    else cpuTurn();
+  }
+
+  function startWatchdog() {
+    if (watch) return;
+    watch = setInterval(function () {
+      if (!S || S.winner) return;
+      if (!busy) return;
+      if (Date.now() - lastBeat < 4200) return;
+      /* الدور علّق — بنفكّه ونكمّل */
+      turnSeq++;
+      busy = false;
+      pending = null;
+      clearMovable();
+      if (S.turn === HUMAN) backToHuman();
+      else cpuTurn();
+    }, 900);
+  }
+
   function humanRoll() {
-    if (busy || !S || S.winner || S.turn !== HUMAN || pending) return;
-    var g = gen;
+    if (!S || S.winner) return;
+    if (busy || pending || S.turn !== HUMAN) return;
+    var seq = ++turnSeq;
     busy = true;
+    beat();
     paintDiceState();
     rollAnim("p").then(function (v) {
-      if (stale(g)) return;
+      if (!alive(seq)) return;
+      beat();
       S.dice = v;
       var moves = legalMoves(S, HUMAN, v);
 
       if (!moves.length) {
         setStatus("noMove");
         return wait(900).then(function () {
-          if (stale(g)) return;
+          if (!alive(seq)) return;
           busy = false;
+          beat();
           endTurn();
         });
       }
 
       /* حركة واحدة بس؟ مفيش اختيار أصلًا — بننفّذها.
-         أكتر من واحدة؟ بننوّر القطع ونستنى لمسته، من غير أي وقت. */
+         أكتر من واحدة؟ بننوّر القطع ونستنى لمسته. */
       if (moves.length === 1) {
         noteMove(noteKeyFor(S, HUMAN, moves[0]));
-        return wait(260).then(function () {
-          if (stale(g)) return;
-          return doMove(moves[0], v);
+        return wait(240).then(function () {
+          if (!alive(seq)) return;
+          return doMove(moves[0], v, seq);
         });
       }
       pending = moves;
@@ -1325,8 +1399,7 @@
       busy = false;            /* مستنيين لمسة — النرد مقفول بسبب pending مش busy */
       paintDiceState();
       setStatus("choose");
-      return;
-    });
+    }).catch(function () { recover(seq); });
   }
 
   /* اللاعب بيختار قطعته بنفسه */
@@ -1344,52 +1417,54 @@
     busy = true;
     paintDiceState();
     noteMove(noteKeyFor(S, HUMAN, mv));
-    doMove(mv, v);
+    doMove(mv, v, ++turnSeq);
   }
 
-  function doMove(mv, roll) {
-    var g = gen;
+  function doMove(mv, roll, seq) {
+    if (!S || !mv) return;
+    if (seq === undefined) seq = ++turnSeq;
     var player = S.turn;
+    busy = true;
+    beat();
     return animateMove(player, mv).then(function () {
-      if (stale(g)) return;
+      if (!alive(seq)) return;
+      beat();
       var r = applyMove(S, player, mv, roll);
       S = r.state;
       save();
       renderTokens();
       renderScores();
 
-      if (S.winner) {
-        busy = false;
-        paintDiceState();
-        paintOver();
-        els.over.classList.remove("hidden");
-        setStatus("");
-        return;
-      }
+      if (S.winner) { finish(); return; }
 
       if (r.extra) {
         setStatus("extra");
         return wait(520).then(function () {
-          if (stale(g)) return;
+          if (!alive(seq)) return;
           busy = false;
+          beat();
           if (S.turn === HUMAN) backToHuman();
           else cpuTurn();
         });
       }
 
       return wait(280).then(function () {
-        if (stale(g)) return;
+        if (!alive(seq)) return;
         busy = false;
+        beat();
         endTurn();
       });
-    });
+    }).catch(function () { recover(seq); });
   }
 
   function endTurn() {
     if (!S || S.winner) return;
     S.sixes = 0;
     S.turn = nextPlayer(S.turn);
+    pending = null;
+    clearMovable();
     save();
+    beat();
     if (S.turn === HUMAN) {
       backToHuman();
     } else {
@@ -1398,36 +1473,40 @@
   }
 
   function cpuTurn() {
-    if (!S || S.winner || S.turn === HUMAN || busy) return;
-    var g = gen;
+    if (!S || S.winner || S.turn === HUMAN) return;
+    var seq = ++turnSeq;
     busy = true;
+    beat();
     if (els.status) els.status.textContent = "";
     paintDiceState();
-    wait(600).then(function () {
-      if (stale(g)) return;
+    wait(560).then(function () {
+      if (!alive(seq)) return;
+      beat();
       return rollAnim("c");
     }).then(function (v) {
-      if (stale(g)) return;
+      if (!alive(seq)) return;
+      beat();
       S.dice = v;
       var moves = legalMoves(S, S.turn, v);
       if (!moves.length) {
         setStatus("noMove");
         return wait(760).then(function () {
-          if (stale(g)) return;
+          if (!alive(seq)) return;
           busy = false;
+          beat();
           endTurn();
         });
       }
       var mv = pickMove(S, S.turn, v, moves);
       pending = moves;
       paintMovable(moves);
-      return wait(480).then(function () {
-        if (stale(g)) return;
+      return wait(460).then(function () {
+        if (!alive(seq)) return;
         pending = null;
         clearMovable();
-        return doMove(mv, v);
+        return doMove(mv, v, seq);
       });
-    });
+    }).catch(function () { recover(seq); });
   }
 
   /* ==========================================================
@@ -1760,29 +1839,14 @@
   /* ---------- التفاعلات ---------- */
   /* تفاعلات مرسومة بإيدنا (SVG) — مش إيموجي واتساب */
   var PROPS = [
-    { id: "shoe", splat: "", svg:
+    /* الشبشب — اللي صدام طلبه بالاسم */
+    { id: "slipper", splat: "", svg:
       '<svg viewBox="0 0 32 32" aria-hidden="true">' +
-        '<ellipse cx="16" cy="17" rx="8" ry="11.4" fill="#474B74" stroke="#9A9FD2" stroke-width="1.3"/>' +
-        '<ellipse cx="16" cy="17.4" rx="5.4" ry="8.4" fill="#353A5C"/>' +
-        '<path d="M10.6 11.6 16 17.2l5.4-5.6" fill="none" stroke="#F3AD54" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/>' +
-      "</svg>" },
-    { id: "egg", splat: "rgba(247,222,120,.92)", svg:
-      '<svg viewBox="0 0 32 32" aria-hidden="true">' +
-        '<path d="M16 3.4c4.6 0 8.6 7.5 8.6 13.3A8.6 8.6 0 0 1 16 25.3a8.6 8.6 0 0 1-8.6-8.6C7.4 10.9 11.4 3.4 16 3.4z" fill="#FBF5E6" stroke="#CFC6B0" stroke-width="1.2"/>' +
-        '<path d="M8 17.6l2.7-1.7 2.5 2.3 2.6-2.3 2.5 2.3 2.6-2.3 2.7 1.7" fill="none" stroke="#E2C169" stroke-width="1.5" stroke-linejoin="round"/>' +
-        '<circle cx="16" cy="20.6" r="3.1" fill="#F5B93F"/>' +
-      "</svg>" },
-    { id: "tomato", splat: "rgba(198,40,40,.85)", svg:
-      '<svg viewBox="0 0 32 32" aria-hidden="true">' +
-        '<circle cx="16" cy="18.4" r="9.2" fill="#D6342F"/>' +
-        '<circle cx="12.4" cy="15" r="3" fill="#E8544E" opacity=".75"/>' +
-        '<path d="M16 9.6l-3.6-2.2 1.7 3.3-3.7.5 3.1 2-1.7 2.9 4.2-1.2 4.2 1.2-1.7-2.9 3.1-2-3.7-.5 1.7-3.3z" fill="#4E9B4A"/>' +
-      "</svg>" },
-    { id: "cake", splat: "rgba(240,150,180,.85)", svg:
-      '<svg viewBox="0 0 32 32" aria-hidden="true">' +
-        '<path d="M6.5 23.5 16 9.5l9.5 14z" fill="#F3D8A8" stroke="#D2B075" stroke-width="1.2" stroke-linejoin="round"/>' +
-        '<path d="M11.4 16.4c1.7 1.5 2.9 0 4.3 1s2.6 0 4.3-1" fill="none" stroke="#E8758F" stroke-width="2.2" stroke-linecap="round"/>' +
-        '<circle cx="16" cy="8.6" r="1.9" fill="#D6342F"/>' +
+        '<path d="M8.4 27.6c-2.6-1-3.9-4.6-2.6-8.9l2-6.6c1-3.4 3.3-5.6 6.6-6.1 4.2-.7 8.2 1.1 9.6 4.2 1.5 3.3-.4 6.2-4 7.6-2.4.9-4 1.6-5.3 3.1-1.8 2-3.3 5.2-6.3 6.7z" fill="#C94B3A" stroke="#7E2A1E" stroke-width="1.2" stroke-linejoin="round"/>' +
+        '<path d="M10.2 22.8c2.2-.6 3.9-1.5 5.4-3.1 1.4-1.5 2.9-2.2 4.9-2.9" fill="none" stroke="#F08C6E" stroke-width="1.5" stroke-linecap="round" opacity=".85"/>' +
+        '<path d="M13.6 13.9 17 18.6l4.9-2.1" fill="none" stroke="#F3AD54" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>' +
+        '<circle cx="17" cy="18.6" r="1.5" fill="#F3AD54"/>' +
+        '<path d="M6.6 25.4c1.6 1.9 3.6 2.7 5.9 2.6" fill="none" stroke="#5E1E15" stroke-width="1.2" stroke-linecap="round" opacity=".7"/>' +
       "</svg>" },
     { id: "rose", splat: "", svg:
       '<svg viewBox="0 0 32 32" aria-hidden="true">' +
@@ -1792,10 +1856,29 @@
         '<path d="M12.9 13.9c1.5-1.5 4.7-1.5 6.2 0" stroke="#F07A78" stroke-width="1.6" fill="none" stroke-linecap="round"/>' +
         '<path d="M13.5 17.1c1.3-1.1 3.7-1.1 5 0" stroke="#F07A78" stroke-width="1.6" fill="none" stroke-linecap="round"/>' +
       "</svg>" },
-    { id: "heart", splat: "", svg:
+    { id: "tomato", splat: "rgba(198,40,40,.85)", svg:
       '<svg viewBox="0 0 32 32" aria-hidden="true">' +
-        '<path d="M16 26.5s-9.2-5.7-9.2-11.9A5.5 5.5 0 0 1 16 11.2a5.5 5.5 0 0 1 9.2 3.4c0 6.2-9.2 11.9-9.2 11.9z" fill="#E0455B"/>' +
-        '<path d="M11.6 12.2c.6-1.4 2.2-1.8 3.2-.9" stroke="#F58C9C" stroke-width="1.5" fill="none" stroke-linecap="round"/>' +
+        '<circle cx="16" cy="18.4" r="9.2" fill="#D6342F"/>' +
+        '<circle cx="12.4" cy="15" r="3" fill="#E8544E" opacity=".75"/>' +
+        '<path d="M16 9.6l-3.6-2.2 1.7 3.3-3.7.5 3.1 2-1.7 2.9 4.2-1.2 4.2 1.2-1.7-2.9 3.1-2-3.7-.5 1.7-3.3z" fill="#4E9B4A"/>' +
+      "</svg>" },
+    /* تصفيق */
+    { id: "clap", splat: "", svg:
+      '<svg viewBox="0 0 32 32" aria-hidden="true">' +
+        '<path d="M9.6 24.8c-2.3-.8-3.7-3-3.2-5.6l1.3-6.4c.2-1.2 1.9-1 2 .2l.5 3.3.9-6.9c.2-1.3 2-1.2 2.1.1l.5 6.1.8-7.4c.1-1.3 1.9-1.3 2.1 0l.7 7.3 1.1-5.9c.2-1.2 1.9-1 2 .2l.5 7.2c.3 3.9-1.2 6.6-3.9 7.9-1.9.9-4.1.9-6.3.1z" fill="#F2C99A" stroke="#9B6B3A" stroke-width="1.1" stroke-linejoin="round"/>' +
+        '<path d="M18.9 21.4c2.2-.3 3.8-2 4-4.4.1-1.6-.3-3.4-.9-4.9" fill="none" stroke="#F2C99A" stroke-width="3.1" stroke-linecap="round"/>' +
+        '<path d="M18.9 21.4c2.2-.3 3.8-2 4-4.4.1-1.6-.3-3.4-.9-4.9" fill="none" stroke="#9B6B3A" stroke-width="1.1" stroke-linecap="round" opacity=".55"/>' +
+        '<path d="M25.6 9.4l2-1.6M26.6 12.6l2.4-.3M24.6 6.6l1.1-2.2" stroke="#F3AD54" stroke-width="1.5" stroke-linecap="round"/>' +
+      "</svg>" },
+    /* ضحك */
+    { id: "laugh", splat: "", svg:
+      '<svg viewBox="0 0 32 32" aria-hidden="true">' +
+        '<circle cx="16" cy="16.4" r="11.4" fill="#F7C558" stroke="#B8791C" stroke-width="1.2"/>' +
+        '<path d="M10.4 12.6c1.3-1.7 3.1-1.7 4.4 0" fill="none" stroke="#5A3406" stroke-width="2" stroke-linecap="round"/>' +
+        '<path d="M17.2 12.6c1.3-1.7 3.1-1.7 4.4 0" fill="none" stroke="#5A3406" stroke-width="2" stroke-linecap="round"/>' +
+        '<path d="M9.8 18.2h12.4c-.3 4-3 6.6-6.2 6.6s-5.9-2.6-6.2-6.6z" fill="#5A3406"/>' +
+        '<path d="M12.6 21.6h6.8c-.6 1.5-1.9 2.4-3.4 2.4s-2.8-.9-3.4-2.4z" fill="#E8556D"/>' +
+        '<path d="M4.2 15.2c.9 2.4 2.4 4 4.4 4.8M27.8 15.2c-.9 2.4-2.4 4-4.4 4.8" fill="none" stroke="#F3AD54" stroke-width="1.5" stroke-linecap="round"/>' +
       "</svg>" }
   ];
   var REACTIONS = PROPS.map(function (x) { return x.id; });
@@ -1910,12 +1993,11 @@
 
   /* التفاعل بيطير من دماغ صدام لحد دماغ ونيس، وكل حاجة ليها أثرها */
   var IMPACTS = {
-    shoe: { spin: -420, size: 40, sparks: 3 },
-    egg: { splat: "rgba(247,222,120,.92)", size: 48, sparks: 7 },
-    tomato: { splat: "rgba(198,40,40,.9)", size: 48, sparks: 8 },
-    cake: { splat: "rgba(240,150,180,.9)", size: 46, sparks: 6 },
+    slipper: { spin: -430, size: 46, sparks: 4 },
     rose: { spin: 40, size: 36, sparks: 3 },
-    heart: { size: 36, sparks: 4 }
+    tomato: { splat: "rgba(198,40,40,.9)", size: 48, sparks: 8 },
+    clap: { size: 44, sparks: 6, shake: true },
+    laugh: { size: 44, sparks: 5, shake: true }
   };
 
   function spawnSplat(x, y, color, size) {
@@ -1967,12 +2049,14 @@
     var targetWho = fromWho === "c" ? "p" : "c";
 
     var from = fromEl.getBoundingClientRect();
-    var to = toEl.getBoundingClientRect();
+    /* الهدف = مقعد اللي بترمي عليه (البانل نفسه) — مضمون إنه موجود
+       حتى لو صورته لسه ماحمّلتش */
+    var to = (panelTo || toEl).getBoundingClientRect();
     var sx = from.x + from.width / 2, sy = from.y + from.height / 2;
     /* التفاعل بيتقذف لنص البورد — مكان مكشوف، مش فوق دماغ حد */
-    var board = els.board ? els.board.getBoundingClientRect() : to;
-    var tx = board.x + board.width / 2;
-    var ty = board.y + board.height / 2;
+    /* الهدف: مقعد اللي بترمي عليه — دماغه بالظبط */
+    var tx = to.x + to.width / 2;
+    var ty = to.y + to.height / 2;
     var dx = tx - sx, dy = ty - sy;
     var cfg = IMPACTS[id] || {};
     var spin = cfg.spin || 0;
@@ -3160,6 +3244,8 @@
 
   function startNew() {
     gen++;                 /* كل كول باك قديم بقى ميت — ميقدرش يكتب في اللعبة الجديدة */
+    turnSeq++;
+    lastBeat = Date.now();
     note = null;
     S = newState();
     pending = null;
@@ -3210,15 +3296,19 @@
     refreshTexts();
     /* كل دخول جديد للقسم بيبدأ لعبة جديدة — لكن النداء المتكرر وانت جوّه ميعملش ريست */
     var entering = !els.sec.classList.contains("open");
-    if (entering) {
+    /* بنعمل لعبة جديدة بس لو مفيش لعبة شغالة. أي نداء تاني لـopen
+       (أزرار الدخول بتنده أكتر من مرة) ميقدرش يمسح دور جاري. */
+    if (!S || S.winner) {
       gen++;
+      turnSeq++;
       S = newState();
       pending = null;
       busy = false;
       anim = {};
       lastRoll = { p: 0, c: 0 };
-    } else if (!S) {
-      S = newState();
+      lastBeat = Date.now();
+    } else if (entering) {
+      beat();
     }
     if (S.winner) {
       renderTokens();
