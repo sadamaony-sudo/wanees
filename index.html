@@ -633,6 +633,14 @@
 .voice-name-edit svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .voice-top h2[contenteditable="true"]{outline:none;border-bottom:1px dashed rgba(239,199,120,.55)}
 .voice-hidden-input{display:none !important}
+/* ٢١٩: التعليم خرج من المسار الأساسي — كارت واحد مبيظهرش في الشبكة، وأيقونة على جنب */
+.sec-grid .sec[data-sec="study"]{display:none !important}
+.sec-grid .sec[data-sec="fun"]{grid-column:1 / -1}
+.home-side-study{width:40px;height:40px;min-width:0;padding:0;margin-inline-end:6px;border-radius:50%;
+  display:grid;place-items:center;gap:0;background:linear-gradient(180deg,rgba(32,30,26,.95),rgba(10,10,14,.95));
+  border:1px solid rgba(239,199,120,.32);box-shadow:inset 0 1px 0 rgba(255,255,255,.14),0 8px 16px -12px rgba(0,0,0,.9)}
+.home-side-study svg{width:19px;height:19px;fill:none;stroke:#EFC778;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.home-side-study span{display:none}
 .phone-wa-code{margin:6px 0 10px;padding:12px;border-radius:13px;text-align:center;font-size:22px;font-weight:800;
   letter-spacing:.22em;color:#EFC778;background:linear-gradient(180deg,#08080C,#0E0E14);
   border:1px solid rgba(239,199,120,.45);box-shadow:inset 0 3px 10px rgba(0,0,0,.9)}
@@ -987,6 +995,9 @@
         <span class="home-hi" id="homeHi">مساء الخير</span>
         <span class="home-name" id="homeName">أهلًا</span>
       </div>
+      <button class="hn-item home-side-study" type="button" data-nav="study" aria-label="المواد التعليمية">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H19v18H6.5A2.5 2.5 0 0 1 4 18.5z"/><path d="M8 7.5h7M8 11.5h7"/></svg>
+      </button>
       <button class="home-ic" id="homeSettings" type="button" aria-label="الإعدادات">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z"/><path d="M19.4 13a7.6 7.6 0 0 0 0-2l2-1.6-2-3.4-2.4 1a7.7 7.7 0 0 0-1.7-1L15 3.4h-4l-.4 2.6a7.7 7.7 0 0 0-1.7 1l-2.4-1-2 3.4L4.6 11a7.6 7.6 0 0 0 0 2l-2 1.6 2 3.4 2.4-1c.5.4 1.1.7 1.7 1l.4 2.6h4l.4-2.6c.6-.3 1.2-.6 1.7-1l2.4 1 2-3.4z"/></svg>
       </button>
@@ -1005,10 +1016,6 @@
       <button class="hn-item" type="button" data-nav="chat">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 11.5a8.5 8.5 0 1 1-8.5-8.5 8.5 8.5 0 0 1 8.5 8.5Z"/><path d="M7.5 17.6c.6-2.1 2.4-3.6 4.5-3.6s3.9 1.5 4.5 3.6"/><circle cx="9" cy="9.6" r="1.1"/><circle cx="15" cy="9.6" r="1.1"/></svg>
         <span>ونيس</span>
-      </button>
-      <button class="hn-item" type="button" data-nav="study">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H19v18H6.5A2.5 2.5 0 0 1 4 18.5z"/><path d="M8 7.5h7M8 11.5h7"/></svg>
-        <span>المواد</span>
       </button>
       <button class="hn-item" type="button" data-nav="fun">
         <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="7" width="18" height="11" rx="4"/><path d="M8.2 11.2v3.6M6.4 13h3.6"/><circle cx="15.6" cy="12" r="1"/><circle cx="17.8" cy="14.2" r="1"/></svg>
@@ -1057,10 +1064,6 @@
       <button class="hn-item" type="button" data-nav="chat">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 11.5a8.5 8.5 0 1 1-8.5-8.5 8.5 8.5 0 0 1 8.5 8.5Z"/><path d="M7.5 17.6c.6-2.1 2.4-3.6 4.5-3.6s3.9 1.5 4.5 3.6"/><circle cx="9" cy="9.6" r="1.1"/><circle cx="15" cy="9.6" r="1.1"/></svg>
         <span>ونيس</span>
-      </button>
-      <button class="hn-item" type="button" data-nav="study">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H19v18H6.5A2.5 2.5 0 0 1 4 18.5z"/><path d="M8 7.5h7M8 11.5h7"/></svg>
-        <span>المواد</span>
       </button>
       <button class="hn-item" type="button" data-nav="fun">
         <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="7" width="18" height="11" rx="4"/><path d="M8.2 11.2v3.6M6.4 13h3.6"/><circle cx="15.6" cy="12" r="1"/><circle cx="17.8" cy="14.2" r="1"/></svg>
