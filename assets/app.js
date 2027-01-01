@@ -168,7 +168,7 @@
      ========================================================== */
 
   var APP_VERSION = "1.0";
-  var BUILD = 224;                    /* بيتزوّد مع كل زيب */
+  var BUILD = 225;                    /* بيتزوّد مع كل زيب */
 
   /* سجل التحديثات: الأحدث فوق. زوّد سطر واحد في الأول لكل تحديث. */
   /* سجل التحديثات: إدخال واحد نضيف — التطبيق لسه بيتعرض لأول مرة،
@@ -7106,7 +7106,13 @@
       hideNudge();
       startGoogleSignIn();
     });
-    $("logoutBtn").addEventListener("click", logout);
+    /* ٢٢٥: تأكيد قبل الخروج — الخروج مش بالغلط */
+    $("logoutBtn").addEventListener("click", function () {
+      var ok = true;
+      try { ok = window.confirm("هل أنت متأكد من تسجيل الخروج؟"); } catch (e) { ok = true; }
+      if (!ok) return;
+      logout();
+    });
     $("deleteAccountBtn").addEventListener("click", deleteAccount);
     $("feedbackSend").addEventListener("click", sendFeedback);
     Array.prototype.forEach.call(document.querySelectorAll("#stars button"), function (b) {

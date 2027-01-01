@@ -650,3 +650,25 @@
   color:rgba(243,234,216,.72);
 }
 .subj-chip.on{background:rgba(243,173,84,.18); border-color:rgba(243,173,84,.55); color:#FFF3DC}
+
+
+/* ===== ٢٢٥: كارت الأقسام على الديسكتوب — الصورة جوّه الكارت والاسم تحتها ===== */
+@media (min-width:620px){
+  .sec-grid{grid-template-columns:repeat(auto-fit,minmax(210px,1fr)) !important;
+    grid-auto-rows:minmax(196px,auto) !important; align-content:start !important;
+    overflow-y:auto !important; padding-bottom:4px}
+  .sec{height:auto !important; min-height:196px !important; aspect-ratio:auto !important;
+    display:flex !important; flex-direction:column !important; align-items:center !important;
+    justify-content:flex-end !important; align-self:stretch !important; padding:14px 12px 12px !important}
+  .sec-objwrap{position:static !important; inset:auto !important; display:block !important;
+    flex:0 0 auto !important; width:100% !important; text-align:center; padding:0 !important}
+  .sec-obj{max-width:78% !important; max-height:104px !important; margin:0 auto !important}
+  .sec-txt{position:static !important; inset:auto !important; flex:0 0 auto !important;
+    margin-top:10px !important; padding:0 !important}
+  .sec.wide{height:auto !important; min-height:132px !important; flex-direction:row !important;
+    align-items:center !important; justify-content:space-between !important}
+  .sec.wide .sec-objwrap{width:auto !important}
+  .sec.wide .sec-obj{max-height:96px !important; max-width:150px !important}
+  .sec.hero{min-height:170px !important}
+  .sec.hero .sec-logo{max-height:120px !important}
+}
