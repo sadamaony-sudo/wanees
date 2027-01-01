@@ -1511,21 +1511,26 @@
   /* ١٦٩: معرّف الرسالة الواحدة — بنجرب الأسماء الشائعة بالترتيب */
   function waMsgId(m) {
     if (!m) return "";
-    var c = [m.message_id, m.id, m.wamid, m.wa_id, m.msg_id];
+    var c = [m.id, m.message_id, m.wamid, m.wa_id, m.msg_id];
     for (var i = 0; i < c.length; i++) {
       if (c[i] !== undefined && c[i] !== null && String(c[i]).trim() !== "") return String(c[i]).trim();
     }
     return "";
   }
 
-  /* ١٦٩: رابط الوسائط (ستيكر/صورة) — أسماء الحقول مش ثابتة، فبنجربهم كلهم */
+  /* ١٦٩: رابط الوسائط — السيرفر بيبعت media_id والبايتات على /api/admin/wa/media */
   function waMediaUrl(m) {
     if (!m) return "";
-    var c = [m.media_url, m.mediaUrl, m.file_url, m.sticker_url, m.image_url, m.url, m.link, m.media];
+    var mid = String(m.media_id || m.mediaId || "").trim();
+    var base = backend() || "";
+    var sess = appSession();
+    if (mid && base && sess) {
+      return base + "/api/admin/wa/media?id=" + encodeURIComponent(mid) + "&token=" + encodeURIComponent(sess.token);
+    }
+    var c = [m.media_url, m.mediaUrl, m.sticker_url, m.image_url, m.url, m.link];
     for (var i = 0; i < c.length; i++) {
       var v = c[i];
       if (typeof v === "string" && v && /^(https?:|\/)/i.test(v)) return v;
-      if (v && typeof v === "object" && typeof v.url === "string" && v.url) return v.url;
     }
     return "";
   }
@@ -1601,29 +1606,19 @@
       fail + ticks + rep + "</div>";
   }
 
-  /* ١٦٩: صور الستيكرات اللي على الـworker محتاجة توكن، فبنجيبها blob */
+  /* ١٦٩: لو صورة الستيكر ماوصلتش، بنعرض كلمة «ستيكر» بدالها */
   function hydrateWaMedia(box) {
     if (!box) return;
     var imgs = box.querySelectorAll("img.ad-wa-img");
     Array.prototype.forEach.call(imgs, function (img) {
-      var src = img.getAttribute("data-media") || "";
-      var base = backend() || "";
-      if (!src || !base || src.indexOf(base) !== 0) return;
-      var sess = appSession();
-      if (!sess) return;
-      fetch(src, { headers: { Authorization: "Bearer " + sess.token } }).then(function (r) {
-        if (!r.ok) throw new Error("media");
-        return r.blob();
-      }).then(function (b) {
-        img.src = URL.createObjectURL(b);
-      }).catch(function () {
+      img.addEventListener("error", function () {
         img.classList.add("failed");
-        var box2 = img.parentNode;
-        if (box2 && !box2.querySelector(".ad-wa-media-fb")) {
+        var wrap = img.parentNode;
+        if (wrap && !wrap.querySelector(".ad-wa-media-fb")) {
           var sp = document.createElement("span");
           sp.className = "ad-wa-media-fb";
           sp.textContent = "ستيكر";
-          box2.appendChild(sp);
+          wrap.appendChild(sp);
         }
       });
     });
@@ -1764,7 +1759,7 @@
     btn.disabled = true;
     $("waSendMsg").classList.add("hidden");
     var payload = { phone: waOpen.phone, body: body };
-    if (waReplyTo && waReplyTo.message_id) payload.message_id = waReplyTo.message_id;
+    if (waReplyTo && waReplyTo.message_id) payload.reply_to = waReplyTo.message_id;
     api("/api/admin/wa/reply", payload).then(function (j) {
       if (j && j.ok) {
         $("waReply").value = "";
