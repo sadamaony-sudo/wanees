@@ -25,7 +25,7 @@
  "يبقى معك": "Always here",
  "محادثة مؤقتة — لا يُحفظ شيء": "Temporary chat — nothing is saved",
  "أغلقها": "Close",
- "اربط حسابك بجوجل لتجد كلامك على أي جهاز.": "Link your Google account to keep your chats on any device.",
+ "محادثتك كضيف غير محفوظة. اربط حسابك بجوجل ليُحفظ ما يأتي بعد الربط.": "Your guest chat is not saved. Link your Google account to save what comes next.",
  "اربط حسابي": "Link my account",
  "لاحقًا": "Later",
  "إنهاء": "End",

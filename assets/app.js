@@ -168,7 +168,7 @@
      ========================================================== */
 
   var APP_VERSION = "1.0";
-  var BUILD = 206;                    /* بيتزوّد مع كل زيب */
+  var BUILD = 207;                    /* بيتزوّد مع كل زيب */
 
   /* سجل التحديثات: الأحدث فوق. زوّد سطر واحد في الأول لكل تحديث. */
   /* سجل التحديثات: إدخال واحد نضيف — التطبيق لسه بيتعرض لأول مرة،
@@ -651,7 +651,8 @@
       state.settings.onboarded = true;
       saveSettings();
       $("guestNudge").classList.add("hidden");
-      return openLatestOrNew();
+      /* ٢٠٧: محادثة الضيف تتنقل للحساب قبل أي تصفير للشاشة */
+      return carryGuestChat().then(function (moved) { return moved ? true : openLatestOrNew(); });
     }).then(function () {
       if (appRedirected) return;
       fillSettingsForm();
@@ -3536,6 +3537,55 @@
   }
 
   /* بعد الدخول: بنجيب قايمة محادثاته، والشات بيبدأ محادثة جديدة فاضية */
+  /* ==========================================================
+     ٢٠٧: نقل محادثة الضيف إلى الحساب عند أول ربط.
+     القواعد: المحادثة الحالية بس، آخر ٤٠ رسالة، ولو رسالة فشلت
+     بنكمّل الباقي. مفيش أي رسالة نجاح غير لما رسالة تتكتب فعلًا.
+     ========================================================== */
+  var guestCarryBusy = false;
+  function carryGuestChat() {
+    if (guestCarryBusy) return Promise.resolve(false);
+    if (kvGet("guest_carry_done") === "1") return Promise.resolve(false);
+    var oldId = state.convId || (state.settings && state.settings.lastConv) || "";
+    if (!oldId) { kvSet("guest_carry_done", "1"); return Promise.resolve(false); }
+    guestCarryBusy = true;
+    return C.cached(oldId).then(function (rows) {
+      var list = (rows || []).filter(function (r) { return r && String(r.text || "").trim(); });
+      if (!list.length) { kvSet("guest_carry_done", "1"); return false; }
+      list = list.slice(-40);
+      return C.create("").then(function (conv) {
+        if (!conv || !conv.id) return false;
+        var newId = conv.id, ok = 0, chain = Promise.resolve();
+        list.forEach(function (r) {
+          chain = chain.then(function () {
+            return C.append(newId, { role: r.role, text: r.text, ts: r.ts, kind: r.kind || "text" })
+              .then(function () { ok++; })
+              .catch(function () {});
+          });
+        });
+        return chain.then(function () {
+          if (!ok) return false;
+          kvSet("guest_carry_done", "1");
+          state.convId = newId;
+          state.settings.lastConv = newId;
+          saveSettings();
+          return C.messages(newId).then(function (res) {
+            state.messages = (res && res.rows) || [];
+            renderAll();
+            scrollToEnd(true);
+          }).catch(function () {}).then(function () {
+            refreshConversations(true);
+            try { chatNotice("تم نقل محادثتك إلى حسابك."); } catch (e) {}
+            return true;
+          });
+        });
+      }).catch(function () { return false; });
+    }).catch(function () { return false; }).then(function (moved) {
+      guestCarryBusy = false;
+      return moved;
+    });
+  }
+
   function openLatestOrNew() {
     return C.list({ limit: 30 }).then(function (res) {
       state.conversations = keepCounted(res.rows);
@@ -10540,6 +10590,8 @@
 
   function logout() {
     saveSession(null);
+    /* ٢٠٧: بعد الخروج، محادثة ضيف جديدة تقدر تتنقل للحساب من تاني */
+    try { kvSet("guest_carry_done", ""); } catch (e0) {}
     applyTransportConfig();
     applyConvoAdapter();
     closeSettings();
