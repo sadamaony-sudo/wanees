@@ -387,7 +387,7 @@
 #ludoScreen .ludo-panel-c .ludo-face{border-color:rgba(247,241,230,.45)}
 #ludoScreen .ludo-pinfo{display:flex;flex-direction:column;align-items:flex-start;gap:1px;flex:1 1 auto;min-width:0}
 #ludoScreen .ludo-pinfo b{font-size:13.5px;font-weight:600;color:var(--ivory,#f7f1e6)}
-#ludoScreen .ludo-pinfo span{font-size:11.5px;color:var(--muted-2,#837D75);direction:ltr}
+#ludoScreen .ludo-pinfo span{font-size:13.5px;font-weight:500;color:#DCC9A6;direction:ltr;letter-spacing:.3px;text-shadow:0 1px 0 rgba(0,0,0,.45)}
 #ludoScreen .ludo-panel .ludo-dice{width:58px;height:58px;padding:9px;border-radius:17px}
 #ludoScreen .ludo-panel .ludo-report{margin-inline-start:auto}
 
