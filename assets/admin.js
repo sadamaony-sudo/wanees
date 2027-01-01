@@ -60,7 +60,7 @@
     appPath: "./"
   };
 
-  var BUILD = "212";
+  var BUILD = "213";
   var users = [];            /* آخر قايمة اتجابت */
   var filter = "all";
   var query = "";
@@ -1940,7 +1940,7 @@
   function paintWaList() {
     var box = $("waList");
     if (!box) return;
-    if (!waThreads.length) { box.innerHTML = '<p class="ad-note">مفيش محادثات في الفلتر ده.</p>'; return; }
+    if (!waThreads.length) { box.innerHTML = '<p class="ad-note">لا توجد محادثات في هذا الفلتر.</p>'; return; }
     box.innerHTML = waThreads.map(function (t) {
       var badges = "";
       if (t.payment) badges += '<span class="ad-badge warn">دفع محتاج تفعيل</span>';
@@ -2526,7 +2526,7 @@
     if (!sel) return;
     var list = approvedTpls();
     if (!list.length) {
-      sel.innerHTML = '<option value="">مفيش قالب معتمد</option>';
+      sel.innerHTML = '<option value="">لا يوجد قالب معتمد</option>';
       $("waSendParams").innerHTML = "";
       $("waSendPreview").textContent = "لازم قالب معتمد من ميتا الأول.";
       return;
@@ -2753,13 +2753,13 @@
     if (sel) {
       sel.innerHTML = waLists.length
         ? waLists.map(function (l) { return '<option value="' + esc(l.id) + '">' + esc(l.name) + " ·" + num(l.n) + "</option>"; }).join("")
-        : '<option value="">مفيش قوائم</option>';
+        : '<option value="">لا توجد قوائم</option>';
     }
     var sel2 = $("waSendList");
     if (sel2) {
       sel2.innerHTML = waLists.length
         ? waLists.map(function (l) { return '<option value="' + esc(l.id) + '">' + esc(l.name) + " ·" + num(l.n) + "</option>"; }).join("")
-        : '<option value="">مفيش قوائم</option>';
+        : '<option value="">لا توجد قوائم</option>';
     }
   }
 
@@ -2832,7 +2832,7 @@
     if (!q) { box.innerHTML = ""; return; }
     api("/api/admin/wa/lists/search?q=" + encodeURIComponent(q)).then(function (j) {
       var items = (j && j.items) || [];
-      if (!items.length) { box.innerHTML = '<p class="ad-note">مفيش نتايج لـ«' + esc(q) + '».</p>'; return; }
+      if (!items.length) { box.innerHTML = '<p class="ad-note">لا توجد نتائج لـ«' + esc(q) + '».</p>'; return; }
       box.innerHTML = items.map(function (it) {
         return '<div class="ad-wa-row" data-phone="' + esc(it.phone) + '">' +
           '<div class="ad-wa-top"><b>' + esc(it.person || it.phone) + "</b>" +
@@ -3002,7 +3002,7 @@
     var list = approvedTpls();
     var greet = $("waNewGreeting");
     if (!list.length) {
-      sel.innerHTML = '<option value="">مفيش قالب معتمد</option>';
+      sel.innerHTML = '<option value="">لا يوجد قالب معتمد</option>';
       $("waNewParams").innerHTML = "";
       $("waNewPreview").textContent = "لا يوجد قالب معتمد — نقدّم قوالب الترحيب لميتا للمراجعة، وعند الموافقة أرسل منها: «مرحبا بك في خدمة عملاء ونيس كيف يمكنني مساعدتك اليوم ؟» أو «مرحبا بك».";
       if (greet) greet.classList.remove("hidden");

@@ -168,7 +168,7 @@
      ========================================================== */
 
   var APP_VERSION = "1.0";
-  var BUILD = 212;                    /* بيتزوّد مع كل زيب */
+  var BUILD = 213;                    /* بيتزوّد مع كل زيب */
 
   /* سجل التحديثات: الأحدث فوق. زوّد سطر واحد في الأول لكل تحديث. */
   /* سجل التحديثات: إدخال واحد نضيف — التطبيق لسه بيتعرض لأول مرة،
@@ -3836,7 +3836,7 @@
       replaying = false;
       offlineHintShown = false;
       if (sent) {
-        toast("اتبعتت رسايلك اللي كانت مستنية 🤍");
+        toast("أُرسلت رسائلك التي كانت في الانتظار 🤍");
         refreshConversationsLocal();
       }
     });
@@ -3852,7 +3852,7 @@
     C.pin(id, next).catch(function () {
       conv.pinned = next ? 0 : 1;
       renderConversations();
-      toast("مش قادر أثبّتها دلوقتي، جرّب بعد شوية");
+      toast("تعذّر تثبيتها الآن، حاول بعد قليل");
     });
   }
 
@@ -4113,7 +4113,7 @@
     }).catch(function () {
       state.conversations = before;
       renderConversations();
-      toast("مش قادر أحذفها دلوقتي، جرّب بعد شوية");
+      toast("تعذّر حذفها الآن، حاول بعد قليل");
     });
   }
 
@@ -7016,7 +7016,7 @@
         T.stopSpeaking();
         var ok = b.getAttribute("data-vm") === "natural"
           ? "الصوت الطبيعي شغال."
-          : "الصوت بقى من الموبايل.";
+          : "تم تحويل الصوت إلى الهاتف.";
         toast(ok);
       });
     });
@@ -7029,14 +7029,14 @@
           if (!has) {
             btn.disabled = false;
             var n = allVoices().length;
-            toast(n ? ("الجهاز شايف " + n + " صوت ومفيش فيهم عربي.") : "الجهاز لسه ماحمّلش أي صوت. جرّب تاني بعد لحظة.");
+            toast(n ? ("الجهاز يرى " + n + " صوتًا، ولا يوجد بينها صوت عربي.") : "لم يُحمَّل أي صوت على الجهاز بعد. حاول مرة أخرى بعد لحظة.");
             try { fillSettingsForm(); } catch (e2) {}
             return;
           }
           return speakDeviceArabic("أهلاً بيك، أنا " + appName() + ". صوتي من موبايلك.", state.settings.voiceGender === "f" ? "f" : "m")
             .then(function (ok) {
               btn.disabled = false;
-              if (!ok) toast("الصوت العربي مش شغال على الجهاز ده.");
+              if (!ok) toast("الصوت العربي لا يعمل على هذا الجهاز.");
             });
         });
       });
