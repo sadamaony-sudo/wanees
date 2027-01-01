@@ -422,13 +422,15 @@
     tooShort: ["التسجيل قصير جدًا — اضغط واتكلم شوية أطول.", "That was too short — hold on and speak a bit longer."],
     retryBtn: ["إعادة المحاولة", "Try again"],
     micDiagNone: ["لسه مفيش تسجيل.", "No recording yet."],
+    diagOn: ["مفعّل", "on"],
+    diagOff: ["مقفول", "off"],
     micTestBtn: ["اختبار المايك (٣ ث)", "Test mic (3s)"],
     micTestRec: ["بسجّل ٣ ثواني… اتكلم دلوقتي. المستوى:", "Recording 3s… speak now. Level:"],
-    micTestGot: ["الحجم {a} كيلو · أعلى مستوى {b}\nأول بايتات: {c}", "Size {a} KB · peak level {b}\nfirst bytes: {c}"],
+    micTestGot: ["الحجم {a} كيلو · أعلى {b}\nالمتوسط قبل الجين {q} · بعد الجين {d}\nأول بايتات: {c}", "Size {a} KB · peak {b}\navg before gain {q} · after {d}\nfirst bytes: {c}"],
     micTestHeard: ["السيرفر سمع: {t}", "Server heard: {t}"],
     micTestEmpty: ["السيرفر رجّع نص فاضي (سمع ملف بس مفيش كلام).", "Server returned empty text (got the file but no speech)."],
     micTestFail: ["السيرفر رفض الملف (كود {c}).", "Server rejected the file (code {c})."],
-    micDiagFmt: ["آخر تسجيل: {a} · {b} كيلو · {c} ث\nمتوسط الصوت {d} · أعلى صوت {p}\nأول بايتات: {e}", "Last recording: {a} · {b} KB · {c}s\navg level {d} · peak {p}\nfirst bytes: {e}"],
+    micDiagFmt: ["آخر تسجيل: {a} · {b} كيلو · {c} ث\nالمتوسط قبل الجين {q} · بعد الجين {d} · أعلى {p}\nقيود المايك: {f}\nأول بايتات: {e}", "Last recording: {a} · {b} KB · {c}s\navg before gain {q} · after {d} · peak {p}\nmic constraints: {f}\nfirst bytes: {e}"],
     noMic: ["هذا المتصفح لا يدعم التسجيل.", "This browser can't record audio."],
     micDenied: ["لم يُسمح باستخدام الميكروفون. اسمح به من إعدادات المتصفح.", "Microphone access was blocked. Allow it in the browser settings."],
     netErr: ["تعذّر الوصول الآن. تحقّق من الإنترنت وحاول مرة أخرى.", "Couldn't reach Wanees. Check your connection and try again."],
@@ -1115,6 +1117,7 @@
     dailyCap: ["خلص سقف الصوت النهاردة. جرّب تاني بكرة، أو اكتب رسالتك نص.", "سقف الصوت خلص للنهاردة — اكتب رسالتك وأنا هرد عليك", "مش قادر أتكلم النهاردة (سقف الصوت خلص). نكتب؟", "سقف الصوت اليومي خلص، جرّب بكرة أو اكتب", "الرصيد الصوتي خلص للنهاردة — اكتب وأنا معاك"],
     voiceFail: ["في مشكلة في الصوت، جرّب تاني", "الصوت بيلخبط، جرّب كمان مرة", "حصلت مشكلة وأنا بسمعك، جرّب تاني", "مش عارف أسمع كويس، جرّب تاني", "في حاجة في الصوت، عيد"],
     tooShort: ["التسجيل قصير أوي — اتكلم شوية أطول", "لسه ماكملتش كلام — اتكلم أكتر", "مسمعتش غير حاجة صغيرة، اتكلم أطول", "اضغط واتكلم شوية أطول", "خد وقتك واتكلم جملة كاملة"],
+    tooQuiet: ["صوتك واطي، قرّب المايك", "قرّب المايك شوية، صوتك واصل واطي", "مش سامعك كويس — قرّب المايك من بقك", "اتكلم أعلى شوية أو قرّب المايك", "الصوت واطي، قرّب المايك من بقك"],
     cpuWin: ["فاز ونيس هذه المرة", "ونيس كسب الجولة دي", "المرة دي لونيس", "ونيس وصل الأول", "خسارة، بس الجاي ليك"]
   };
   var lastVar = {};
@@ -1553,26 +1556,32 @@
     }
     els.micTestBtn.disabled = true;
     els.micTestMsg.textContent = T("micTestRec");
-    var audio = noiseOn()
-      ? { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 }
-      : true;
+    /* نفس إعدادات المسار الحقيقي بالظبط */
+    var audio = { echoCancellation: false, noiseSuppression: true, autoGainControl: true, channelCount: 1 };
     navigator.mediaDevices.getUserMedia({ audio: audio }).then(function (stream) {
-      var chunks = [], peak = 0, ctx = null, an = null, timer = 0;
+      var chunks = [], peak = 0, timer = 0;
+      var g = {};
+      var boosted = buildGainGraph(g, stream);
+      var recStream = boosted || stream;
+      var sum = 0, n = 0, sumRaw = 0, nRaw = 0;
       try {
-        ctx = new (root.AudioContext || root.webkitAudioContext)();
-        an = ctx.createAnalyser();
-        an.fftSize = 256;
-        ctx.createMediaStreamSource(stream).connect(an);
-        var buf = new Uint8Array(an.fftSize);
-        var tick = function () {
-          try { an.getByteTimeDomainData(buf); } catch (e) { return; }
-          var sum = 0, i;
-          for (i = 0; i < buf.length; i++) { var v = (buf[i] - 128) / 128; sum += v * v; }
-          peak = Math.max(peak, Math.sqrt(sum / buf.length));
-          if (els.micTestMsg) els.micTestMsg.textContent = T("micTestRec") + " " + arDigits(String(Math.round(peak * 1000) / 1000));
-          timer = setTimeout(tick, 120);
-        };
-        tick();
+        if (g.analyser) {
+          var buf = new Uint8Array(g.analyser.fftSize);
+          var bufF = g.analyser.getFloatTimeDomainData ? new Float32Array(g.analyser.fftSize) : null;
+          var bufRaw = g.analyserRaw ? new Uint8Array(g.analyserRaw.fftSize) : null;
+          var bufRawF = (g.analyserRaw && g.analyserRaw.getFloatTimeDomainData) ? new Float32Array(g.analyserRaw.fftSize) : null;
+          var tick = function () {
+            try { var rms = rmsOf(g.analyser, bufF, buf); } catch (e) { return; }
+            sum += rms; n++;
+            if (g.analyserRaw) {
+              sumRaw += rmsOf(g.analyserRaw, bufRawF, bufRaw); nRaw++;
+            }
+            peak = Math.max(peak, rms);
+            if (els.micTestMsg) els.micTestMsg.textContent = T("micTestRec") + " " + arDigits(String(Math.round(peak * 1000) / 1000));
+            timer = setTimeout(tick, 120);
+          };
+          tick();
+        }
       } catch (e) {}
 
       var mime = "";
@@ -1580,18 +1589,22 @@
         if (!mime && root.MediaRecorder.isTypeSupported && root.MediaRecorder.isTypeSupported(m)) mime = m;
       });
       var rec;
-      try { rec = new root.MediaRecorder(stream, mime ? { mimeType: mime } : undefined); }
-      catch (e2) { rec = new root.MediaRecorder(stream); }
+      try { rec = new root.MediaRecorder(recStream, mime ? { mimeType: mime } : undefined); }
+      catch (e2) { rec = new root.MediaRecorder(recStream); }
       rec.ondataavailable = function (ev) { if (ev.data && ev.data.size) chunks.push(ev.data); };
       rec.onstop = function () {
         clearTimeout(timer);
-        try { if (ctx) ctx.close(); } catch (e3) {}
+        try { if (g.ctx && g.ctx.state !== "closed") g.ctx.close(); } catch (e3) {}
         try { stream.getTracks().forEach(function (t) { t.stop(); }); } catch (e4) {}
+        try { if (g.dest && g.dest.stream) g.dest.stream.getTracks().forEach(function (t) { t.stop(); }); } catch (e9) {}
+        var avg = n ? sum / n : 0, avgRaw = nRaw ? sumRaw / nRaw : 0;
         var blob = new Blob(chunks, { type: rec.mimeType || "audio/webm" });
         readHead(blob).then(function (head) {
           els.micTestMsg.textContent = T("micTestGot")
             .replace("{a}", arDigits(String(Math.round(blob.size / 1024))))
             .replace("{b}", arDigits(String(Math.round(peak * 1000) / 1000)))
+            .replace("{d}", arDigits(String(Math.round(avg * 1000) / 1000)))
+            .replace("{q}", arDigits(String(Math.round(avgRaw * 1000) / 1000)))
             .replace("{c}", (head.hex || "—") + (head.ok ? " ✓" : " ✗"));
           try {
             var url = URL.createObjectURL(blob);
@@ -2201,14 +2214,76 @@
 
   /* كل تسجيل ليه جلسة لوحده (rec + chunks + stream) — ممنوع أي خلط بينهم */
   var segSeq = 0;
+  /* ميكروفون الموبايل بيطلع صوت واطي (متوسط ~٠٫٠١)، فبنرفع الإشارة
+     جين ×٢٫٦ + ليميتر خفيف قبل التسجيل نفسه — مش في التحليل بس */
+  var MIC_GAIN = 2.6;
+
+  /* متوسط الصوت من الأنالايزر — float أدق من 8-bit في الأصوات الواطية */
+  function rmsOf(an, fb, bb) {
+    if (!an) return 0;
+    try {
+      if (an.getFloatTimeDomainData && fb) {
+        an.getFloatTimeDomainData(fb);
+        var sf = 0, i;
+        for (i = 0; i < fb.length; i++) { var vf = fb[i]; sf += vf * vf; }
+        return Math.sqrt(sf / fb.length);
+      }
+      an.getByteTimeDomainData(bb);
+      var sb = 0;
+      for (var k = 0; k < bb.length; k++) { var vb = (bb[k] - 128) / 128; sb += vb * vb; }
+      return Math.sqrt(sb / bb.length);
+    } catch (e) { return 0; }
+  }
+
+  /* بيرجّع stream مضخّم جاهز للتسجيل، أو null لو المتصفح مش مساعد */
+  function buildGainGraph(s, stream) {
+    var AC = root.AudioContext || root.webkitAudioContext;
+    if (!AC) return null;
+    try {
+      var ctx = new AC();
+      if (ctx.state === "suspended" && ctx.resume) { try { ctx.resume(); } catch (e0) {} }
+      var src = ctx.createMediaStreamSource(stream);
+      var gain = ctx.createGain();
+      gain.gain.value = MIC_GAIN;
+      /* ليميتر ناعم: خط مستقيم لحد ٠٫٧٥ وبعدها بينضغط — مفيش تقطيع للصوت */
+      var comp = ctx.createWaveShaper();
+      try {
+        var N = 2048, curve = new Float32Array(N), knee = 0.75;
+        for (var ci = 0; ci < N; ci++) {
+          var x = (ci / (N - 1)) * 2 - 1, a = Math.abs(x), y;
+          if (a <= knee) y = x;
+          else y = (knee + (1 - knee) * Math.tanh((a - knee) / (1 - knee))) * (x < 0 ? -1 : 1);
+          curve[ci] = y;
+        }
+        comp.curve = curve;
+        comp.oversample = "2x";
+      } catch (e1) {}
+      var dest = ctx.createMediaStreamDestination();
+      var anPost = ctx.createAnalyser(); anPost.fftSize = 256;
+      var anPre = ctx.createAnalyser(); anPre.fftSize = 256;
+      src.connect(anPre);          /* قبل الجين — للقياس بس */
+      src.connect(gain);
+      gain.connect(comp);
+      comp.connect(dest);          /* اللي بيتسجل فعليًا */
+      comp.connect(anPost);        /* بعد الجين — القياس الحقيقي */
+      s.ctx = ctx; s.gainNode = gain; s.dest = dest;
+      s.analyser = anPost; s.analyserRaw = anPre;
+      return dest.stream;
+    } catch (e) {
+      try { if (s.ctx && s.ctx.close) s.ctx.close(); } catch (e2) {}
+      s.ctx = null; s.analyser = null; s.analyserRaw = null; s.dest = null;
+      return null;
+    }
+  }
 
   function teardownSegment(s) {
     if (!s) return;
     try { if (s.rec) { s.rec.ondataavailable = null; s.rec.onstop = null; } } catch (e) {}
     try { if (s.rec && s.rec.state && s.rec.state !== "inactive") s.rec.stop(); } catch (e2) {}
     try { if (s.stream) s.stream.getTracks().forEach(function (t) { t.stop(); }); } catch (e3) {}
+    try { if (s.rawStream) s.rawStream.getTracks().forEach(function (t) { t.stop(); }); } catch (e8) {}
     try { if (s.ctx && s.ctx.state !== "closed") s.ctx.close(); } catch (e4) {}
-    s.stream = null; s.ctx = null; s.analyser = null;
+    s.stream = null; s.rawStream = null; s.ctx = null; s.analyser = null; s.analyserRaw = null;
   }
 
   function startSegment() {
@@ -2239,14 +2314,17 @@
         try { stream.getTracks().forEach(function (t) { t.stop(); }); } catch (e) {}
         return;
       }
-      s.stream = stream;
+      s.rawStream = stream;
+      var boosted = buildGainGraph(s, stream);
+      var recStream = boosted || stream;
+      s.stream = recStream;
       var mime = "";
       ["audio/webm;codecs=opus", "audio/webm", "audio/mp4"].forEach(function (m) {
         if (!mime && root.MediaRecorder.isTypeSupported && root.MediaRecorder.isTypeSupported(m)) mime = m;
       });
       s.mime = mime;
-      try { s.rec = new root.MediaRecorder(stream, mime ? { mimeType: mime } : undefined); }
-      catch (e) { s.rec = new root.MediaRecorder(stream); }
+      try { s.rec = new root.MediaRecorder(recStream, mime ? { mimeType: mime } : undefined); }
+      catch (e) { s.rec = new root.MediaRecorder(recStream); }
       s.rec.ondataavailable = function (ev) {
         if (ev.data && ev.data.size) s.chunks.push(ev.data);
       };
@@ -2266,18 +2344,25 @@
 
   function listenLevel(s) {
     try {
-      s.ctx = new (root.AudioContext || root.webkitAudioContext)();
-      var src = s.ctx.createMediaStreamSource(s.stream);
-      s.analyser = s.ctx.createAnalyser();
-      s.analyser.fftSize = 256;
-      src.connect(s.analyser);
+      if (!s.analyser) {
+        /* لو الجراف فشل: نقيس على التسجيل الخام */
+        s.ctx = new (root.AudioContext || root.webkitAudioContext)();
+        var src = s.ctx.createMediaStreamSource(s.stream);
+        s.analyser = s.ctx.createAnalyser();
+        s.analyser.fftSize = 256;
+        src.connect(s.analyser);
+      }
       var buf = new Uint8Array(s.analyser.fftSize);
+      var bufF = s.analyser.getFloatTimeDomainData ? new Float32Array(s.analyser.fftSize) : null;
+      var bufRaw = s.analyserRaw ? new Uint8Array(s.analyserRaw.fftSize) : null;
+      var bufRawF = (s.analyserRaw && s.analyserRaw.getFloatTimeDomainData) ? new Float32Array(s.analyserRaw.fftSize) : null;
       var tick = function () {
         if (!call.on || call.seg !== s || !s.analyser || s.done) return;
-        s.analyser.getByteTimeDomainData(buf);
-        var sum = 0, i;
-        for (i = 0; i < buf.length; i++) { var v = (buf[i] - 128) / 128; sum += v * v; }
-        var rms = Math.sqrt(sum / buf.length);
+        var rms = rmsOf(s.analyser, bufF, buf);
+        /* نفس القياس على الإشارة قبل الجين */
+        var rmsRaw = s.analyserRaw ? rmsOf(s.analyserRaw, bufRawF, bufRaw) : 0;
+        s.rmsSumRaw = (s.rmsSumRaw || 0) + rmsRaw;
+        s.rmsNRaw = (s.rmsNRaw || 0) + (s.analyserRaw ? 1 : 0);
         var now = Date.now();
         var thresh = noiseOn() ? 0.04 : 0.025;
         s.peak = Math.max(s.peak, rms);
@@ -2310,8 +2395,8 @@
     s.done = true;
     clearTimeout(call.timer);
     s.analyser = null;
-    try { if (s.ctx && s.ctx.state !== "closed") s.ctx.close(); } catch (e) {}
-    s.ctx = null;
+    s.analyserRaw = null;
+    /* الـ AudioContext بيفضل مفتوح لحد ما التسجيل يقفل، وإلا الملف بيتقطع */
     var stopped = false;
     try {
       if (s.rec && s.rec.state === "recording") {
@@ -2384,7 +2469,11 @@
     if (!s || s.finished) return;
     s.finished = true;
     try { if (s.stream) s.stream.getTracks().forEach(function (t) { t.stop(); }); } catch (e) {}
+    try { if (s.rawStream) s.rawStream.getTracks().forEach(function (t) { t.stop(); }); } catch (e6) {}
+    try { if (s.ctx && s.ctx.state !== "closed") s.ctx.close(); } catch (e7) {}
     s.stream = null;
+    s.rawStream = null;
+    s.ctx = null;
 
     var type = (s.rec && s.rec.mimeType) || (s.chunks[0] && s.chunks[0].type) || "audio/webm";
     var blob = null;
@@ -2394,6 +2483,7 @@
 
     var durMs = Date.now() - s.startedAt;
     var avg = (s.rmsN ? (s.rmsSum / s.rmsN) : 0);
+    var avgRaw = (s.rmsNRaw ? (s.rmsSumRaw / s.rmsNRaw) : 0);
     readHead(blob).then(function (head) {
       call.lastRec = {
         mime: (blob && blob.type) || "",
@@ -2401,6 +2491,7 @@
         dur: durMs,
         peak: Math.round(s.peak * 1000) / 1000,
         avg: Math.round(avg * 1000) / 1000,
+        avgRaw: Math.round(avgRaw * 1000) / 1000,
         spoke: !!s.spoke,
         head: head.hex,
         ok: head.ok
@@ -2408,10 +2499,10 @@
       paintMicDiag();
 
       if (!blob || blob.size < 900 || !head.ok) { startSegment(); return; }
-      /* صوت واطي جدًا: مش بنبعته */
-      if (avg < 0.01) {
-        sayLine(pick("heardNothing"), false);
-        setTimeout(function () { if (call.on) resumeListening(); }, 1400);
+      /* صوت واطي أوي (بعد الجين): بنقوله قرّب المايك بدل «مسعتش حاجة» */
+      if (avg < 0.005) {
+        sayLine(pick("tooQuiet"), false);
+        setTimeout(function () { if (call.on) resumeListening(); }, 1600);
         return;
       }
       /* تسجيل قصير أوي: نقوله بدل ما نبعته */
@@ -2910,6 +3001,8 @@
       .replace("{b}", arDigits(String(Math.round((r.size || 0) / 1024))))
       .replace("{c}", arDigits((Math.round((r.dur || 0) / 100) / 10).toString()))
       .replace("{d}", arDigits(String(r.avg == null ? "—" : r.avg)))
+      .replace("{q}", arDigits(String(r.avgRaw == null ? "—" : r.avgRaw)))
+      .replace("{f}", "ec " + T("diagOff") + " · agc " + T("diagOn") + " · ns " + T("diagOn") + " · gain " + arDigits(String(MIC_GAIN)))
       .replace("{p}", arDigits(String(r.peak || 0)))
       .replace("{e}", (r.head || "—") + (r.ok ? " ✓" : " ✗"));
   }
@@ -3257,6 +3350,8 @@
       open: open,
       close: close,
       startNew: startNew,
+      micTest: function () { testMic(); },
+      lastRec: function () { return call.lastRec || null; },
       state: function () { return S ? cloneState(S) : null; }
     };
   }
