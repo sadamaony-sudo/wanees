@@ -432,3 +432,83 @@ body{height:auto;min-height:100%;overflow:visible}
 #adPwBox .ad-btn.wide{width:100%; max-width:none; margin:0}
 #adPwBox .ad-input{width:100%; box-sizing:border-box}
 #adPwForgot,#adPwLink{line-height:1.6}
+
+/* ==========================================================
+   ٢١٧: ميديا واتساب في ورقة المحادثة
+   ========================================================== */
+#waSheet .hidden{display:none !important}
+.ad-wa-mrow{display:flex;align-items:center;gap:6px;margin-top:8px;flex-wrap:wrap}
+.ad-wa-mrow .ad-btn{white-space:nowrap}
+.ad-wa-mtype{width:auto;min-width:92px;flex:0 0 auto;padding:8px 10px;font-size:12px;border-radius:11px}
+.ad-wa-chip{
+  display:inline-flex;align-items:center;gap:6px;max-width:100%;
+  background:rgba(243,173,84,.12);border:1px solid rgba(243,173,84,.35);
+  border-radius:10px;padding:5px 9px;font-size:11.5px;color:var(--ivory);
+}
+.ad-wa-chip b{font-weight:800;color:var(--amber-2);white-space:nowrap}
+.ad-wa-chip span{
+  display:inline-block;max-width:140px;overflow:hidden;text-overflow:ellipsis;
+  white-space:nowrap;direction:ltr;text-align:right;
+}
+.ad-wa-chip em{font-style:normal;color:var(--muted);white-space:nowrap}
+.ad-wa-media{margin:2px 0 4px;max-width:100%}
+.ad-wa-vid{max-width:230px;max-height:230px;width:100%;border-radius:10px;display:block;background:#000;border:1px solid var(--line-soft)}
+.ad-wa-vid.failed,.ad-wa-aud.failed{display:none}
+.ad-wa-aud{width:230px;max-width:100%;display:block;margin:2px 0}
+.ad-wa-doc{
+  display:inline-flex;align-items:center;gap:9px;max-width:100%;
+  background:rgba(255,255,255,.06);border:1px solid var(--line-soft);
+  border-radius:10px;padding:8px 10px;text-decoration:none;
+}
+.ad-wa-doc-n{font-size:12px;color:var(--ivory);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:150px}
+.ad-wa-doc-a{font-size:11px;font-weight:800;color:var(--amber-2);white-space:nowrap}
+.ad-wa-dl{display:inline-block;margin-top:4px;font-size:11px;color:var(--amber-2);text-decoration:none}
+.ad-wa-bub .ad-wa-media .ad-wa-media-fb{display:inline-block;margin-top:2px}
+
+/* ==========================================================
+   ٢١٧: تحذيرات واتساب + بادج القالب
+   ========================================================== */
+.ad-wa-alerts{position:relative;margin:0 0 9px;display:flex;flex-direction:column;gap:5px;padding-left:22px}
+.ad-wa-alert{
+  display:flex;align-items:center;justify-content:space-between;gap:8px;
+  background:rgba(255,80,80,.10);border:1px solid rgba(255,110,110,.45);
+  border-right:4px solid #ff6b6b;border-radius:10px;padding:6px 9px;min-height:30px;
+}
+.ad-wa-alert b{
+  font-size:12px;font-weight:800;color:#ffb3a7;line-height:1.4;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;
+}
+.ad-wa-alert span{font-size:10px;color:rgba(255,179,167,.72);white-space:nowrap;flex:0 0 auto}
+.ad-wa-alert-more{font-size:10.5px;color:rgba(255,179,167,.8);padding:0 4px}
+.ad-wa-alerts-x{
+  position:absolute;top:2px;left:0;width:20px;height:20px;line-height:1;
+  background:transparent;border:0;color:rgba(255,179,167,.85);font-size:12px;
+  cursor:pointer;padding:0;font-family:inherit;
+}
+.ad-wa-alerts-x:hover{color:#fff}
+.ad-wa-tpl{
+  display:inline-block;margin-right:6px;padding:1px 6px;border-radius:6px;
+  background:rgba(243,173,84,.16);border:1px solid rgba(243,173,84,.35);
+  color:var(--amber-2);font-size:9.5px;font-weight:700;letter-spacing:.2px;
+}
+
+/* ٢١٨: سبب الفشل تحت الرسالة */
+.ad-wa-why{
+  display:block;width:-moz-fit-content;width:fit-content;max-width:100%;
+  margin:4px 0 0;font-size:11px;line-height:1.5;color:#ffb3a7;
+  background:rgba(255,80,80,.10);border:1px solid rgba(255,110,110,.35);
+  border-radius:8px;padding:4px 8px;
+}
+
+/* ٢١٨: معرّف الحساب + تاريخ الميلاد في كارت المستخدم */
+.ad-user-id{display:flex;align-items:center;gap:7px;margin-top:6px}
+.ad-user-id span{
+  font-family:ui-monospace,Menlo,monospace;font-size:12px;font-weight:800;letter-spacing:.6px;
+  background:rgba(243,173,84,.14);border:1px solid rgba(243,173,84,.38);
+  color:var(--amber-2);border-radius:7px;padding:2px 8px;
+}
+.ad-user-id .ad-btn{padding:4px 8px;font-size:10.5px;border-radius:8px}
+.ad-birth{display:flex;align-items:center;gap:7px;margin-top:7px}
+.ad-birth label{font-size:11.5px;color:var(--muted);white-space:nowrap}
+.ad-birth .ad-input{flex:1;min-width:0;padding:6px 9px;font-size:12px;border-radius:9px}
+.ad-birth .ad-btn{padding:6px 10px;font-size:11px;border-radius:9px}

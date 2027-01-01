@@ -23,6 +23,7 @@
       ban: "/api/admin/users/:id/ban",           /* POST من غير body */
       unban: "/api/admin/users/:id/unban",       /* POST من غير body */
       ageUnlock: "/api/admin/stranger/unlock",   /* POST {user_id, clear_birth_date} — يفتح «غريب» لحساب واحد */
+      setBirth: "/api/admin/users/:id/birthdate", /* ٢١٨: POST {birth_date:"2000-08-07"} — تعديل تاريخ الميلاد */
       reports: "/api/admin/reports",             /* GET ?status= → {ok, reports:[...]} */
       resolve: "/api/admin/reports/:id/resolve",  /* POST → {ok} */
       appeals: "/api/admin/appeals",              /* GET ?status=open → {ok, appeals:[...]} */
@@ -61,7 +62,7 @@
     appPath: "./"
   };
 
-  var BUILD = "216";
+  var BUILD = "217";
   var users = [];            /* آخر قايمة اتجابت */
   var filter = "all";
   var query = "";
@@ -116,23 +117,45 @@
       return res.text().then(function (t) {
         var j = {};
         try { j = JSON.parse(t) || {}; } catch (e) { j = {}; }
-        if (!res.ok) throw { status: res.status, code: j.error || ("HTTP" + res.status) };
+        if (!res.ok) throw { status: res.status, code: j.error || ("HTTP" + res.status), message: j.message || j.msg || j.detail || j.reason || "" };
         return j;
       });
     });
   }
 
+  /* رسالة الخطأ بقت بتقول السبب الحقيقي: رمز الخادم + الحالة،
+     وبيفرّق بين «المسار مش موجود» و«الخادم رفض الطلب». */
+  var ERR_CODES = {
+    missing_list: "لازم تحدد القائمة.",
+    missing_id: "لازم تحدد القائمة أو الرقم.",
+    missing_phone: "لازم تحدد الرقم.",
+    missing_category: "لازم تحدد التصنيف: موظف أو عميل أو خدمة.",
+    bad_category: "التصنيف غير معروف.",
+    bad_phone: "الرقم غير صالح.",
+    invalid_phone: "الرقم غير صالح.",
+    not_found: "العنصر غير موجود.",
+    no_session: "الجلسة انتهت. سجّل الدخول من جديد.",
+    forbidden: "غير مسموح بهذا الإجراء."
+  };
   function errText(err) {
     var st = err && err.status;
     var code = String((err && err.code) || "");
+    var srv = String((err && err.message) || "").trim();
     if (!navigator.onLine) return "تعذّر الاتصال بالإنترنت. تحقق من الشبكة ثم حاول مرة أخرى.";
     if (st === 0) return "تعذّر الاتصال بالخادم. حاول مرة أخرى.";
-    if (st === 401) return "يجب تسجيل الدخول في التطبيق أولًا.";
-    if (st === 403) return "غير مسموح. هذه الصفحة لحساب صاحب التطبيق فقط.";
-    if (st === 404 || st === 501) return "هذه الخدمة لم تُضبط على الخادم بعد.";
-    if (st === 429) return "تم تنفيذ عمليات كثيرة متتابعة. انتظر قليلًا ثم حاول.";
     if (code === "no-backend") return "لا يوجد خادم مضبوط.";
-    return "حدثت مشكلة. حاول مرة أخرى.";
+    if (st === 401 || code === "no_session") return "يجب تسجيل الدخول في التطبيق أولًا.";
+    if (st === 403) return "غير مسموح. هذه الصفحة لحساب صاحب التطبيق فقط.";
+    if (st === 404 || st === 501) {
+      return "المسار غير موجود على الخادم (HTTP " + st + ")" + (code && code.indexOf("HTTP") !== 0 ? " · " + code : "") + ". المشكلة في الخادم مش في البيانات.";
+    }
+    if (st === 429) return "تم تنفيذ عمليات كثيرة متتابعة. انتظر قليلًا ثم حاول.";
+    if (st >= 500) return "خطأ في الخادم (HTTP " + st + ")" + (code && code.indexOf("HTTP") !== 0 ? " · " + code : "") + ". حاول مرة أخرى بعد قليل.";
+    if (st >= 400) {
+      var base = ERR_CODES[code] || "الخادم رفض الطلب";
+      return base + " · الرمز: " + (code || "—") + " (HTTP " + st + ")" + (srv ? " · " + srv : "");
+    }
+    return "حدثت مشكلة" + (code ? " (" + code + ")" : "") + ". حاول مرة أخرى.";
   }
 
   /* ==========================================================
@@ -423,7 +446,7 @@
         return res.text().then(function (t) {
           var j = {};
           try { j = JSON.parse(t) || {}; } catch (e) { j = {}; }
-          if (!res.ok) throw { status: res.status, code: j.error || ("HTTP" + res.status) };
+          if (!res.ok) throw { status: res.status, code: j.error || ("HTTP" + res.status), message: j.message || j.msg || j.detail || j.reason || "" };
           return j;
         });
       });
@@ -588,7 +611,10 @@
       bannedAt: ts(u.banned_at),
       appealPending: !!u.appeal_pending,
       ageBlocked: !!(u.age_blocked === true || u.ageBlocked === true || u.stranger_blocked === true || u.strangerBlocked === true),
-      chatUsed: (u.chat_used == null ? null : Number(u.chat_used))
+      chatUsed: (u.chat_used == null ? null : Number(u.chat_used)),
+      /* ٢١٨: تاريخ الميلاد والمعرّف القصير — بيوصلوا من السيرفر */
+      birth: String(u.birth_date || u.birthDate || u.birth || "").slice(0, 10),
+      publicId: String(u.public_id || u.publicId || u.short_id || u.user_code || "")
     };
   }
 
@@ -761,7 +787,8 @@
   function matchFilter(u) {
     var q = String(query || "").trim().toLowerCase();
     if (q) {
-      var hay = (u.name + "" + u.email + "" + u.code + "" + u.id + "" + (u.phone || "")).toLowerCase();
+      /* ٢١٨: البحث بالمعرّف القصير كمان */
+      var hay = (u.name + "" + u.email + "" + u.code + "" + u.id + "" + (u.phone || "") + "" + (u.publicId || "")).toLowerCase();
       if (hay.indexOf(q) < 0) return false;
     }
     if (filter === "active") return u.active && !u.banned;
@@ -831,6 +858,15 @@
           '<button class="ad-btn small ' + (u.banned ?"" :"danger") + '" data-act="ban" type="button">' +
             (u.banned ? "فك الحظر" : "حظر") + "</button>" +
           '<button class="ad-btn small" data-act="ageunlock" type="button">فتح «غريب»</button>' +
+        "</div>" +
+        (u.publicId
+          ? '<div class="ad-user-id"><span dir="ltr">' + esc(u.publicId) + '</span>' +
+            '<button class="ad-btn small" data-act="copyid" type="button">نسخ</button></div>'
+          : "") +
+        '<div class="ad-birth">' +
+          '<label>تاريخ الميلاد</label>' +
+          '<input class="ad-input ad-birth-in" type="date" dir="ltr" data-uid="' + esc(u.id) + '" value="' + esc(u.birth || "") + '">' +
+          '<button class="ad-btn small" data-act="setbirth" type="button">حفظ</button>' +
         "</div>" +
         '<div class="ad-user-mail">' + esc(u.email || u.code || u.id || "—") + "</div>" +
         '<div class="ad-meta">' +
@@ -1433,7 +1469,7 @@
     });
   }
 
-  function actOn(id, act, bannedNow) {
+  function actOn(id, act, bannedNow, extra) {
     if (!id) return;
     var path, body, done;
     if (act === "ban") {
@@ -1455,6 +1491,21 @@
         try { var p1 = loadUsers(); if (p1 && p1.catch) p1.catch(function () {}); } catch (e) { /* ignore */ }
         try { var p2 = loadStats(); if (p2 && p2.catch) p2.catch(function () {}); } catch (e) { /* ignore */ }
         return bannedNow ? "تم فك الحظر." : "تم الحظر.";
+      });
+    } else if (act === "setbirth") {
+      /* ٢١٨: تعديل تاريخ الميلاد من اللوحة — بيأثر على بوابة السن على طول */
+      var val = String(extra || "").trim();
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(val)) return Promise.reject({ status: 0, code: "bad_birth", message: "اختار تاريخ الميلاد الأول." });
+      path = CFG.api.setBirth.replace(":id", encodeURIComponent(id));
+      return api(path, { birth_date: val }, "POST").then(function () {
+        try {
+          for (var k = 0; k < users.length; k++) {
+            if (users[k] && users[k].id === id) { users[k].birth = val; }
+          }
+          paintUsers();
+        } catch (e) { /* ignore */ }
+        try { var p6 = loadUsers(); if (p6 && p6.catch) p6.catch(function () {}); } catch (e) { /* ignore */ }
+        return "اتحفظ تاريخ الميلاد: " + val;
       });
     } else if (act === "ageunlock") {
       path = CFG.api.ageUnlock;
@@ -1855,13 +1906,36 @@
         var ua = users.filter(function (x) { return x.id === id; })[0] || { id: id };
         if (!window.confirm("فتح «غريب» لـ" + (ua.name || ua.email || id) + "؟ القرار نهائي لهذا الحساب حتى تغيّره.")) return;
       }
+      if (act === "copyid") {
+        var uc = users.filter(function (x) { return x.id === id; })[0] || {};
+        var pid = String(uc.publicId || "");
+        if (!pid) return;
+        var done = function () { toast("اتنسخ المعرّف: " + pid); };
+        try {
+          if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(pid).then(done, done); }
+          else {
+            var ta2 = document.createElement("textarea");
+            ta2.value = pid; document.body.appendChild(ta2); ta2.select();
+            try { document.execCommand("copy"); } catch (e) {}
+            document.body.removeChild(ta2);
+            done();
+          }
+        } catch (e) { toast("المعرّف: " + pid); }
+        return;
+      }
       if (act === "vip" || act === "vipcancel") {
         var uv = users.filter(function (x) { return x.id === id; })[0] || { id: id };
         openVipSheet(uv, act === "vipcancel" ? "cancel" : "vip");
         return;
       }
+      var extra = null;
+      if (act === "setbirth") {
+        var bInp = card.querySelector(".ad-birth-in");
+        extra = String((bInp && bInp.value) || "").trim();
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(extra)) { toast("اختار تاريخ الميلاد الأول."); return; }
+      }
       b.disabled = true;
-      actOn(id, act, bannedNow).then(function (msg) {
+      actOn(id, act, bannedNow, extra).then(function (msg) {
         b.disabled = false;
         if (msg) toast(msg);
       }).catch(function (err) {
@@ -1944,9 +2018,46 @@
     if (el) el.textContent = num(c.all || 0) + " محادثة ·" + num(c.needs || 0) + " بحاجة إلى صدام ·" + num(c.payment || 0) + " دفع";
   }
 
+  /* ٢١٧: شريط تحذيري فوق المحادثات — GET /api/admin/wa/alerts
+     بيظهر بس لما فيه حاجة تستاهل: الحساب مش مؤهل، أو قالب لسه قيد المراجعة. */
+  var waAlertsClosed = false;   /* صدام قفل الشريط — يفضل مقفول لحد ما الصفحة تتعاد */
+  function loadWaAlerts() {
+    var box = $("waAlerts");
+    if (!box) return;
+    if (waAlertsClosed) { box.classList.add("hidden"); box.innerHTML = ""; return; }
+    api("/api/admin/wa/alerts").then(function (j) {
+      var list = (j && j.alerts) || [];
+      if (!list.length) { box.classList.add("hidden"); box.innerHTML = ""; return; }
+      var rest = Math.max(0, list.length - 2);
+      box.innerHTML = list.slice(0, 2).map(function (a) {
+        var code = String((a && a.code) || "");
+        var ec = String((a && a.error_code) || "");
+        var tpls = ((a && a.templates) || []).map(function (t) { return String((t && t.name) || ""); })
+          .filter(function (x) { return x; }).join("، ");
+        var head;
+        if (code === "account_not_eligible") head = "الحساب مش مؤهل للإرسال عند ميتا" + (ec ? " — " + ec : "");
+        else if (code === "template_pending") head = "قالب الترحيب قيد المراجعة" + (tpls ? ": " + tpls : "");
+        else head = String((a && a.message) || code || "تحذير من واتساب");
+        var when = (a && a.ts) ? timeText(a.ts) : "";
+        return '<div class="ad-wa-alert"><b>' + esc(head) + "</b>" +
+          (when ? "<span>" + esc(when) + "</span>" : "") + "</div>";
+      }).join("") +
+        (rest > 0 ? '<div class="ad-wa-alert-more">+' + num(rest) + " تحذير كمان</div>" : "") +
+        '<button type="button" id="waAlertsX" class="ad-wa-alerts-x" aria-label="قفل التحذيرات">\u2715</button>';
+      box.classList.remove("hidden");
+      var x = $("waAlertsX");
+      if (x) x.addEventListener("click", function () {
+        waAlertsClosed = true;
+        box.classList.add("hidden");
+        box.innerHTML = "";
+      });
+    }).catch(function () { box.classList.add("hidden"); box.innerHTML = ""; });
+  }
+
   function loadWaList() {
     var box = $("waList");
     if (!box) return;
+    loadWaAlerts();
     var url = "/api/admin/wa/threads?filter=" + encodeURIComponent(waFilter) + "&q=" + encodeURIComponent(waQuery);
     api(url).then(function (j) {
       waThreads = (j && j.threads) || [];
@@ -1993,26 +2104,48 @@
 
   /* ١٤٦/١٤٧: حالة القراءة تحت كل رسالة بعتناها — اتبعتت / وصلت / اتقرأت / فشلت + وقت الحالة
      الحقول من GET /api/admin/wa/thread: status, status_at, sent_at, delivered_at, read_at, failed_at */
+  /* ٢١٧: حالة التسليم بالنص الصريح — «اتبعتت لميتا» مش «وصلت».
+     الحقول من GET /api/admin/wa/thread: status, status_at, sent_at,
+     delivered_at, read_at, failed_at. */
+  /* ٢١٨: سبب الفشل بكلام مفهوم — الأكواد اللي ميتا بترجّعها كتير */
+  var WA_REASON = {
+    "131047": "برّه نافذة الـ٢٤ ساعة — محتاج قالب",
+    "131042": "مشكلة دفع أو أهلية في حساب ميتا",
+    "131026": "الرقم مش متاح على واتساب"
+  };
+
+  function waErrReason(m) {
+    var meta = waMetaOf(m);
+    var code = String(m.err_code || m.errCode || m.error_code || meta.err_code || "");
+    var text = String(m.err_text || m.errText || m.error_text || meta.err_text || m.error || "");
+    if (WA_REASON[code]) return WA_REASON[code];
+    if (text) return text;
+    return code ? ("خطأ " + code) : "";
+  }
+
   function waTick(m) {
     var st = String(m.status || m.wa_status || "").toLowerCase();
     var at = m.status_at || m.statusAt || 0;
     var readAt = m.read_at || m.readAt || 0;
     var delivAt = m.delivered_at || m.deliveredAt || 0;
     var failAt = m.failed_at || m.failedAt || 0;
-    var sentAt = m.sent_at || m.sentAt || m.ts;
+    var sentAt = m.sent_at || m.sentAt || 0;
     var glyph, label, when, color;
-    if (st === "failed" || failAt) {
-      glyph = "!"; label = "فشلت"; when = failAt || at; color = "#ff8f7a";
+    if (st === "failed" || failAt || Number(m.sent_ok) === 0) {
+      glyph = "\u2715"; label = "فشلت"; when = failAt || at; color = "#ff8f7a";
     } else if (readAt || st === "read") {
       glyph = "\u2713\u2713"; label = "اتقرأت"; when = readAt || at; color = "#5AA9FF";
     } else if (delivAt || st === "delivered") {
-      glyph = "\u2713\u2713"; label = "وصلت"; when = delivAt || at; color = "rgba(255,255,255,.62)";
+      glyph = "\u2713\u2713"; label = "وصلت"; when = delivAt || at; color = "rgba(255,255,255,.72)";
+    } else if (st === "sent" || sentAt) {
+      glyph = "\u2713"; label = "اتبعتت"; when = at || sentAt; color = "rgba(255,255,255,.5)";
     } else {
-      glyph = "\u2713"; label = "اتبعتت"; when = at || sentAt; color = "rgba(255,255,255,.45)";
+      glyph = "\u2026"; label = "لسه"; when = 0; color = "rgba(255,255,255,.45)";
     }
     var t = when ? timeText(when) : "";
+    var code = "";
     return '<div class="ad-wa-ticks" style="margin-top:3px;font-size:11px;color:' + color + ';letter-spacing:.3px" dir="rtl">' +
-      '<span dir="ltr" style="letter-spacing:1px">' + glyph + "</span>" + esc(label) +
+      '<span dir="ltr" style="letter-spacing:1px">' + glyph + "</span>" + esc(label) + code +
       (t ? ' \u00b7 <span style="opacity:.8">' + esc(t) + "</span>" : "") + "</div>";
   }
 
@@ -2045,6 +2178,7 @@
 
   function waKindLabel(kind) {
     var k = String(kind || "").toLowerCase();
+    if (k === "text" || k === "chat" || k === "message") return "";
     if (k === "sticker") return "ستيكر";
     if (k === "image") return "صورة";
     if (k === "audio" || k === "voice") return "رسالة صوتية";
@@ -2054,12 +2188,62 @@
     return k ? k : "";
   }
 
+  /* ==========================================================
+     ٢١٧: ميديا واتساب
+     معرّف الوسائط اللي جاي من ويبهوك ميتا صالح ٧ أيام بس، وبعد كده
+     البايتس بتبقى ميتة على السيرفر. عشان كده بنشوف عمر الرسالة
+     قبل ما نحطّها في <img> أو <video>.
+     ========================================================== */
+  var WA_MEDIA_TTL = 7 * 24 * 60 * 60 * 1000;
+
+  function waMetaOf(m) {
+    var meta = m && (m.meta || m.metadata || m.media_meta);
+    if (typeof meta === "string") {
+      try { meta = JSON.parse(meta) || {}; } catch (e) { meta = {}; }
+    }
+    return (meta && typeof meta === "object") ? meta : {};
+  }
+
+  function waDocName(m) {
+    var meta = waMetaOf(m);
+    var n = meta.filename || meta.name || meta.file_name || (m && m.filename) || (m && m.file_name) || "";
+    return String(n || "");
+  }
+
+  function waMediaExpired(m) {
+    var t = ts(m && (m.ts || m.sent_at || m.created_at));
+    if (!t) return false;
+    return (Date.now() - t) > WA_MEDIA_TTL;
+  }
+
+  function waExpiredBubble() {
+    return '<div class="ad-wa-media"><span class="ad-wa-media-fb">انتهت صلاحية الملف</span></div>';
+  }
+
+  /* ٢١٧: كل نوع وله شكله — صورة، ستيكر، فيديو، صوت، مستند */
   function waMediaBubble(m, label) {
+    var k = String((m && (m.kind || m.type)) || "").toLowerCase();
+    if (k === "voice") k = "audio";
+    var mid = String((m && (m.media_id || m.mediaId)) || "").trim();
     var url = waMediaUrl(m);
-    if (!url) return "";
+    if (!mid && !url) return "";
+    if (!url || waMediaExpired(m)) return waExpiredBubble();
+    if (k === "video") {
+      return '<div class="ad-wa-media"><video class="ad-wa-vid" src="' + esc(url) + '" controls playsinline preload="metadata"></video>' +
+        '<a class="ad-wa-dl" href="' + esc(url) + '" target="_blank" rel="noopener">فتح الفيديو</a></div>';
+    }
+    if (k === "audio") {
+      return '<div class="ad-wa-media"><audio class="ad-wa-aud" src="' + esc(url) + '" controls preload="metadata"></audio></div>';
+    }
+    if (k === "document") {
+      var nm = waDocName(m);
+      return '<div class="ad-wa-media"><a class="ad-wa-doc" href="' + esc(url) + '" target="_blank" rel="noopener">' +
+        '<span class="ad-wa-doc-n">' + esc(nm || "مستند") + '</span>' +
+        '<span class="ad-wa-doc-a">تنزيل</span></a></div>';
+    }
     var cls = label === "ستيكر" ? " sticker" : "";
     return '<div class="ad-wa-media"><img class="ad-wa-img' + cls + '" src="' + esc(url) + '" data-media="' + esc(url) +
-      '" alt="' + esc(label || "وسائط") + '" loading="lazy"></div>';
+      '" data-kind="' + esc(k || "image") + '" alt="' + esc(label || "وسائط") + '" loading="lazy"></div>';
   }
 
   /* ١٦٩: الاقتباس — لو السيرفر رجّع حقل للرد عليه، أو بنجيب الرسالة الأصلية بالمعرّف */
@@ -2093,10 +2277,13 @@
   function waMsgBubble(m, byId) {
     var mine = m.direction === "out";
     var who = mine ? (m.by === "sadam" ? "صدام" : "ونيس") : "العميل";
-    var failed = String(m.status || "").toLowerCase() === "failed" || Number(m.sent_ok) === 0;
-    var fail = (mine && failed) ? '<span class="ad-wa-fail">ما اتبعتتش' + (m.error ? " \u00b7" + esc(String(m.error).slice(0, 60)) : "") + "</span>" : "";
+    /* ٢١٨: سطر واحد للحالة، وتحته سبب الفشل بكلام مفهوم */
+    var fail = "";
+    var failedNow = mine && (String(m.status || "").toLowerCase() === "failed" || Number(m.sent_ok) === 0 || !!m.failed_at);
+    var why = failedNow ? waErrReason(m) : "";
+    var whyLine = why ? '<div class="ad-wa-why">' + esc(why) + "</div>" : "";
     var kl = waKindLabel(m.kind);
-    var isMediaKind = (kl === "ستيكر" || kl === "صورة");
+    var isMediaKind = (kl === "ستيكر" || kl === "صورة" || kl === "فيديو" || kl === "رسالة صوتية" || kl === "ملف");
     var ticks = mine ? waTick(m) : "";
     var quote = waQuoteBubble(m, byId);
     var media = isMediaKind ? waMediaBubble(m, kl) : "";
@@ -2107,28 +2294,38 @@
     var showText = bodyText || (isMediaKind ? (media ? "" : kl) : (kl || "\u2014"));
     var id = waMsgId(m);
     var rep = id ? '<button class="ad-wa-rep" type="button" data-rep="' + esc(id) + '">رد</button>' : "";
+    var tmeta = waMetaOf(m);
+    var tplName = String(tmeta.template_name || tmeta.template || tmeta.tpl || "");
+    var tplLang = String(tmeta.lang || tmeta.language || "");
+    var tplBadge = tplName ? '<span class="ad-wa-tpl" dir="ltr">' + esc(tplName) + (tplLang ? " · " + esc(tplLang) : "") + "</span>" : "";
     return '<div class="ad-wa-bub ' + (mine ?"out" :"in") + '">' +
-      '<div class="ad-wa-bub-head">' + esc(who) + " \u00b7" + esc(timeText(m.ts)) + "</div>" +
+      '<div class="ad-wa-bub-head">' + esc(who) + " \u00b7" + esc(timeText(m.ts)) + tplBadge + "</div>" +
       quote + media +
       (showText ? '<div class="ad-wa-bub-body">' + tag + esc(showText) + "</div>" : (tag ? '<div class="ad-wa-bub-body">' + tag + "</div>" : "")) +
-      fail + ticks + rep + "</div>";
+      fail + ticks + whyLine + rep + "</div>";
   }
 
-  /* ١٦٩: لو صورة الستيكر ماوصلتش، بنعرض كلمة «ستيكر» بدالها */
+  /* ٢١٧: لو الملف ماوصلش (انتهت صلاحيته أو السيرفر رجّع خطأ) بنعرض
+     كلام واضح بدل صورة مكسورة أو مشغّل فاضي */
+  function waMediaFail(node, text) {
+    if (!node) return;
+    var wrap = node.parentNode;
+    node.classList.add("failed");
+    if (wrap && !wrap.querySelector(".ad-wa-media-fb")) {
+      var sp = document.createElement("span");
+      sp.className = "ad-wa-media-fb";
+      sp.textContent = text || "الملف مش متاح";
+      wrap.appendChild(sp);
+    }
+  }
+
   function hydrateWaMedia(box) {
     if (!box) return;
-    var imgs = box.querySelectorAll("img.ad-wa-img");
-    Array.prototype.forEach.call(imgs, function (img) {
-      img.addEventListener("error", function () {
-        img.classList.add("failed");
-        var wrap = img.parentNode;
-        if (wrap && !wrap.querySelector(".ad-wa-media-fb")) {
-          var sp = document.createElement("span");
-          sp.className = "ad-wa-media-fb";
-          sp.textContent = "ستيكر";
-          wrap.appendChild(sp);
-        }
-      });
+    Array.prototype.forEach.call(box.querySelectorAll("img.ad-wa-img"), function (img) {
+      img.addEventListener("error", function () { waMediaFail(img, "الملف مش متاح"); });
+    });
+    Array.prototype.forEach.call(box.querySelectorAll("video.ad-wa-vid, audio.ad-wa-aud"), function (el) {
+      el.addEventListener("error", function () { waMediaFail(el, "الملف مش متاح"); });
     });
   }
 
@@ -2176,8 +2373,306 @@
     var lock = $("waLockBtn");
     if (lock) lock.textContent = (st === "closed" ? "فتح" : "قفل");
     waOpen = t;
+    waStatusSig = waSig(msgs);
     if ($("waTag")) $("waTag").value = String(t.tag || "");
     paintWaBlockRow(j);
+  }
+
+  /* ==========================================================
+     ٢١٧: إرسال ميديا من اللوحة
+     اختار ملف ← نتأكد من حدود واتساب ← نرفعه على /api/admin/wa/upload
+     ← نبعته على /api/admin/wa/send-media بالـmedia_id.
+     ========================================================== */
+  var waMedia = null;      /* {file, type} */
+  var waMediaBusy = false;
+
+  var WA_LIMIT = {
+    image:    { max: 5 * 1024 * 1024,   label: "صورة",   forLabel: "للصورة",   mimes: ["image/jpeg", "image/png", "image/webp"] },
+    video:    { max: 16 * 1024 * 1024,  label: "فيديو",  forLabel: "للفيديو",  mimes: ["video/mp4", "video/3gpp", "video/quicktime"], exts: ["mp4", "3gp"] },
+    audio:    { max: 16 * 1024 * 1024,  label: "صوت",    forLabel: "للصوت",    mimes: ["audio/aac", "audio/amr", "audio/mpeg", "audio/mp3", "audio/mp4", "audio/x-m4a", "audio/m4a", "audio/ogg", "audio/opus", "audio/ogg; codecs=opus"], exts: ["aac", "amr", "mp3", "m4a", "ogg", "opus"] },
+    document: { max: 100 * 1024 * 1024, label: "مستند",  forLabel: "للمستند",  exts: ["txt", "xls", "xlsx", "doc", "docx", "ppt", "pptx", "pdf"] },
+    sticker:  { max: 500 * 1024,        label: "ستيكر",  forLabel: "للستيكر",  mimes: ["image/webp"], exts: ["webp"] }
+  };
+
+  function waExt(name) {
+    var s = String(name || "");
+    var i = s.lastIndexOf(".");
+    return i >= 0 ? s.slice(i + 1).toLowerCase() : "";
+  }
+
+  function waMb(bytes) {
+    var n = Number(bytes || 0);
+    if (n < 1024 * 1024) return Math.max(1, Math.round(n / 1024)) + " كيلو";
+    return (Math.round((n / 1048576) * 10) / 10) + " ميجا";
+  }
+
+  /* النوع من نوع الملف أو امتداده. webp صغير = ستيكر، كبير = صورة،
+     وصدام يقدر يغيّره من القايمة اللي جنب اسم الملف. */
+  function waDetectType(file) {
+    var mime = String((file && file.type) || "").toLowerCase();
+    var ext = waExt(file && file.name);
+    var size = Number((file && file.size) || 0);
+    if (mime === "image/webp" || ext === "webp") return size <= 500 * 1024 ? "sticker" : "image";
+    if (mime.indexOf("image/") === 0) return "image";
+    if (mime.indexOf("video/") === 0 || ext === "mp4" || ext === "3gp") return "video";
+    if (mime.indexOf("audio/") === 0) return "audio";
+    if (ext === "mp3" || ext === "m4a" || ext === "ogg" || ext === "amr" || ext === "aac" || ext === "opus") return "audio";
+    return "document";
+  }
+
+  /* هل الـwebp متحرك؟ بنبص على أول ٦٤ كيلو بايت وندوّر على ANIM */
+  function waWebpAnimated(file) {
+    if (!file || waExt(file.name) !== "webp") return Promise.resolve(false);
+    return new Promise(function (res) {
+      try {
+        var fr = new FileReader();
+        fr.onload = function () {
+          var s = "";
+          try {
+            var b = new Uint8Array(fr.result);
+            var n = Math.min(b.length, 65536);
+            for (var i = 0; i < n; i++) s += String.fromCharCode(b[i]);
+          } catch (e) { return res(false); }
+          res(s.indexOf("ANIM") >= 0);
+        };
+        fr.onerror = function () { res(false); };
+        fr.readAsArrayBuffer(file.slice(0, 65536));
+      } catch (e) { res(false); }
+    });
+  }
+
+  function waImageSize(file) {
+    return new Promise(function (res) {
+      try {
+        var u = URL.createObjectURL(file);
+        var im = new Image();
+        im.onload = function () {
+          var r = { w: im.naturalWidth || 0, h: im.naturalHeight || 0 };
+          try { URL.revokeObjectURL(u); } catch (e) {}
+          res(r);
+        };
+        im.onerror = function () {
+          try { URL.revokeObjectURL(u); } catch (e) {}
+          res(null);
+        };
+        im.src = u;
+      } catch (e) { res(null); }
+    });
+  }
+
+  /* عدد قنوات الصوت — واتساب بيقبل مونو بس. لو المتصفح مش قادر يفك الملف بنعدّيه. */
+  function waAudioChannels(file) {
+    return new Promise(function (res) {
+      try {
+        var AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return res(null);
+        var ctx = new AC();
+        var fr = new FileReader();
+        fr.onload = function () {
+          var done = false;
+          function fin(v) { if (done) return; done = true; try { ctx.close(); } catch (e) {} res(v); }
+          try {
+            ctx.decodeAudioData(fr.result, function (buf) { fin(buf && buf.numberOfChannels); }, function () { fin(null); });
+          } catch (e) { fin(null); }
+        };
+        fr.onerror = function () { res(null); };
+        fr.readAsArrayBuffer(file);
+      } catch (e) { res(null); }
+    });
+  }
+
+  function waCheckMedia(file, type) {
+    var L = WA_LIMIT[type];
+    if (!L) return Promise.resolve({ error: "نوع الميديا مش مدعوم." });
+    if (!file) return Promise.resolve({ error: "اختار ملف الأول." });
+    var mime = String(file.type || "").toLowerCase();
+    var ext = waExt(file.name);
+    var mimeOk = !L.mimes || L.mimes.indexOf(mime) >= 0;
+    var extOk = !L.exts || L.exts.indexOf(ext) >= 0;
+    if (!mimeOk && !extOk) {
+      return Promise.resolve({ error: "صيغة الملف (" + (ext || mime || "غير معروفة") + ") مش مدعومة " + L.forLabel + " على واتساب." });
+    }
+    if (type === "sticker") {
+      return waWebpAnimated(file).then(function (anim) {
+        var cap = anim ? 500 * 1024 : 100 * 1024;
+        if (file.size > cap) {
+          return { error: "الحد الأقصى للستيكر " + (anim ? "المتحرك 500 كيلو" : "الثابت 100 كيلو") + "، والملف " + waMb(file.size) + "." };
+        }
+        return { ok: true };
+      });
+    }
+    if (file.size > L.max) {
+      return Promise.resolve({ error: "الحد الأقصى " + L.forLabel + " " + waMb(L.max) + "، والملف " + waMb(file.size) + "." });
+    }
+    if (type === "image") {
+      return waWebpAnimated(file).then(function (anim) {
+        if (anim) return { error: "واتساب بيرفض الـwebp المتحرك كصورة. حوّله صورة ثابتة، أو ابعته ستيكر." };
+        return waImageSize(file).then(function (sz) {
+          if (sz && (sz.w > 4096 || sz.h > 4096)) {
+            return { error: "أقصى مقاس للصورة 4096 بكسل على أي ضلع، والصورة " + sz.w + "×" + sz.h + "." };
+          }
+          return { ok: true };
+        });
+      });
+    }
+    if (type === "audio") {
+      return waAudioChannels(file).then(function (ch) {
+        if (ch && ch > 1) return { error: "واتساب بيقبل الصوت المونو بس (قناة واحدة)، والملف ده " + ch + " قنوات." };
+        return { ok: true };
+      });
+    }
+    return Promise.resolve({ ok: true });
+  }
+
+  function waSay(id, text) {
+    var el = $(id);
+    if (!el) return;
+    if (!text) { el.textContent = ""; el.classList.add("hidden"); return; }
+    el.textContent = text;
+    el.classList.remove("hidden");
+  }
+
+  function paintWaMedia() {
+    var chip = $("waMediaChip"), go = $("waMediaGo"), x = $("waMediaX"), sel = $("waMediaType");
+    var has = !!waMedia;
+    if (chip) {
+      chip.classList.toggle("hidden", !has);
+      if (has) {
+        var L = WA_LIMIT[waMedia.type];
+        chip.innerHTML = "<b>" + esc(L ? L.label : waMedia.type) + "</b>" +
+          '<span dir="ltr">' + esc(waMedia.file.name || "ملف") + "</span>" +
+          "<em>" + esc(waMb(waMedia.file.size)) + "</em>";
+      }
+    }
+    if (sel) {
+      sel.classList.toggle("hidden", !has);
+      if (has) sel.value = waMedia.type;
+    }
+    if (go) go.classList.toggle("hidden", !has);
+    if (x) x.classList.toggle("hidden", !has);
+  }
+
+  function clearWaMedia() {
+    waMedia = null;
+    var f = $("waMediaFile");
+    if (f) { try { f.value = ""; } catch (e) {} }
+    paintWaMedia();
+    waSay("waMediaNote", "");
+    waSay("waMediaProg", "");
+  }
+
+  function pickWaMedia(file) {
+    if (!file) { clearWaMedia(); return; }
+    waSay("waMediaNote", "");
+    waSay("waMediaProg", "");
+    waMedia = { file: file, type: waDetectType(file) };
+    paintWaMedia();
+    var picked = waMedia;
+    waCheckMedia(file, picked.type).then(function (r) {
+      if (!r || !r.error) return;
+      if (waMedia !== picked) return;
+      waMedia = null;
+      paintWaMedia();
+      waSay("waMediaNote", r.error);
+    });
+  }
+
+  /* الرفع بـXHR عشان نشوف نسبة التقدم (fetch مش بيوريك الرفع) */
+  function waUpload(file, type, onProg) {
+    var base = backend();
+    var s = appSession();
+    if (!base) return Promise.reject({ status: 0, code: "no-backend" });
+    if (!s) return Promise.reject({ status: 401, code: "no-session" });
+    return new Promise(function (resolve, reject) {
+      var fd = new FormData();
+      fd.append("file", file, file.name || "upload");
+      fd.append("type", type);
+      var xhr = new XMLHttpRequest();
+      xhr.open("POST", base + "/api/admin/wa/upload");
+      xhr.setRequestHeader("Authorization", "Bearer " + s.token);
+      if (xhr.upload && onProg) {
+        xhr.upload.onprogress = function (e) {
+          if (e && e.lengthComputable && e.total) onProg(e.loaded / e.total);
+        };
+      }
+      xhr.onload = function () {
+        var j = {};
+        try { j = JSON.parse(xhr.responseText || "{}") || {}; } catch (e) { j = {}; }
+        if (xhr.status >= 200 && xhr.status < 300 && j.ok && j.media_id) return resolve(j);
+        reject({ status: xhr.status, code: j.error || ("HTTP" + xhr.status), j: j });
+      };
+      xhr.onerror = function () { reject({ status: 0, code: "upload_failed" }); };
+      xhr.send(fd);
+    });
+  }
+
+  function waMediaErr(err) {
+    var code = String((err && err.code) || "");
+    var j = (err && err.j) || {};
+    var maxMb = j && j.max_mb ? String(j.max_mb) : "";
+    var map = {
+      bad_type: "نوع الميديا مش مدعوم على واتساب.",
+      bad_to: "رقم المستلم مش مقبول عند واتساب.",
+      no_source: "الملف مالوش مصدر. ارفعه تاني.",
+      too_large: "الملف أكبر من الحد المسموح" + (maxMb ? " (" + maxMb + " ميجا)" : "") + ".",
+      unsupported_mime: "صيغة الملف دي مش مدعومة على واتساب.",
+      fetch_failed: "واتساب مش قدر يجيب الملف. جرّب ترفعه تاني.",
+      upload_failed: "الرفع فشل. جرّب تاني.",
+      send_failed: "واتساب رفض الإرسال.",
+      no_token: "توكن واتساب مش مضبوط على السيرفر."
+    };
+    if (map[code]) return map[code];
+    if (err && err.status === 413) return "الملف أكبر من الحد اللي السيرفر بيقبله.";
+    return errText(err);
+  }
+
+  function sendWaMediaNow() {
+    if (!waOpen || !waMedia || waMediaBusy) return;
+    var picked = waMedia;
+    var type = picked.type;
+    var file = picked.file;
+    var phone = String(waOpen.phone || "");
+    /* ٢١٧: السيرفر بيخزّن الرقم في wa_id بأرقام بس، فالمحاولة الأولى كده */
+    var digitsOnly = phone.replace(/[^\d]/g, "");
+    var caption = $("waReply") ? String($("waReply").value || "").trim() : "";
+    waMediaBusy = true;
+    var go = $("waMediaGo");
+    if (go) { go.disabled = true; go.textContent = "بيترفع…"; }
+    waSay("waMediaNote", "");
+    waSay("waMediaProg", "");
+    waCheckMedia(file, type).then(function (r) {
+      if (r && r.error) { waSay("waMediaNote", r.error); throw { stop: true }; }
+      return waUpload(file, type, function (p) {
+        waSay("waMediaProg", "بيترفع… " + Math.round(p * 100) + "%");
+      });
+    }).then(function (j) {
+      waSay("waMediaProg", "بيتبعت على واتساب…");
+      var body = { to: (digitsOnly || phone), type: type, media_id: String((j && j.media_id) || ""), filename: file.name || "" };
+      if (caption) body.caption = caption;
+      return api("/api/admin/wa/send-media", body).catch(function (err) {
+        /* لو الأرقام المجرّدة اترفضت، بنجرب الرقم زي ما هو في المحادثة
+           (بـ+) قبل ما نقول لصدام إن الرقم غلط */
+        if (String((err && err.code) || "") !== "bad_to") throw err;
+        if (!digitsOnly || digitsOnly === phone) throw err;
+        body.to = phone;
+        return api("/api/admin/wa/send-media", body);
+      });
+    }).then(function (j) {
+      if (!j || !j.ok) throw { code: String((j && j.error) || "send_failed") };
+      toast("اتبعتت الميديا.");
+      if ($("waReply")) $("waReply").value = "";
+      clearWaReply();
+      clearWaMedia();
+      openWaThread(phone);
+    }).catch(function (err) {
+      if (err && err.stop) return;
+      waSay("waMediaProg", "");
+      waSay("waMediaNote", waMediaErr(err));
+    }).then(function () {
+      waMediaBusy = false;
+      var g = $("waMediaGo");
+      if (g) { g.disabled = false; g.textContent = "ابعت الميديا"; }
+    });
   }
 
   /* ---------- تجاهل / حظر ---------- */
@@ -2245,15 +2740,60 @@
     $("waSendMsg").classList.add("hidden");
     $("waReply").value = "";
     clearWaReply();
+    clearWaMedia();
     if ($("waTag")) $("waTag").value = "";
     api("/api/admin/wa/thread?phone=" + encodeURIComponent(phone)).then(function (j) {
       paintWaThread(j);
+      startWaPoll();
     }).catch(function (err) {
       $("waMsgs").innerHTML = '<p class="ad-note">' + esc(errText(err)) + "</p>";
     });
   }
 
+  /* ==========================================================
+     ٢١٨: الحالة بتتحدّث لوحدها — من غير refresh.
+     بنسأل المحادثة كل ١٠ ثواني، ولو الحالة اتغيّرت بنعيد الرسم.
+     ========================================================== */
+  var waPollTimer = null;
+  var waStatusSig = "";
+
+  function waSig(msgs) {
+    return (msgs || []).map(function (m) {
+      return waMsgId(m) + ":" + String(m.status || "") + ":" +
+        String(m.status_at || m.read_at || m.delivered_at || m.failed_at || m.sent_at || "");
+    }).join("|");
+  }
+
+  function stopWaPoll() {
+    if (waPollTimer) { clearInterval(waPollTimer); waPollTimer = null; }
+  }
+
+  function startWaPoll() {
+    stopWaPoll();
+    waPollTimer = setInterval(function () {
+      if (!waOpen) { stopWaPoll(); return; }
+      if (document.hidden) return;
+      refreshWaThreadOnce();
+    }, 10000);
+  }
+
+  function refreshWaThreadOnce() {
+    if (!waOpen) return;
+    var phone = waOpen.phone;
+    api("/api/admin/wa/thread?phone=" + encodeURIComponent(phone)).then(function (j) {
+      if (!waOpen || waOpen.phone !== phone) return;
+      var msgs = (j && j.messages) || [];
+      if (waSig(msgs) === waStatusSig) return;
+      paintWaThread(j);
+    }).catch(function () { /* الشبكة وقعت — بنحاول في الدورة اللي بعدها */ });
+  }
+
+  document.addEventListener("visibilitychange", function () {
+    if (!document.hidden && waOpen) refreshWaThreadOnce();
+  });
+
   function closeWaThread() {
+    stopWaPoll();
     $("waSheet").classList.add("hidden");
     waOpen = null;
     loadWaList();
@@ -2269,6 +2809,13 @@
     var payload = { phone: waOpen.phone, body: body };
     if (waReplyTo && waReplyTo.message_id) payload.reply_to = waReplyTo.message_id;
     api("/api/admin/wa/reply", payload).then(function (j) {
+      /* ٢١٧: العميل ما كتبش في آخر ٢٤ ساعة — ميتا مش هتقبل نص حر */
+      if (j && j.mode === "template_required") {
+        var el0 = $("waSendMsg");
+        el0.textContent = "العميل مابعتش في آخر ٢٤ ساعة، لازم قالب معتمد.";
+        el0.classList.remove("hidden");
+        return;
+      }
       if (j && j.ok) {
         $("waReply").value = "";
         clearWaReply();
@@ -2386,6 +2933,29 @@
     });
     $("waBack").addEventListener("click", closeWaThread);
     $("waSend").addEventListener("click", sendWaReply);
+    if ($("waMediaBtn")) $("waMediaBtn").addEventListener("click", function () {
+      var f = $("waMediaFile");
+      if (f) f.click();
+    });
+    if ($("waMediaFile")) $("waMediaFile").addEventListener("change", function (e) {
+      var f = (e && e.target && e.target.files && e.target.files[0]) || null;
+      pickWaMedia(f);
+    });
+    if ($("waMediaGo")) $("waMediaGo").addEventListener("click", sendWaMediaNow);
+    if ($("waMediaX")) $("waMediaX").addEventListener("click", clearWaMedia);
+    if ($("waMediaType")) $("waMediaType").addEventListener("change", function () {
+      if (!waMedia) return;
+      var t = String($("waMediaType").value || "");
+      if (!WA_LIMIT[t]) return;
+      waMedia.type = t;
+      paintWaMedia();
+      waSay("waMediaNote", "");
+      var picked = waMedia;
+      waCheckMedia(picked.file, t).then(function (r) {
+        if (waMedia !== picked) return;
+        if (r && r.error) waSay("waMediaNote", r.error);
+      });
+    });
     /* ١٦٩: زرار «رد» على كل رسالة */
     $("waMsgs").addEventListener("click", function (e) {
       var b = e.target && e.target.closest ? e.target.closest("[data-rep]") : null;
@@ -2820,7 +3390,7 @@
     var phone = (waOpen && waOpen.phone) || "";
     var msg = $("waCatMsg");
     if (!phone) return;
-    api("/api/admin/wa/thread/list", { phone: phone, category: cat }).then(function (j) {
+    api("/api/admin/wa/lists/add", { phone: phone, category: cat }).then(function (j) {
       if (msg) {
         msg.textContent = "اتضاف لقايمة" + (j.label || waCatLabel(cat)) + " (" + (j.list_name || "") + ").";
         msg.classList.remove("hidden");
@@ -2870,7 +3440,7 @@
     var cat = String(($("waQuickCat") && $("waQuickCat").value) || "customer");
     var msg = $("waQuickMsg");
     if (!phone) { if (msg) { msg.textContent = "اكتب الرقم."; msg.classList.remove("hidden"); } return; }
-    api("/api/admin/wa/thread/list", { phone: phone, name: name, category: cat }).then(function (j) {
+    api("/api/admin/wa/lists/add", { phone: phone, category: cat, name: name }).then(function (j) {
       if (msg) {
         msg.textContent = "اتضاف" + (j.list_name || "") + " —" + (j.label || waCatLabel(cat)) + " ·" + String(j.phone || "");
         msg.classList.remove("hidden");
@@ -3101,6 +3671,7 @@
       msg.textContent = code === "bad_phone" ? "الرقم غير مفهوم. اكتبه 01001234567 أو +201001234567."
         : code === "template_rejected" ? "رفضت ميتا هذا القالب. جرّب قالبًا آخر أو عدّله في مدير واتساب."
         : code === "params_mismatch" ? "عدد قيم المتغيرات غير مطابق للقالب."
+        : code === "template_required" ? "العميل مابعتش في آخر ٢٤ ساعة، لازم قالب معتمد."
         : (code && code !== "HTTP 502" ? ("رد ميتا:" + code) : errText(err));
       msg.classList.remove("hidden");
     }).then(function () { btn.disabled = false; });

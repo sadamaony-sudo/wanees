@@ -168,7 +168,7 @@
      ========================================================== */
 
   var APP_VERSION = "1.0";
-  var BUILD = 216;                    /* بيتزوّد مع كل زيب */
+  var BUILD = 217;                    /* بيتزوّد مع كل زيب */
 
   /* سجل التحديثات: الأحدث فوق. زوّد سطر واحد في الأول لكل تحديث. */
   /* سجل التحديثات: إدخال واحد نضيف — التطبيق لسه بيتعرض لأول مرة،
@@ -584,7 +584,7 @@
       showAuth("لم يكتمل تسجيل الدخول. حاول مرة أخرى.");
       return;
     }
-    showAuth("بندخّلك...");
+    showAuth("جارٍ تسجيل الدخول…");
     var inviteIn = $("inviteCodeInput");
     var inviteTyped = inviteIn ? String(inviteIn.value || "").trim().toUpperCase() : "";
     if (!inviteTyped) {
@@ -642,6 +642,8 @@
         }
       } catch (e11) {}
       maybeProfileGate();
+      /* ٢١٩: الدخول بجوجل كان بيتخطى بوابة السن — بقت بتتنادى هنا كمان */
+      try { birthGateMaybe(); } catch (eBG) {}
       var wasLinking = false;
       try {
         wasLinking = !!sessionStorage.getItem(LINK_PENDING_KEY);
@@ -2156,7 +2158,7 @@
         n.className = "tts-note";
         n.style.cssText = "margin:2px 4px 8px;font-size:11.5px;opacity:.65;text-align:right";
         n.setAttribute("data-no-i18n", "");
-        n.textContent = "الصوت مش متاح دلوقتي، هكمل بالكتابة.";
+        n.textContent = "الصوت غير متاح الآن، وسأكمل بالكتابة.";
         if (els.messages) { els.messages.appendChild(n); scrollToEnd(true); }
       } catch (e) {}
     }
@@ -7300,7 +7302,7 @@
       renderAll();
       try { window.open(wa, "_blank"); } catch (e) {}
       showAuth("");
-      toast("كلمنا على واتساب وبنمسح الحساب.");
+      toast("راسلنا على واتساب وسنحذف الحساب.");
     });
   }
 
@@ -7347,6 +7349,11 @@
       closeCountrySheet();
     });
     $("profileEditBtn").addEventListener("click", openProfileEdit);
+    if ($("profIdCopy")) $("profIdCopy").addEventListener("click", copyPublicId);
+    /* ٢١٩: صفحة الحساب */
+    if ($("accOpenProfile")) $("accOpenProfile").addEventListener("click", openProfScreen);
+    if ($("profClose")) $("profClose").addEventListener("click", closeProfScreen);
+    if ($("p3Copy")) $("p3Copy").addEventListener("click", copyPublicId);
     $("profileBack").addEventListener("click", closeProfileEdit);
     $("profileSkip").addEventListener("click", function () {
       var skipped = { skipped: true, at: Date.now() };
@@ -7522,8 +7529,10 @@
     var bn = $("strangerBannedPanel");
     var wn = $("strangerWarnPanel");
     var ab = $("strangerAgeBlockPanel");
+    var rt = $("strangerRetryPanel");
     if (wn) wn.classList.toggle("hidden", kind !== "warn");
     if (ab) ab.classList.toggle("hidden", kind !== "ageblock");
+    if (rt) rt.classList.toggle("hidden", kind !== "retry");
     if (bn) bn.classList.toggle("hidden", kind !== "banned");
     if (w) w.classList.toggle("hidden", kind !== "wait");
     if (iv) iv.classList.toggle("hidden", kind !== "invite");
@@ -8227,9 +8236,75 @@
     return "";
   }
 
+  /* ==========================================================
+     ٢١٩: أرقام الحساب من السيرفر
+     المستوى والخبرة ولودو وعدّاد تصحيح تاريخ الميلاد — كلها من الحساب.
+     بنخزّن آخر رد من السيرفر كنسخة كاش، وما بنخترعش رقم لو مش موجود.
+     ========================================================== */
+  var STATS_KEY = "wanees_server_stats";
+
+  function numOrNull(v) {
+    if (v === null || v === undefined || v === "") return null;
+    var n = Number(v);
+    return isFinite(n) ? n : null;
+  }
+
+  function readServerStats(u) {
+    var src = u || {};
+    var nest = src.stats || src.ludo || src.ludo_stats || {};
+    function pick(keys) {
+      for (var i = 0; i < keys.length; i++) {
+        var k = keys[i];
+        var v = (src[k] !== undefined && src[k] !== null && src[k] !== "") ? src[k]
+              : ((nest[k] !== undefined && nest[k] !== null) ? nest[k] : null);
+        var n = numOrNull(v);
+        if (n !== null) return n;
+      }
+      return null;
+    }
+    return {
+      level: pick(["level", "ludo_level", "lvl"]),
+      xp: pick(["xp", "ludo_xp", "experience"]),
+      xpNext: pick(["xp_next", "xp_max", "next_level_xp", "ludo_xp_next"]),
+      games: pick(["ludo_games", "games_played", "games", "ludo_matches"]),
+      wins: pick(["ludo_wins", "wins", "ludo_won"]),
+      editsLeft: pick(["birth_edits_left", "birth_edits_remaining", "birth_corrections_left"]),
+      editsMax: pick(["birth_edits_max", "birth_corrections_max"])
+    };
+  }
+
+  function statsCache() {
+    try { return JSON.parse(localStorage.getItem(STATS_KEY) || "null") || {}; } catch (e) { return {}; }
+  }
+
+  function statsSave(patch) {
+    var cur = statsCache(), any = false;
+    for (var k in patch) {
+      if (Object.prototype.hasOwnProperty.call(patch, k) && patch[k] !== null && patch[k] !== undefined) { cur[k] = patch[k]; any = true; }
+    }
+    if (any) { try { localStorage.setItem(STATS_KEY, JSON.stringify(cur)); } catch (e) {} }
+    return cur;
+  }
+
+  function noteServerUser(u) {
+    if (!u) return;
+    var s = readServerStats(u);
+    statsSave({ level: s.level, xp: s.xp, xpNext: s.xpNext, games: s.games, wins: s.wins, editsLeft: s.editsLeft, editsMax: s.editsMax });
+  }
+
+  function noteEntryData(res) {
+    var j = (res && res.data) || null;
+    if (!j) return;
+    noteServerUser(j.user || j);
+    var bd = String(j.birth_date || j.birthDate || "");
+    if (bd) { try { saveBirthDate(bd); } catch (e0) {} }
+    try { paintProfPage(); } catch (e1) {}
+  }
+
   function strangerEntryCheck() {
     return strangerApi("GET", "/api/stranger/entry").then(function (res) {
       if (res.status === 401) return "auth";
+      try { noteEntryData(res); } catch (eNE) {}
       var v = entryVerdict(res);
       if (v) return v;
       return res.ok ? "ok" : "";            /* ok = السيرفر رد وقال مسموح */
@@ -8318,12 +8393,34 @@
     if (e) e.textContent = msg || "";
   }
 
-  function birthGateShow() {
+  var birthGateMode = "new";
+
+  function birthGateShow(mode) {
     var s = $("birthScreen");
     if (!s) return;
+    birthGateMode = (mode === "correct") ? "correct" : "new";
     try { homeClose(); } catch (e) {}
     birthGateErr("");
+    var left = numOrNull(statsCache().editsLeft);
+    var title = $("birthTitle"), sub = $("birthSub"), okb = $("birthGateOk");
     var inp = $("birthGateInput");
+    if (birthGateMode === "correct") {
+      if (title) title.textContent = "تصحيح تاريخ الميلاد";
+      if (sub) {
+        sub.textContent = (left === null)
+          ? "اكتب تاريخ الميلاد الصحيح، وسيُحفظ على حسابك."
+          : (left <= 0
+              ? "استنفدت مرات التصحيح. تغيير تاريخ الميلاد بقى عن طريق الدعم."
+              : (left === 1 ? "باقي محاولة تصحيح واحدة على حسابك." : "باقي " + left + " محاولات تصحيح على حسابك."));
+      }
+      if (okb) okb.textContent = (left !== null && left <= 0) ? "تواصل مع الدعم" : "حفظ التصحيح";
+      var cur = currentBirthDate();
+      if (inp && cur) inp.value = cur;
+    } else {
+      if (title) title.textContent = "تاريخ الميلاد";
+      if (sub) sub.textContent = "نحتاج تاريخ ميلادك مرة واحدة على حسابك. «غريب» لمن هم في السادسة عشرة أو أكبر، وباقي التطبيق للجميع.";
+      if (okb) okb.textContent = "متابعة";
+    }
     if (inp) { try { inp.max = new Date().toISOString().slice(0, 10); } catch (e2) {} }
     s.classList.add("open");
     s.setAttribute("aria-hidden", "false");
@@ -8337,6 +8434,7 @@
 
   function birthGateDone(birth, allowed, blocked) {
     ageSave({ birth: birth, allowed: allowed, blocked: blocked });
+    saveBirthDate(birth);
     birthGateClose();
     try { homeOpen(); } catch (e) {}
   }
@@ -8352,23 +8450,65 @@
     if (btn) { btn.disabled = true; btn.textContent = "لحظة..."; }
     var restore = function () { if (btn) { btn.disabled = false; btn.textContent = "متابعة"; } };
     birthGateErr("");
-    strangerApi("POST", "/api/stranger/birthdate", { birth_date: b.iso }).then(function (res) {
+    var wasCorrect = (birthGateMode === "correct");
+    var body = { birth_date: b.iso };
+    if (wasCorrect) body.correct = true;
+    strangerApi("POST", "/api/stranger/birthdate", body).then(function (res) {
       restore();
       var v = entryVerdict(res);
       var code = String((res.data && (res.data.code || res.data.error)) || "").toLowerCase();
-      if (v === "ok") { birthGateDone(b.iso, true, false); return; }
+      try { noteEntryData(res); } catch (eND) {}
+      if (v === "ok") {
+        birthGateDone(b.iso, true, false);
+        if (wasCorrect) toast("تم حفظ تاريخ الميلاد على حسابك.");
+        return;
+      }
       /* تحت ١٦: الحساب بيدخل، و«غريب» بس هو اللي بيتقفل */
       if (v === "blocked" || v === "retry") { birthGateDone(b.iso, false, true); return; }
       if (res.status === 400 || code === "bad_birth_date") { birthGateErr("اكتب تاريخ ميلاد صحيح."); return; }
-      birthGateDone(b.iso, yrs >= AGE_MIN, yrs < AGE_MIN);     /* السيرفر مش عارف: القاعدة المحلية */
+      /* السيرفر ما أكّدش: بنقفل الشاشة من غير أي تصريح، و«غريب» بيفضل مقفول */
+      birthGateDone(b.iso, false, false);
+      toast("تعذّر التحقق من تاريخ الميلاد الآن. «غريب» هيفضل مقفول لحد ما السيرفر يأكده.");
     }).catch(function () {
       restore();
-      birthGateDone(b.iso, yrs >= AGE_MIN, yrs < AGE_MIN);
+      birthGateDone(b.iso, false, false);
+      toast("تعذّر الاتصال للتحقق من تاريخ الميلاد. «غريب» هيفضل مقفول لحد ما يتأكد.");
     });
+  }
+
+  /* لو الشاشة اتقفلت في نفس اللحظة (سباق مع فتح الرئيسية)، بنعيد فتحها
+     عشان الحالة تبان للمستخدم بدل شاشة فاضية */
+  function strangerScreenAssert() {
+    var scr = $("strangerScreen");
+    if (!scr) return;
+    if (!strangerOpen) strangerOpen = true;
+    if (!scr.classList.contains("open")) { scr.classList.add("open"); scr.setAttribute("aria-hidden", "false"); }
+  }
+
+  /* السيرفر مش عارف: «غريب» مقفول مع إعادة محاولة واضحة */
+  function strangerRetryShow() {
+    strangerScreenAssert();
+    if (!strangerOpen) return;
+    try { window.WaneesStranger.stop(); } catch (e) {}
+    strangerState("waiting");
+    strangerPanels("retry");
+  }
+
+  function strangerRetryAgain() {
+    if (!strangerOpen) return;
+    strangerPanels("wait");
+    strangerEntryCheck().then(function (v) {
+      if (!strangerOpen) return;
+      if (v === "ok") { closeStranger(); openStranger(); return; }
+      if (v === "ask") { closeStranger(); birthGateShow(); return; }
+      if (v === "retry" || v === "blocked") { strangerAgeBlockShow(); return; }
+      strangerRetryShow();
+    }).catch(function () { strangerRetryShow(); });
   }
 
   /* «غريب» مقفول على الحساب: الشاشة اللي بتقول إن باقي التطبيق شغال */
   function strangerAgeBlockShow() {
+    strangerScreenAssert();
     if (!strangerOpen) return;
     try { window.WaneesStranger.stop(); } catch (e) {}
     strangerState("waiting");
@@ -8402,6 +8542,8 @@
       if (v === "blocked" || v === "retry") {
         ageSave({ birth: st.birth, allowed: false, blocked: true });
       }
+      /* v === "": السيرفر مش عارف (شبكة أو خطأ). مفيش تصريح هنا،
+         و«غريب» بيفضل مقفول عند فتحه لحد ما يتحقق. */
     }).catch(function () {});
   }
 
@@ -8471,8 +8613,15 @@
       if (verdict === "ok") {
         var stP = ageLoad();
         if (stP.blocked || !stP.allowed) ageSave({ birth: stP.birth, allowed: true, blocked: false });
-      } else if (ageLoad().blocked) {          /* السيرفر مش عارف + محلي مقفول */
-        strangerAgeBlockShow();
+      } else if (verdict === "ask") {
+        /* مفيش تاريخ على الحساب: «غريب» مفتوحش — بنسأل الأول */
+        try { window.WaneesStranger.stop(); } catch (e1) {}
+        closeStranger();
+        birthGateShow();
+        return;
+      } else {
+        /* السيرفر مش عارف (شبكة/خطأ) أو رد غير مفهوم: مقفول لحد ما نتحقق */
+        strangerRetryShow();
         return;
       }
     S.start({
@@ -9691,6 +9840,11 @@
     if (wbk) wbk.addEventListener("click", closeStranger);
     var blk = $("strangerAgeBlockBack");
     if (blk) blk.addEventListener("click", closeStranger);
+    /* ٢١٩: شاشة «تعذّر التحقق» — إعادة محاولة أو رجوع */
+    var rtry = $("strangerRetryBtn");
+    if (rtry) rtry.addEventListener("click", strangerRetryAgain);
+    var rback = $("strangerRetryBack");
+    if (rback) rback.addEventListener("click", closeStranger);
     var bgOk = $("birthGateOk");
     if (bgOk) bgOk.addEventListener("click", birthGateSubmit);
     var bgIn = $("birthGateInput");
@@ -10200,6 +10354,255 @@
     var back = $("profileBack");
     if (back) back.classList.add("hidden");
   }
+  /* ==========================================================
+     ٢١٨: معرّف الحساب القصير (WN-XXXXX)
+     بييجي من السيرفر في /api/me أو من الجلسة، وبنخزّنه محليًا
+     عشان يظهر حتى قبل ما الشبكة ترد. لو مش موجود، السطر بيتخبى.
+     ========================================================== */
+  var PROF_ID_KEY = "wanees_public_id";
+
+  function isEnLang() {
+    try { return !!(window.WaneesI18n && window.WaneesI18n.getLang && window.WaneesI18n.getLang() === "en"); } catch (e) { return false; }
+  }
+
+  function cachedPublicId() {
+    var v = "";
+    try { v = String(localStorage.getItem(PROF_ID_KEY) || ""); } catch (e) { v = ""; }
+    if (v) return v;
+    var s = null;
+    try { s = T.getSession ? T.getSession() : null; } catch (e) { s = null; }
+    return String((s && (s.public_id || s.publicId)) || "");
+  }
+
+  /* ٢١٨: تاريخ الميلاد اللي بنحسب منه السن — السيرفر أولًا، وبعده بوابة السن المحلية */
+  var BIRTH_KEY = "wanees_birth_date";
+
+  function currentBirthDate() {
+    var bd = "";
+    try { bd = String(localStorage.getItem(BIRTH_KEY) || ""); } catch (e) { bd = ""; }
+    if (bd) return bd;
+    try { var st = ageLoad(); bd = String((st && st.birth) || ""); } catch (e) { bd = ""; }
+    return bd;
+  }
+
+  function saveBirthDate(bd) {
+    var v = String(bd || "").trim();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) return;
+    try { localStorage.setItem(BIRTH_KEY, v); } catch (e) {}
+  }
+
+  function paintProfId(id) {
+    var row = $("profIdRow"), val = $("profIdVal"), key = $("profIdKey"), btn = $("profIdCopy");
+    if (!row || !val) return;
+    var en = isEnLang();
+    if (key) key.textContent = en ? "Your account ID" : "معرّف حسابك";
+    if (btn) btn.textContent = en ? "Copy" : "نسخ";
+    var pid = String(id || cachedPublicId() || "");
+    if (!pid) { row.classList.add("hidden"); val.textContent = "\u2014"; return; }
+    val.textContent = pid;
+    row.classList.remove("hidden");
+  }
+
+  var profIdAsked = false;
+  function loadPublicId() {
+    paintProfId();
+    if (cachedPublicId() || profIdAsked) return;
+    var base = "", sess = null;
+    try { base = T.backend ? T.backend() : ""; sess = T.getSession ? T.getSession() : null; } catch (e) { base = ""; sess = null; }
+    if (!base || !sess || !sess.token) return;
+    profIdAsked = true;
+    fetch(base + "/api/me", { headers: { Authorization: "Bearer " + sess.token } })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (j) {
+        var u = (j && (j.user || j.profile || j)) || {};
+        var pid = String(u.public_id || u.publicId || u.user_code || "");
+        /* ٢١٨: تاريخ الميلاد من السيرفر هو الحقيقة — لو صدام غيّره من اللوحة، السن بيتغيّر هنا */
+        var bd = String(u.birth_date || u.birthDate || "");
+        if (bd) { saveBirthDate(bd); try { fillProfileSummary(); } catch (e) {} }
+        /* ٢١٩: أرقام الحساب (مستوى/خبرة/لودو/عدّاد التصحيح) من نفس الرد */
+        try { noteServerUser(u); paintProfPage(); } catch (e21) {}
+        if (!pid) return;
+        try { localStorage.setItem(PROF_ID_KEY, pid); } catch (e) {}
+        paintProfId(pid);
+      })
+      .catch(function () { profIdAsked = false; });
+  }
+
+  function copyPublicId() {
+    var pid = cachedPublicId();
+    var en = isEnLang();
+    if (!pid) return;
+    var done = function () { toast(en ? ("ID copied: " + pid) : ("اتنسخ المعرّف: " + pid)); };
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(pid).then(done, done);
+        return;
+      }
+      var ta = document.createElement("textarea");
+      ta.value = pid;
+      ta.setAttribute("readonly", "");
+      ta.style.position = "fixed";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand("copy"); } catch (e) {}
+      document.body.removeChild(ta);
+      done();
+    } catch (e) { done(); }
+  }
+
+  /* ==========================================================
+     ٢١٩: صفحة الحساب — الشكل بس.
+     بتقرا الاسم والبلد والنوع من البروفايل المحلي، والصورة من
+     «اسمك وصورتك»، والرقم من اللي جابه /api/me. مفيش أي منطق
+     لعبة أو حساب اتغيّر هنا.
+     ========================================================== */
+  function openProfScreen() {
+    try { paintProfPage(); } catch (e) {}
+    var el = $("profScreen");
+    if (!el) return;
+    el.classList.add("open");
+    el.setAttribute("aria-hidden", "false");
+    try { var b = el.querySelector(".screen-body"); if (b) b.scrollTop = 0; } catch (e) {}
+  }
+
+  function closeProfScreen() {
+    var el = $("profScreen");
+    if (!el) return;
+    el.classList.remove("open");
+    el.setAttribute("aria-hidden", "true");
+  }
+
+  /* إحصائيات لودو — لسه مفيش مصدر بيحفظها، فبنعرض «—» لحد ما يبقى فيه */
+  /* ٢١٩: إحصائيات لودو من الحساب على السيرفر — مفيش عدّاد محلي */
+  function ludoStatsNow() {
+    var c = statsCache();
+    var games = numOrNull(c.games), wins = numOrNull(c.wins);
+    if (games === null && wins === null) return null;
+    games = games || 0; wins = wins || 0;
+    return { games: games, wins: wins, rate: games > 0 ? Math.round((wins / games) * 100) : 0 };
+  }
+
+  function paintProfPage() {
+    var en = isEnLang();
+    var p = null;
+    try { p = loadProfile(); } catch (e) { p = null; }
+    var name = String((p && p.name) || "").trim();
+
+    if ($("p3Name")) $("p3Name").textContent = name || (en ? "No name" : "بدون اسم");
+    var cc = String((p && p.country) || "");
+    if ($("p3Country")) {
+      $("p3Country").textContent = cc
+        ? ((en ? enCountryName(cc) : (countryName(cc) || cc)) || cc)
+        : (en ? "Not set" : "غير محدد");
+    }
+    if ($("p3Gender")) {
+      $("p3Gender").textContent = (p && p.gender)
+        ? (p.gender === "female" ? (en ? "Female" : "أنثى") : (en ? "Male" : "ذكر"))
+        : (en ? "Not set" : "غير محدد");
+    }
+
+    var pid = cachedPublicId();
+    if ($("p3Id")) $("p3Id").textContent = pid || "\u2014";
+
+    /* الصورة: من «اسمك وصورتك» أو من البروفايل */
+    var photo = "";
+    try {
+      var pl = loadPeople();
+      photo = String((pl && pl.me && pl.me.photo) || (p && p.photo) || "");
+    } catch (e) { photo = ""; }
+    var img = $("p3AvaImg"), letter = $("p3AvaLetter");
+    if (img && letter) {
+      if (photo) {
+        img.src = photo;
+        img.classList.remove("hidden");
+        letter.classList.add("hidden");
+      } else {
+        img.classList.add("hidden");
+        try { img.removeAttribute("src"); } catch (e) {}
+        letter.classList.remove("hidden");
+        letter.textContent = name ? name.charAt(0) : "و";
+      }
+    }
+
+    /* لودو */
+    var st = ludoStatsNow();
+    if ($("p3Games")) $("p3Games").textContent = st ? String(st.games) : "\u2014";
+    if ($("p3Win")) $("p3Win").textContent = st ? (st.rate + "%") : "\u2014";
+
+    /* المستوى والخبرة: من السيرفر بس — ولو مش واصل، «—» من غير اختراع رقم */
+    var xp = null;
+    var cst = statsCache();
+    if (numOrNull(cst.level) !== null) {
+      var lvN = numOrNull(cst.level) || 1;
+      var xpCur = numOrNull(cst.xp) || 0;
+      var xpNx = numOrNull(cst.xpNext) || 0;
+      xp = { level: lvN, xp: xpCur, next: xpNx, pct: xpNx > 0 ? Math.round((xpCur / xpNx) * 100) : 0 };
+    }
+    if ($("p3Lvl")) $("p3Lvl").textContent = xp ? String(xp.level || 1) : "\u2014";
+    if ($("p3XpFill")) {
+      $("p3XpFill").style.display = xp ? "" : "none";
+      $("p3XpFill").style.width = xp ? Math.max(2, Math.min(100, Number(xp.pct || 0))) + "%" : "0%";
+    }
+    if ($("p3XpTxt")) $("p3XpTxt").textContent = xp ? (Number(xp.xp || 0) + " / " + Number(xp.next || 0)) : (en ? "No experience recorded yet" : "لا توجد خبرة مسجّلة بعد");
+
+    /* ٢١٩: تصحيح تاريخ الميلاد — ٣ مرات على الحساب، والعدّاد من السيرفر */
+    if ($("p3BirthVal")) $("p3BirthVal").textContent = currentBirthDate() || "\u2014";
+    var left = numOrNull(statsCache().editsLeft);
+    if ($("p3BirthFix")) {
+      $("p3BirthFix").classList.toggle("hidden", left !== null && left <= 0);
+    }
+    if ($("p3BirthNote")) {
+      if (left === null) { $("p3BirthNote").textContent = ""; $("p3BirthNote").classList.add("hidden"); }
+      else {
+        $("p3BirthNote").classList.remove("hidden");
+        $("p3BirthNote").textContent = left <= 0
+          ? (en ? "Corrections used up. Contact support." : "خلصت مرات التصحيح. التعديل بقى عن طريق الدعم.")
+          : (en ? (left === 1 ? "1 correction left" : left + " corrections left")
+                : (left === 1 ? "باقي محاولة تصحيح واحدة" : "باقي " + left + " محاولات تصحيح"));
+      }
+    }
+
+    /* الشارات: بتتفتح من الإحصائيات لما يبقى فيه مصدر حقيقي */
+    var badges = document.querySelectorAll("#p3Badges .p3-badge");
+    Array.prototype.forEach.call(badges, function (b) {
+      var k = b.getAttribute("data-badge");
+      var on = false;
+      if (st) {
+        if (k === "first") on = st.games >= 1;
+        else if (k === "ten") on = st.games >= 10;
+        else if (k === "vip") on = false;
+      }
+      b.classList.toggle("locked", !on);
+    });
+  }
+
+  /* ٢١٩: مداخل صفحة الحساب — دايرة الصورة فوق يمين، وزرار تصحيح تاريخ الميلاد */
+  function bindProfileEntries() {
+    var av = $("avatarBtn");
+    if (av && av.getAttribute("data-prof-entry") !== "1") {
+      av.setAttribute("data-prof-entry", "1");
+      av.addEventListener("click", function (e) {
+        e.preventDefault();
+        e.stopPropagation();
+        openProfScreen();
+      }, true);
+    }
+    var fix = $("p3BirthFix");
+    if (fix && fix.getAttribute("data-bind") !== "1") {
+      fix.setAttribute("data-bind", "1");
+      fix.addEventListener("click", function (e) {
+        e.preventDefault();
+        birthGateShow("correct");
+      });
+    }
+  }
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", bindProfileEntries);
+  } else {
+    bindProfileEntries();
+  }
+
   function fillProfileSummary() {
     var el = $("profileSummary");
     if (!el) return;
@@ -10212,7 +10615,11 @@
     var bits = [];
     if (p.name) bits.push(p.name);
     if (p.gender) bits.push(p.gender === "female" ? (en ? "Female" : "أنثى") : (en ? "Male" : "ذكر"));
-    if (p.age) bits.push(en ? String(p.age) : (p.age + " سنة"));
+    /* ٢١٨: السن بيتحسب من تاريخ الميلاد (السيرفر/البوابة) — مش من رقم قديم متخزّن */
+    var bdNow = currentBirthDate();
+    var yrsNow = bdNow ? ageYears(bdNow) : -1;
+    var ageShown = (yrsNow >= 0 && yrsNow <= 120) ? yrsNow : p.age;
+    if (ageShown) bits.push(en ? String(ageShown) : (ageShown + " سنة"));
     if (p.country) bits.push(flagOf(p.country) + " " + (en ? enCountryName(p.country) : (countryName(p.country) || p.country)));
     var line = bits.length ? bits.join(" · ") : (en ? "No details yet." : "لا توجد بيانات بعد.");
     /* شارة VIP جنب البيانات — نفس بوابة الهيدر بالظبط: غير المشترك مفيش شارة خالص */
@@ -10221,6 +10628,7 @@
     } else {
       el.textContent = line;
     }
+    try { loadPublicId(); } catch (e) {}
   }
 
   /* اسم البلد بالإنجليزي من نفس كود البلد */
@@ -10554,6 +10962,12 @@
 
   function phoneAuthReset() {
     if (phoneAuthState.timer) { clearInterval(phoneAuthState.timer); phoneAuthState.timer = null; }
+    try { phoneAuthWaStop(); } catch (e0) {}
+    phoneAuthState.waCode = "";
+    var waBox = $("phoneWaSend"), waForm = $("phoneVerifyForm"), waResend = $("phoneResendButton");
+    if (waBox) waBox.hidden = true;
+    if (waForm) waForm.hidden = false;
+    if (waResend) waResend.hidden = false;
     phoneAuthState.phone = "";
     phoneAuthState.busy = false;
     phoneAuthState.resendUntil = 0;
@@ -10615,6 +11029,65 @@
     });
   }
 
+  function phoneAuthGet(path) {
+    var base = T.backend();
+    if (!base) return Promise.reject({ status: 0, code: "no-backend" });
+    return fetch(base + path, { headers: { Authorization: "Bearer " + ((T.getSession && T.getSession() && T.getSession().token) || "") } })
+      .then(function (res) {
+        return res.json().catch(function () { return {}; }).then(function (payload) {
+          if (!res.ok) throw { status: res.status, code: String(payload.error || ""), payload: payload };
+          return payload;
+        });
+      });
+  }
+
+  /* ٢١٩: الباب الشغال للتسجيل — المستخدم هو اللي يبعت الرمز لرقم ونيس،
+     وإحنا بنستنى الرد على /api/auth/wa/status?code= */
+  function phoneAuthWaSend(waLink, code) {
+    var box = $("phoneWaSend"), form = $("phoneVerifyForm"), resend = $("phoneResendButton");
+    if (form) form.hidden = true;
+    if (resend) resend.hidden = true;
+    if (box) box.hidden = false;
+    var a = $("phoneWaLink");
+    if (a && waLink) a.setAttribute("href", waLink);
+    phoneAuthState.waCode = String(code || "");
+    var wait = $("phoneWaWait");
+    if (wait) wait.textContent = T18("بانتظار الرسالة…");
+  }
+
+  function phoneAuthWaStop() {
+    if (phoneAuthState.waTimer) { clearInterval(phoneAuthState.waTimer); phoneAuthState.waTimer = null; }
+  }
+
+  function phoneAuthWaPoll(seconds) {
+    phoneAuthWaStop();
+    var code = phoneAuthState.waCode || "";
+    if (!code) return;
+    var deadline = Date.now() + (Math.max(60, Number(seconds) || 600) * 1000);
+    var wait = $("phoneWaWait");
+    phoneAuthState.waTimer = setInterval(function () {
+      if (Date.now() > deadline) {
+        phoneAuthWaStop();
+        if (wait) wait.textContent = T18("انتهت مهلة الانتظار. أعد المحاولة.");
+        return;
+      }
+      phoneAuthGet("/api/auth/wa/status?code=" + encodeURIComponent(code)).then(function (j) {
+        if (!j) return;
+        if (j.token) { phoneAuthWaStop(); phoneAuthComplete(j); return; }
+        if (j.status === "expired" || j.error === "expired") {
+          phoneAuthWaStop();
+          if (wait) wait.textContent = T18("انتهت مهلة الانتظار. أعد المحاولة.");
+        }
+      }).catch(function (err) {
+        var c = String((err && err.code) || "");
+        if (c === "expired" || c === "not_found") {
+          phoneAuthWaStop();
+          if (wait) wait.textContent = T18("انتهت مهلة الانتظار. أعد المحاولة.");
+        }
+      });
+    }, 3000);
+  }
+
   function phoneAuthErrorText(err) {
     var payload = (err && err.payload) || {};
     var code = String((err && err.code) || payload.error || "").toLowerCase();
@@ -10657,12 +11130,32 @@
     if (btn) { btn.disabled = true; btn.textContent = T18("جارٍ إرسال الرمز…"); }
     phoneAuthMessage("", false);
     phoneAuthLock(true);
-    phoneAuthRequest("/api/auth/wa/otp/start", { phone: phone, lang: (function () { try { return (window.WaneesI18n && window.WaneesI18n.getLang && window.WaneesI18n.getLang()) === "en" ? "en" : "ar"; } catch (e) { return "ar"; } })() }).then(function (result) {
+    var lang = (function () { try { return (window.WaneesI18n && window.WaneesI18n.getLang && window.WaneesI18n.getLang()) === "en" ? "en" : "ar"; } catch (e) { return "ar"; } })();
+    phoneAuthRequest("/api/auth/wa/start", { phone: phone, lang: lang }).then(function (result) {
       if (requestId !== phoneAuthState.requestId) return;
       phoneAuthSetStep("code");
+      /* المسار الشغال: لينك واتساب + رمز، وبعدها استعلام لحد ما الحساب يتعمل */
+      if (result && (result.wa_link || result.code)) {
+        phoneAuthWaSend(result.wa_link || ("https://wa.me/?text=" + encodeURIComponent(result.code || "")), result.code);
+        phoneAuthWaPoll(result.expires_in);
+        return;
+      }
+      /* سيرفر قديم: نرجع لكتابة الرمز */
       var code = $("phoneCode");
       if (code) { code.value = ""; setTimeout(function () { try { code.focus(); } catch (e) {} }, 100); }
-      phoneAuthCountdown(Number(result.expires_in) || 300);
+      phoneAuthCountdown(Number(result && result.expires_in) || 300);
+    }).catch(function (err) {
+      /* لو المسار الجديد مش موجود على السيرفر، منكسرش الشاشة */
+      if (err && err.status === 404) {
+        return phoneAuthRequest("/api/auth/wa/otp/start", { phone: phone, lang: lang }).then(function (result) {
+          if (requestId !== phoneAuthState.requestId) return;
+          phoneAuthSetStep("code");
+          var code = $("phoneCode");
+          if (code) { code.value = ""; setTimeout(function () { try { code.focus(); } catch (e) {} }, 100); }
+          phoneAuthCountdown(Number(result && result.expires_in) || 300);
+        });
+      }
+      throw err;
     }).catch(function (err) {
       if (requestId !== phoneAuthState.requestId) return;
       phoneAuthMessage(phoneAuthErrorText(err), true);
