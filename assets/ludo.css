@@ -405,8 +405,8 @@
 
 /* ---------- المايك ---------- */
 #ludoScreen .ludo-mic{
-  width:58px;
-  height:58px;
+  width:46px;
+  height:46px;
   border-radius:50%;
   border:1px solid rgba(243,173,84,.42);
   background:rgba(255,255,255,.05);
@@ -418,7 +418,7 @@
   -webkit-tap-highlight-color:transparent;
   transition:transform .12s ease, background .25s, box-shadow .25s, color .25s;
 }
-#ludoScreen .ludo-mic svg{width:25px;height:25px}
+#ludoScreen .ludo-mic svg{width:21px;height:21px}
 #ludoScreen .ludo-mic:active{transform:scale(.94)}
 /* بيسمع */
 #ludoScreen .ludo-mic.rec{
@@ -466,19 +466,42 @@
 #ludoScreen .ludo-report:active{opacity:.7}
 
 /* ---------- أدوات ---------- */
-#ludoScreen .ludo-tools{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
-#ludoScreen .ludo-tool{
-  border:1px solid rgba(255,255,255,.10);
-  background:rgba(255,255,255,.04);
-  color:var(--muted,#B3ADA4);
-  font-family:inherit;
-  font-size:11.5px;
-  padding:7px 13px;
-  border-radius:999px;
+/* ---------- الصف السفلي: أزرار دائرية + خانة الكتابة ---------- */
+#ludoScreen .ludo-bottom{
+  display:flex;
+  flex-direction:column;
+  gap:8px;
+  width:100%;
+  margin-top:10px;
+}
+#ludoScreen .ludo-actions{
+  display:flex;
+  gap:10px;
+  direction:ltr;              /* الترتيب: مايك، إيموجي، محادثة من الشمال */
+  justify-content:flex-start;
+}
+#ludoScreen .ludo-fab{
+  width:46px;
+  height:46px;
+  border-radius:50%;
+  border:1px solid rgba(243,173,84,.42);
+  background:rgba(255,255,255,.05);
+  color:var(--amber,#F3AD54);
+  display:flex;
+  align-items:center;
+  justify-content:center;
   cursor:pointer;
   -webkit-tap-highlight-color:transparent;
+  transition:transform .12s, background .18s;
 }
-#ludoScreen .ludo-tool:active{opacity:.7}
+#ludoScreen .ludo-fab svg{width:21px;height:21px}
+#ludoScreen .ludo-fab:active{transform:scale(.94)}
+#ludoScreen .ludo-fab.open{
+  background:linear-gradient(180deg,#FFD696,#F3AD54);
+  color:#17172C;
+  border-color:transparent;
+}
+#ludoScreen .ludo-x{font-size:22px;line-height:1;font-weight:600}
 
 #ludoScreen .ludo-hint{
   margin:0;
@@ -933,3 +956,126 @@
   pointer-events:none;
   z-index:81;
 }
+
+/* ---------- البانل العايم (تفاعلات + ستيكرات) ---------- */
+#ludoScreen .ludo-float{
+  position:absolute;
+  left:10px;
+  right:10px;
+  bottom:104px;
+  z-index:66;
+  background:rgba(22,22,40,.98);
+  border:1px solid rgba(243,173,84,.3);
+  border-radius:20px;
+  box-shadow:0 16px 36px rgba(0,0,0,.55);
+  padding:10px 12px 12px;
+  display:flex;
+  flex-direction:column;
+  gap:10px;
+  max-height:52vh;
+}
+#ludoScreen .ludo-float.hidden{display:none}
+#ludoScreen .ludo-float-head{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:10px;
+}
+#ludoScreen .ludo-tabs{display:flex;gap:6px}
+#ludoScreen .ludo-tab{
+  border:1px solid rgba(255,255,255,.12);
+  background:transparent;
+  color:rgba(247,241,230,.62);
+  font-family:inherit;
+  font-size:12px;
+  padding:6px 12px;
+  border-radius:999px;
+  cursor:pointer;
+}
+#ludoScreen .ludo-tab.on{
+  background:rgba(243,173,84,.18);
+  border-color:rgba(243,173,84,.5);
+  color:#F3AD54;
+  font-weight:600;
+}
+#ludoScreen .ludo-float-x{
+  width:30px;height:30px;
+  border-radius:50%;
+  border:1px solid rgba(255,255,255,.14);
+  background:rgba(255,255,255,.06);
+  color:#f7f1e6;
+  font-size:18px;
+  line-height:1;
+  cursor:pointer;
+}
+#ludoScreen .ludo-react-grid{
+  display:grid;
+  grid-template-columns:repeat(6,1fr);
+  gap:6px;
+  overflow-y:auto;
+}
+#ludoScreen .ludo-react-grid.hidden{display:none}
+#ludoScreen .ludo-react-grid .ludo-react{
+  font-size:26px;
+  padding:6px 0;
+  border-radius:12px;
+  background:rgba(255,255,255,.05);
+}
+#ludoScreen .ludo-sticker-grid{
+  display:grid;
+  grid-template-columns:repeat(5,1fr);
+  gap:6px;
+  overflow-y:auto;
+}
+#ludoScreen .ludo-sticker-grid.hidden{display:none}
+
+/* ---------- شاشة النهاية ---------- */
+#ludoScreen .ludo-crown{
+  display:flex;
+  justify-content:center;
+  filter:drop-shadow(0 8px 16px rgba(243,173,84,.35));
+}
+#ludoScreen .ludo-crown svg{width:78px;height:54px}
+#ludoScreen .ludo-crown.silver{filter:grayscale(.85) brightness(.95);opacity:.9}
+#ludoScreen .ludo-ribbon{
+  margin:2px auto 10px;
+  padding:8px 24px;
+  border-radius:12px;
+  background:linear-gradient(180deg,#FFD696,#E8A445);
+  border:1px solid rgba(255,240,214,.7);
+  box-shadow:0 8px 18px rgba(0,0,0,.45);
+  text-align:center;
+}
+#ludoScreen .ludo-ribbon span{
+  font-size:17px;
+  font-weight:800;
+  color:#241704;
+}
+#ludoScreen .ludo-ranks{display:flex;flex-direction:column;gap:8px;width:100%}
+#ludoScreen .ludo-rank{
+  display:flex;
+  align-items:center;
+  gap:10px;
+  padding:8px 12px;
+  border-radius:12px;
+  font-size:13px;
+}
+#ludoScreen .ludo-rank.gold{
+  background:linear-gradient(90deg,rgba(243,173,84,.9),rgba(243,173,84,.55));
+  color:#22160A;
+}
+#ludoScreen .ludo-rank.teal{
+  background:rgba(46,160,140,.28);
+  border:1px solid rgba(46,160,140,.4);
+  color:#EAF7F3;
+}
+#ludoScreen .ludo-rank-pos{
+  width:20px;height:20px;
+  display:grid;place-items:center;
+  border-radius:50%;
+  background:rgba(0,0,0,.25);
+  font-size:11px;
+}
+#ludoScreen .ludo-rank-face{width:26px;height:26px;border-radius:50%;object-fit:cover;background:#111}
+#ludoScreen .ludo-rank-name{flex:1 1 auto;font-weight:600}
+#ludoScreen .ludo-rank-score{font-variant-numeric:tabular-nums;opacity:.9}

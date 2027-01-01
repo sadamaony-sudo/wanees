@@ -392,7 +392,8 @@
     noSession: ["المحادثة تحتاج حسابًا مرتبطًا. سجّل الدخول من الإعدادات.", "Talking needs a linked account. Sign in from Settings."],
     gear: ["الإعدادات", "Settings"],
     newGameBtn: ["لعبة جديدة", "New game"],
-    exitGame: ["خروج من اللعبة", "Exit the game"],
+    playAgain: ["العب مرة أخرى", "Play again"],
+    exitGame: ["خروج", "Exit"],
     audioHelp: ["مشاكل الصوت", "Audio problems"],
     logout: ["الخروج من الجيم", "Exit the game"],
     close: ["إغلاق", "Close"],
@@ -645,10 +646,32 @@
             '<div class="ludo-center" id="ludoCenter"></div>' +
             '<div class="ludo-tokens" id="ludoTokens"></div>' +
             '<div class="ludo-over hidden" id="ludoOver">' +
-              '<p id="ludoOverText"></p>' +
+              '<div class="ludo-crown" id="ludoCrown">' +
+                '<svg viewBox="0 0 64 44" aria-hidden="true">' +
+                  '<path d="M4 40h56l-5-26-13 10L32 4 22 24 9 14z" fill="url(#ludoCrownGrad)" stroke="#C98A2E" stroke-width="2" stroke-linejoin="round"/>' +
+                  '<defs><linearGradient id="ludoCrownGrad" x1="0" y1="0" x2="0" y2="1">' +
+                    '<stop offset="0" stop-color="#FFE1A8"/><stop offset="1" stop-color="#E8A445"/>' +
+                  '</linearGradient></defs>' +
+                '</svg>' +
+              '</div>' +
+              '<div class="ludo-ribbon"><span id="ludoOverText"></span></div>' +
+              '<div class="ludo-ranks">' +
+                '<div class="ludo-rank gold">' +
+                  '<b class="ludo-rank-pos">١</b>' +
+                  '<img class="ludo-rank-face" id="ludoRankFace1" alt="">' +
+                  '<span class="ludo-rank-name" id="ludoRankName1"></span>' +
+                  '<span class="ludo-rank-score" id="ludoRankScore1"></span>' +
+                '</div>' +
+                '<div class="ludo-rank teal">' +
+                  '<b class="ludo-rank-pos">٢</b>' +
+                  '<img class="ludo-rank-face" id="ludoRankFace2" alt="">' +
+                  '<span class="ludo-rank-name" id="ludoRankName2"></span>' +
+                  '<span class="ludo-rank-score" id="ludoRankScore2"></span>' +
+                '</div>' +
+              '</div>' +
               '<p class="ludo-over-sub" id="ludoOverSub"></p>' +
-              '<button class="ludo-btn" id="ludoOverNew" type="button">لعبة جديدة</button>' +
-              '<button class="ludo-btn ghost" id="ludoOverExit" type="button">خروج من اللعبة</button>' +
+              '<button class="ludo-btn" id="ludoOverNew" type="button">العب مرة أخرى</button>' +
+              '<button class="ludo-btn ghost" id="ludoOverExit" type="button">خروج</button>' +
             '</div>' +
           '</div>' +
           '<div class="ludo-panel ludo-panel-p" id="ludoPanelP">' +
@@ -663,27 +686,45 @@
               '<span class="ludo-q" id="ludoQP">؟</span>' +
             '</button>' +
           '</div>' +
-          '<div class="ludo-compose" id="ludoCompose">' +
-            '<input class="ludo-text-in" id="ludoTextIn" type="text" maxlength="200" autocomplete="off" enterkeyhint="send">' +
-            '<button class="ludo-send" id="ludoSendBtn" type="button">' +
-              '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
-                '<path d="M4 12h13"/><path d="m12 6 6 6-6 6"/>' +
-              '</svg>' +
-            '</button>' +
-            '<button class="ludo-mode" id="ludoModeBtn" type="button"></button>' +
-            '<button class="ludo-mic" id="ludoMic" type="button">' +
-              '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
-                '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0"/><path d="M12 18v3"/>' +
-              '</svg>' +
-            '</button>' +
+          '<div class="ludo-bottom" id="ludoBottom">' +
+            '<div class="ludo-compose" id="ludoCompose">' +
+              '<input class="ludo-text-in" id="ludoTextIn" type="text" maxlength="200" autocomplete="off" enterkeyhint="send">' +
+              '<button class="ludo-send" id="ludoSendBtn" type="button">' +
+                '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+                  '<path d="M4 12h13"/><path d="m12 6 6 6-6 6"/>' +
+                '</svg>' +
+              '</button>' +
+              '<button class="ludo-mode" id="ludoModeBtn" type="button"></button>' +
+            '</div>' +
           '</div>' +
-          '<div class="ludo-tools">' +
-            '<button class="ludo-tool" id="ludoChatBtn" type="button">المحادثة</button>' +
-            '<button class="ludo-tool" id="ludoStickerBtn" type="button">ستيكرات</button>' +
-            '<button class="ludo-tool" id="ludoReactBtn" type="button">تفاعلات</button>' +
-            '<button class="ludo-tool" id="ludoAudioBtn" type="button">مشاكل الصوت</button>' +
+            '<div class="ludo-actions">' +
+              '<button class="ludo-fab" id="ludoMic" type="button">' +
+                '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+                  '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0"/><path d="M12 18v3"/>' +
+                '</svg>' +
+              '</button>' +
+              '<button class="ludo-fab" id="ludoEmojiBtn" type="button">' +
+                '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+                  '<circle cx="12" cy="12" r="8.5"/><path d="M8.5 14.5a4.5 4.5 0 0 0 7 0"/><circle cx="9" cy="10" r="1" fill="currentColor" stroke="none"/><circle cx="15" cy="10" r="1" fill="currentColor" stroke="none"/>' +
+                '</svg>' +
+              '</button>' +
+              '<button class="ludo-fab" id="ludoChatBtn" type="button">' +
+                '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+                  '<path d="M20 12a7.5 7.5 0 0 1-11 6.6L4.5 20l1.4-4.2A7.5 7.5 0 1 1 20 12z"/>' +
+                '</svg>' +
+              '</button>' +
+            '</div>' +
+          '<div class="ludo-float hidden" id="ludoEmojiPanel">' +
+            '<div class="ludo-float-head">' +
+              '<div class="ludo-tabs">' +
+                '<button class="ludo-tab on" id="ludoTabReact" type="button">تفاعلات</button>' +
+                '<button class="ludo-tab" id="ludoTabStick" type="button">ستيكرات</button>' +
+              '</div>' +
+              '<button class="ludo-float-x" id="ludoFloatClose" type="button" aria-label="إغلاق">×</button>' +
+            '</div>' +
+            '<div class="ludo-react-grid" id="ludoReactRow"></div>' +
+            '<div class="ludo-sticker-grid hidden" id="ludoStickerGrid"></div>' +
           '</div>' +
-          '<div class="ludo-react-row hidden" id="ludoReactRow"></div>' +
           '<p class="ludo-hint" id="ludoHint"></p>' +
           '<p class="ludo-say hidden" id="ludoSay"></p>' +
         '</div>' +
@@ -729,12 +770,6 @@
           '<button class="ludo-sheet-btn ghost" id="ludoReportClose" type="button">إغلاق</button>' +
         '</div>' +
       '</div>' +
-      '<div class="ludo-stickers hidden" id="ludoStickers">' +
-        '<div class="ludo-sticker-head">' +
-          '<span id="ludoStickerTitle">ستيكرات</span>' +
-          '<button id="ludoStickerClose" type="button" aria-label="إغلاق">×</button>' +
-        '</div>' +
-        '<div class="ludo-sticker-grid" id="ludoStickerGrid"></div>' +
       '</div>';
 
     document.body.appendChild(sec);
@@ -755,7 +790,13 @@
     els.mic = sec.querySelector("#ludoMic");
     els.textIn = sec.querySelector("#ludoTextIn");
     els.compose = sec.querySelector("#ludoCompose");
+    els.bottom = sec.querySelector("#ludoBottom");
     els.chatBtn = sec.querySelector("#ludoChatBtn");
+    els.emojiBtn = sec.querySelector("#ludoEmojiBtn");
+    els.emojiPanel = sec.querySelector("#ludoEmojiPanel");
+    els.floatClose = sec.querySelector("#ludoFloatClose");
+    els.tabReact = sec.querySelector("#ludoTabReact");
+    els.tabStick = sec.querySelector("#ludoTabStick");
     els.chatSheet = sec.querySelector("#ludoChatSheet");
     els.chatList = sec.querySelector("#ludoChatList");
     els.chatSlot = sec.querySelector("#ludoChatSlot");
@@ -776,7 +817,6 @@
     els.faceC = sec.querySelector("#ludoFaceC");
     els.noiseBtn = sec.querySelector("#ludoNoiseBtn");
     els.noiseHint = sec.querySelector("#ludoNoiseHint");
-    els.reactBtn = sec.querySelector("#ludoReactBtn");
     els.reactRow = sec.querySelector("#ludoReactRow");
     els.nameP = sec.querySelector("#ludoNameP");
     els.nameC = sec.querySelector("#ludoNameC");
@@ -787,6 +827,13 @@
     els.over = sec.querySelector("#ludoOver");
     els.overText = sec.querySelector("#ludoOverText");
     els.overSub = sec.querySelector("#ludoOverSub");
+    els.rankFace1 = sec.querySelector("#ludoRankFace1");
+    els.rankFace2 = sec.querySelector("#ludoRankFace2");
+    els.rankName1 = sec.querySelector("#ludoRankName1");
+    els.rankName2 = sec.querySelector("#ludoRankName2");
+    els.rankScore1 = sec.querySelector("#ludoRankScore1");
+    els.rankScore2 = sec.querySelector("#ludoRankScore2");
+    els.crown = sec.querySelector("#ludoCrown");
     els.overNew = sec.querySelector("#ludoOverNew");
     els.overExit = sec.querySelector("#ludoOverExit");
     els.title = sec.querySelector("#ludoTitle");
@@ -795,7 +842,6 @@
     els.sheet = sec.querySelector("#ludoSheet");
     els.sheetTitle = sec.querySelector("#ludoSheetTitle");
     els.newBtn = sec.querySelector("#ludoNewBtn");
-    els.audioBtn = sec.querySelector("#ludoAudioBtn");
     els.audioBtn2 = sec.querySelector("#ludoAudioBtn2");
     els.audioSheet = sec.querySelector("#ludoAudioSheet");
     els.audioTitle = sec.querySelector("#ludoAudioTitle");
@@ -810,11 +856,7 @@
     els.reportMsg = sec.querySelector("#ludoReportMsg");
     els.reportSend = sec.querySelector("#ludoReportSend");
     els.reportClose = sec.querySelector("#ludoReportClose");
-    els.stickerBtn = sec.querySelector("#ludoStickerBtn");
-    els.stickerPanel = sec.querySelector("#ludoStickers");
     els.stickerGrid = sec.querySelector("#ludoStickerGrid");
-    els.stickerClose = sec.querySelector("#ludoStickerClose");
-    els.stickerTitle = sec.querySelector("#ludoStickerTitle");
 
     /* النرد: ٩ نقط لكل واحد */
     var pips = "", i;
@@ -854,22 +896,17 @@
     });
     els.sheetClose.addEventListener("click", closeSheets);
     els.newBtn.addEventListener("click", function () { closeSheets(); startNew(); });
-    els.audioBtn.addEventListener("click", function () { openSheet("audio"); });
     els.audioBtn2.addEventListener("click", function () { openSheet("audio"); });
     els.audioClose.addEventListener("click", closeSheets);
     els.logoutBtn.addEventListener("click", doLogout);
     els.reportBtn.addEventListener("click", function () { openSheet("report"); });
     els.reportClose.addEventListener("click", closeSheets);
     els.reportSend.addEventListener("click", sendReport);
-    els.stickerBtn.addEventListener("click", toggleStickers);
-    els.reactBtn.addEventListener("click", function () {
-      var show = els.reactRow.classList.contains("hidden");
-      els.reactRow.classList.toggle("hidden", !show);
-      if (els.stickerPanel) els.stickerPanel.classList.add("hidden");
-      if (show) placeReactRow();
-    });
+    els.emojiBtn.addEventListener("click", function () { toggleEmoji("react"); });
+    els.floatClose.addEventListener("click", function () { closeEmoji(); });
+    els.tabReact.addEventListener("click", function () { showEmojiTab("react"); });
+    els.tabStick.addEventListener("click", function () { showEmojiTab("stick"); });
     els.noiseBtn.addEventListener("click", toggleNoise);
-    els.stickerClose.addEventListener("click", function () { els.stickerPanel.classList.add("hidden"); });
     els.stickerGrid.addEventListener("click", function (ev) {
       var cell = ev.target && ev.target.closest ? ev.target.closest("[data-sticker]") : null;
       if (!cell) return;
@@ -892,16 +929,16 @@
     els.reportBtn.setAttribute("aria-label", T("report"));
     var rt = els.reportBtn.querySelector("span");
     if (rt) rt.textContent = T("report");
-    els.overNew.textContent = T("newGameBtn");
+    els.overNew.textContent = T("playAgain");
     els.overExit.textContent = T("exitGame");
     els.sheetTitle.textContent = T("gear");
     els.newBtn.textContent = T("newGameBtn");
-    els.audioBtn.textContent = T("audioHelp");
-    els.reactBtn.textContent = T("reactions");
     paintNoise();
     paintMode();
     paintSpeed();
-    if (els.chatBtn) els.chatBtn.textContent = T("chat");
+    if (els.tabReact) els.tabReact.textContent = T("reactions");
+    if (els.tabStick) els.tabStick.textContent = T("stickers");
+    if (els.emojiBtn) els.emojiBtn.setAttribute("aria-label", T("reactions"));
     if (els.chatTitle) els.chatTitle.textContent = T("chat");
     renderChat();
     if (els.speedTitle) els.speedTitle.textContent = T("speedTitle");
@@ -919,8 +956,6 @@
     els.reportBox.setAttribute("placeholder", T("reportPh"));
     els.reportSend.textContent = T("reportSend");
     els.reportClose.textContent = T("close");
-    els.stickerBtn.textContent = T("stickers");
-    els.stickerTitle.textContent = T("stickers");
     if (els.qP) els.qP.textContent = lang === "en" ? "?" : "؟";
     if (els.qC) els.qC.textContent = lang === "en" ? "?" : "؟";
     paintProfiles();
@@ -1443,20 +1478,44 @@
   /* ---------- التفاعلات ---------- */
   var REACTIONS = ["🌹", "❤️", "😂", "👍", "😮", "🔥", "🥚", "🔨", "🍅", "🥾", "💣", "🧦"];
 
-  /* الشريط بيتحط فوق زرار «تفاعلات» نفسه عشان يبان دايمًا مهما كان التمرير */
-  function placeReactRow() {
-    if (!els.reactRow || !els.reactBtn) return;
-    if (els.reactRow.parentNode !== els.sec) els.sec.appendChild(els.reactRow);
-    var ref = (els.compose && els.compose.getBoundingClientRect().height) ? els.compose : els.reactBtn;
-    var r = ref.getBoundingClientRect();
-    var h = window.innerHeight || 640;
-    var bottom = Math.max(12, h - r.top + 8);
-    els.reactRow.style.position = "fixed";
-    els.reactRow.style.left = "8px";
-    els.reactRow.style.right = "8px";
-    els.reactRow.style.bottom = bottom + "px";
-    els.reactRow.style.zIndex = "66";
-    els.reactRow.style.transform = "none";
+  /* البانل العايم: تفاعلات + ستيكرات في مكان واحد فوق صف الأزرار */
+  function showEmojiTab(tab) {
+    var stick = tab === "stick";
+    if (els.reactRow) els.reactRow.classList.toggle("hidden", stick);
+    if (els.stickerGrid) els.stickerGrid.classList.toggle("hidden", !stick);
+    if (els.tabReact) els.tabReact.classList.toggle("on", !stick);
+    if (els.tabStick) els.tabStick.classList.toggle("on", stick);
+    if (stick) buildStickerGrid();
+  }
+
+  function closeEmoji() {
+    if (els.emojiPanel) els.emojiPanel.classList.add("hidden");
+    if (els.emojiBtn) {
+      els.emojiBtn.classList.remove("open");
+      els.emojiBtn.innerHTML =
+        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+          '<circle cx="12" cy="12" r="8.5"/><path d="M8.5 14.5a4.5 4.5 0 0 0 7 0"/><circle cx="9" cy="10" r="1" fill="currentColor" stroke="none"/><circle cx="15" cy="10" r="1" fill="currentColor" stroke="none"/>' +
+        '</svg>';
+    }
+  }
+
+  function toggleEmoji(tab) {
+    if (!els.emojiPanel) return;
+    var isHidden = els.emojiPanel.classList.contains("hidden");
+    if (!isHidden) { closeEmoji(); return; }
+    closeSheets();
+    els.emojiPanel.classList.remove("hidden");
+    showEmojiTab(tab || "react");
+    if (els.bottom) {
+      var r = els.bottom.getBoundingClientRect();
+      var h = window.innerHeight || 640;
+      els.emojiPanel.style.bottom = Math.max(12, h - r.top + 8) + "px";
+      els.emojiPanel.style.maxHeight = Math.max(180, r.top - 90) + "px";
+    }
+    if (els.emojiBtn) {
+      els.emojiBtn.classList.add("open");
+      els.emojiBtn.innerHTML = '<span class="ludo-x">×</span>';
+    }
   }
 
   function buildReactions() {
@@ -1467,7 +1526,7 @@
     els.reactRow.addEventListener("click", function (ev) {
       var b = ev.target && ev.target.closest ? ev.target.closest("[data-emoji]") : null;
       if (!b) return;
-      els.reactRow.classList.add("hidden");
+      closeEmoji();
       throwReaction(b.getAttribute("data-emoji"));
     });
   }
@@ -1602,8 +1661,6 @@
 
   function throwReaction(emoji) { throwAt("p", emoji); }
 
-  /* خطاف داخلي للتجربة (مش ظاهر في الواجهة) */
-  try { root.__ludoThrow = throwAt; } catch (e) {}
 
   /* ونيس كمان بيرمي لما يتعصب */
   var lastCThrow = 0;
@@ -1657,6 +1714,14 @@
     var won = !!(S && S.winner === HUMAN);
     els.overText.textContent = won ? T("winTitle") : T("loseTitle");
     if (els.overSub) els.overSub.textContent = won ? "" : T("cpuWin");
+    if (els.crown) els.crown.classList.toggle("silver", !won);
+    var myScore = countHome(S, HUMAN), hisScore = countHome(S, HUMAN === "p" ? "c" : "p");
+    if (els.rankFace1) els.rankFace1.src = faceOf(won ? "p" : "c");
+    if (els.rankFace2) els.rankFace2.src = faceOf(won ? "c" : "p");
+    if (els.rankName1) els.rankName1.textContent = nameOf(won ? "p" : "c");
+    if (els.rankName2) els.rankName2.textContent = nameOf(won ? "c" : "p");
+    if (els.rankScore1) els.rankScore1.textContent = arDigits(String(won ? myScore : hisScore)) + "/٤";
+    if (els.rankScore2) els.rankScore2.textContent = arDigits(String(won ? hisScore : myScore)) + "/٤";
   }
 
   function paintCall() {
@@ -2379,7 +2444,7 @@
   function openSheet(kind) {
     if (!built) return;
     closeSheets();
-    if (els.stickerPanel) els.stickerPanel.classList.add("hidden");
+    closeEmoji();
     if (kind === "chat") {
       els.chatSheet.classList.remove("hidden");
       dockCompose("chat");
@@ -2423,13 +2488,6 @@
     }).join("");
   }
 
-  function toggleStickers() {
-    if (!els.stickerPanel) return;
-    var show = els.stickerPanel.classList.contains("hidden");
-    if (show) { closeSheets(); buildStickerGrid(); }
-    els.stickerPanel.classList.toggle("hidden", !show);
-  }
-
   function hideSay() {
     if (!els.say) return;
     els.say.classList.add("hidden");
@@ -2440,7 +2498,7 @@
   function saySticker(id) {
     var W = root.WaneesStickers;
     if (!W || !W.has(id)) return;
-    if (els.stickerPanel) els.stickerPanel.classList.add("hidden");
+    closeEmoji();
     var pack = stickerPack();
     showBubble("p", W.img(id, pack, "ludo-sticker-img"));
     setTimeout(function () {
@@ -2543,7 +2601,7 @@
     lastRoll = { p: 0, c: 0 };
     clearMovable();
     closeSheets();
-    if (els.stickerPanel) els.stickerPanel.classList.add("hidden");
+    closeEmoji();
     save();
     renderAll();
   }
