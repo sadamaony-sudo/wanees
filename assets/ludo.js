@@ -736,8 +736,8 @@
             '<div class="ludo-sticker-grid hidden" id="ludoStickerGrid"></div>' +
           '</div>' +
           '<p class="ludo-hint" id="ludoHint"></p>' +
-          '<p class="ludo-say hidden" id="ludoSay"></p>' +
           '<button class="ludo-retry hidden" id="ludoRetryBtn" type="button">إعادة المحاولة</button>' +
+          '<p class="ludo-say hidden" id="ludoSay"></p>' +
         '</div>' +
       '</div>' +
       '<div class="ludo-sheet hidden" id="ludoSheet">' +
@@ -2139,6 +2139,44 @@
     });
   }
 
+  /* إرسال الصوت: مهلة ٣٠ ثانية + إعادة محاولة واحدة لو الشبكة فشلت */
+  function sendVoice(blob, attempt) {
+    var tr = transport();
+    if (!tr) return Promise.reject(new Error("no-transport"));
+    var timed = new Promise(function (resolve, reject) {
+      var done = false;
+      var timer = setTimeout(function () {
+        if (done) return;
+        done = true;
+        var e = new Error("timeout");
+        e.status = 0;
+        e.code = "timeout";
+        reject(e);
+      }, 30000);
+      tr.transcribe(blob).then(function (r) {
+        if (done) return;
+        done = true;
+        clearTimeout(timer);
+        resolve(r);
+      }, function (err) {
+        if (done) return;
+        done = true;
+        clearTimeout(timer);
+        reject(err);
+      });
+    });
+    return timed.catch(function (err) {
+      var st = (err && err.status) || 0;
+      var code = String((err && err.code) || "");
+      var retryable = (st === 0 || code === "timeout" || st === 503 || st === 504) &&
+                      code !== "daily_cap" && code !== "voice_daily_cap";
+      if (attempt < 2 && retryable) {
+        return wait(900).then(function () { return sendVoice(blob, attempt + 1); });
+      }
+      throw err;
+    });
+  }
+
   function finishSegment(s) {
     if (!s || s.finished) return;
     s.finished = true;
@@ -2177,7 +2215,7 @@
       setCallState("think");
       sayLine(pick("thinking"), true);
       var tTr = (root.performance && performance.now) ? performance.now() : Date.now();
-      tr.transcribe(blob).then(function (res) {
+      sendVoice(blob, 1).then(function (res) {
         var tTrEnd = (root.performance && performance.now) ? performance.now() : Date.now();
         speed.tr = tTrEnd - tTr;
         speed.first = 0; speed.full = 0; speed.tts = 0;
@@ -2214,8 +2252,12 @@
           paintCall();
           return;
         }
-        sayLine(T("netErr"), false);
-        setTimeout(resumeListening, 1300);
+        var tag = code || (st ? "HTTP " + st : "network");
+        call.lastBlob = blob;
+        sayLine(pick("netErr") + " · " + tag, true);
+        showRetry(true);
+        setCallState("idle");
+        paintCall();
       });
     });
   }
@@ -2624,7 +2666,7 @@
     if (!tr) return;
     setCallState("think");
     sayLine(pick("thinking"), true);
-    tr.transcribe(blob).then(function (res) {
+    sendVoice(blob, 1).then(function (res) {
       var txt = String((res && res.text) || "").trim();
       if (!txt || (res && res.empty)) { call.lastBlob = null; sayLine(pick("heardNone"), false); setTimeout(resumeListening, 2500); return; }
       call.lastBlob = null;
@@ -2642,7 +2684,9 @@
         return;
       }
       if (err && (err.status === 502 || code2 === "voice_failed")) { sayLine(pick("voiceFail"), true); showRetry(true); return; }
-      sayLine(T("netErr"), false);
+      var tag2 = code2 || ((err && err.status) ? "HTTP " + err.status : "network");
+      sayLine(pick("netErr") + " · " + tag2, true);
+      showRetry(true);
     });
   }
 
