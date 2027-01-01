@@ -395,22 +395,13 @@
         <button id="strangerWarnBack" type="button">رجوع</button>
       </div>
     </div>
-    <div class="stranger-wait hidden" id="strangerAgePanel">
-      <p class="st-invite-title">اكتب سنك</p>
-      <p class="st-invite-note">هذا القسم لمن هم في السادسة عشرة أو أكثر. اكتب سنك حتى نكمل.</p>
-      <input class="st-age-input" id="strangerAgeInput" type="number" inputmode="numeric" min="5" max="99" placeholder="السن" dir="ltr">
-      <p class="st-age-err hidden" id="strangerAgeErr"></p>
+    <div class="stranger-wait hidden" id="strangerAgeBlockPanel">
+      <p class="st-invite-title">«غريب» لمن هم في السادسة عشرة أو أكبر</p>
+      <p class="st-invite-note">لا يمكنك فتح هذا القسم الآن. بقية التطبيق تعمل كما هي: المحادثة مع ونيس، والمذاكرة، وكل ما عدا «غريب».</p>
       <div class="st-wait-actions">
-        <button id="strangerAgeOk" class="gold" type="button">متابعة</button>
-        <button id="strangerAgeBack" type="button">رجوع</button>
+        <button id="strangerAgeBlockBack" class="gold" type="button">العودة للرئيسية</button>
       </div>
-    </div>
-    <div class="stranger-wait hidden" id="strangerYoungPanel">
-      <p class="st-invite-title">هذا القسم لمن هم في السادسة عشرة أو أكثر.</p>
-      <p class="st-invite-note">لم يحن دورك بعد. يمكنك استخدام باقي التطبيق كما هو.</p>
-      <div class="st-wait-actions">
-        <button id="strangerYoungBack" class="gold" type="button">رجوع</button>
-      </div>
+      <a class="st-code-link" id="strangerAgeBlockHelp" href="https://wa.me/201117802997" target="_blank" rel="noopener">تاريخي صحيح وأحتاج مراجعة</a>
     </div>
     <div class="stranger-typing hidden" id="strangerTyping"><span></span><span></span><span></span></div>
   </div>
@@ -1211,6 +1202,23 @@
     </div>
     <p class="auth-legal">باستخدامك التطبيق أنت توافق على <a href="terms.html" target="_blank" rel="noopener">الشروط</a> و<a href="privacy.html" target="_blank" rel="noopener">سياسة الخصوصية</a>.</p>
     <p class="auth-foot">للتواصل: <a href="https://wa.me/201117802997" target="_blank" rel="noopener">واتساب</a></p>
+  </div>
+</section>
+
+<!-- ============ تاريخ الميلاد — خطوة إلزامية بعد الدخول ============ -->
+<section class="screen auth" id="birthScreen" aria-hidden="true" style="z-index:60">
+  <div class="auth-inner">
+    <span class="auth-logo">
+      <img src="assets/img/logo-cut.png" alt="ونيس" class="auth-avatar" data-auth-logo>
+      <span class="auth-avatar auth-avatar-letter hidden" data-auth-letter aria-hidden="true">و</span>
+    </span>
+    <h2>تاريخ الميلاد</h2>
+    <p class="auth-sub">نحتاج تاريخ ميلادك مرة واحدة على حسابك. «غريب» لمن هم في السادسة عشرة أو أكبر، وباقي التطبيق للجميع.</p>
+    <div class="birth-wrap">
+      <input id="birthGateInput" class="birth-input" type="date" lang="ar" dir="ltr" aria-label="تاريخ الميلاد">
+      <p class="birth-err" id="birthGateErr"></p>
+    </div>
+    <button class="primary-btn" id="birthGateOk" type="button">متابعة</button>
   </div>
 </section>
 
