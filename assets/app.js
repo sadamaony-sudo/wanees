@@ -167,7 +167,7 @@
      ========================================================== */
 
   var APP_VERSION = "1.0";
-  var BUILD = 178;                    /* بيتزوّد مع كل زيب */
+  var BUILD = 182;                    /* بيتزوّد مع كل زيب */
 
   /* سجل التحديثات: الأحدث فوق. زوّد سطر واحد في الأول لكل تحديث. */
   /* سجل التحديثات: إدخال واحد نضيف — التطبيق لسه بيتعرض لأول مرة،
@@ -2146,7 +2146,7 @@
           voiceURI: state.settings.voiceURI,
           rate: 0.95,
           dialect: effectiveDialect(),
-          gender: state.settings.voiceGender === "f" ? "f" : "m",
+          gender: state.settings.voiceGender === "m" ? "m" : "f",
           signal: speechSignal(),
           onFallback: function () {}
         });
@@ -2474,7 +2474,7 @@
   function offerDeviceVoice(msg, text) {
     if (msg) msg._voiceText = text;
     try {
-      var p = T.speakDevice(text, { gender: state.settings.voiceGender === "f" ? "f" : "m", rate: 0.95, dialect: effectiveDialect() });
+      var p = T.speakDevice(text, { gender: state.settings.voiceGender === "m" ? "m" : "f", rate: 0.95, dialect: effectiveDialect() });
       if (p && p.catch) p.catch(function () { voiceFallbackNote({}); });
     } catch (e) {
       voiceFallbackNote({});
@@ -2523,7 +2523,7 @@
       voiceURI: state.settings.voiceURI,
       rate: 0.95,
       dialect: effectiveDialect(),
-      gender: state.settings.voiceGender === "f" ? "f" : "m",
+      gender: state.settings.voiceGender === "m" ? "m" : "f",
       onFallback: function () { /* بنكمّل بصوت الجهاز في صمت */ }
     }).then(function (ok) {
       if (ok === false) offerDeviceVoice(msg, clean);
@@ -8654,7 +8654,7 @@
         var txt = P.cleanForSpeech(act.getAttribute("data-text") || "");
         if (txt) {
           act.disabled = true;
-          T.speakDevice(txt, { gender: state.settings.voiceGender === "f" ? "f" : "m", dialect: effectiveDialect() })
+          T.speakDevice(txt, { gender: state.settings.voiceGender === "m" ? "m" : "f", dialect: effectiveDialect() })
             .then(function (ok) {
               act.disabled = false;
               if (!ok) toast("صوت الجهاز غير متاح على هذا الجهاز.");

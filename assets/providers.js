@@ -447,6 +447,8 @@
           body: JSON.stringify({
             text: clean,
             voice: (opts && opts.gender) === "f" ? "woman" : "man",
+            /* ١٨٢: الجنس زي ما المستخدم مختار في التطبيق، والافتراضي أنثى */
+            voiceGender: (opts && opts.gender) === "m" ? "male" : "female",
             /* اللهجة: السيرفر بيتجاهلها دلوقتي، ولو دعمها هتشتغل من غير أي تعديل هنا */
             dialect: (opts && opts.dialect) || "eg"
           }),
