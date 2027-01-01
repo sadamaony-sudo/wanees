@@ -849,8 +849,10 @@
     els.reportSend.addEventListener("click", sendReport);
     els.stickerBtn.addEventListener("click", toggleStickers);
     els.reactBtn.addEventListener("click", function () {
-      els.reactRow.classList.toggle("hidden");
+      var show = els.reactRow.classList.contains("hidden");
+      els.reactRow.classList.toggle("hidden", !show);
       if (els.stickerPanel) els.stickerPanel.classList.add("hidden");
+      if (show) placeReactRow();
     });
     els.noiseBtn.addEventListener("click", toggleNoise);
     els.stickerClose.addEventListener("click", function () { els.stickerPanel.classList.add("hidden"); });
@@ -1307,7 +1309,7 @@
     fetch(base + "/api/tts", {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: "Bearer " + tok },
-      body: JSON.stringify({ text: "أهلاً بيك", voice: o.gender === "f" ? "woman" : "man", dialect: "eg" })
+      body: JSON.stringify({ text: "أهلاً بيك", voice: o.gender === "f" ? "woman" : "man", dialect: o.dialect })
     }).then(function (r) {
       var t1 = (root.performance && performance.now) ? performance.now() : Date.now();
       var hit = String(r.headers.get("x-tts-cache") || "").toLowerCase() === "hit";
@@ -1408,6 +1410,22 @@
 
   /* ---------- التفاعلات ---------- */
   var REACTIONS = ["🌹", "❤️", "😂", "👍", "😮", "🔥", "🥚", "🔨", "🍅", "🥾", "💣", "🧦"];
+
+  /* الشريط بيتحط فوق زرار «تفاعلات» نفسه عشان يبان دايمًا مهما كان التمرير */
+  function placeReactRow() {
+    if (!els.reactRow || !els.reactBtn) return;
+    if (els.reactRow.parentNode !== els.sec) els.sec.appendChild(els.reactRow);
+    var ref = (els.compose && els.compose.getBoundingClientRect().height) ? els.compose : els.reactBtn;
+    var r = ref.getBoundingClientRect();
+    var h = window.innerHeight || 640;
+    var bottom = Math.max(12, h - r.top + 8);
+    els.reactRow.style.position = "fixed";
+    els.reactRow.style.left = "8px";
+    els.reactRow.style.right = "8px";
+    els.reactRow.style.bottom = bottom + "px";
+    els.reactRow.style.zIndex = "66";
+    els.reactRow.style.transform = "none";
+  }
 
   function buildReactions() {
     if (!els.reactRow || els.reactRow.childNodes.length) return;
@@ -1768,15 +1786,7 @@
   function speakOnce(text) {
     var tr = transport();
     if (!tr || !tr.speak || !text) return Promise.resolve();
-    var st = (root.__sadiq && root.__sadiq.state && root.__sadiq.state.settings) || {};
-    var opts = {
-      voiceURI: st.voiceURI,
-      rate: 1,
-      lang: "ar-EG",
-      dialect: "eg",
-      gender: st.voiceGender === "f" ? "f" : "m",
-      onFallback: function () {}
-    };
+    var opts = voiceOpts();
     return Promise.resolve()
       .then(function () { return tr.speak(text, opts); })
       .catch(function () {
@@ -1818,13 +1828,18 @@
     if (audio.url) { try { URL.revokeObjectURL(audio.url); } catch (e4) {} audio.url = ""; }
   }
 
+  /* صوت ونيس في اللعبة بيتبع إعدادات التطبيق: النوع (ولد/بنت) واللهجة */
   function voiceOpts() {
-    var st = (root.__sadiq && root.__sadiq.state && root.__sadiq.state.settings) || {};
+    var st = {};
+    try { st = (root.__sadiq && root.__sadiq.state && root.__sadiq.state.settings) || {}; } catch (e) { st = {}; }
+    var d = String(st.dialect || "ar-eg").toLowerCase();
+    if (!/^[a-z]{2}(-[a-z]{2})?$/.test(d)) d = "ar-eg";
+    var lang = d.length === 5 ? d.slice(0, 2) + "-" + d.slice(3).toUpperCase() : (d === "en" ? "en-US" : "ar-EG");
     return {
       voiceURI: st.voiceURI,
       rate: 1,
-      lang: "ar-EG",
-      dialect: "eg",
+      lang: lang,
+      dialect: d,
       gender: st.voiceGender === "f" ? "f" : "m",
       onFallback: function () {}
     };
@@ -1844,7 +1859,7 @@
       body: JSON.stringify({
         text: String(text || "").slice(0, 900),
         voice: o.gender === "f" ? "woman" : "man",
-        dialect: "eg"
+        dialect: o.dialect
       })
     }).then(function (r) {
       if (!r.ok) throw new Error("tts " + r.status);
@@ -2311,6 +2326,7 @@
 
   function close() {
     if (!built) return;
+    if (els.reactRow) els.reactRow.classList.add("hidden");
     try { stopMyAudio(); } catch (e0) {}
     try { if (call.on) stopCall(); } catch (e) {}
     try { var tr = transport(); if (tr && tr.stopSpeaking) tr.stopSpeaking(); } catch (e2) {}
@@ -2345,7 +2361,13 @@
         '<span class="ludo-entry-t">' + T("entry") + '</span>' +
       '</span>' +
       '<svg class="ic-fwd" viewBox="0 0 24 24" aria-hidden="true"><path d="m14 6-6 6 6 6"/></svg>';
-    btn.addEventListener("click", open);
+    btn.addEventListener("click", function (ev) {
+      try { ev.preventDefault(); ev.stopPropagation(); } catch (e) {}
+      open();
+      /* التطبيق ساعات بيعمل تنقل بعد الضغطة — بنتأكد إن الشاشة فاضلة مفتوحة */
+      setTimeout(function () { if (!els.sec.classList.contains("open")) open(); }, 140);
+      setTimeout(function () { if (!els.sec.classList.contains("open")) open(); }, 450);
+    }, true);
     host.insertBefore(btn, anchor);
   }
 
@@ -2381,7 +2403,10 @@
     } catch (e) {}
     /* رابط مباشر للعبة: ?ludo=1 */
     try {
-      if (location.search.indexOf("ludo=1") >= 0) setTimeout(open, 60);
+      if (location.search.indexOf("ludo=1") >= 0) {
+        setTimeout(open, 60);
+        setTimeout(function () { if (!els.sec.classList.contains("open")) open(); }, 700);
+      }
     } catch (e2) {}
   }
 
