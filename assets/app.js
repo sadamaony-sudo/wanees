@@ -168,7 +168,7 @@
      ========================================================== */
 
   var APP_VERSION = "1.0";
-  var BUILD = 196;                    /* بيتزوّد مع كل زيب */
+  var BUILD = 197;                    /* بيتزوّد مع كل زيب */
 
   /* سجل التحديثات: الأحدث فوق. زوّد سطر واحد في الأول لكل تحديث. */
   /* سجل التحديثات: إدخال واحد نضيف — التطبيق لسه بيتعرض لأول مرة،
@@ -6352,6 +6352,14 @@
         });
       })(cards[i]);
     }
+    /* بطاقات الأقسام (sections.js) — تفويض على المستند عشان تشتغل مهما اتأخر الرسم */
+    document.addEventListener("click", function (e) {
+      var c = e.target && e.target.closest ? e.target.closest(".sec[data-go]") : null;
+      if (!c) return;
+      var go = c.getAttribute("data-go") || "";
+      if (go === "soon") { toast("قسم جديد قادم قريبًا."); return; }
+      homeGo(go);
+    });
     var navs = document.querySelectorAll(".hn-item");
     for (var j = 0; j < navs.length; j++) {
       (function (b) {
