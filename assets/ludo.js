@@ -57,7 +57,7 @@
       tri: [[6.62, 6.95], [6.62, 8.05], [7.22, 7.05], [7.22, 7.95]]
     },
     c: {
-      color: "#7FA6FF", start: 26, box: [9, 9],
+      color: "#F7F1E6", start: 26, box: [9, 9],
       yard: [[11, 11], [13, 11], [11, 13], [13, 13]],
       home: [[13, 7], [12, 7], [11, 7], [10, 7], [9, 7]],
       tri: [[8.38, 6.95], [8.38, 8.05], [7.78, 7.05], [7.78, 7.95]]
@@ -264,16 +264,18 @@
     dice: ["النرد", "Dice"],
     newGame: ["لعبة جديدة", "New game"],
     yourTurn: ["دورك — اضغط النرد", "Your turn — tap the dice"],
-    cpuTurn: ["دور الكمبيوتر", "Computer's turn"],
+    cpuTurn: ["دور ونيس", "Wanees's turn"],
     choose: ["اختر قطعة لتحريكها", "Choose a token to move"],
     noMove: ["لا توجد حركة ممكنة", "No legal move"],
     extra: ["دور إضافي", "Extra turn"],
     youWin: ["فزت! وصلت قطعك الأربع", "You win! All four tokens are home"],
-    cpuWin: ["فاز الكمبيوتر هذه المرة", "The computer wins this time"],
-    hint: ["تحتاج ٦ لإخراج قطعة من البيت. أوصل القطع الأربع إلى المنتصف قبل الكمبيوتر. الخانات المعلَّمة بنجمة آمنة.",
-           "Roll a 6 to leave the yard. Bring all four tokens to the center before the computer. Starred squares are safe."],
+    cpuWin: ["فاز ونيس هذه المرة", "Wanees wins this time"],
+    hint: ["تحتاج ٦ لإخراج قطعة من البيت. أوصل القطع الأربع إلى المنتصف قبل ونيس. الخانات المعلَّمة بنجمة آمنة.",
+           "Roll a 6 to leave the yard. Bring all four tokens to the center before Wanees. Starred squares are safe."],
     you: ["أنت", "You"],
-    cpu: ["الكمبيوتر", "Computer"]
+    cpu: ["ونيس", "Wanees"],
+    diceMine: ["نردك", "Your dice"],
+    diceHis: ["نرد ونيس", "Wanees's dice"]
   };
 
   var lang = "ar";
@@ -369,8 +371,8 @@
       box.style.top = pct(pl.box[1]);
       box.style.width = pct(6);
       box.style.height = pct(6);
-      box.style.background = active ? hexA(pl.color, 0.16) : "rgba(12,12,24,.045)";
-      box.style.borderColor = active ? hexA(pl.color, 0.45) : "rgba(12,12,24,.10)";
+      box.style.background = active ? hexA(pl.color, 0.09) : "rgba(255,255,255,.018)";
+      box.style.borderColor = active ? hexA(pl.color, 0.38) : "rgba(255,255,255,.07)";
       cells.appendChild(box);
 
       /* دوائر مكان القطع في البيت */
@@ -381,7 +383,7 @@
         slot.style.top = pct(pl.yard[i][1]);
         slot.style.width = pct(1.15);
         slot.style.height = pct(1.15);
-        slot.style.borderColor = active ? hexA(pl.color, 0.55) : "rgba(12,12,24,.12)";
+        slot.style.borderColor = active ? hexA(pl.color, 0.45) : "rgba(255,255,255,.09)";
         cells.appendChild(slot);
       }
     }
@@ -396,16 +398,17 @@
           if (SAFE[ti]) {
             d.className += " safe";
             var own = startOwnerAt(ti);
-            if (own) {
-              d.style.background = hexA(P[own].color, 0.30);
-              d.style.borderColor = hexA(P[own].color, 0.55);
+            if (own && ACTIVE.indexOf(own) >= 0) {
+              d.style.background = hexA(P[own].color, 0.34);
+              d.style.borderColor = hexA(P[own].color, 0.6);
             }
           }
         } else {
           var owner = homeOwnerAt(x, y);
-          if (owner) {
+          if (owner && ACTIVE.indexOf(owner) >= 0) {
             d.className += " lane";
-            d.style.background = hexA(P[owner].color, ACTIVE.indexOf(owner) >= 0 ? 0.55 : 0.16);
+            d.style.background = hexA(P[owner].color, owner === "c" ? 0.80 : 0.72);
+            d.style.borderColor = hexA(P[owner].color, 0.35);
           }
         }
         place(d, x, y);
@@ -470,9 +473,9 @@
       '<div class="ludo-body">' +
         '<div class="ludo-inner">' +
         '<div class="ludo-top">' +
-          '<span class="ludo-chip ludo-chip-p"><i></i><b id="ludoScoreP">٠/٤</b></span>' +
+          '<span class="ludo-chip ludo-chip-p" id="ludoChipP"><i></i><em id="ludoNameP">أنت</em><b id="ludoScoreP">٠/٤</b></span>' +
           '<p class="ludo-status" id="ludoStatus"></p>' +
-          '<span class="ludo-chip ludo-chip-c"><i></i><b id="ludoScoreC">٠/٤</b></span>' +
+          '<span class="ludo-chip ludo-chip-c" id="ludoChipC"><i></i><em id="ludoNameC">ونيس</em><b id="ludoScoreC">٠/٤</b></span>' +
         '</div>' +
         '<div class="ludo-board" id="ludoBoard">' +
           '<div class="ludo-cells" id="ludoCells"></div>' +
@@ -488,6 +491,7 @@
             '<span class="ludo-pips" id="ludoPips"></span>' +
             '<span class="ludo-q" id="ludoQ">؟</span>' +
           '</button>' +
+          '<p class="ludo-dice-cap" id="ludoDiceCap"></p>' +
           '<p class="ludo-hint" id="ludoHint"></p>' +
         '</div>' +
         '</div>' +
@@ -503,6 +507,11 @@
     els.dice = sec.querySelector("#ludoDice");
     els.pips = sec.querySelector("#ludoPips");
     els.q = sec.querySelector("#ludoQ");
+    els.diceCap = sec.querySelector("#ludoDiceCap");
+    els.chipP = sec.querySelector("#ludoChipP");
+    els.chipC = sec.querySelector("#ludoChipC");
+    els.nameP = sec.querySelector("#ludoNameP");
+    els.nameC = sec.querySelector("#ludoNameC");
     els.status = sec.querySelector("#ludoStatus");
     els.hint = sec.querySelector("#ludoHint");
     els.scoreP = sec.querySelector("#ludoScoreP");
@@ -537,6 +546,8 @@
     els.newBtn.setAttribute("title", T("newGame"));
     els.dice.setAttribute("aria-label", T("dice"));
     els.overNew.textContent = T("newGame");
+    if (els.nameP) els.nameP.textContent = T("you");
+    if (els.nameC) els.nameC.textContent = T("cpu");
     if (els.q) els.q.textContent = lang === "en" ? "?" : "؟";
     var entry = document.getElementById("ludoEntryBtn");
     if (entry) {
@@ -547,6 +558,7 @@
       renderScores();
       if (!S.winner) setStatus(statusKey());
       else els.overText.textContent = S.winner === HUMAN ? T("youWin") : T("cpuWin");
+      paintDiceState();
     }
   }
 
@@ -625,9 +637,16 @@
   }
 
   function paintDiceState() {
+    var mine = !S || S.turn === HUMAN;
     var on = !!(S && !S.winner && S.turn === HUMAN && !busy);
     els.dice.classList.toggle("ready", on);
     els.dice.disabled = !on;
+    els.dice.classList.toggle("turn-p", mine);
+    els.dice.classList.toggle("turn-c", !mine);
+    if (els.diceCap) els.diceCap.textContent = mine ? T("diceMine") : T("diceHis");
+    var live = !!(S && !S.winner);
+    if (els.chipP) els.chipP.classList.toggle("on", live && mine);
+    if (els.chipC) els.chipC.classList.toggle("on", live && !mine);
   }
 
   function paintMovable(moves) {
