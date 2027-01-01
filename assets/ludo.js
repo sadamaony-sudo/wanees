@@ -91,30 +91,70 @@
       .replace(/"/g, "&quot;");
   }
 
-  /* الاسم والصورة بييجوا من بروفايل التطبيق نفسه (مش إعدادات اللودو) */
+  /* ==========================================================
+     الاسم والصورة: بيتقروا من بروفايل التطبيق (مش إعدادات اللودو)
+     ------------------------------------------------------------
+     صدام (المستخدم):
+       name  ← wanees_profile.name  أو  __sadiq.state.settings.name
+       صورة  ← wanees_profile.photo (data URL أو مسار)
+     ونيس:
+       صورة  ← المفتاح wanees_ai_photo (data URL أو مسار)
+       اسم   ← المفتاح wanees_ai_name (اختياري)
+     أي قيمة فاضية أو مش نص سليم = الافتراضي.
+     ========================================================== */
+  var USER_PROFILE_KEY = "wanees_profile";
+  var AI_PHOTO_KEY = "wanees_ai_photo";
+  var AI_NAME_KEY = "wanees_ai_name";
+
+  function readLS(key) {
+    try { return localStorage.getItem(key) || ""; } catch (e) { return ""; }
+  }
+
+  function readJSON(key) {
+    try { return JSON.parse(readLS(key) || "{}") || {}; } catch (e) { return {}; }
+  }
+
+  function cleanName(v) {
+    var s = String(v == null ? "" : v).replace(/[\u0000-\u001f]/g, "").trim();
+    return s ? s.slice(0, 16) : "";
+  }
+
+  /* الصورة: data URL أو مسار نسبي جوه التطبيق بس */
+  function cleanImg(v) {
+    var s = String(v == null ? "" : v).trim();
+    if (!s || s.length > 400000) return "";
+    if (/^data:image\//i.test(s)) return s;
+    if (/^(assets|icons|img|images)\//i.test(s) || /^[\w.-]+\.(png|jpe?g|webp|gif)$/i.test(s)) return s;
+    return "";
+  }
+
   function appProfile() {
     var out = { name: "", img: "" };
-    try {
-      var st = root.__sadiq && root.__sadiq.state && root.__sadiq.state.settings;
-      if (st && st.name) out.name = String(st.name).trim();
-    } catch (e) {}
-    try {
-      var p = JSON.parse(localStorage.getItem("wanees_profile") || "{}") || {};
-      if (!out.name && p.name) out.name = String(p.name).trim();
-      var img = p.photo || p.avatar || p.img || p.picture || "";
-      if (img) out.img = String(img);
-    } catch (e2) {}
+    var p = readJSON(USER_PROFILE_KEY);
+    var st = {};
+    try { st = (root.__sadiq && root.__sadiq.state && root.__sadiq.state.settings) || {}; } catch (e) { st = {}; }
+    out.name = cleanName(p.name) || cleanName(st.name);
+    out.img = cleanImg(p.photo) || cleanImg(p.avatar) || cleanImg(p.img) || cleanImg(st.photo);
     return out;
+  }
+
+  function aiProfile() {
+    var p = readJSON(USER_PROFILE_KEY);
+    return {
+      name: cleanName(readLS(AI_NAME_KEY)) || cleanName(p.waneesName),
+      img: cleanImg(readLS(AI_PHOTO_KEY)) || cleanImg(p.waneesPhoto)
+    };
   }
 
   function nameOf(k) {
     if (k === "p") { var n = appProfile().name; if (n) return n; }
+    else { var a = aiProfile().name; if (a) return a; }
     return DEFAULT_NAMES[k];
   }
 
   function faceOf(k) {
-    if (k === "p") { var f = appProfile().img; if (f) return f; }
-    return DEFAULT_FACES[k];
+    var f = k === "p" ? appProfile().img : aiProfile().img;
+    return f || DEFAULT_FACES[k];
   }
 
   /* ==========================================================
