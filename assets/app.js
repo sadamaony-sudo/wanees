@@ -168,7 +168,7 @@
      ========================================================== */
 
   var APP_VERSION = "1.0";
-  var BUILD = 193;                    /* بيتزوّد مع كل زيب */
+  var BUILD = 194;                    /* بيتزوّد مع كل زيب */
 
   /* سجل التحديثات: الأحدث فوق. زوّد سطر واحد في الأول لكل تحديث. */
   /* سجل التحديثات: إدخال واحد نضيف — التطبيق لسه بيتعرض لأول مرة،
@@ -6233,6 +6233,106 @@
     $("aboutScreen").setAttribute("aria-hidden", "true");
   }
 
+  /* ===== ١٩٤: الرئيسية والترفيه ===== */
+  function homeUserName() {
+    var n = "";
+    try {
+      var p = loadProfile();
+      n = (state.settings && state.settings.name) || (p && p.name) || "";
+    } catch (e) { n = (state.settings && state.settings.name) || ""; }
+    return n || "أهلًا";
+  }
+
+  function homePaint() {
+    var el = $("homeName");
+    if (el) { el.textContent = homeUserName(); el.setAttribute("dir", "auto"); }
+  }
+
+  function homeNavPaint(where) {
+    var items = document.querySelectorAll(".hn-item");
+    for (var i = 0; i < items.length; i++) {
+      items[i].classList.toggle("active", items[i].getAttribute("data-nav") === where);
+    }
+  }
+
+  function homeOpen() {
+    var s = $("homeScreen");
+    if (!s) return;
+    homePaint();
+    funClose();
+    s.classList.add("open");
+    s.setAttribute("aria-hidden", "false");
+    homeNavPaint("home");
+  }
+
+  function homeClose() {
+    var s = $("homeScreen");
+    if (!s) return;
+    s.classList.remove("open");
+    s.setAttribute("aria-hidden", "true");
+  }
+
+  function funOpen() {
+    var s = $("funScreen");
+    if (!s) return;
+    homeClose();
+    s.classList.add("open");
+    s.setAttribute("aria-hidden", "false");
+    homeNavPaint("fun");
+  }
+
+  function funClose() {
+    var s = $("funScreen");
+    if (!s) return;
+    s.classList.remove("open");
+    s.setAttribute("aria-hidden", "true");
+  }
+
+  function homeGo(where) {
+    if (where === "home") { homeOpen(); return; }
+    if (where === "fun") { funOpen(); return; }
+    if (where === "study") { homeClose(); funClose(); homeNavPaint("study"); try { subjOpen(); } catch (e) {} return; }
+    /* ونيس: بنقفل الرئيسية والترفيه والشات اللي تحت بيبان */
+    homeClose(); funClose(); homeNavPaint("chat");
+    try {
+      var i = $("input");
+      if (i) setTimeout(function () { try { i.focus(); } catch (e) {} }, 240);
+    } catch (e) {}
+  }
+
+  function bindHome() {
+    var hs = $("homeSettings");
+    if (hs) hs.addEventListener("click", function () { try { openSettings(); } catch (e) {} });
+    var ha = $("homeAvatar");
+    if (ha) ha.addEventListener("click", function () { try { openSettings(); } catch (e) {} });
+    var hb = $("homeBtn");
+    if (hb) hb.addEventListener("click", function () { homeOpen(); });
+    var fb = $("funBack");
+    if (fb) fb.addEventListener("click", function () { homeOpen(); });
+    var fl = $("funLudo");
+    if (fl) fl.addEventListener("click", function () {
+      try { if (window.WaneesLudo && window.WaneesLudo.open) window.WaneesLudo.open(); } catch (e) {}
+    });
+    var fs = $("funStranger");
+    if (fs) fs.addEventListener("click", function () { try { openStranger(); } catch (e) {} });
+    var cards = document.querySelectorAll(".home-card");
+    for (var i = 0; i < cards.length; i++) {
+      (function (c) {
+        c.addEventListener("click", function () {
+          var go = c.getAttribute("data-go") || "";
+          if (go === "soon") { toast("قسم جديد قادم قريبًا."); return; }
+          homeGo(go);
+        });
+      })(cards[i]);
+    }
+    var navs = document.querySelectorAll(".hn-item");
+    for (var j = 0; j < navs.length; j++) {
+      (function (b) {
+        b.addEventListener("click", function () { homeGo(b.getAttribute("data-nav") || "home"); });
+      })(navs[j]);
+    }
+  }
+
   function openSettings() {
     try { paintVersion(); } catch (e) {}
     fillProfileSummary();
@@ -9839,6 +9939,7 @@
   }
 
   function showAuth(message) {
+    try { homeClose(); funClose(); } catch (e) {}
     $("authMsg").textContent = message || "";
     $("authScreen").classList.add("open");
     $("authScreen").setAttribute("aria-hidden", "false");
@@ -9851,6 +9952,8 @@
     try { quotaResetIfNewDay(); paintQuota(); } catch (e) {}
     $("authScreen").classList.remove("open");
     $("authScreen").setAttribute("aria-hidden", "true");
+    /* ١٩٤: بعد أي دخول نروح للرئيسية */
+    try { homeOpen(); } catch (e) {}
   }
 
   function authErrorMessage(err) {
@@ -10499,6 +10602,12 @@
     applyTheme(currentTheme());
     bindTheme();
     bindUI();
+    bindHome();
+    /* ١٩٤: الرئيسية أول حاجة تبان لو فيه جلسة محفوظة — من غير ما نستنى الشبكة */
+    try {
+      var sessBoot = loadSession();
+      if (sessBoot && sessBoot.token) homeOpen();
+    } catch (eBoot) {}
     bindStranger();
     bindProfileGate();
     bindSettings();
@@ -10729,6 +10838,10 @@
         maybeNudgeGuest();
         maybeProfileGate();
         handleUrlParams();
+        /* ١٩٤: بعد الدخول بنفتح الرئيسية — إلا لو جاي بلينك دعوة */
+        try {
+          if (T.getSession && T.getSession() && !pendingInviteCode) homeOpen();
+        } catch (eHome) {}
         registerSW();
         /* بعد ما الاتصال بالسيرفر بقى شغال، بنجيب قايمة المحادثات منه بس.
            كده اللي داخل تاني على جهاز جديد بيشوف محادثاته، والشات نفسه
