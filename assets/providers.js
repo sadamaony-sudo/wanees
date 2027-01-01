@@ -302,6 +302,10 @@
             /* وضع المكالمة: السيرفر بيستخدم موديل أسرع وبيتخطى البحث
                إلا لو السؤال عن حاجة حالّة */
             if (payload.call || payload.mode === "call") b.call = true;
+            /* ★ بحث الويب: التطبيق بيحدده صريح — false معناها متبحثش */
+            if (payload.search === false) b.search = false;
+            else if (payload.search === true) b.search = true;
+            if (payload.call === false) b.call = false;
             /* لغة الواجهة: ونيس بيرد بنفس اللغة اللي المستخدم اختارها */
             try { b.lang = (window.WaneesI18n && window.WaneesI18n.getLang()) || "ar"; } catch (e) { b.lang = "ar"; }
             if (payload.location && payload.location.lat != null) {

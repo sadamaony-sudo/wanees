@@ -378,6 +378,7 @@
     speedCacheHit: ["الصوت من الكاش", "voice from cache"],
     speedCacheMiss: ["الصوت جديد", "voice fresh"],
     speedStream: ["البث {v} جزء", "stream {v} chunk(s)"],
+    speedHeard: ["سمع: {t}", "heard: {t}"],
     pingBtn: ["قياس الصوت", "Test voice"],
     pingBusy: ["بجرب الصوت…", "Testing voice…"],
     pingFmt: ["أول بايت {a} ث · الصوت كامل {b} ث · {c}", "first byte {a}s · full audio {b}s · {c}"],
@@ -1060,6 +1061,7 @@
     thinking: ["ونيس بيفكر…", "لحظة أفكر…", "بفكر في رد…", "سيبني أفكر شوية…", "همم، لحظة…"],
     speakingNow: ["ونيس يتكلم…", "ونيس بيرد عليك…", "بيتكلم…"],
     heardNone: ["مسعتكش يا صاحبي، قول تاني", "معلش، مسمعتش، كررها", "الصوت مقطع عندي، قول تاني", "إيه؟ مسعتكش، اعلي شوية", "معلش يا صاحبي، عيدها"],
+    dailyCap: ["خلص سقف الصوت النهاردة. جرّب تاني بكرة، أو اكتب رسالتك نص.", "سقف الصوت خلص للنهاردة — اكتب رسالتك وأنا هرد عليك", "مش قادر أتكلم النهاردة (سقف الصوت خلص). نكتب؟", "سقف الصوت اليومي خلص، جرّب بكرة أو اكتب", "الرصيد الصوتي خلص للنهاردة — اكتب وأنا معاك"],
     voiceFail: ["في مشكلة في الصوت، جرّب تاني", "الصوت بيلخبط، جرّب كمان مرة", "حصلت مشكلة وأنا بسمعك، جرّب تاني", "مش عارف أسمع كويس، جرّب تاني", "في حاجة في الصوت، عيد"],
     tooShort: ["التسجيل قصير أوي — اتكلم شوية أطول", "لسه ماكملتش كلام — اتكلم أكتر", "مسمعتش غير حاجة صغيرة، اتكلم أطول", "اضغط واتكلم شوية أطول", "خد وقتك واتكلم جملة كاملة"],
     cpuWin: ["فاز ونيس هذه المرة", "ونيس كسب الجولة دي", "المرة دي لونيس", "ونيس وصل الأول", "خسارة، بس الجاي ليك"]
@@ -1502,8 +1504,8 @@
             els.micTestMsg.textContent += "\n" + (txt ? T("micTestHeard").replace("{t}", txt) : T("micTestEmpty"));
             els.micTestBtn.disabled = false;
           }).catch(function (err) {
-            els.micTestMsg.textContent += "\n" + T("micTestFail")
-              .replace("{c}", String((err && (err.code || err.status)) || "?"));
+            var cc = String((err && (err.code || err.status)) || "?");
+            els.micTestMsg.textContent += "\n" + ((cc === "daily_cap" || cc === "voice_daily_cap") ? pick("dailyCap") : T("micTestFail").replace("{c}", cc));
             els.micTestBtn.disabled = false;
           });
         });
@@ -1606,7 +1608,8 @@
     try {
       var o = JSON.parse(localStorage.getItem(SPEED_KEY) || "{}") || {};
       speed = { tr: o.tr || 0, first: o.first || 0, full: o.full || 0, tts: o.tts || 0, at: o.at || 0,
-                deltas: o.deltas || 0, mode: o.mode || "voice", firstAudio: o.firstAudio || 0, cache: o.cache || "" };
+                deltas: o.deltas || 0, mode: o.mode || "voice", firstAudio: o.firstAudio || 0, cache: o.cache || "",
+                lastText: o.lastText || "" };
     } catch (e) {}
   }
 
@@ -1635,6 +1638,7 @@
     if (speed.tts && speed.mode !== "text") parts.push(T("speedTts").replace("{v}", arDigits(secs(speed.tts))));
     if (speed.cache && speed.mode !== "text") parts.push(speed.cache === "hit" ? T("speedCacheHit") : T("speedCacheMiss"));
     if (speed.deltas) parts.push(T("speedStream").replace("{v}", arDigits(String(speed.deltas))));
+    if (speed.lastText) parts.push(T("speedHeard").replace("{t}", speed.lastText));
     els.speed.textContent = parts.length ? parts.join(" · ") : T("speedNone");
   }
 
@@ -2178,28 +2182,15 @@
         speed.tr = tTrEnd - tTr;
         speed.first = 0; speed.full = 0; speed.tts = 0;
         var text = String((res && res.text) || "").trim();
+        speed.lastText = text.slice(0, 40);
+        saveSpeed();
         if (!text || (res && res.empty)) {
-          call.emptyTries = (call.emptyTries || 0) + 1;
-          if (call.emptyTries === 1) {
-            sayLine(pick("heardNone"), false);
-            setTimeout(function () {
-              if (!call.on) return;
-              tr.transcribe(blob).then(function (r2) {
-                var t2 = String((r2 && r2.text) || "").trim();
-                if (t2 && !(r2 && r2.empty)) { call.emptyTries = 0; pushChat("p", t2); liveReply(t2); }
-                else { call.emptyTries = 2; sayLine(pick("heardNone"), false); setTimeout(resumeListening, 2500); }
-              }).catch(function () {
-                call.emptyTries = 2;
-                sayLine(pick("voiceFail"), false);
-                setTimeout(resumeListening, 900);
-              });
-            }, 400);
-            return;
-          }
+          call.lastBlob = null;
           sayLine(pick("heardNone"), false);
           setTimeout(resumeListening, 2500);
           return;
         }
+        call.lastBlob = null;
         call.emptyTries = 0;
         pushChat("p", text);
         liveReply(text);
@@ -2208,6 +2199,13 @@
         var st = err && (err.status || 0);
         var code = String((err && err.code) || "");
         if (st === 401) { sayLine(T("noSession"), false); return; }
+        if (code === "daily_cap" || code === "voice_daily_cap" || st === 429) {
+          sayLine(pick("dailyCap"), true);
+          showRetry(false);
+          try { localStorage.setItem(MODE_KEY, "text"); } catch (e1) {}
+          paintMode();
+          return;
+        }
         call.lastBlob = blob;
         if (st === 502 || code === "voice_failed") {
           sayLine(pick("voiceFail"), true);
@@ -2410,7 +2408,7 @@
 
   /* سقف الصوت: السيرفر بيحسب الطلبات اللي مش من الكاش (٦٠ في اليوم).
      فبنتكلم أول جملة أو جملتين بس، والباقي يظهر كتابة. */
-  var TTS_MAX_CALLS = 2;
+  var TTS_MAX_CALLS = 1;
   var TTS_MAX_CHARS = 240;
   var ttsBudget = { used: 0, chars: 0 };
 
@@ -2463,8 +2461,11 @@
     showBubble("c", '<span class="ludo-typing">' + esc(T("thinking")) + "</span>", true);
     sayLine(T("youSaid") + text, true, "me");
 
+    /* وضع المكالمة: آخر ٤ رسايل بس. وضع الكتابة: ٦ */
+    var histMax = textMode ? 6 : 4;
+    var hist = talk.hist.length > histMax ? talk.hist.slice(-histMax) : talk.hist;
     var msgs = [{ role: "system", content: TALK_SYS + "\n" + gameContext() }], i;
-    for (i = 0; i < talk.hist.length; i++) msgs.push(talk.hist[i]);
+    for (i = 0; i < hist.length; i++) msgs.push(hist[i]);
     msgs.push({ role: "user", content: text });
 
     var streamed = "", early = "", earlyDone = false;
@@ -2503,6 +2504,12 @@
       if (vis) showBubble("c", esc(vis) + '<i class="ludo-caret"></i>', true);
       if (earlyDone) return;
       var fs = firstArabicSentence(vis);
+      if (!fs && vis.length >= 60) {
+        var cut = vis.slice(0, 70);
+        var sp = cut.lastIndexOf(" ");
+        if (sp > 30) cut = cut.slice(0, sp);
+        fs = { head: cut, rest: "" };
+      }
       if (!fs) return;
       earlyDone = true;
       if (fs.head) { early = fs.head; say(fs.head); }
@@ -2521,7 +2528,7 @@
       }
       talk.lastAi = clean;
       talk.hist.push({ role: "user", content: text }, { role: "assistant", content: clean });
-      if (talk.hist.length > 6) talk.hist = talk.hist.slice(-6);
+      if (talk.hist.length > 8) talk.hist = talk.hist.slice(-8);
       var tf = (root.performance && performance.now) ? performance.now() : Date.now();
       speed.full = tf - t1;
       chatPending = false;
@@ -2552,7 +2559,7 @@
         { role: "assistant", content: prev },
         { role: "user", content: "الرد ده نفس اللي قلته قبل كده بالحرف. اكتب رد مختلف تمامًا على آخر رسالة، سطر واحد قصير بالعربية المصرية." }
       ]);
-      return tr.chat({ messages: m3, maxTokens: 90, search: false, call: !textMode })
+      return tr.chat({ messages: m3, maxTokens: 70, search: false, call: !textMode })
         .then(function (r) { return String(r || ""); })
         .catch(function () { return ""; });
     }
@@ -2567,7 +2574,7 @@
 
     return tr.chat({
       messages: msgs,
-      maxTokens: 90,
+      maxTokens: 70,
       search: false,
       call: !textMode,
       onDelta: onDelta
@@ -2619,11 +2626,22 @@
     sayLine(pick("thinking"), true);
     tr.transcribe(blob).then(function (res) {
       var txt = String((res && res.text) || "").trim();
-      if (!txt || (res && res.empty)) { sayLine(pick("heardNone"), false); setTimeout(resumeListening, 900); return; }
+      if (!txt || (res && res.empty)) { call.lastBlob = null; sayLine(pick("heardNone"), false); setTimeout(resumeListening, 2500); return; }
+      call.lastBlob = null;
+      speed.lastText = txt.slice(0, 40);
+      saveSpeed();
       pushChat("p", txt);
       liveReply(txt);
     }).catch(function (err) {
-      if (err && (err.status === 502 || String(err.code) === "voice_failed")) { sayLine(pick("voiceFail"), true); showRetry(true); return; }
+      var code2 = String((err && err.code) || "");
+      if (code2 === "daily_cap" || code2 === "voice_daily_cap" || (err && err.status === 429)) {
+        sayLine(pick("dailyCap"), true);
+        showRetry(false);
+        try { localStorage.setItem(MODE_KEY, "text"); } catch (e1) {}
+        paintMode();
+        return;
+      }
+      if (err && (err.status === 502 || code2 === "voice_failed")) { sayLine(pick("voiceFail"), true); showRetry(true); return; }
       sayLine(T("netErr"), false);
     });
   }
