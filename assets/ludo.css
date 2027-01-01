@@ -716,3 +716,178 @@
   animation:ludoPulse .9s ease-in-out infinite;
 }
 @keyframes ludoPulse{0%,100%{opacity:.45}50%{opacity:1}}
+
+/* ---------- خانة الكتابة + وضع الرد ---------- */
+#ludoScreen .ludo-compose{
+  display:flex;
+  align-items:center;
+  gap:8px;
+  margin-top:10px;
+  direction:rtl;
+  width:100%;
+  max-width:100%;
+  min-width:0;
+}
+#ludoScreen .ludo-text-in{
+  flex:1 1 0;
+  width:0;
+  min-width:0;
+  height:44px;
+  padding:0 14px;
+  border-radius:22px;
+  border:1px solid rgba(255,255,255,.14);
+  background:rgba(255,255,255,.06);
+  color:inherit;
+  font:inherit;
+  font-size:14px;
+  text-align:right;
+  outline:none;
+}
+#ludoScreen .ludo-text-in::placeholder{color:rgba(255,255,255,.42)}
+#ludoScreen .ludo-text-in:focus{border-color:rgba(240,196,110,.55);background:rgba(255,255,255,.09)}
+#ludoScreen .ludo-send{
+  flex:0 0 auto;
+  width:44px;height:44px;
+  display:grid;place-items:center;
+  border-radius:50%;
+  border:0;
+  background:rgba(240,196,110,.16);
+  color:#f0c46e;
+  cursor:pointer;
+}
+#ludoScreen .ludo-send svg{width:20px;height:20px;transform:scaleX(-1)}
+#ludoScreen .ludo-mode{
+  flex:0 0 auto;
+  height:44px;
+  min-width:62px;
+  padding:0 12px;
+  border-radius:22px;
+  border:1px solid rgba(240,196,110,.45);
+  background:rgba(240,196,110,.14);
+  color:#f0c46e;
+  font:inherit;
+  font-size:13px;
+  font-weight:600;
+  cursor:pointer;
+}
+#ludoScreen .ludo-mode.text{
+  border-color:rgba(255,255,255,.2);
+  background:rgba(255,255,255,.07);
+  color:rgba(255,255,255,.85);
+}
+#ludoScreen .ludo-compose .ludo-mic{margin:0}
+
+/* ---------- سطر سرعة آخر رد ---------- */
+#ludoScreen .ludo-sheet-sub{
+  margin:14px 2px 6px;
+  font-size:12px;
+  color:rgba(255,255,255,.55);
+  text-align:right;
+}
+#ludoScreen .ludo-speed{
+  margin:0 2px 10px;
+  font-size:12px;
+  line-height:1.7;
+  color:rgba(255,255,255,.78);
+  text-align:right;
+  direction:rtl;
+}
+
+/* ---------- صف التفاعلات أوسع ---------- */
+#ludoScreen .ludo-react-row{
+  flex-wrap:wrap;
+  justify-content:center;
+  gap:6px;
+}
+
+/* ---------- اهتزاز بانل ونيس لما حاجة تخبطه ---------- */
+@keyframes ludoHit{
+  0%,100%{transform:translateX(0)}
+  20%{transform:translateX(-5px) rotate(-.6deg)}
+  45%{transform:translateX(5px) rotate(.6deg)}
+  70%{transform:translateX(-3px)}
+}
+#ludoScreen .ludo-panel-c.hit{animation:ludoHit .5s ease-in-out}
+
+/* ---------- شاشة المحادثة ---------- */
+#ludoScreen .ludo-chat-sheet{
+  align-items:flex-end;
+  padding:0;
+}
+#ludoScreen .ludo-chat-card{
+  width:100%;
+  max-width:520px;
+  height:min(80vh,620px);
+  display:flex;
+  flex-direction:column;
+  background:#15152400;
+  background-color:#151524;
+  border:1px solid rgba(243,173,84,.22);
+  border-bottom:0;
+  border-radius:22px 22px 0 0;
+  overflow:hidden;
+  box-shadow:0 -18px 40px rgba(0,0,0,.55);
+}
+#ludoScreen .ludo-chat-head{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  padding:14px 16px 12px;
+  border-bottom:1px solid rgba(255,255,255,.08);
+}
+#ludoScreen .ludo-chat-head h3{margin:0;font-size:16px;color:var(--ivory,#f7f1e6)}
+#ludoScreen .ludo-chat-x{
+  width:34px;height:34px;
+  border-radius:50%;
+  border:1px solid rgba(255,255,255,.12);
+  background:rgba(255,255,255,.05);
+  color:#fff;
+  font-size:20px;
+  line-height:1;
+  cursor:pointer;
+}
+#ludoScreen .ludo-chat-list{
+  flex:1 1 auto;
+  overflow-y:auto;
+  -webkit-overflow-scrolling:touch;
+  padding:14px;
+  display:flex;
+  flex-direction:column;
+  gap:9px;
+}
+#ludoScreen .ludo-msg{
+  max-width:84%;
+  padding:9px 12px;
+  border-radius:16px;
+  font-size:13.5px;
+  line-height:1.65;
+  display:flex;
+  flex-direction:column;
+  gap:3px;
+  word-break:break-word;
+}
+#ludoScreen .ludo-msg.me{
+  align-self:flex-start;
+  background:rgba(240,196,110,.92);
+  color:#1b1305;
+  border-bottom-right-radius:6px;
+}
+#ludoScreen .ludo-msg.them{
+  align-self:flex-end;
+  background:rgba(255,255,255,.09);
+  color:#f3f2ee;
+  border-bottom-left-radius:6px;
+}
+#ludoScreen .ludo-msg-h{font-size:10px;opacity:.55;align-self:flex-end}
+#ludoScreen .ludo-chat-empty{
+  margin:auto;
+  font-size:13px;
+  color:rgba(255,255,255,.55);
+  text-align:center;
+}
+#ludoScreen .ludo-chat-slot{
+  padding:10px 12px 14px;
+  border-top:1px solid rgba(255,255,255,.08);
+  background:#151524;
+}
+#ludoScreen .ludo-chat-slot .ludo-compose{margin-top:0}

@@ -361,6 +361,20 @@
     noiseHint: ["مُفعّل = استماع أدق في الزحمة (طلب إضافي لكل جملة). متوقف = استماع أسرع وأوفر.",
                 "On = steadier listening in noise (one extra request per sentence). Off = faster and cheaper."],
     arFallback: ["معلش، مخدتش بالي. قول تاني؟", "Sorry, I missed that. Say it again?"],
+    chat: ["المحادثة", "Conversation"],
+    chatEmpty: ["لسه مفيش رسايل. اكتب أو اتكلم وهنبدأ.", "No messages yet. Type or talk and we'll start."],
+    modeVoice: ["صوت", "Voice"],
+    modeText: ["كتابة", "Text"],
+    modeHint: ["وضع الرد", "Reply mode"],
+    textPh: ["اكتب لونيس…", "Type to Wanees…"],
+    send: ["إرسال", "Send"],
+    speedTitle: ["سرعة آخر رد", "Last reply timing"],
+    speedNone: ["لسه مفيش قياس. اتكلم أو اكتب مرة وهيتسجل هنا.", "No reading yet. Talk or type once and it will show here."],
+    speedTr: ["تحويل الكلام {v} ث", "speech {v}s"],
+    speedFirst: ["أول كلمة {v} ث", "first word {v}s"],
+    speedFull: ["الرد كامل {v} ث", "full reply {v}s"],
+    speedTts: ["الصوت {v} ث", "voice {v}s"],
+    speedStream: ["البث {v} جزء", "stream {v} chunk(s)"],
     thinking: ["ونيس بيفكر…", "Wanees is thinking…"],
     heardNone: ["لم أسمعك. اقترب من الميكروفون وحاول مرة أخرى.", "I didn't catch that. Move closer to the mic and try again."],
     noMic: ["هذا المتصفح لا يدعم التسجيل.", "This browser can't record audio."],
@@ -640,7 +654,14 @@
               '<span class="ludo-q" id="ludoQP">؟</span>' +
             '</button>' +
           '</div>' +
-          '<div class="ludo-call">' +
+          '<div class="ludo-compose" id="ludoCompose">' +
+            '<input class="ludo-text-in" id="ludoTextIn" type="text" maxlength="200" autocomplete="off" enterkeyhint="send">' +
+            '<button class="ludo-send" id="ludoSendBtn" type="button">' +
+              '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+                '<path d="M4 12h13"/><path d="m12 6 6 6-6 6"/>' +
+              '</svg>' +
+            '</button>' +
+            '<button class="ludo-mode" id="ludoModeBtn" type="button"></button>' +
             '<button class="ludo-mic" id="ludoMic" type="button">' +
               '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
                 '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0"/><path d="M12 18v3"/>' +
@@ -648,6 +669,7 @@
             '</button>' +
           '</div>' +
           '<div class="ludo-tools">' +
+            '<button class="ludo-tool" id="ludoChatBtn" type="button">المحادثة</button>' +
             '<button class="ludo-tool" id="ludoStickerBtn" type="button">ستيكرات</button>' +
             '<button class="ludo-tool" id="ludoReactBtn" type="button">تفاعلات</button>' +
             '<button class="ludo-tool" id="ludoAudioBtn" type="button">مشاكل الصوت</button>' +
@@ -663,9 +685,21 @@
           '<button class="ludo-sheet-btn" id="ludoNewBtn" type="button">لعبة جديدة</button>' +
           '<button class="ludo-sheet-btn" id="ludoNoiseBtn" type="button">إلغاء الضوضاء</button>' +
           '<p class="ludo-noise-hint" id="ludoNoiseHint"></p>' +
+          '<p class="ludo-sheet-sub" id="ludoSpeedTitle">سرعة آخر رد</p>' +
+          '<p class="ludo-speed" id="ludoSpeed"></p>' +
           '<button class="ludo-sheet-btn" id="ludoAudioBtn2" type="button">مشاكل الصوت</button>' +
           '<button class="ludo-sheet-btn danger" id="ludoLogoutBtn" type="button">الخروج من الجيم</button>' +
           '<button class="ludo-sheet-btn ghost" id="ludoSheetClose" type="button">إغلاق</button>' +
+        '</div>' +
+      '</div>' +
+      '<div class="ludo-sheet ludo-chat-sheet hidden" id="ludoChatSheet">' +
+        '<div class="ludo-chat-card">' +
+          '<div class="ludo-chat-head">' +
+            '<h3 id="ludoChatTitle">المحادثة</h3>' +
+            '<button class="ludo-chat-x" id="ludoChatClose" type="button" aria-label="إغلاق">×</button>' +
+          '</div>' +
+          '<div class="ludo-chat-list" id="ludoChatList"></div>' +
+          '<div class="ludo-chat-slot" id="ludoChatSlot"></div>' +
         '</div>' +
       '</div>' +
       '<div class="ludo-sheet hidden" id="ludoAudioSheet">' +
@@ -708,6 +742,18 @@
     els.capP = sec.querySelector("#ludoCapP");
     els.capC = sec.querySelector("#ludoCapC");
     els.mic = sec.querySelector("#ludoMic");
+    els.textIn = sec.querySelector("#ludoTextIn");
+    els.compose = sec.querySelector("#ludoCompose");
+    els.chatBtn = sec.querySelector("#ludoChatBtn");
+    els.chatSheet = sec.querySelector("#ludoChatSheet");
+    els.chatList = sec.querySelector("#ludoChatList");
+    els.chatSlot = sec.querySelector("#ludoChatSlot");
+    els.chatClose = sec.querySelector("#ludoChatClose");
+    els.chatTitle = sec.querySelector("#ludoChatTitle");
+    els.sendBtn = sec.querySelector("#ludoSendBtn");
+    els.modeBtn = sec.querySelector("#ludoModeBtn");
+    els.speed = sec.querySelector("#ludoSpeed");
+    els.speedTitle = sec.querySelector("#ludoSpeedTitle");
     els.say = sec.querySelector("#ludoSay");
     els.panelP = sec.querySelector("#ludoPanelP");
     els.panelC = sec.querySelector("#ludoPanelC");
@@ -763,6 +809,8 @@
     els.pipsP.innerHTML = pips;
     els.pipsC.innerHTML = pips;
 
+    loadSpeed();
+    loadChat();
     buildBoard();
     paintProfiles();
     buildReactions();
@@ -773,6 +821,13 @@
     els.overExit.addEventListener("click", close);
     els.diceP.addEventListener("click", humanRoll);
     els.mic.addEventListener("click", toggleMic);
+    els.sendBtn.addEventListener("click", sendTyped);
+    els.modeBtn.addEventListener("click", toggleMode);
+    els.chatBtn.addEventListener("click", function () { openSheet("chat"); });
+    els.chatClose.addEventListener("click", closeSheets);
+    els.textIn.addEventListener("keydown", function (ev) {
+      if (ev.key === "Enter") { ev.preventDefault(); sendTyped(); }
+    });
     els.sheetClose.addEventListener("click", closeSheets);
     els.newBtn.addEventListener("click", function () { closeSheets(); startNew(); });
     els.audioBtn.addEventListener("click", function () { openSheet("audio"); });
@@ -818,6 +873,14 @@
     els.audioBtn.textContent = T("audioHelp");
     els.reactBtn.textContent = T("reactions");
     paintNoise();
+    paintMode();
+    paintSpeed();
+    if (els.chatBtn) els.chatBtn.textContent = T("chat");
+    if (els.chatTitle) els.chatTitle.textContent = T("chat");
+    renderChat();
+    if (els.speedTitle) els.speedTitle.textContent = T("speedTitle");
+    if (els.textIn) els.textIn.setAttribute("placeholder", T("textPh"));
+    if (els.sendBtn) els.sendBtn.setAttribute("aria-label", T("send"));
     els.audioBtn2.textContent = T("audioHelp");
     els.audioTitle.textContent = T("audioTitle");
     els.audioBody.textContent = T("audioBody");
@@ -1153,6 +1216,140 @@
     if (els.nameC) els.nameC.textContent = nameOf("c");
   }
 
+  /* ---------- المحادثة: سجل الرسايل ---------- */
+  var CHAT_KEY = "wanees_ludo_chat";
+  var chatLog = [];
+  var chatHome = null;
+  var chatPending = false;
+
+  function loadChat() {
+    try {
+      var a = JSON.parse(localStorage.getItem(CHAT_KEY) || "[]");
+      chatLog = Array.isArray(a) ? a.filter(function (m) { return m && m.t; }).slice(-80) : [];
+    } catch (e) { chatLog = []; }
+  }
+
+  function saveChat() {
+    try { localStorage.setItem(CHAT_KEY, JSON.stringify(chatLog.slice(-80))); } catch (e) {}
+  }
+
+  function hhmm(ts) {
+    var d = new Date(ts || Date.now());
+    var h = d.getHours(), m = d.getMinutes();
+    var s = (h < 10 ? "0" + h : h) + ":" + (m < 10 ? "0" + m : m);
+    return arDigits(s);
+  }
+
+  function pushChat(who, text) {
+    var t = String(text || "").trim();
+    if (!t) return;
+    chatLog.push({ w: who === "c" ? "c" : "p", t: t.slice(0, 600), ts: Date.now() });
+    if (chatLog.length > 80) chatLog = chatLog.slice(-80);
+    saveChat();
+    renderChat();
+  }
+
+  function renderChat() {
+    if (!els.chatList) return;
+    if (!chatLog.length && !chatPending) {
+      els.chatList.innerHTML = '<p class="ludo-chat-empty">' + esc(T("chatEmpty")) + "</p>";
+      return;
+    }
+    var html = "", i, m;
+    for (i = 0; i < chatLog.length; i++) {
+      m = chatLog[i];
+      html += '<div class="ludo-msg ' + (m.w === "c" ? "them" : "me") + '">' +
+        '<span class="ludo-msg-t">' + esc(m.t) + "</span>" +
+        '<span class="ludo-msg-h">' + hhmm(m.ts) + "</span>" +
+        "</div>";
+    }
+    if (chatPending) {
+      html += '<div class="ludo-msg them pending"><span class="ludo-msg-t ludo-typing">' + esc(T("thinking")) + "</span></div>";
+    }
+    els.chatList.innerHTML = html;
+    els.chatList.scrollTop = els.chatList.scrollHeight;
+  }
+
+  function dockCompose(where) {
+    if (!els.compose) return;
+    if (!chatHome) chatHome = { parent: els.compose.parentNode, next: els.compose.nextSibling };
+    if (where === "chat") {
+      if (els.chatSlot && els.compose.parentNode !== els.chatSlot) els.chatSlot.appendChild(els.compose);
+    } else if (chatHome && chatHome.parent && els.compose.parentNode !== chatHome.parent) {
+      chatHome.parent.insertBefore(els.compose, chatHome.next);
+    }
+  }
+
+  /* ---------- وضع الرد: صوت أو كتابة ---------- */
+  var MODE_KEY = "wanees_ludo_mode";
+
+  function replyMode() {
+    try { return localStorage.getItem(MODE_KEY) === "text" ? "text" : "voice"; } catch (e) { return "voice"; }
+  }
+
+  function paintMode() {
+    if (!els.modeBtn) return;
+    var text = replyMode() === "text";
+    els.modeBtn.textContent = text ? T("modeText") : T("modeVoice");
+    els.modeBtn.classList.toggle("text", text);
+    els.modeBtn.setAttribute("aria-label", T("modeHint") + ": " + (text ? T("modeText") : T("modeVoice")));
+  }
+
+  function toggleMode() {
+    try { localStorage.setItem(MODE_KEY, replyMode() === "text" ? "voice" : "text"); } catch (e) {}
+    paintMode();
+    if (replyMode() === "text") {
+      try { var tr = transport(); if (tr && tr.stopSpeaking) tr.stopSpeaking(); } catch (e2) {}
+    }
+  }
+
+  function sendTyped() {
+    if (!els.textIn) return;
+    var v = String(els.textIn.value || "").trim();
+    if (!v) return;
+    els.textIn.value = "";
+    try { els.textIn.blur(); } catch (e) {}
+    pushChat("p", v);
+    liveReply(v, true);
+  }
+
+  /* ---------- قياس السرعة: تحويل / أول كلمة / الرد كامل / الصوت ---------- */
+  var SPEED_KEY = "wanees_ludo_speed";
+  var speed = { tr: 0, first: 0, full: 0, tts: 0, at: 0 };
+
+  function loadSpeed() {
+    try {
+      var o = JSON.parse(localStorage.getItem(SPEED_KEY) || "{}") || {};
+      speed = { tr: o.tr || 0, first: o.first || 0, full: o.full || 0, tts: o.tts || 0, at: o.at || 0, deltas: o.deltas || 0, mode: o.mode || "voice" };
+    } catch (e) {}
+  }
+
+  function saveSpeed() {
+    speed.at = Date.now();
+    try { localStorage.setItem(SPEED_KEY, JSON.stringify(speed)); } catch (e) {}
+    paintSpeed();
+  }
+
+  function arDigits(s) {
+    if (lang === "en") return s;
+    var map = ["٠", "١", "٢", "٣", "٤", "٥", "٦", "٧", "٨", "٩"];
+    return String(s).replace(/[0-9]/g, function (d) { return map[+d]; }).replace(/\./g, "٫");
+  }
+
+  function secs(ms) { return (Math.round(ms / 100) / 10).toString(); }
+
+  function paintSpeed() {
+    if (!els.speed) return;
+    if (!speed.at) { els.speed.textContent = T("speedNone"); return; }
+    var parts = [];
+    if (speed.tr) parts.push(T("speedTr").replace("{v}", arDigits(secs(speed.tr))));
+    if (speed.first) parts.push(T("speedFirst").replace("{v}", arDigits(secs(speed.first))));
+    if (speed.full) parts.push(T("speedFull").replace("{v}", arDigits(secs(speed.full))));
+    if (speed.tts && speed.mode !== "text") parts.push(T("speedTts").replace("{v}", arDigits(secs(speed.tts))));
+    if (speed.deltas) parts.push(T("speedStream").replace("{v}", arDigits(String(speed.deltas))));
+    els.speed.textContent = parts.length ? parts.join(" · ") : T("speedNone");
+  }
+
   function toggleNoise() {
     try { localStorage.setItem(NOISE_KEY, noiseOn() ? "0" : "1"); } catch (e) {}
     paintNoise();
@@ -1160,7 +1357,7 @@
   }
 
   /* ---------- التفاعلات ---------- */
-  var REACTIONS = ["🌹", "❤️", "😂", "👍", "😮", "🔥"];
+  var REACTIONS = ["🌹", "❤️", "😂", "👍", "😮", "🔥", "🥚", "🔨", "🍅", "🥾", "💣", "🧦"];
 
   function buildReactions() {
     if (!els.reactRow || els.reactRow.childNodes.length) return;
@@ -1212,6 +1409,12 @@
       if (fired) return;
       fired = true;
       if (fly.parentNode) fly.parentNode.removeChild(fly);
+      if (els.panelC) {
+        els.panelC.classList.remove("hit");
+        void els.panelC.offsetWidth;
+        els.panelC.classList.add("hit");
+        setTimeout(function () { if (els.panelC) els.panelC.classList.remove("hit"); }, 600);
+      }
       showBubble("c", '<span class="ludo-emoji">' + emoji + "</span>");
     };
     if (anim && anim.onfinish) anim.onfinish = done;
@@ -1336,7 +1539,7 @@
           if (ev.results[i].isFinal) text += ev.results[i][0].transcript;
         }
         text = String(text || "").trim();
-        if (text.length > 1) { srStop(); liveReply(text); }
+        if (text.length > 1) { srStop(); pushChat("p", text); liveReply(text); }
       };
       sr.onerror = function (ev) {
         var err = ev && ev.error;
@@ -1457,9 +1660,14 @@
     if (!tr) { stopCall(); return; }
     setCallState("think");
     sayLine(T("thinking"), true);
+    var tTr = (root.performance && performance.now) ? performance.now() : Date.now();
     tr.transcribe(blob).then(function (res) {
+      var tTrEnd = (root.performance && performance.now) ? performance.now() : Date.now();
+      speed.tr = tTrEnd - tTr;
+      speed.first = 0; speed.full = 0; speed.tts = 0;
       var text = String((res && res.text) || "").trim();
       if (!text) { resumeListening(); return; }
+      pushChat("p", text);
       liveReply(text);
     }).catch(function (err) {
       if (!call.on) return;
@@ -1526,10 +1734,19 @@
       });
   }
 
-  function liveReply(text) {
+  function liveReply(text, typed) {
     var tr = transport();
     if (!tr) { stopCall(); return; }
+    var active = call.on || !!typed;
+    var textMode = replyMode() === "text";
+    speed.mode = textMode ? "text" : "voice";
+    speed.deltas = 0;
+    var t1 = (root.performance && performance.now) ? performance.now() : Date.now();
+    var firstAt = 0;
+
     setCallState("think");
+    chatPending = true;
+    renderChat();
     showBubble("c", '<span class="ludo-typing">' + esc(T("thinking")) + "</span>", true);
     sayLine(T("youSaid") + text, true, "me");
 
@@ -1541,10 +1758,15 @@
     var chain = Promise.resolve();
 
     function say(chunk) {
-      if (!chunk || !hasArabic(chunk)) return;
+      if (textMode || !chunk || !hasArabic(chunk)) return;
       chain = chain.then(function () {
-        if (!call.on) return null;
-        return speakOnce(chunk);
+        if (!active) return null;
+        var ts = (root.performance && performance.now) ? performance.now() : Date.now();
+        return speakOnce(chunk).then(function (r) {
+          var te = (root.performance && performance.now) ? performance.now() : Date.now();
+          if (!speed.tts) { speed.tts = te - ts; saveSpeed(); }
+          return r;
+        });
       });
     }
 
@@ -1552,6 +1774,12 @@
       var t = (typeof full === "string" && full) ? full : String(delta || "");
       if (!t) return;
       streamed = t;
+      speed.deltas = (speed.deltas || 0) + 1;
+      if (!firstAt) {
+        var tn = (root.performance && performance.now) ? performance.now() : Date.now();
+        firstAt = tn;
+        speed.first = tn - t1;
+      }
       var vis = arabicOnly(t);
       if (vis) showBubble("c", esc(vis) + '<i class="ludo-caret"></i>', true);
       if (earlyDone) return;
@@ -1566,11 +1794,23 @@
       if (!clean) clean = T("arFallback");
       talk.hist.push({ role: "user", content: text }, { role: "assistant", content: clean });
       if (talk.hist.length > 6) talk.hist = talk.hist.slice(-6);
-      var rest = clean;
-      if (earlyText) rest = clean.indexOf(earlyText) === 0 ? clean.slice(earlyText.length).trim() : "";
+      var tf = (root.performance && performance.now) ? performance.now() : Date.now();
+      speed.full = tf - t1;
+      chatPending = false;
+      saveSpeed();
+      pushChat("c", clean);
       showBubble("c", esc(clean));
+      if (textMode) {
+        saveSpeed();
+        sayLine("", false);
+        if (call.on) resumeListening();
+        else { setCallState("idle"); paintCall(); }
+        return;
+      }
       setCallState("speak");
       sayLine(T("speakingNow"), true, "them");
+      var rest = clean;
+      if (earlyText) rest = clean.indexOf(earlyText) === 0 ? clean.slice(earlyText.length).trim() : "";
       if (rest) say(rest);
       return chain.then(function () { if (call.on) resumeListening(); });
     }
@@ -1593,10 +1833,12 @@
         });
       })
       .catch(function (err) {
-        if (!call.on) return;
+        if (!active) return;
+        chatPending = false;
+        renderChat();
         showBubble("c", esc(err && err.status === 401 ? T("noSession") : T("netErr")));
         sayLine(err && err.status === 401 ? T("noSession") : T("netErr"), false);
-        setTimeout(resumeListening, 1300);
+        setTimeout(function () { if (call.on) resumeListening(); }, 1300);
       });
   }
 
@@ -1621,7 +1863,12 @@
     if (!built) return;
     closeSheets();
     if (els.stickerPanel) els.stickerPanel.classList.add("hidden");
-    if (kind === "audio") els.audioSheet.classList.remove("hidden");
+    if (kind === "chat") {
+      els.chatSheet.classList.remove("hidden");
+      dockCompose("chat");
+      renderChat();
+    }
+    else if (kind === "audio") els.audioSheet.classList.remove("hidden");
     else if (kind === "report") {
       if (els.reportMsg) els.reportMsg.textContent = "";
       els.reportSheet.classList.remove("hidden");
@@ -1633,6 +1880,8 @@
     els.sheet.classList.add("hidden");
     els.audioSheet.classList.add("hidden");
     els.reportSheet.classList.add("hidden");
+    if (els.chatSheet) els.chatSheet.classList.add("hidden");
+    dockCompose("board");
   }
 
   function doLogout() {
@@ -1714,7 +1963,13 @@
     fetch(base + "/api/suggestions", {
       method: "POST",
       headers: headers,
-      body: JSON.stringify({ text: ("[لودو] " + text).slice(0, 2000), page: "ludo", version: String(appBuild()) })
+      body: JSON.stringify({
+        text: ("[لودو] " + text).slice(0, 2000),
+        page: "ludo",
+        version: String(appBuild()),
+        speed: (speed.at ? { tr: speed.tr, first: speed.first, full: speed.full, tts: speed.tts } : null),
+        replyMode: replyMode()
+      })
     }).then(function (r) {
       return r.json().catch(function () { return {}; }).then(function () { return r.ok; });
     }).then(function (ok) {
