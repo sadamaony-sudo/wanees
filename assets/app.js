@@ -167,7 +167,7 @@
      ========================================================== */
 
   var APP_VERSION = "1.0";
-  var BUILD = 150;                    /* بيتزوّد مع كل زيب */
+  var BUILD = 151;                    /* بيتزوّد مع كل زيب */
 
   /* سجل التحديثات: الأحدث فوق. زوّد سطر واحد في الأول لكل تحديث. */
   /* سجل التحديثات: إدخال واحد نضيف — التطبيق لسه بيتعرض لأول مرة،
@@ -8830,29 +8830,31 @@
 
   /* الجلسة خلصت في أي وقت: بنمسحها، بنقفل أي مكالمة شغالة، وبنعرض
      شاشة الدخول بجملة واضحة — مش رسالة عامة. */
-  /* ١٥٠: 401 واحد ما يسوّاش خروج. بنتأكد من /api/me الأول —
-     لو التوكن لسه شغال بنرجّع الجلسة، ولو مرفوض بنخرج بجد. */
+  /* ١٥١: أي مسار بيقول «الجلسة خلصت» بيمر من هنا.
+     بنتأكد من /api/me الأول — 401 من نداء واحد مش دليل إن التوكن ميت. */
   var authVerifyBusy = false;
-  function verifySessionThenLogout() {
-    if (authVerifyBusy) return;
-    var sess = lastGoodSess;
+  function verifySessionThenLogout(message) {
+    var sess = lastGoodSess || (T.getSession ? T.getSession() : null);
     var base = "";
     try { base = T.backend ? T.backend() : ""; } catch (e) { base = ""; }
-    if (!sess || !sess.token || !base) { sessionLost(); return; }
+    if (!sess || !sess.token || !base) { doSessionLost(message); return; }
+    if (authVerifyBusy) return;
     authVerifyBusy = true;
     fetch(base + "/api/me", { headers: { Authorization: "Bearer " + sess.token } })
       .then(function (r) { return r.status; })
       .catch(function () { return 0; })
       .then(function (st) {
         authVerifyBusy = false;
-        if (st === 401 || st === 403) { sessionLost(); return; }
+        if (st === 401 || st === 403) { doSessionLost(message); return; }
         /* لسه شغالة: بنرجّعها مكانها بدل ما نطلّع المستخدم من غير سبب */
         saveSession(sess);
         try { applyTransportConfig(); applyConvoAdapter(); } catch (e) {}
       });
   }
 
-  function sessionLost(message) {
+  function sessionLost(message) { verifySessionThenLogout(message); }
+
+  function doSessionLost(message) {
     pendingAuthMsg = message || AUTH_EXPIRED_MSG;
     try { localStorage.removeItem(SESSION_KEY); } catch (e) {}
     saveSession(null);
