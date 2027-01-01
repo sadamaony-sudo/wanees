@@ -277,13 +277,44 @@
     diceMine: ["نردك", "Your dice"],
     diceHis: ["نرد ونيس", "Wanees's dice"],
     mic: ["تحدّث مع ونيس", "Talk to Wanees"],
-    recNow: ["جارٍ التسجيل… اضغط مرة أخرى للإرسال", "Recording… tap again to send"],
+    listening: ["أستمع إليك… تكلّم بحرية وسأرد عندما تسكت.", "Listening… speak freely, I'll answer when you pause."],
+    callEnded: ["انتهت المكالمة.", "Call ended."],
+    speakingNow: ["ونيس يتكلم…", "Wanees is speaking…"],
     thinking: ["ونيس بيفكر…", "Wanees is thinking…"],
     heardNone: ["لم أسمعك. اقترب من الميكروفون وحاول مرة أخرى.", "I didn't catch that. Move closer to the mic and try again."],
     noMic: ["هذا المتصفح لا يدعم التسجيل.", "This browser can't record audio."],
     micDenied: ["لم يُسمح باستخدام الميكروفون. اسمح به من إعدادات المتصفح.", "Microphone access was blocked. Allow it in the browser settings."],
     netErr: ["تعذّر الوصول الآن. تحقّق من الإنترنت وحاول مرة أخرى.", "Couldn't reach Wanees. Check your connection and try again."],
     noSession: ["المحادثة تحتاج حسابًا مرتبطًا. سجّل الدخول من الإعدادات.", "Talking needs a linked account. Sign in from Settings."],
+    gear: ["الإعدادات", "Settings"],
+    newGameBtn: ["لعبة جديدة", "New game"],
+    exitGame: ["خروج من اللعبة", "Exit the game"],
+    audioHelp: ["مشاكل الصوت", "Audio problems"],
+    logout: ["الخروج من الجيم", "Exit the game"],
+    close: ["إغلاق", "Close"],
+    stickers: ["ستيكرات", "Stickers"],
+    report: ["بلاغ", "Report"],
+    reportTitle: ["ما المشكلة؟", "What went wrong?"],
+    reportPh: ["اكتب ما حدث…", "Describe what happened…"],
+    reportSend: ["إرسال البلاغ", "Send report"],
+    reportOk: ["وصل البلاغ. شكرًا لك.", "Report sent. Thank you."],
+    reportErr: ["لم يصل البلاغ. حاول مرة أخرى.", "Couldn't send the report. Try again."],
+    reportShort: ["اكتب البلاغ أولًا.", "Write the report first."],
+    winTitle: ["لقد انتصرت", "You won"],
+    loseTitle: ["لقد انهزمت", "You lost"],
+    audioTitle: ["مشاكل الصوت", "Audio problems"],
+    audioBody: [
+      "١) اسمح للمتصفح باستخدام الميكروفون من إعدادات الموقع.\n" +
+      "٢) افتح التطبيق من رابط https وليس من ملف.\n" +
+      "٣) جرّب ترسل رسالة صوتية في المحادثة العادية — لو اشتغلت، الصوت سليم.\n" +
+      "٤) لو الرد بيظهر مكتوبًا ولا تسمع صوتًا، اختر صوت الجهاز من إعدادات التطبيق.\n" +
+      "٥) لو الميكروفون لا يعمل أصلًا، أغلق التطبيق وافتحه ثم اسمح بالإذن من جديد.",
+      "1) Allow the browser to use the microphone in the site settings.\n" +
+      "2) Open the app over https, not from a file.\n" +
+      "3) Try a voice message in the normal chat — if that works, audio is fine.\n" +
+      "4) If replies appear as text but you hear nothing, pick the device voice in the app settings.\n" +
+      "5) If the microphone doesn't work at all, close and reopen the app and allow the permission again."
+    ],
     youSaid: ["قلت: ", "You: "],
     waneesSaid: ["ونيس: ", "Wanees: "]
   };
@@ -321,6 +352,7 @@
   var busy = false;        /* حركة أو رمية جارية */
   var pending = null;      /* حركات متاحة مستنية اختيار اللاعب */
   var anim = {};           /* مواقع مؤقتة وقت الحركة */
+  var lastRoll = { p: 0, c: 0 };  /* آخر رقم ظهر على كل نرد */
   var els = {};
   var built = false;
   var tokenEls = [];
@@ -474,47 +506,102 @@
           '<svg class="ic-back" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>' +
         '</button>' +
         '<h2 id="ludoTitle">لودو</h2>' +
-        '<button class="icon-btn" id="ludoNew" type="button">' +
-          '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
-            '<path d="M20 12a8 8 0 1 1-2.35-5.65"/><path d="M20 4v4h-4"/>' +
+        '<button class="icon-btn" id="ludoGear" type="button">' +
+          '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+            '<path d="M4 7h8M16 7h4M4 12h3M11 12h9M4 17h7M15 17h5"/>' +
+            '<circle cx="14" cy="7" r="2"/>' +
+            '<circle cx="9" cy="12" r="2"/>' +
+            '<circle cx="13" cy="17" r="2"/>' +
           '</svg>' +
         '</button>' +
       '</header>' +
       '<div class="ludo-body">' +
         '<div class="ludo-inner">' +
-        '<div class="ludo-top">' +
-          '<span class="ludo-chip ludo-chip-p" id="ludoChipP"><i></i><em id="ludoNameP">أنت</em><b id="ludoScoreP">٠/٤</b></span>' +
-          '<p class="ludo-status" id="ludoStatus"></p>' +
-          '<span class="ludo-chip ludo-chip-c" id="ludoChipC"><i></i><em id="ludoNameC">ونيس</em><b id="ludoScoreC">٠/٤</b></span>' +
-        '</div>' +
-        '<div class="ludo-board" id="ludoBoard">' +
-          '<div class="ludo-cells" id="ludoCells"></div>' +
-          '<div class="ludo-center" id="ludoCenter"></div>' +
-          '<div class="ludo-tokens" id="ludoTokens"></div>' +
-          '<div class="ludo-over hidden" id="ludoOver">' +
-            '<p id="ludoOverText"></p>' +
-            '<button class="ludo-btn" id="ludoOverNew" type="button">لعبة جديدة</button>' +
+          '<div class="ludo-top">' +
+            '<span class="ludo-chip ludo-chip-p" id="ludoChipP"><i></i><em id="ludoNameP">أنت</em><b id="ludoScoreP">٠/٤</b></span>' +
+            '<p class="ludo-status" id="ludoStatus"></p>' +
+            '<span class="ludo-chip ludo-chip-c" id="ludoChipC"><i></i><em id="ludoNameC">ونيس</em><b id="ludoScoreC">٠/٤</b></span>' +
           '</div>' +
-        '</div>' +
-        '<div class="ludo-foot">' +
-          '<div class="ludo-actions">' +
-            '<button class="ludo-mic" id="ludoMic" type="button">' +
-              '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
-                '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0"/><path d="M12 18v3"/>' +
-              '</svg>' +
-            '</button>' +
-            '<div class="ludo-dice-col">' +
-              '<button class="ludo-dice" id="ludoDice" type="button">' +
-                '<span class="ludo-pips" id="ludoPips"></span>' +
-                '<span class="ludo-q" id="ludoQ">؟</span>' +
-              '</button>' +
-              '<p class="ludo-dice-cap" id="ludoDiceCap"></p>' +
+          '<div class="ludo-board" id="ludoBoard">' +
+            '<div class="ludo-cells" id="ludoCells"></div>' +
+            '<div class="ludo-center" id="ludoCenter"></div>' +
+            '<div class="ludo-tokens" id="ludoTokens"></div>' +
+            '<div class="ludo-over hidden" id="ludoOver">' +
+              '<p id="ludoOverText"></p>' +
+              '<p class="ludo-over-sub" id="ludoOverSub"></p>' +
+              '<button class="ludo-btn" id="ludoOverNew" type="button">لعبة جديدة</button>' +
+              '<button class="ludo-btn ghost" id="ludoOverExit" type="button">خروج من اللعبة</button>' +
             '</div>' +
           '</div>' +
-          '<p class="ludo-hint" id="ludoHint"></p>' +
-          '<p class="ludo-say hidden" id="ludoSay"></p>' +
+          '<div class="ludo-foot">' +
+            '<div class="ludo-actions">' +
+              '<div class="ludo-side">' +
+                '<button class="ludo-dice" id="ludoDiceP" type="button">' +
+                  '<span class="ludo-pips" id="ludoPipsP"></span>' +
+                  '<span class="ludo-q" id="ludoQP">؟</span>' +
+                '</button>' +
+                '<p class="ludo-dice-cap" id="ludoCapP">نردك</p>' +
+              '</div>' +
+              '<button class="ludo-mic" id="ludoMic" type="button">' +
+                '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+                  '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0"/><path d="M12 18v3"/>' +
+                '</svg>' +
+              '</button>' +
+              '<div class="ludo-side">' +
+                '<button class="ludo-dice turn-c locked" id="ludoDiceC" type="button" disabled>' +
+                  '<span class="ludo-pips" id="ludoPipsC"></span>' +
+                  '<span class="ludo-q" id="ludoQC">؟</span>' +
+                '</button>' +
+                '<p class="ludo-dice-cap" id="ludoCapC">نرد ونيس' +
+                  '<button class="ludo-report" id="ludoReportBtn" type="button" aria-label="بلاغ">' +
+                    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+                      '<path d="M6 21V4"/><path d="M6 4h11l-2.2 3.5L17 11H6"/>' +
+                    '</svg>' +
+                    '<span id="ludoReportTxt">بلاغ</span>' +
+                  '</button>' +
+                '</p>' +
+              '</div>' +
+            '</div>' +
+            '<div class="ludo-tools">' +
+              '<button class="ludo-tool" id="ludoStickerBtn" type="button">ستيكرات</button>' +
+              '<button class="ludo-tool" id="ludoAudioBtn" type="button">مشاكل الصوت</button>' +
+            '</div>' +
+            '<p class="ludo-hint" id="ludoHint"></p>' +
+            '<p class="ludo-say hidden" id="ludoSay"></p>' +
+          '</div>' +
         '</div>' +
+      '</div>' +
+      '<div class="ludo-sheet hidden" id="ludoSheet">' +
+        '<div class="ludo-sheet-card">' +
+          '<h3 id="ludoSheetTitle">الإعدادات</h3>' +
+          '<button class="ludo-sheet-btn" id="ludoNewBtn" type="button">لعبة جديدة</button>' +
+          '<button class="ludo-sheet-btn" id="ludoAudioBtn2" type="button">مشاكل الصوت</button>' +
+          '<button class="ludo-sheet-btn danger" id="ludoLogoutBtn" type="button">الخروج من الجيم</button>' +
+          '<button class="ludo-sheet-btn ghost" id="ludoSheetClose" type="button">إغلاق</button>' +
         '</div>' +
+      '</div>' +
+      '<div class="ludo-sheet hidden" id="ludoAudioSheet">' +
+        '<div class="ludo-sheet-card">' +
+          '<h3 id="ludoAudioTitle">مشاكل الصوت</h3>' +
+          '<p class="ludo-audio-body" id="ludoAudioBody"></p>' +
+          '<button class="ludo-sheet-btn ghost" id="ludoAudioClose" type="button">إغلاق</button>' +
+        '</div>' +
+      '</div>' +
+      '<div class="ludo-sheet hidden" id="ludoReportSheet">' +
+        '<div class="ludo-sheet-card">' +
+          '<h3 id="ludoReportTitle">ما المشكلة؟</h3>' +
+          '<textarea class="ludo-report-box" id="ludoReportBox" rows="4" maxlength="800"></textarea>' +
+          '<p class="ludo-report-msg" id="ludoReportMsg"></p>' +
+          '<button class="ludo-sheet-btn" id="ludoReportSend" type="button">إرسال البلاغ</button>' +
+          '<button class="ludo-sheet-btn ghost" id="ludoReportClose" type="button">إغلاق</button>' +
+        '</div>' +
+      '</div>' +
+      '<div class="ludo-stickers hidden" id="ludoStickers">' +
+        '<div class="ludo-sticker-head">' +
+          '<span id="ludoStickerTitle">ستيكرات</span>' +
+          '<button id="ludoStickerClose" type="button" aria-label="إغلاق">×</button>' +
+        '</div>' +
+        '<div class="ludo-sticker-grid" id="ludoStickerGrid"></div>' +
       '</div>';
 
     document.body.appendChild(sec);
@@ -524,10 +611,14 @@
     els.center = sec.querySelector("#ludoCenter");
     els.tokens = sec.querySelector("#ludoTokens");
     els.board = sec.querySelector("#ludoBoard");
-    els.dice = sec.querySelector("#ludoDice");
-    els.pips = sec.querySelector("#ludoPips");
-    els.q = sec.querySelector("#ludoQ");
-    els.diceCap = sec.querySelector("#ludoDiceCap");
+    els.diceP = sec.querySelector("#ludoDiceP");
+    els.diceC = sec.querySelector("#ludoDiceC");
+    els.pipsP = sec.querySelector("#ludoPipsP");
+    els.pipsC = sec.querySelector("#ludoPipsC");
+    els.qP = sec.querySelector("#ludoQP");
+    els.qC = sec.querySelector("#ludoQC");
+    els.capP = sec.querySelector("#ludoCapP");
+    els.capC = sec.querySelector("#ludoCapC");
     els.mic = sec.querySelector("#ludoMic");
     els.say = sec.querySelector("#ludoSay");
     els.chipP = sec.querySelector("#ludoChipP");
@@ -540,23 +631,66 @@
     els.scoreC = sec.querySelector("#ludoScoreC");
     els.over = sec.querySelector("#ludoOver");
     els.overText = sec.querySelector("#ludoOverText");
+    els.overSub = sec.querySelector("#ludoOverSub");
     els.overNew = sec.querySelector("#ludoOverNew");
+    els.overExit = sec.querySelector("#ludoOverExit");
     els.title = sec.querySelector("#ludoTitle");
     els.back = sec.querySelector("#ludoBack");
-    els.newBtn = sec.querySelector("#ludoNew");
+    els.gear = sec.querySelector("#ludoGear");
+    els.sheet = sec.querySelector("#ludoSheet");
+    els.sheetTitle = sec.querySelector("#ludoSheetTitle");
+    els.newBtn = sec.querySelector("#ludoNewBtn");
+    els.audioBtn = sec.querySelector("#ludoAudioBtn");
+    els.audioBtn2 = sec.querySelector("#ludoAudioBtn2");
+    els.audioSheet = sec.querySelector("#ludoAudioSheet");
+    els.audioTitle = sec.querySelector("#ludoAudioTitle");
+    els.audioBody = sec.querySelector("#ludoAudioBody");
+    els.audioClose = sec.querySelector("#ludoAudioClose");
+    els.logoutBtn = sec.querySelector("#ludoLogoutBtn");
+    els.sheetClose = sec.querySelector("#ludoSheetClose");
+    els.reportBtn = sec.querySelector("#ludoReportBtn");
+    els.reportSheet = sec.querySelector("#ludoReportSheet");
+    els.reportTitle = sec.querySelector("#ludoReportTitle");
+    els.reportBox = sec.querySelector("#ludoReportBox");
+    els.reportMsg = sec.querySelector("#ludoReportMsg");
+    els.reportSend = sec.querySelector("#ludoReportSend");
+    els.reportClose = sec.querySelector("#ludoReportClose");
+    els.stickerBtn = sec.querySelector("#ludoStickerBtn");
+    els.stickerPanel = sec.querySelector("#ludoStickers");
+    els.stickerGrid = sec.querySelector("#ludoStickerGrid");
+    els.stickerClose = sec.querySelector("#ludoStickerClose");
+    els.stickerTitle = sec.querySelector("#ludoStickerTitle");
 
-    /* النرد: ٩ نقط */
-    var pips = "";
-    for (var i = 0; i < 9; i++) pips += '<span class="ludo-pip off"></span>';
-    els.pips.innerHTML = pips;
+    /* النرد: ٩ نقط لكل واحد */
+    var pips = "", i;
+    for (i = 0; i < 9; i++) pips += '<span class="ludo-pip off"></span>';
+    els.pipsP.innerHTML = pips;
+    els.pipsC.innerHTML = pips;
 
     buildBoard();
 
     els.back.addEventListener("click", close);
-    els.newBtn.addEventListener("click", startNew);
+    els.gear.addEventListener("click", function () { openSheet("main"); });
     els.overNew.addEventListener("click", startNew);
-    els.dice.addEventListener("click", humanRoll);
+    els.overExit.addEventListener("click", close);
+    els.diceP.addEventListener("click", humanRoll);
     els.mic.addEventListener("click", toggleMic);
+    els.sheetClose.addEventListener("click", closeSheets);
+    els.newBtn.addEventListener("click", function () { closeSheets(); startNew(); });
+    els.audioBtn.addEventListener("click", function () { openSheet("audio"); });
+    els.audioBtn2.addEventListener("click", function () { openSheet("audio"); });
+    els.audioClose.addEventListener("click", closeSheets);
+    els.logoutBtn.addEventListener("click", doLogout);
+    els.reportBtn.addEventListener("click", function () { openSheet("report"); });
+    els.reportClose.addEventListener("click", closeSheets);
+    els.reportSend.addEventListener("click", sendReport);
+    els.stickerBtn.addEventListener("click", toggleStickers);
+    els.stickerClose.addEventListener("click", function () { els.stickerPanel.classList.add("hidden"); });
+    els.stickerGrid.addEventListener("click", function (ev) {
+      var cell = ev.target && ev.target.closest ? ev.target.closest("[data-sticker]") : null;
+      if (!cell) return;
+      saySticker(cell.getAttribute("data-sticker"));
+    });
     if (!canTalk()) { els.mic.style.display = "none"; els.mic.setAttribute("aria-hidden", "true"); }
   }
 
@@ -566,23 +700,41 @@
     els.title.textContent = T("title");
     els.hint.textContent = T("hint");
     els.back.setAttribute("aria-label", T("back"));
-    els.newBtn.setAttribute("aria-label", T("newGame"));
-    els.newBtn.setAttribute("title", T("newGame"));
-    els.dice.setAttribute("aria-label", T("dice"));
+    els.gear.setAttribute("aria-label", T("gear"));
+    els.gear.setAttribute("title", T("gear"));
+    els.diceP.setAttribute("aria-label", T("dice"));
+    els.diceC.setAttribute("aria-label", T("diceHis"));
     if (els.mic) els.mic.setAttribute("aria-label", T("mic"));
-    els.overNew.textContent = T("newGame");
+    els.capP.textContent = T("diceMine");
+    if (els.capC) els.capC.firstChild.nodeValue = T("diceHis");
+    els.reportBtn.setAttribute("aria-label", T("report"));
+    var rt = els.reportBtn.querySelector("span");
+    if (rt) rt.textContent = T("report");
+    els.overNew.textContent = T("newGameBtn");
+    els.overExit.textContent = T("exitGame");
+    els.sheetTitle.textContent = T("gear");
+    els.newBtn.textContent = T("newGameBtn");
+    els.audioBtn.textContent = T("audioHelp");
+    els.audioBtn2.textContent = T("audioHelp");
+    els.audioTitle.textContent = T("audioTitle");
+    els.audioBody.textContent = T("audioBody");
+    els.audioClose.textContent = T("close");
+    els.logoutBtn.textContent = T("logout");
+    els.sheetClose.textContent = T("close");
+    els.reportTitle.textContent = T("reportTitle");
+    els.reportBox.setAttribute("placeholder", T("reportPh"));
+    els.reportSend.textContent = T("reportSend");
+    els.reportClose.textContent = T("close");
+    els.stickerBtn.textContent = T("stickers");
+    els.stickerTitle.textContent = T("stickers");
+    if (els.qP) els.qP.textContent = lang === "en" ? "?" : "؟";
+    if (els.qC) els.qC.textContent = lang === "en" ? "?" : "؟";
     if (els.nameP) els.nameP.textContent = T("you");
     if (els.nameC) els.nameC.textContent = T("cpu");
-    if (els.q) els.q.textContent = lang === "en" ? "?" : "؟";
-    var entry = document.getElementById("ludoEntryBtn");
-    if (entry) {
-      var lbl = entry.querySelector(".ludo-entry-t");
-      if (lbl) lbl.textContent = T("entry");
-    }
     if (S) {
       renderScores();
       if (!S.winner) setStatus(statusKey());
-      else els.overText.textContent = S.winner === HUMAN ? T("youWin") : T("cpuWin");
+      else paintOver();
       paintDiceState();
     }
   }
@@ -620,21 +772,24 @@
     }
   }
 
-  function renderDice(v) {
-    var map = {
-      1: [4],
-      2: [0, 8],
-      3: [0, 4, 8],
-      4: [0, 2, 6, 8],
-      5: [0, 2, 4, 6, 8],
-      6: [0, 2, 3, 5, 6, 8]
-    };
-    var on = map[v] || [];
-    var pips = els.pips.children, i;
+  var DICE_MAP = {
+    1: [4],
+    2: [0, 8],
+    3: [0, 4, 8],
+    4: [0, 2, 6, 8],
+    5: [0, 2, 4, 6, 8],
+    6: [0, 2, 3, 5, 6, 8]
+  };
+
+  function renderDiceFor(who, v) {
+    var box = who === "p" ? els.pipsP : els.pipsC;
+    var die = who === "p" ? els.diceP : els.diceC;
+    if (!box || !die) return;
+    var on = DICE_MAP[v] || [], pips = box.children, i;
     for (i = 0; i < 9; i++) {
       pips[i].className = "ludo-pip" + (on.indexOf(i) >= 0 ? "" : " off");
     }
-    if (els.dice) els.dice.classList.toggle("empty", !v);
+    die.classList.toggle("empty", !v);
   }
 
   function renderScores() {
@@ -655,7 +810,8 @@
   function renderAll() {
     renderTokens();
     renderScores();
-    renderDice(S.dice);
+    renderDiceFor("p", lastRoll.p);
+    renderDiceFor("c", lastRoll.c);
     els.over.classList.add("hidden");
     setStatus(statusKey());
     paintDiceState();
@@ -663,13 +819,15 @@
 
   function paintDiceState() {
     var mine = !S || S.turn === HUMAN;
-    var on = !!(S && !S.winner && S.turn === HUMAN && !busy);
-    els.dice.classList.toggle("ready", on);
-    els.dice.disabled = !on;
-    els.dice.classList.toggle("turn-p", mine);
-    els.dice.classList.toggle("turn-c", !mine);
-    if (els.diceCap) els.diceCap.textContent = mine ? T("diceMine") : T("diceHis");
     var live = !!(S && !S.winner);
+    /* نرد صدام: هو اللي بيضغط عليه، وبيبقى شغال في دوره بس */
+    var on = !!(live && S.turn === HUMAN && !busy);
+    els.diceP.classList.toggle("ready", on);
+    els.diceP.disabled = !on;
+    /* نرد ونيس: مبيتضغطش خالص، بينوّر بس وقت دوره */
+    els.diceC.disabled = true;
+    els.diceC.classList.toggle("ready", !!(live && S.turn !== HUMAN));
+    els.diceC.classList.toggle("locked", !(live && S.turn !== HUMAN));
     if (els.chipP) els.chipP.classList.toggle("on", live && mine);
     if (els.chipC) els.chipC.classList.toggle("on", live && !mine);
   }
@@ -700,26 +858,26 @@
     return new Promise(function (res) { setTimeout(res, ms); });
   }
 
-  function rollAnim() {
-    els.dice.classList.add("rolling");
-    var ticks = 5, i;
-    var chain = Promise.resolve();
+  function rollAnim(who) {
+    var die = who === "p" ? els.diceP : els.diceC;
+    die.classList.add("rolling");
+    var ticks = 5, i, chain = Promise.resolve();
     for (i = 0; i < ticks; i++) {
       (function () {
         chain = chain.then(function () {
-          renderDice(1 + Math.floor(Math.random() * 6));
+          renderDiceFor(who, 1 + Math.floor(Math.random() * 6));
           return wait(65);
         });
       })();
     }
     return chain.then(function () {
-      els.dice.classList.remove("rolling");
+      die.classList.remove("rolling");
       var v = 1 + Math.floor(Math.random() * 6);
-      renderDice(v);
+      renderDiceFor(who, v);
+      lastRoll[who] = v;
       return v;
     });
   }
-
   function animateMove(player, mv) {
     var key = player + mv.i;
     if (mv.from <= YARD) {
@@ -744,7 +902,7 @@
     if (busy || !S || S.winner || S.turn !== HUMAN || pending) return;
     busy = true;
     paintDiceState();
-    rollAnim().then(function (v) {
+    rollAnim("p").then(function (v) {
       S.dice = v;
       var moves = legalMoves(S, HUMAN, v);
 
@@ -796,7 +954,7 @@
       if (S.winner) {
         busy = false;
         paintDiceState();
-        els.overText.textContent = S.winner === HUMAN ? T("youWin") : T("cpuWin");
+        paintOver();
         els.over.classList.remove("hidden");
         setStatus("");
         return;
@@ -822,9 +980,7 @@
     if (!S || S.winner) return;
     S.sixes = 0;
     S.turn = nextPlayer(S.turn);
-    S.dice = 0;
     save();
-    renderDice(0);
     if (S.turn === HUMAN) {
       setStatus("yourTurn");
       paintDiceState();
@@ -839,7 +995,7 @@
     setStatus("cpuTurn");
     paintDiceState();
     wait(600).then(function () {
-      return rollAnim();
+      return rollAnim("c");
     }).then(function (v) {
       S.dice = v;
       var moves = legalMoves(S, S.turn, v);
@@ -862,9 +1018,12 @@
   }
 
   /* ==========================================================
-     الكلام مع ونيس أثناء اللعب
-     بيمشي على نفس طبقة الصوت اللي في التطبيق (SadiqTransport):
-     تحويل الكلام لنص، وبعدين رد من الموديل، وبعدين صوت.
+     المكالمة مع ونيس أثناء اللعب
+     ------------------------------------------------------------
+     استماع مستمر: SpeechRecognition لو المتصفح بيدعمه (مش بياخد
+     مفتاح ولا جلسة، وبيقطّع الجُمل لوحده عند السكوت)، وإلا تسجيل
+     بالجملة + كشف سكوت بالصوت. أول ما يسكت: بنبعت اللي قاله،
+     ونيس يرد بصوته، وبعدها نرجع نسمع. الميوت بيوقف كل حاجة.
      ========================================================== */
 
   var TALK_SYS = [
@@ -875,7 +1034,14 @@
     "لو سألك عن حاجة برّه اللعبة رد باختصار في سطر ورجّع الكلام للعبة."
   ].join("\n");
 
-  var talk = { rec: null, stream: null, chunks: [], active: false, busy: false, timer: 0, hideTimer: 0, hist: [] };
+  var talk = { hist: [], hideTimer: 0 };
+  var call = {
+    on: false,
+    state: "idle",          /* idle | listen | think | speak */
+    sr: null, srRunning: false, srPath: false,
+    rec: null, stream: null, chunks: [], ctx: null, analyser: null, timer: 0,
+    spoke: false, lastVoice: 0, startedAt: 0
+  };
 
   function transport() {
     var t = root.SadiqTransport;
@@ -901,77 +1067,24 @@
     }, who === "them" ? 9000 : 5000);
   }
 
-  function setMicUI(rec) {
+  function paintOver() {
+    if (!els.overText) return;
+    var won = !!(S && S.winner === HUMAN);
+    els.overText.textContent = won ? T("winTitle") : T("loseTitle");
+    if (els.overSub) els.overSub.textContent = won ? "" : T("cpuWin");
+  }
+
+  function paintCall() {
     if (!els.mic) return;
-    els.mic.classList.toggle("rec", !!rec);
-    els.mic.disabled = !rec && talk.busy;
+    els.mic.classList.toggle("rec", !!(call.on && call.state === "listen"));
+    els.mic.classList.toggle("busy", !!(call.on && (call.state === "think" || call.state === "speak")));
+    els.mic.classList.toggle("muted", !call.on);
+    els.mic.setAttribute("aria-pressed", call.on ? "true" : "false");
   }
 
-  function toggleMic() {
-    if (talk.busy) return;
-    if (talk.active) { stopTalk(); return; }
-    startTalk();
-  }
-
-  function startTalk() {
-    if (!canTalk()) { sayLine(T("noMic")); return; }
-    var tr = transport();
-    try { if (tr.stopSpeaking) tr.stopSpeaking(); } catch (e) {}
-
-    navigator.mediaDevices.getUserMedia({ audio: true }).then(function (stream) {
-      talk.stream = stream;
-      talk.chunks = [];
-      var mime = "";
-      ["audio/webm;codecs=opus", "audio/webm", "audio/mp4"].forEach(function (m) {
-        if (!mime && root.MediaRecorder.isTypeSupported && root.MediaRecorder.isTypeSupported(m)) mime = m;
-      });
-      try { talk.rec = new root.MediaRecorder(stream, mime ? { mimeType: mime } : undefined); }
-      catch (e) { talk.rec = new root.MediaRecorder(stream); }
-      talk.rec.ondataavailable = function (ev) {
-        if (ev.data && ev.data.size) talk.chunks.push(ev.data);
-      };
-      talk.rec.onstop = function () { finishTalk(); };
-      talk.active = true;
-      setMicUI(true);
-      sayLine(T("recNow"), true);
-      /* أول ٢٠٠ مللي في أندرويد بتبقى ساكتة */
-      setTimeout(function () { try { talk.rec.start(500); } catch (e) {} }, 200);
-      talk.timer = setTimeout(function () { if (talk.active) stopTalk(); }, 20000);
-    }).catch(function () {
-      setMicUI(false);
-      sayLine(T("micDenied"));
-    });
-  }
-
-  function stopTalk() {
-    if (!talk.active) return;
-    talk.active = false;
-    clearTimeout(talk.timer);
-    try { talk.rec.stop(); } catch (e) { finishTalk(); }
-  }
-
-  function finishTalk() {
-    try { if (talk.stream) talk.stream.getTracks().forEach(function (t) { t.stop(); }); } catch (e) {}
-    talk.stream = null;
-    var blob = null;
-    try { blob = new Blob(talk.chunks, { type: (talk.chunks[0] && talk.chunks[0].type) || "audio/webm" }); } catch (e) {}
-    talk.chunks = [];
-    setMicUI(false);
-    if (!blob || !blob.size) { sayLine(T("heardNone")); return; }
-
-    talk.busy = true;
-    setMicUI(false);
-    sayLine(T("thinking"), true);
-    var tr = transport();
-    tr.transcribe(blob).then(function (res) {
-      var text = String((res && res.text) || "").trim();
-      if (!text) { talk.busy = false; setMicUI(false); sayLine(T("heardNone")); return; }
-      askWanees(text);
-    }).catch(function (err) {
-      talk.busy = false;
-      setMicUI(false);
-      sayLine(err && err.status === 401 ? T("noSession") : T("netErr"));
-    });
+  function setCallState(st) {
+    call.state = st;
+    paintCall();
   }
 
   function gameContext() {
@@ -981,33 +1094,216 @@
       ". آخر رقم نرد: " + (S.dice || "لسه") + ". الدور: " + (S.turn === HUMAN ? "صاحبك" : "إنت") + ".";
   }
 
-  function askWanees(text) {
+  /* ---------- المايك ---------- */
+
+  function toggleMic() {
+    if (call.on) stopCall();
+    else startCall();
+  }
+
+  function startCall() {
+    if (!canTalk()) { sayLine(T("noMic")); return; }
     var tr = transport();
-    if (!tr) { talk.busy = false; sayLine(T("noMic")); return; }
+    try { if (tr.stopSpeaking) tr.stopSpeaking(); } catch (e) {}
+    call.on = true;
+    call.srPath = initSR();
+    setCallState("listen");
+    sayLine(T("listening"), true);
+    if (call.srPath) srStart(); else startSegment();
+  }
+
+  function stopCall() {
+    var was = call.on;
+    call.on = false;
+    call.state = "idle";
+    try { srStop(); } catch (e) {}
+    clearTimeout(call.timer);
+    try { if (call.rec && call.rec.state && call.rec.state !== "inactive") call.rec.stop(); } catch (e2) {}
+    try { if (call.stream) call.stream.getTracks().forEach(function (t) { t.stop(); }); } catch (e3) {}
+    call.stream = null;
+    call.analyser = null;
+    try { if (call.ctx) { call.ctx.close(); call.ctx = null; } } catch (e4) {}
+    try { var tr = transport(); if (tr && tr.stopSpeaking) tr.stopSpeaking(); } catch (e5) {}
+    paintCall();
+    if (was) sayLine(T("callEnded"), false);
+  }
+
+  /* ---------- المسار الأول: تعرّف الكلام في المتصفح ---------- */
+
+  function initSR() {
+    var SR = root.SpeechRecognition || root.webkitSpeechRecognition;
+    if (!SR) return false;
+    try {
+      var sr = new SR();
+      sr.lang = "ar-EG";
+      sr.continuous = true;
+      sr.interimResults = true;
+      sr.onresult = function (ev) {
+        if (!call.on || call.state !== "listen") return;
+        var text = "", i;
+        for (i = ev.resultIndex; i < ev.results.length; i++) {
+          if (ev.results[i].isFinal) text += ev.results[i][0].transcript;
+        }
+        text = String(text || "").trim();
+        if (text.length > 1) { srStop(); liveReply(text); }
+      };
+      sr.onerror = function (ev) {
+        var err = ev && ev.error;
+        if (err === "not-allowed" || err === "service-not-allowed") {
+          sayLine(T("micDenied"));
+          stopCall();
+        }
+        /* no-speech / aborted / network: بنكمل، وonend بيرجّع التشغيل */
+      };
+      sr.onend = function () {
+        call.srRunning = false;
+        if (call.on && call.state === "listen") setTimeout(srStart, 260);
+      };
+      call.sr = sr;
+      return true;
+    } catch (e) { return false; }
+  }
+
+  function srStart() {
+    if (!call.on || !call.sr || call.srRunning) return;
+    try { call.sr.start(); call.srRunning = true; } catch (e) {}
+  }
+
+  function srStop() {
+    if (!call.sr) return;
+    try { call.sr.stop(); } catch (e) {}
+    call.srRunning = false;
+  }
+
+  /* ---------- المسار البديل: تسجيل بالجملة + كشف سكوت ---------- */
+
+  function startSegment() {
+    if (!call.on || call.state !== "listen") return;
+    navigator.mediaDevices.getUserMedia({ audio: true }).then(function (stream) {
+      if (!call.on) {
+        try { stream.getTracks().forEach(function (t) { t.stop(); }); } catch (e) {}
+        return;
+      }
+      call.stream = stream;
+      call.chunks = [];
+      call.spoke = false;
+      call.startedAt = Date.now();
+      var mime = "";
+      ["audio/webm;codecs=opus", "audio/webm", "audio/mp4"].forEach(function (m) {
+        if (!mime && root.MediaRecorder.isTypeSupported && root.MediaRecorder.isTypeSupported(m)) mime = m;
+      });
+      try { call.rec = new root.MediaRecorder(stream, mime ? { mimeType: mime } : undefined); }
+      catch (e) { call.rec = new root.MediaRecorder(stream); }
+      call.rec.ondataavailable = function (ev) {
+        if (ev.data && ev.data.size) call.chunks.push(ev.data);
+      };
+      call.rec.onstop = function () { segmentDone(); };
+      /* أول ٢٠٠ مللي في أندرويد ساكتة */
+      setTimeout(function () { try { call.rec.start(400); } catch (e) {} }, 200);
+      listenLevel(stream);
+    }).catch(function () {
+      sayLine(T("micDenied"));
+      stopCall();
+    });
+  }
+
+  function listenLevel(stream) {
+    try {
+      call.ctx = new (root.AudioContext || root.webkitAudioContext)();
+      var src = call.ctx.createMediaStreamSource(stream);
+      call.analyser = call.ctx.createAnalyser();
+      call.analyser.fftSize = 256;
+      src.connect(call.analyser);
+      var buf = new Uint8Array(call.analyser.fftSize);
+      var tick = function () {
+        if (!call.on || call.state !== "listen" || !call.analyser) return;
+        call.analyser.getByteTimeDomainData(buf);
+        var sum = 0, i;
+        for (i = 0; i < buf.length; i++) { var v = (buf[i] - 128) / 128; sum += v * v; }
+        var rms = Math.sqrt(sum / buf.length);
+        var now = Date.now();
+        if (rms > 0.03) { call.spoke = true; call.lastVoice = now; }
+        var dur = now - call.startedAt;
+        if (call.spoke && now - call.lastVoice > 1100 && dur > 900) { endSegment(); return; }
+        if (dur > 15000) { endSegment(); return; }
+        if (!call.spoke && dur > 9000) { endSegment(); return; }
+        call.timer = setTimeout(tick, 90);
+      };
+      tick();
+    } catch (e) {
+      call.timer = setTimeout(function () { endSegment(); }, 6000);
+    }
+  }
+
+  function endSegment() {
+    clearTimeout(call.timer);
+    call.analyser = null;
+    try { if (call.ctx) { call.ctx.close(); call.ctx = null; } } catch (e) {}
+    try { call.rec.stop(); } catch (e2) { segmentDone(); }
+  }
+
+  function segmentDone() {
+    try { if (call.stream) call.stream.getTracks().forEach(function (t) { t.stop(); }); } catch (e) {}
+    call.stream = null;
+    var blob = null;
+    try { blob = new Blob(call.chunks, { type: (call.chunks[0] && call.chunks[0].type) || "audio/webm" }); } catch (e) {}
+    call.chunks = [];
+    if (!call.on) return;
+    if (!call.spoke || !blob || blob.size < 1200) { startSegment(); return; }
+
+    var tr = transport();
+    if (!tr) { stopCall(); return; }
+    setCallState("think");
+    sayLine(T("thinking"), true);
+    tr.transcribe(blob).then(function (res) {
+      var text = String((res && res.text) || "").trim();
+      if (!text) { resumeListening(); return; }
+      liveReply(text);
+    }).catch(function (err) {
+      if (!call.on) return;
+      sayLine(err && err.status === 401 ? T("noSession") : T("netErr"), false);
+      setTimeout(resumeListening, 1300);
+    });
+  }
+
+  /* ---------- الرد ---------- */
+
+  function liveReply(text) {
+    var tr = transport();
+    if (!tr) { stopCall(); return; }
+    setCallState("think");
     sayLine(T("youSaid") + text, true, "me");
-    var msgs = [{ role: "system", content: TALK_SYS + "\n" + gameContext() }];
-    for (var i = 0; i < talk.hist.length; i++) msgs.push(talk.hist[i]);
+    var msgs = [{ role: "system", content: TALK_SYS + "\n" + gameContext() }], i;
+    for (i = 0; i < talk.hist.length; i++) msgs.push(talk.hist[i]);
     msgs.push({ role: "user", content: text });
 
     tr.chat({ messages: msgs, maxTokens: 140, search: false }).then(function (raw) {
       var reply = String(raw || "").trim();
-      talk.busy = false;
-      setMicUI(false);
-      if (!reply) { sayLine(T("netErr")); return; }
+      if (!reply) { resumeListening(); return; }
       talk.hist.push({ role: "user", content: text }, { role: "assistant", content: reply });
       if (talk.hist.length > 8) talk.hist = talk.hist.slice(-8);
-      sayLine(T("waneesSaid") + reply, false, "them");
-      speakIt(reply);
+      setCallState("speak");
+      sayLine(T("waneesSaid") + reply, true, "them");
+      speakIt(reply, resumeListening);
     }).catch(function (err) {
-      talk.busy = false;
-      setMicUI(false);
-      sayLine(err && err.status === 401 ? T("noSession") : T("netErr"));
+      if (!call.on) return;
+      sayLine(err && err.status === 401 ? T("noSession") : T("netErr"), false);
+      setTimeout(resumeListening, 1300);
     });
   }
 
-  function speakIt(text) {
+  function resumeListening() {
+    if (!call.on) return;
+    setCallState("listen");
+    sayLine(T("listening"), true);
+    if (call.srPath) srStart();
+    else startSegment();
+  }
+
+  function speakIt(text, done) {
     var tr = transport();
-    if (!tr || !tr.speak) return;
+    var finish = function () { if (done) setTimeout(done, 240); };
+    if (!tr || !tr.speak) { finish(); return; }
     var st = (root.__sadiq && root.__sadiq.state && root.__sadiq.state.settings) || {};
     var opts = {
       voiceURI: st.voiceURI,
@@ -1018,12 +1314,143 @@
     };
     try {
       var p = tr.speak(text, opts);
-      if (p && p.catch) p.catch(function () {
-        try { if (tr.speakDevice) tr.speakDevice(text, opts); } catch (e) {}
-      });
+      if (p && p.then) {
+        p.then(finish, function () {
+          try { if (tr.speakDevice) tr.speakDevice(text, opts); } catch (e) {}
+          finish();
+        });
+      } else finish();
     } catch (e) {
       try { if (tr.speakDevice) tr.speakDevice(text, opts); } catch (e2) {}
+      finish();
     }
+  }
+
+  /* ==========================================================
+     الأوراق: الإعدادات، مشاكل الصوت، البلاغ، الستيكرات
+     ========================================================== */
+
+  function openSheet(kind) {
+    if (!built) return;
+    closeSheets();
+    if (els.stickerPanel) els.stickerPanel.classList.add("hidden");
+    if (kind === "audio") els.audioSheet.classList.remove("hidden");
+    else if (kind === "report") {
+      if (els.reportMsg) els.reportMsg.textContent = "";
+      els.reportSheet.classList.remove("hidden");
+    } else els.sheet.classList.remove("hidden");
+  }
+
+  function closeSheets() {
+    if (!built) return;
+    els.sheet.classList.add("hidden");
+    els.audioSheet.classList.add("hidden");
+    els.reportSheet.classList.add("hidden");
+  }
+
+  function doLogout() {
+    closeSheets();
+    var b = document.getElementById("logoutBtn");
+    if (!b) { sayLine(T("noSession")); return; }
+    try { b.click(); } catch (e) {}
+    close();
+  }
+
+  function stickerPack() {
+    var st = (root.__sadiq && root.__sadiq.state && root.__sadiq.state.settings) || {};
+    return st.voiceGender === "f" ? "f" : "m";
+  }
+
+  function buildStickerGrid() {
+    var W = root.WaneesStickers;
+    if (!W || !els.stickerGrid) return;
+    var pack = stickerPack();
+    if (els.stickerGrid.getAttribute("data-pack") === pack && els.stickerGrid.childNodes.length) return;
+    els.stickerGrid.setAttribute("data-pack", pack);
+    els.stickerGrid.innerHTML = W.IDS.map(function (id) {
+      return '<button type="button" class="ludo-sticker-cell" data-sticker="' + id + '">' + W.img(id, pack) + "</button>";
+    }).join("");
+  }
+
+  function toggleStickers() {
+    if (!els.stickerPanel) return;
+    var show = els.stickerPanel.classList.contains("hidden");
+    if (show) { closeSheets(); buildStickerGrid(); }
+    els.stickerPanel.classList.toggle("hidden", !show);
+  }
+
+  function hideSay() {
+    if (!els.say) return;
+    els.say.classList.add("hidden");
+    if (els.hint) els.hint.style.display = "";
+  }
+
+  /* ستيكر من صدام، وونيس بيرد بستيكر من عنده */
+  function saySticker(id) {
+    var W = root.WaneesStickers;
+    if (!W || !els.say || !W.has(id)) return;
+    if (els.stickerPanel) els.stickerPanel.classList.add("hidden");
+    var pack = stickerPack();
+    clearTimeout(talk.hideTimer);
+    els.say.className = "ludo-say me sticker";
+    els.say.innerHTML = W.img(id, pack, "ludo-sticker-img");
+    if (els.hint) els.hint.style.display = "none";
+    talk.hideTimer = setTimeout(hideSay, 4200);
+    setTimeout(function () {
+      if (!els.say || els.say.classList.contains("hidden")) return;
+      var back = ["laugh", "smug", "think", "side-eye", "clap", "fire", "ok", "giggle", "thumbs-up"];
+      var pick = back[Math.floor(Math.random() * back.length)];
+      els.say.className = "ludo-say them sticker";
+      els.say.innerHTML = W.img(pick, pack, "ludo-sticker-img");
+      talk.hideTimer = setTimeout(hideSay, 5200);
+    }, 850);
+  }
+
+  function appBuild() {
+    try {
+      var sc = document.querySelector('script[src*="assets/app.js"]');
+      var m = sc && /[?&]v=(\d+)/.exec(sc.getAttribute("src") || "");
+      if (m) return m[1];
+    } catch (e) {}
+    return "0";
+  }
+
+  function sendReport() {
+    if (!els.reportBox) return;
+    var text = String(els.reportBox.value || "").trim();
+    if (text.length < 3) { els.reportMsg.textContent = T("reportShort"); return; }
+    var tr = root.SadiqTransport;
+    var base = "";
+    try { base = (tr && tr.backend) ? tr.backend() : ""; } catch (e) {}
+    if (!base) { els.reportMsg.textContent = T("reportErr"); return; }
+
+    var headers = { "Content-Type": "application/json" };
+    try {
+      var sess = tr.getSession ? tr.getSession() : null;
+      if (sess && sess.token) headers.Authorization = "Bearer " + sess.token;
+    } catch (e2) {}
+
+    els.reportSend.disabled = true;
+    els.reportMsg.textContent = "";
+    fetch(base + "/api/suggestions", {
+      method: "POST",
+      headers: headers,
+      body: JSON.stringify({ text: ("[لودو] " + text).slice(0, 2000), page: "ludo", version: String(appBuild()) })
+    }).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function () { return r.ok; });
+    }).then(function (ok) {
+      els.reportSend.disabled = false;
+      if (ok) {
+        els.reportBox.value = "";
+        els.reportMsg.textContent = T("reportOk");
+        setTimeout(closeSheets, 1400);
+      } else {
+        els.reportMsg.textContent = T("reportErr");
+      }
+    }).catch(function () {
+      els.reportSend.disabled = false;
+      els.reportMsg.textContent = T("reportErr");
+    });
   }
 
   /* ---------- الحفظ ---------- */
@@ -1060,7 +1487,10 @@
     pending = null;
     busy = false;
     anim = {};
+    lastRoll = { p: 0, c: 0 };
     clearMovable();
+    closeSheets();
+    if (els.stickerPanel) els.stickerPanel.classList.add("hidden");
     save();
     renderAll();
   }
@@ -1075,8 +1505,9 @@
     if (S.winner) {
       renderTokens();
       renderScores();
-      renderDice(0);
-      els.overText.textContent = S.winner === HUMAN ? T("youWin") : T("cpuWin");
+      renderDiceFor("p", lastRoll.p);
+      renderDiceFor("c", lastRoll.c);
+      paintOver();
       els.over.classList.remove("hidden");
       setStatus("");
       paintDiceState();
@@ -1090,7 +1521,7 @@
 
   function close() {
     if (!built) return;
-    try { if (talk.active) stopTalk(); } catch (e) {}
+    try { if (call.on) stopCall(); } catch (e) {}
     try { var tr = transport(); if (tr && tr.stopSpeaking) tr.stopSpeaking(); } catch (e2) {}
     if (els.say) els.say.classList.add("hidden");
     if (els.hint) els.hint.style.display = "";
