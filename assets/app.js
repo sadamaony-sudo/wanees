@@ -168,7 +168,7 @@
      ========================================================== */
 
   var APP_VERSION = "1.0";
-  var BUILD = 198;                    /* بيتزوّد مع كل زيب */
+  var BUILD = 199;                    /* بيتزوّد مع كل زيب */
 
   /* سجل التحديثات: الأحدث فوق. زوّد سطر واحد في الأول لكل تحديث. */
   /* سجل التحديثات: إدخال واحد نضيف — التطبيق لسه بيتعرض لأول مرة،
@@ -277,7 +277,7 @@
     if (T.hasBackend() && T.getSession()) {
       el.classList.add("on");
     }
-    els.statusLine.textContent = "يبقى معك";
+    els.statusLine.textContent = "معك دائمًا";
   }
 
   var SESSION_KEY = "wanees_session";
@@ -1284,10 +1284,10 @@
     wrap.setAttribute("data-no-i18n", "");
     var en = false;
     try { en = window.WaneesI18n && window.WaneesI18n.getLang && window.WaneesI18n.getLang() === "en"; } catch (e) {}
-    /* ١٨٧: ونيس بقى مساعد مذاكرة للمرحلة الابتدائية */
+    /* ١٩٩: ونيس مساعد عام — المذاكرة ميزة جواه لكل المراحل، مش التطبيق كله */
     wrap.innerHTML = '<div class="bubble">' + (en
-      ? ("Hi, I'm " + escapeHtml(appName()) + ", your study helper for primary school. Where shall we start?")
-      : ("أهلًا بك في ونيس، مساعدك في مذاكرة المرحلة الابتدائية. من أين نبدأ؟")) + "</div>";
+      ? ("Hi, I'm " + escapeHtml(appName()) + ", your helper for studying and life. What shall we start with?")
+      : ("أهلًا بك في ونيس، مساعدك في المذاكرة والحياة. تحب نبدأ بإيه؟")) + "</div>";
     els.messages.appendChild(wrap);
   }
 
