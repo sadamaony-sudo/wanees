@@ -111,7 +111,7 @@
       mock: false,
       tts: true,
       voiceGender: "m",
-      voiceMode: "device",
+      voiceMode: "natural",
       voiceSet: false,
       voiceURI: "",
       lastConv: "",
@@ -168,7 +168,7 @@
      ========================================================== */
 
   var APP_VERSION = "1.0";
-  var BUILD = 184;                    /* بيتزوّد مع كل زيب */
+  var BUILD = 185;                    /* بيتزوّد مع كل زيب */
 
   /* سجل التحديثات: الأحدث فوق. زوّد سطر واحد في الأول لكل تحديث. */
   /* سجل التحديثات: إدخال واحد نضيف — التطبيق لسه بيتعرض لأول مرة،
@@ -2520,9 +2520,10 @@
   /* ===== ١٨٣: صوت الموبايل (Web Speech) هو الافتراضي ===== */
   var arVoiceCache = [];
 
+  /* ١٨٥: الصوت الطبيعي هو الأساسي — وأي «device» متخزّن قديم بيتعامل كـ«natural» */
   function voiceMode() {
-    var m = String((state.settings && state.settings.voiceMode) || "device");
-    return m === "natural" ? "natural" : "device";
+    var m = String((state.settings && state.settings.voiceMode) || "natural");
+    return m === "device" ? "natural" : "natural";
   }
 
   /* ١٨٤: توحيد شكل اللغة — كروم ساعات بيبعت ar_EG أو ar أو ar-EG */
@@ -2653,9 +2654,8 @@
     var clean = P.cleanForSpeech(text);
     if (!clean) return Promise.resolve(false);
     var gender = state.settings.voiceGender === "m" ? "m" : "f";
-    var wantNatural = false;
-    try { wantNatural = voiceMode() === "natural" && vipActive(); } catch (e) { wantNatural = false; }
-    if (wantNatural) return serverSpeak(clean, msg, gender);
+    /* ١٨٥: الصوت الطبيعي بقى الأساسي لكل المستخدمين (مش مربوط بـVIP) */
+    if (voiceMode() === "natural") return serverSpeak(clean, msg, gender);
     return waitArabicVoices(900).then(function (has) {
       if (!has) return serverSpeak(clean, msg, gender);
       return speakDeviceArabic(clean, gender).then(function (ok) {
@@ -6266,9 +6266,10 @@
     Array.prototype.forEach.call(document.querySelectorAll("#voiceGender button"), function (b) {
       b.classList.toggle("on", b.getAttribute("data-g") === g);
     });
+    if (s.voiceMode === "device") { s.voiceMode = "natural"; try { saveSettings(); } catch (eM) {} }
     var vm = voiceMode();
     Array.prototype.forEach.call(document.querySelectorAll("#voiceModeSeg button"), function (b) {
-      b.classList.toggle("on", (b.getAttribute("data-vm") || "device") === vm);
+      b.classList.toggle("on", (b.getAttribute("data-vm") || "natural") === vm);
     });
     if ($("voiceModeHint")) {
       var nAr = arVoiceList().length;
@@ -6372,7 +6373,7 @@
         fillSettingsForm();
         T.stopSpeaking();
         var ok = b.getAttribute("data-vm") === "natural"
-          ? (vipActive() ? "الصوت الطبيعي شغال." : "الصوت الطبيعي لـVIP — هتسمع صوت الموبايل لحد ما تشترك.")
+          ? "الصوت الطبيعي شغال."
           : "الصوت بقى من الموبايل.";
         toast(ok);
       });
