@@ -167,7 +167,7 @@
      ========================================================== */
 
   var APP_VERSION = "1.0";
-  var BUILD = 158;                    /* بيتزوّد مع كل زيب */
+  var BUILD = 159;                    /* بيتزوّد مع كل زيب */
 
   /* سجل التحديثات: الأحدث فوق. زوّد سطر واحد في الأول لكل تحديث. */
   /* سجل التحديثات: إدخال واحد نضيف — التطبيق لسه بيتعرض لأول مرة،
@@ -8723,8 +8723,12 @@
     var prof = loadProfile() || {};
     if (!out.me.name && prof.name) out.me.name = prof.name;
     if (!out.me.photo && prof.photo) out.me.photo = prof.photo;
-    if (!out.bot.name && prof.botName) out.bot.name = prof.botName;
-    if (!out.bot.photo && prof.botPhoto) out.bot.photo = prof.botPhoto;
+    if (!out.bot.name) out.bot.name = prof.waneesName || prof.botName || "";
+    if (!out.bot.photo) out.bot.photo = prof.waneesPhoto || prof.botPhoto || "";
+    try {
+      if (!out.bot.name) out.bot.name = localStorage.getItem("wanees_ai_name") || "";
+      if (!out.bot.photo) out.bot.photo = localStorage.getItem("wanees_ai_photo") || "";
+    } catch (e) {}
     return out;
   }
 
@@ -8735,16 +8739,23 @@
       updated_at: Date.now()
     };
     try { localStorage.setItem(PEOPLE_KEY, JSON.stringify(data)); } catch (e) {}
+    /* ١٥٩: نفس المفاتيح اللي لعبة اللودو بتقراها */
+    try {
+      localStorage.setItem("wanees_ai_name", data.bot.name || "");
+      localStorage.setItem("wanees_ai_photo", data.bot.photo || "");
+    } catch (e) {}
     var prof = loadProfile() || {};
     prof.name = data.me.name || prof.name || "";
-    prof.photo = data.me.photo;
-    prof.botName = data.bot.name;
-    prof.botPhoto = data.bot.photo;
+    prof.photo = data.me.photo || "";
+    prof.waneesName = data.bot.name || "";
+    prof.waneesPhoto = data.bot.photo || "";
+    prof.botName = prof.waneesName;
+    prof.botPhoto = prof.waneesPhoto;
     saveProfileLocal(prof);
     return data;
   }
 
-  /* تصغير الصورة قبل التخزين: أقصى ضلع ٤٠٠ بكسل، JPEG ٠٫٨ */
+  /* تصغير الصورة قبل التخزين: أقصى ضلع ٢٥٦ بكسل، JPEG ٠٫٨٢ */
   function shrinkImage(file, cb) {
     try {
       var fr = new FileReader();
@@ -8752,14 +8763,14 @@
         var img = new Image();
         img.onload = function () {
           try {
-            var max = 400;
+            var max = 256;
             var w = img.width, h = img.height;
             var k = Math.min(1, max / Math.max(w, h));
             w = Math.round(w * k); h = Math.round(h * k);
             var cv = document.createElement("canvas");
             cv.width = w; cv.height = h;
             cv.getContext("2d").drawImage(img, 0, 0, w, h);
-            cb(cv.toDataURL("image/jpeg", 0.8));
+            cb(cv.toDataURL("image/jpeg", 0.82));
           } catch (e) { cb(""); }
         };
         img.onerror = function () { cb(""); };
