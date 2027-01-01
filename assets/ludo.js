@@ -500,6 +500,8 @@
      ========================================================== */
 
   var S = null;            /* الحالة الحالية */
+  var gen = 0;             /* جيل اللعبة: أي كول باك من جيل قديم بيتجاهل */
+  function stale(g) { return g !== gen; }
   var busy = false;        /* حركة أو رمية جارية */
   var pending = null;      /* حركات متاحة مستنية اختيار اللاعب */
   var anim = {};           /* مواقع مؤقتة وقت الحركة */
@@ -1065,7 +1067,7 @@
   ];
   /* زاوية دوران المكعب عشان الرقم يبان في الوش */
   var FACE_ROT = { 1: [0, 0], 2: [0, -90], 3: [0, 180], 4: [0, 90], 5: [-90, 0], 6: [90, 0] };
-  var DIE_TILT_X = -18, DIE_TILT_Y = -22;
+  var DIE_TILT_X = -11, DIE_TILT_Y = -13;
 
   function cubeHTML(id) {
     var out = '<span class="ludo-die3d"><span class="ludo-cube" id="' + id + '">', i, j;
@@ -1092,6 +1094,7 @@
     if (!cube || !die) return;
     var rot = FACE_ROT[v] || [0, 0];
     cube.style.transform = "rotateX(" + (DIE_TILT_X + rot[0]) + "deg) rotateY(" + (DIE_TILT_Y + rot[1]) + "deg)";
+    cube.setAttribute("data-v", String(v || 1));
     die.classList.toggle("empty", !v);
   }
 
@@ -1197,6 +1200,7 @@
   }
 
   function rollAnim(who) {
+    var g = gen;
     var die = who === "p" ? els.diceP : els.diceC;
     var cube = who === "p" ? els.cubeP : els.cubeC;
     if (!die) return Promise.resolve(1);
@@ -1208,6 +1212,7 @@
       cube.classList.add("tumbling");
     }
     return wait(620).then(function () {
+      if (stale(g)) return 0;
       die.classList.remove("rolling");
       if (cube) cube.classList.remove("tumbling");
       var v = 1 + Math.floor(Math.random() * 6);
@@ -1217,23 +1222,25 @@
     });
   }
   function animateMove(player, mv) {
+    var g = gen;
     var key = player + mv.i;
     if (mv.from <= YARD) {
       anim[key] = 0;
       renderTokens();
-      return wait(260).then(function () { delete anim[key]; });
+      return wait(260).then(function () { if (!stale(g)) delete anim[key]; });
     }
     var chain = Promise.resolve(), s;
     for (s = mv.from + 1; s <= mv.to; s++) {
       (function (step) {
         chain = chain.then(function () {
+          if (stale(g)) return;
           anim[key] = step;
           renderTokens();
           return wait(92);
         });
       })(s);
     }
-    return chain.then(function () { delete anim[key]; });
+    return chain.then(function () { if (!stale(g)) delete anim[key]; });
   }
 
   /* لو صدام ساب دوره ١٠ ثواني، اللعبة بتلعب مكانه */
@@ -1300,7 +1307,9 @@
     var fresh = !!(note && (Date.now() - note.at) < 2400);
     note = null;
     if (fresh) {
+      var g = gen;
       setTimeout(function () {
+        if (stale(g)) return;
         if (S && !S.winner && S.turn === HUMAN && !busy && !pending) {
           if (els.status) els.status.textContent = "";
           startIdle();
@@ -1344,15 +1353,18 @@
   function humanRoll() {
     clearIdle();
     if (busy || !S || S.winner || S.turn !== HUMAN || pending) return;
+    var g = gen;
     busy = true;
     paintDiceState();
     rollAnim("p").then(function (v) {
+      if (stale(g)) return;
       S.dice = v;
       var moves = legalMoves(S, HUMAN, v);
 
       if (!moves.length) {
         setStatus("noMove");
         return wait(900).then(function () {
+          if (stale(g)) return;
           busy = false;
           endTurn();
         });
@@ -1365,6 +1377,7 @@
       paintMovable(moves);
       noteMove(noteKeyFor(S, HUMAN, mv));
       return wait(420).then(function () {
+        if (stale(g)) return;
         pending = null;
         clearMovable();
         return doMove(mv, v);
@@ -1373,8 +1386,10 @@
   }
 
   function doMove(mv, roll) {
+    var g = gen;
     var player = S.turn;
     return animateMove(player, mv).then(function () {
+      if (stale(g)) return;
       var r = applyMove(S, player, mv, roll);
       S = r.state;
       save();
@@ -1397,6 +1412,7 @@
       if (r.extra) {
         setStatus("extra");
         return wait(520).then(function () {
+          if (stale(g)) return;
           busy = false;
           if (S.turn === HUMAN) backToHuman();
           else cpuTurn();
@@ -1404,6 +1420,7 @@
       }
 
       return wait(280).then(function () {
+        if (stale(g)) return;
         busy = false;
         endTurn();
       });
@@ -1424,17 +1441,21 @@
 
   function cpuTurn() {
     if (!S || S.winner || S.turn === HUMAN || busy) return;
+    var g = gen;
     busy = true;
     if (els.status) els.status.textContent = "";
     paintDiceState();
     wait(600).then(function () {
+      if (stale(g)) return;
       return rollAnim("c");
     }).then(function (v) {
+      if (stale(g)) return;
       S.dice = v;
       var moves = legalMoves(S, S.turn, v);
       if (!moves.length) {
         setStatus("noMove");
         return wait(760).then(function () {
+          if (stale(g)) return;
           busy = false;
           endTurn();
         });
@@ -1443,6 +1464,7 @@
       pending = moves;
       paintMovable(moves);
       return wait(480).then(function () {
+        if (stale(g)) return;
         pending = null;
         clearMovable();
         return doMove(mv, v);
@@ -3182,6 +3204,7 @@
   }
 
   function startNew() {
+    gen++;                 /* كل كول باك قديم بقى ميت — ميقدرش يكتب في اللعبة الجديدة */
     clearIdle();
     note = null;
     S = newState();
@@ -3190,10 +3213,18 @@
     anim = {};
     lastRoll = { p: 0, c: 0 };
     clearMovable();
+    if (els.diceP) els.diceP.classList.remove("rolling");
+    if (els.diceC) els.diceC.classList.remove("rolling");
+    if (els.cubeP) els.cubeP.classList.remove("tumbling");
+    if (els.cubeC) els.cubeC.classList.remove("tumbling");
     closeSheets();
     closeEmoji();
     save();
     renderAll();
+    renderDiceFor("p", 0);
+    renderDiceFor("c", 0);
+    if (els.status) els.status.textContent = "";
+    paintDiceState();
   }
 
   /* ---------- الفتح والقفل ---------- */
