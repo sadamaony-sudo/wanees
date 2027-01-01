@@ -168,7 +168,7 @@
      ========================================================== */
 
   var APP_VERSION = "1.0";
-  var BUILD = 190;                    /* بيتزوّد مع كل زيب */
+  var BUILD = 191;                    /* بيتزوّد مع كل زيب */
 
   /* سجل التحديثات: الأحدث فوق. زوّد سطر واحد في الأول لكل تحديث. */
   /* سجل التحديثات: إدخال واحد نضيف — التطبيق لسه بيتعرض لأول مرة،
@@ -9116,6 +9116,22 @@
     window.addEventListener("pagehide", closeStranger);
   }
 
+  /* ١٩١: لو أيقونة الشاشة ما حمّلتش، بنعرض دايرة فيها «و» بدل صورة مكسورة */
+  function authLogoGuard() {
+    var imgs = document.querySelectorAll("[data-auth-logo]");
+    Array.prototype.forEach.call(imgs, function (img) {
+      var wrap = img.parentNode;
+      var letter = wrap ? wrap.querySelector("[data-auth-letter]") : null;
+      if (!letter) return;
+      function fail() {
+        img.classList.add("hidden");
+        letter.classList.remove("hidden");
+      }
+      if (img.complete && !img.naturalWidth) { fail(); return; }
+      img.addEventListener("error", fail);
+    });
+  }
+
   function bindUI() {
     els.composer.addEventListener("submit", function (e) {
       e.preventDefault();
@@ -9138,6 +9154,8 @@
 
     /* ١٨٩: شاشة المواد */
     subjWire();
+    /* ١٩١: احتياطي أيقونة شاشة الدخول */
+    try { authLogoGuard(); } catch (e0) {}
 
     els.input.addEventListener("input", autoGrow);
     els.input.addEventListener("keydown", function (e) {

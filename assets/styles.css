@@ -2909,3 +2909,12 @@ html[data-theme="light"] .phone-cc-item[aria-selected="true"]{background:rgba(19
 }
 .auth-legal a{color:var(--amber-2);text-decoration:none}
 .auth-legal a:active{opacity:.7}
+
+/* ١٩١: حاوية الأيقونة + بديل «و» لو الصورة ما حمّلتش */
+.auth-logo{display:grid;place-items:center;width:76px;height:76px;margin:0 auto}
+.auth-logo > *{grid-area:1 / 1}
+.auth-avatar-letter{
+  display:grid;place-items:center;width:76px;height:76px;border-radius:50%;
+  background:linear-gradient(160deg,#F3AD54,#DE8C2A);color:#1A1204;
+  font-size:34px;font-weight:800;line-height:1;
+}
