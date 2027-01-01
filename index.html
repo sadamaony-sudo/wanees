@@ -633,6 +633,9 @@
 .voice-name-edit svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .voice-top h2[contenteditable="true"]{outline:none;border-bottom:1px dashed rgba(239,199,120,.55)}
 .voice-hidden-input{display:none !important}
+.phone-wa-code{margin:6px 0 10px;padding:12px;border-radius:13px;text-align:center;font-size:22px;font-weight:800;
+  letter-spacing:.22em;color:#EFC778;background:linear-gradient(180deg,#08080C,#0E0E14);
+  border:1px solid rgba(239,199,120,.45);box-shadow:inset 0 3px 10px rgba(0,0,0,.9)}
 
 /* ---------- المسرح: خلفية + مقاعد ---------- */
 .voice-stage{position:relative;border-radius:22px;overflow:hidden;padding:48px 12px 42px;
@@ -2205,11 +2208,14 @@
                    placeholder="01XXXXXXXXX">
           </div>
           <p class="phone-auth-hint" id="phoneAuthHint">يمكنك كتابته بصيغة ٠١٠ أو +٢٠.</p>
-          <button class="primary-btn phone-auth-submit" id="phoneStartButton" type="submit">أرسل رمز التحقق عبر واتساب</button>
+          <button class="primary-btn phone-auth-submit" id="phoneStartButton" type="submit">إرسال كود</button>
         </form>
       </div>
       <div class="phone-auth-step" id="phoneCodeStep" hidden>
         <div class="phone-wa-send" id="phoneWaSend" hidden>
+          <p class="phone-auth-label">كود الدخول بتاعك</p>
+          <p class="phone-wa-code" id="phoneWaCode" dir="ltr">—</p>
+          <p class="phone-auth-hint">ابعته في واتساب على 01126569957 مع الرسالة اللي اتفتحت لك، وبعدها هيوصلك رمز التحقق.</p>
           <p class="phone-auth-label">أرسل الرمز من واتساب</p>
           <p class="phone-auth-hint">اضغط الزر ليُفتح واتساب على رقم ونيس برسالة تحمل الرمز. أرسلها كما هي، وسيُكمل الدخول تلقائيًا.</p>
           <a class="primary-btn phone-auth-submit" id="phoneWaLink" href="#" target="_blank" rel="noopener">افتح واتساب وأرسل الرمز</a>
