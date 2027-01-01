@@ -383,8 +383,17 @@
     pingFmt: ["أول بايت {a} ث · الصوت كامل {b} ث · {c}", "first byte {a}s · full audio {b}s · {c}"],
     pingErr: ["القياس فشل. اتأكد من الاتصال أو من تسجيل الدخول.", "Test failed. Check the connection or your sign-in."],
     thinking: ["ونيس بيفكر…", "Wanees is thinking…"],
-    heardNone: ["لم أسمعك. اقترب من الميكروفون وحاول مرة أخرى.", "I didn't catch that. Move closer to the mic and try again."],
+    heardNone: ["مسعتكش، جرّب تاني.", "Didn't catch you, try again."],
+    voiceFail: ["مشكلة في الصوت، جرّب تاني.", "Audio problem, try again."],
+    tooShort: ["التسجيل قصير جدًا — اضغط واتكلم شوية أطول.", "That was too short — hold on and speak a bit longer."],
+    retryBtn: ["إعادة المحاولة", "Try again"],
     micDiagNone: ["لسه مفيش تسجيل.", "No recording yet."],
+    micTestBtn: ["اختبار المايك (٣ ث)", "Test mic (3s)"],
+    micTestRec: ["بسجّل ٣ ثواني… اتكلم دلوقتي. المستوى:", "Recording 3s… speak now. Level:"],
+    micTestGot: ["الحجم {a} كيلو · أعلى مستوى {b}\nأول بايتات: {c}", "Size {a} KB · peak level {b}\nfirst bytes: {c}"],
+    micTestHeard: ["السيرفر سمع: {t}", "Server heard: {t}"],
+    micTestEmpty: ["السيرفر رجّع نص فاضي (سمع ملف بس مفيش كلام).", "Server returned empty text (got the file but no speech)."],
+    micTestFail: ["السيرفر رفض الملف (كود {c}).", "Server rejected the file (code {c})."],
     micDiagFmt: ["آخر تسجيل: {a} · {b} كيلو · {c} ث · مستوى {d}\nأول بايتات: {e}", "Last recording: {a} · {b} KB · {c}s · level {d}\nfirst bytes: {e}"],
     noMic: ["هذا المتصفح لا يدعم التسجيل.", "This browser can't record audio."],
     micDenied: ["لم يُسمح باستخدام الميكروفون. اسمح به من إعدادات المتصفح.", "Microphone access was blocked. Allow it in the browser settings."],
@@ -727,6 +736,7 @@
           '</div>' +
           '<p class="ludo-hint" id="ludoHint"></p>' +
           '<p class="ludo-say hidden" id="ludoSay"></p>' +
+          '<button class="ludo-retry hidden" id="ludoRetryBtn" type="button">إعادة المحاولة</button>' +
         '</div>' +
       '</div>' +
       '<div class="ludo-sheet hidden" id="ludoSheet">' +
@@ -739,6 +749,8 @@
           '<p class="ludo-speed" id="ludoSpeed"></p>' +
           '<button class="ludo-sheet-btn" id="ludoPingBtn" type="button">قياس الصوت</button>' +
           '<p class="ludo-speed" id="ludoMicDiag"></p>' +
+          '<button class="ludo-sheet-btn" id="ludoMicTestBtn" type="button">اختبار المايك (٣ ث)</button>' +
+          '<p class="ludo-speed" id="ludoMicTestMsg"></p>' +
           '<button class="ludo-sheet-btn" id="ludoAudioBtn2" type="button">مشاكل الصوت</button>' +
           '<button class="ludo-sheet-btn danger" id="ludoLogoutBtn" type="button">الخروج من الجيم</button>' +
           '<button class="ludo-sheet-btn ghost" id="ludoSheetClose" type="button">إغلاق</button>' +
@@ -808,7 +820,10 @@
     els.speedTitle = sec.querySelector("#ludoSpeedTitle");
     els.pingBtn = sec.querySelector("#ludoPingBtn");
     els.micDiag = sec.querySelector("#ludoMicDiag");
+    els.micTestBtn = sec.querySelector("#ludoMicTestBtn");
+    els.micTestMsg = sec.querySelector("#ludoMicTestMsg");
     els.say = sec.querySelector("#ludoSay");
+    els.retryBtn = sec.querySelector("#ludoRetryBtn");
     els.panelP = sec.querySelector("#ludoPanelP");
     els.panelC = sec.querySelector("#ludoPanelC");
     els.bubbleP = sec.querySelector("#ludoBubbleP");
@@ -881,6 +896,8 @@
     els.chatBtn.addEventListener("click", function () { openSheet("chat"); });
     els.chatClose.addEventListener("click", closeSheets);
     els.pingBtn.addEventListener("click", measureTts);
+    els.micTestBtn.addEventListener("click", testMic);
+    els.retryBtn.addEventListener("click", function () { retryVoice(); });
     watchViewport();
     els.textIn.addEventListener("keydown", function (ev) {
       if (ev.key === "Enter") { ev.preventDefault(); sendTyped(); }
@@ -943,6 +960,7 @@
     renderChat();
     if (els.speedTitle) els.speedTitle.textContent = T("speedTitle");
     if (els.pingBtn) els.pingBtn.textContent = T("pingBtn");
+    if (els.micTestBtn) els.micTestBtn.textContent = T("micTestBtn");
     paintMicDiag();
     if (els.textIn) els.textIn.setAttribute("placeholder", T("textPh"));
     if (els.sendBtn) els.sendBtn.setAttribute("aria-label", T("send"));
@@ -1031,8 +1049,35 @@
     return "cpuTurn";
   }
 
+  /* صيغ متنوعة لكل رسالة نظامية — ممنوع نفس الجملة مرتين ورا بعض */
+  var VAR = {
+    yourTurn: ["دورك — اضغط النرد", "يلا يا بطل، ارمي النرد", "الدور دورك، اضغط النرد", "النرد مستنيك، اضغط", "تفضل، ارمي"],
+    choose: ["اختر قطعة", "اختار القطعة اللي تتحرك", "يلا اختار قطعة", "أي قطعة تحركها؟", "اختار حركتك"],
+    cpuTurn: ["دور ونيس", "ونيس بيرمي", "دور ونيس دلوقتي", "استنى ونيس", "ونيس بيلعب"],
+    noMove: ["مفيش حركة بالنرد ده", "الرقم ده مايفيدش", "مفيش قطعة تقدر تتحرك", "النرد جاب رقم مش مناسب", "مش قادر أحرك حاجة"],
+    extra: ["رميت ٦ — ترمي تاني", "ستة! دور كمان", "٦ يعني ليك رمية زيادة", "ستة يا معلم، ارمي تاني", "دور إضافي بفضل الستة"],
+    listening: ["أستمع إليك… تكلّم بحرية", "أنا سامعك، اتكلم", "قول اللي في بالك", "مستمع لك", "اتفضل، بسمعك"],
+    thinking: ["ونيس بيفكر…", "لحظة أفكر…", "بفكر في رد…", "سيبني أفكر شوية…", "همم، لحظة…"],
+    speakingNow: ["ونيس يتكلم…", "ونيس بيرد عليك…", "بيتكلم…"],
+    heardNone: ["مسعتكش يا صاحبي، قول تاني", "معلش، مسمعتش، كررها", "الصوت مقطع عندي، قول تاني", "إيه؟ مسعتكش، اعلي شوية", "معلش يا صاحبي، عيدها"],
+    voiceFail: ["في مشكلة في الصوت، جرّب تاني", "الصوت بيلخبط، جرّب كمان مرة", "حصلت مشكلة وأنا بسمعك، جرّب تاني", "مش عارف أسمع كويس، جرّب تاني", "في حاجة في الصوت، عيد"],
+    tooShort: ["التسجيل قصير أوي — اتكلم شوية أطول", "لسه ماكملتش كلام — اتكلم أكتر", "مسمعتش غير حاجة صغيرة، اتكلم أطول", "اضغط واتكلم شوية أطول", "خد وقتك واتكلم جملة كاملة"],
+    cpuWin: ["فاز ونيس هذه المرة", "ونيس كسب الجولة دي", "المرة دي لونيس", "ونيس وصل الأول", "خسارة، بس الجاي ليك"]
+  };
+  var lastVar = {};
+
+  function pick(key) {
+    var list = VAR[key];
+    if (!list || !list.length) return T(key);
+    if (list.length === 1) return list[0];
+    var i = Math.floor(Math.random() * list.length);
+    if (i === lastVar[key]) i = (i + 1) % list.length;
+    lastVar[key] = i;
+    return list[i];
+  }
+
   function setStatus(key) {
-    els.status.textContent = typeof key === "string" ? T(key) : String(key || "");
+    els.status.textContent = typeof key === "string" ? pick(key) : String(key || "");
   }
 
   function renderAll() {
@@ -1126,7 +1171,50 @@
     return chain.then(function () { delete anim[key]; });
   }
 
+  /* لو صدام ساب دوره ١٠ ثواني، اللعبة بتلعب مكانه */
+  var idle = { t: 0, left: 0 };
+
+  function clearIdle() {
+    if (idle.t) { clearInterval(idle.t); idle.t = 0; }
+    idle.left = 0;
+    idle.base = "";
+  }
+
+  function paintIdle() {
+    if (!idle.left || !els.status) return;
+    if (!idle.base) idle.base = pick(pending ? "choose" : "yourTurn");
+    els.status.textContent = idle.base + " · " + arDigits(String(idle.left));
+  }
+
+  function startIdle() {
+    clearIdle();
+    if (!built || !S || S.winner || S.turn !== HUMAN) return;
+    idle.left = 10;
+    idle.base = "";
+    paintIdle();
+    idle.t = setInterval(function () {
+      idle.left -= 1;
+      if (idle.left <= 0) { clearIdle(); autoPlayHuman(); return; }
+      paintIdle();
+    }, 1000);
+  }
+
+  function autoPlayHuman() {
+    if (!S || S.winner || S.turn !== HUMAN || busy) return;
+    if (pending && pending.length) {
+      var mv = pickMove(S, HUMAN, S.dice, pending) || pending[0];
+      pending = null;
+      clearMovable();
+      busy = true;
+      paintDiceState();
+      doMove(mv, S.dice);
+      return;
+    }
+    humanRoll();
+  }
+
   function humanRoll() {
+    clearIdle();
     if (busy || !S || S.winner || S.turn !== HUMAN || pending) return;
     busy = true;
     paintDiceState();
@@ -1155,11 +1243,13 @@
       setStatus("choose");
       busy = false;
       paintDiceState();
+      startIdle();
     });
   }
 
   function onTokenTap(player, i) {
     if (busy || !pending || !S || S.turn !== HUMAN || player !== HUMAN) return;
+    clearIdle();
     var mv = null, k;
     for (k = 0; k < pending.length; k++) if (pending[k].i === i) mv = pending[k];
     if (!mv) return;
@@ -1183,6 +1273,7 @@
       else if (r.finished && player !== HUMAN) cpuThrow("nice");
 
       if (S.winner) {
+        clearIdle();
         busy = false;
         paintDiceState();
         paintOver();
@@ -1195,7 +1286,7 @@
         setStatus("extra");
         return wait(520).then(function () {
           busy = false;
-          if (S.turn === HUMAN) { paintDiceState(); setStatus("yourTurn"); }
+          if (S.turn === HUMAN) { paintDiceState(); setStatus("yourTurn"); startIdle(); }
           else cpuTurn();
         });
       }
@@ -1215,6 +1306,7 @@
     if (S.turn === HUMAN) {
       setStatus("yourTurn");
       paintDiceState();
+      startIdle();
     } else {
       cpuTurn();
     }
@@ -1345,6 +1437,83 @@
     } else if (chatHome && chatHome.parent && els.compose.parentNode !== chatHome.parent) {
       chatHome.parent.insertBefore(els.compose, chatHome.next);
     }
+  }
+
+  /* اختبار المايك: بيسجل ٣ ث، بيوريك الحجم والهيدر، بيشغّلها لك تسمعها، وبعدين يبعتها للسيرفر */
+  function testMic() {
+    if (!els.micTestBtn) return;
+    if (!navigator.mediaDevices || !root.MediaRecorder) {
+      els.micTestMsg.textContent = T("noMic");
+      return;
+    }
+    els.micTestBtn.disabled = true;
+    els.micTestMsg.textContent = T("micTestRec");
+    var audio = noiseOn()
+      ? { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 }
+      : true;
+    navigator.mediaDevices.getUserMedia({ audio: audio }).then(function (stream) {
+      var chunks = [], peak = 0, ctx = null, an = null, timer = 0;
+      try {
+        ctx = new (root.AudioContext || root.webkitAudioContext)();
+        an = ctx.createAnalyser();
+        an.fftSize = 256;
+        ctx.createMediaStreamSource(stream).connect(an);
+        var buf = new Uint8Array(an.fftSize);
+        var tick = function () {
+          try { an.getByteTimeDomainData(buf); } catch (e) { return; }
+          var sum = 0, i;
+          for (i = 0; i < buf.length; i++) { var v = (buf[i] - 128) / 128; sum += v * v; }
+          peak = Math.max(peak, Math.sqrt(sum / buf.length));
+          if (els.micTestMsg) els.micTestMsg.textContent = T("micTestRec") + " " + arDigits(String(Math.round(peak * 1000) / 1000));
+          timer = setTimeout(tick, 120);
+        };
+        tick();
+      } catch (e) {}
+
+      var mime = "";
+      ["audio/webm;codecs=opus", "audio/webm", "audio/mp4"].forEach(function (m) {
+        if (!mime && root.MediaRecorder.isTypeSupported && root.MediaRecorder.isTypeSupported(m)) mime = m;
+      });
+      var rec;
+      try { rec = new root.MediaRecorder(stream, mime ? { mimeType: mime } : undefined); }
+      catch (e2) { rec = new root.MediaRecorder(stream); }
+      rec.ondataavailable = function (ev) { if (ev.data && ev.data.size) chunks.push(ev.data); };
+      rec.onstop = function () {
+        clearTimeout(timer);
+        try { if (ctx) ctx.close(); } catch (e3) {}
+        try { stream.getTracks().forEach(function (t) { t.stop(); }); } catch (e4) {}
+        var blob = new Blob(chunks, { type: rec.mimeType || "audio/webm" });
+        readHead(blob).then(function (head) {
+          els.micTestMsg.textContent = T("micTestGot")
+            .replace("{a}", arDigits(String(Math.round(blob.size / 1024))))
+            .replace("{b}", arDigits(String(Math.round(peak * 1000) / 1000)))
+            .replace("{c}", (head.hex || "—") + (head.ok ? " ✓" : " ✗"));
+          try {
+            var url = URL.createObjectURL(blob);
+            var el = new Audio();
+            el.src = url;
+            el.play().catch(function () {});
+            setTimeout(function () { try { URL.revokeObjectURL(url); } catch (e5) {} }, 8000);
+          } catch (e6) {}
+          var tr = transport();
+          if (!tr || !blob.size) { els.micTestBtn.disabled = false; return; }
+          tr.transcribe(blob).then(function (res) {
+            var txt = String((res && res.text) || "").trim();
+            els.micTestMsg.textContent += "\n" + (txt ? T("micTestHeard").replace("{t}", txt) : T("micTestEmpty"));
+            els.micTestBtn.disabled = false;
+          }).catch(function (err) {
+            els.micTestMsg.textContent += "\n" + T("micTestFail")
+              .replace("{c}", String((err && (err.code || err.status)) || "?"));
+            els.micTestBtn.disabled = false;
+          });
+        });
+      };
+      try { rec.start(300); } catch (e7) {}
+      setTimeout(function () { try { if (rec.state === "recording") rec.stop(); } catch (e8) {} }, 3000);
+    }).catch(function () {
+      els.micTestBtn.disabled = false;
+      els.micTestMsg.textContent = T("micDenied");
+    });
   }
 
   /* قياس من الجهاز: أول بايت صوت + زمن الصوت كامل (بيفيد الكاش فمش بيستهلك من السقف) */
@@ -1713,7 +1882,7 @@
     if (!els.overText) return;
     var won = !!(S && S.winner === HUMAN);
     els.overText.textContent = won ? T("winTitle") : T("loseTitle");
-    if (els.overSub) els.overSub.textContent = won ? "" : T("cpuWin");
+    if (els.overSub) els.overSub.textContent = won ? "" : pick("cpuWin");
     if (els.crown) els.crown.classList.toggle("silver", !won);
     var myScore = countHome(S, HUMAN), hisScore = countHome(S, HUMAN === "p" ? "c" : "p");
     if (els.rankFace1) els.rankFace1.src = faceOf(won ? "p" : "c");
@@ -1759,7 +1928,7 @@
     /* إلغاء الضوضاء مُفعّل = تسجيل بالجملة مع قمع الضوضاء (أدق في الزحمة) */
     call.srPath = noiseOn() ? false : initSR();
     setCallState("listen");
-    sayLine(T("listening"), true);
+    sayLine(pick("listening"), true);
     if (call.srPath) srStart(); else startSegment();
   }
 
@@ -1992,32 +2161,43 @@
       paintMicDiag();
 
       if (!blob || blob.size < 900 || !head.ok) { startSegment(); return; }
+      /* تسجيل قصير أوي: نقوله بدل ما نبعته */
+      if (durMs < 900 || blob.size < 2500) {
+        sayLine(pick("tooShort"), false);
+        setTimeout(function () { if (call.on) resumeListening(); }, 1200);
+        return;
+      }
 
       var tr = transport();
       if (!tr) { stopCall(); return; }
       setCallState("think");
-      sayLine(T("thinking"), true);
+      sayLine(pick("thinking"), true);
       var tTr = (root.performance && performance.now) ? performance.now() : Date.now();
       tr.transcribe(blob).then(function (res) {
         var tTrEnd = (root.performance && performance.now) ? performance.now() : Date.now();
         speed.tr = tTrEnd - tTr;
         speed.first = 0; speed.full = 0; speed.tts = 0;
         var text = String((res && res.text) || "").trim();
-        if (!text) {
+        if (!text || (res && res.empty)) {
           call.emptyTries = (call.emptyTries || 0) + 1;
           if (call.emptyTries === 1) {
-            sayLine(T("heardNone"), false);
+            sayLine(pick("heardNone"), false);
             setTimeout(function () {
               if (!call.on) return;
               tr.transcribe(blob).then(function (r2) {
                 var t2 = String((r2 && r2.text) || "").trim();
-                if (t2) { call.emptyTries = 0; pushChat("p", t2); liveReply(t2); }
-                else { call.emptyTries = 2; afterEmpty(); }
-              }).catch(function () { afterEmpty(); });
-            }, 500);
+                if (t2 && !(r2 && r2.empty)) { call.emptyTries = 0; pushChat("p", t2); liveReply(t2); }
+                else { call.emptyTries = 2; sayLine(pick("heardNone"), false); setTimeout(resumeListening, 2500); }
+              }).catch(function () {
+                call.emptyTries = 2;
+                sayLine(pick("voiceFail"), false);
+                setTimeout(resumeListening, 900);
+              });
+            }, 400);
             return;
           }
-          afterEmpty();
+          sayLine(pick("heardNone"), false);
+          setTimeout(resumeListening, 2500);
           return;
         }
         call.emptyTries = 0;
@@ -2025,7 +2205,18 @@
         liveReply(text);
       }).catch(function (err) {
         if (!call.on) return;
-        sayLine(err && err.status === 401 ? T("noSession") : T("netErr"), false);
+        var st = err && (err.status || 0);
+        var code = String((err && err.code) || "");
+        if (st === 401) { sayLine(T("noSession"), false); return; }
+        call.lastBlob = blob;
+        if (st === 502 || code === "voice_failed") {
+          sayLine(pick("voiceFail"), true);
+          showRetry(true);
+          setCallState("idle");
+          paintCall();
+          return;
+        }
+        sayLine(T("netErr"), false);
         setTimeout(resumeListening, 1300);
       });
     });
@@ -2345,7 +2536,7 @@
         return;
       }
       setCallState("speak");
-      sayLine(T("speakingNow"), true, "them");
+      sayLine(pick("speakingNow"), true, "them");
       var rest = clean;
       if (earlyText) rest = clean.indexOf(earlyText) === 0 ? clean.slice(earlyText.length).trim() : "";
       if (rest) {
@@ -2404,12 +2595,37 @@
     if (!call.on) return;
     if (!call.srPath && initSR()) {
       call.srPath = true;
-      sayLine(T("heardNone"), false);
+      sayLine(pick("heardNone"), false);
       srStart();
       return;
     }
-    sayLine(T("heardNone"), false);
+    sayLine(pick("heardNone"), false);
     resumeListening();
+  }
+
+  function showRetry(on) {
+    if (!els.retryBtn) return;
+    els.retryBtn.textContent = T("retryBtn");
+    els.retryBtn.classList.toggle("hidden", !on);
+  }
+
+  function retryVoice() {
+    var blob = call.lastBlob;
+    if (!blob) { showRetry(false); return; }
+    showRetry(false);
+    var tr = transport();
+    if (!tr) return;
+    setCallState("think");
+    sayLine(pick("thinking"), true);
+    tr.transcribe(blob).then(function (res) {
+      var txt = String((res && res.text) || "").trim();
+      if (!txt || (res && res.empty)) { sayLine(pick("heardNone"), false); setTimeout(resumeListening, 900); return; }
+      pushChat("p", txt);
+      liveReply(txt);
+    }).catch(function (err) {
+      if (err && (err.status === 502 || String(err.code) === "voice_failed")) { sayLine(pick("voiceFail"), true); showRetry(true); return; }
+      sayLine(T("netErr"), false);
+    });
   }
 
   function paintMicDiag() {
@@ -2425,9 +2641,10 @@
   }
 
   function resumeListening() {
+    showRetry(false);
     if (!call.on) return;
     setCallState("listen");
-    sayLine(T("listening"), true);
+    sayLine(pick("listening"), true);
     if (call.srPath) srStart();
     else startSegment();
   }
@@ -2594,6 +2811,7 @@
   }
 
   function startNew() {
+    clearIdle();
     S = newState();
     pending = null;
     busy = false;
@@ -2628,10 +2846,12 @@
     }
     els.sec.classList.add("open");
     els.sec.setAttribute("aria-hidden", "false");
+    if (S && !S.winner && S.turn === HUMAN) startIdle();
   }
 
   function close() {
     if (!built) return;
+    clearIdle();
     if (els.reactRow) els.reactRow.classList.add("hidden");
     try { stopMyAudio(); } catch (e0) {}
     try { if (call.on) stopCall(); } catch (e) {}

@@ -1079,3 +1079,16 @@
 #ludoScreen .ludo-rank-face{width:26px;height:26px;border-radius:50%;object-fit:cover;background:#111}
 #ludoScreen .ludo-rank-name{flex:1 1 auto;font-weight:600}
 #ludoScreen .ludo-rank-score{font-variant-numeric:tabular-nums;opacity:.9}
+#ludoScreen .ludo-retry{
+  align-self:center;
+  margin-top:2px;
+  padding:7px 16px;
+  border-radius:999px;
+  border:1px solid rgba(243,173,84,.5);
+  background:rgba(243,173,84,.16);
+  color:#F3AD54;
+  font-family:inherit;
+  font-size:12.5px;
+  cursor:pointer;
+}
+#ludoScreen .ludo-retry.hidden{display:none}
