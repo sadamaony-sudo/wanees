@@ -168,7 +168,7 @@
      ========================================================== */
 
   var APP_VERSION = "1.0";
-  var BUILD = 204;                    /* بيتزوّد مع كل زيب */
+  var BUILD = 205;                    /* بيتزوّد مع كل زيب */
 
   /* سجل التحديثات: الأحدث فوق. زوّد سطر واحد في الأول لكل تحديث. */
   /* سجل التحديثات: إدخال واحد نضيف — التطبيق لسه بيتعرض لأول مرة،
@@ -4287,6 +4287,32 @@
     return (subjStageNameOf(SUBJ.grade) + " " + subjNum(SUBJ.grade)).trim();
   }
 
+  /* ٢٠٥: درس مفرد = صفحة درس كاملة (هدف + نقاط + سؤال) من نفس بيانات الدرس */
+  function subjTrimSent(t, max) {
+    var s = String(t || "").trim();
+    var dot = s.indexOf(".");
+    if (dot > 24) s = s.slice(0, dot + 1);
+    if (s.length > max) s = s.slice(0, max - 1).trim() + "…";
+    return s;
+  }
+
+  function subjLessonFill(l) {
+    if (!l) return "";
+    var pts = (l.steps || []).slice(0, 4).map(function (st) {
+      var t = subjTrimSent(st.t, 96);
+      return '<li><b>' + escapeHtml(st.h || "") + "</b>" + (t ? "<span>" + escapeHtml(t) + "</span>" : "") + "</li>";
+    }).join("");
+    var q = (l.questions || [])[0];
+    return '<div class="card lesson-fill">' +
+      (pts ? '<h3>أهم النقاط</h3><ul class="lesson-points">' + pts + "</ul>" : "") +
+      (q ? '<h3>سؤال للتأكد</h3><p class="lesson-ask-q">' + escapeHtml(q.q || "") + "</p>" +
+        '<button class="ghost-btn" type="button" data-show-a="1">اعرض الإجابة</button>' +
+        '<p class="lesson-answer hidden">' + escapeHtml(q.a || "") + "</p>" : "") +
+      "</div>" +
+      '<button class="primary-btn ask-lesson" type="button" data-ask-lesson="' +
+      escapeHtml(String(l.id)) + '">اشرحلي هذا الدرس مع ونيس</button>';
+  }
+
   function subjOpen() {
     var el = subjScreen();
     if (!el) return;
@@ -4403,10 +4429,7 @@
           (l.unit ? '<span class="lesson-u">' + escapeHtml(l.unit) + "</span>" : "") +
           (l.goal ? '<span class="lesson-g">' + escapeHtml(l.goal) + "</span>" : "") +
           "</button>";
-      }).join("") + (list.length === 1
-        ? '<button class="primary-btn ask-lesson" type="button" data-ask-lesson="' +
-          escapeHtml(String(list[0].id)) + '">اشرحلي هذا الدرس مع ونيس</button>'
-        : "");
+      }).join("") + (list.length === 1 ? subjLessonFill(list[0]) : "");
       return;
     }
     if (view === "lesson") subjPaintLesson();
@@ -4532,6 +4555,11 @@
         SUBJ.subject = b.getAttribute("data-subject");
         SUBJ.view = "lessons";
         subjPaint();
+        return;
+      }
+      if ((b = t.closest("[data-show-a]"))) {
+        var box = $("lessonsList"), ans = box ? box.querySelector(".lesson-answer") : null;
+        if (ans) { var hid = ans.classList.toggle("hidden"); b.textContent = hid ? "اعرض الإجابة" : "اخفِ الإجابة"; }
         return;
       }
       if ((b = t.closest("[data-ask-lesson]"))) {

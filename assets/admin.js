@@ -60,7 +60,7 @@
     appPath: "./"
   };
 
-  var BUILD = "203";
+  var BUILD = "205";
   var users = [];            /* آخر قايمة اتجابت */
   var filter = "all";
   var query = "";
@@ -106,7 +106,7 @@
     var s = appSession();
     if (!s) return Promise.reject({ status: 401, code: "no-session" });
     var opts = { method: method || (body ? "POST" : "GET"), headers: {} };
-    opts.headers.Authorization = "Bearer" + s.token;
+    opts.headers.Authorization = "Bearer " + s.token;
     if (body) {
       opts.headers["Content-Type"] = "application/json";
       opts.body = JSON.stringify(body);
@@ -145,7 +145,7 @@
     if (auth) {
       var s = appSession();
       if (!s) return Promise.reject({ status: 401, code: "no-session", message: "يجب أن تكون داخلًا الأول." });
-      headers.Authorization = "Bearer" + s.token;
+      headers.Authorization = "Bearer " + s.token;
     }
     var opts = { method: method, headers: headers };
     if (body) opts.body = JSON.stringify(body);
@@ -203,7 +203,8 @@
     }).catch(function (err) {
       box.classList.add("hidden");
       if (link) link.classList.add("hidden");
-      pwSay("adGateMsg", pwErr(err));
+      /* ٢٠٥: فحص الخلفية مش خطأ يخصّ الزائر — البوابة تفضل ساكنة */
+      pwSay("adGateMsg", "");
     });
   }
 
@@ -414,7 +415,7 @@
     if (auth) {
       var s = appSession();
       if (!s) return Promise.reject({ status: 401, code: "no-session" });
-      headers.Authorization = "Bearer" + s.token;
+      headers.Authorization = "Bearer " + s.token;
     }
     return fetch(base + url, { method: "POST", headers: headers, body: JSON.stringify(body || {}) })
       .then(function (res) {
