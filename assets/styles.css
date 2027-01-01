@@ -2826,3 +2826,16 @@ html[data-theme="light"] .phone-cc-card{background:#FFFDF8;border-color:rgba(74,
 html[data-theme="light"] .phone-cc-head input{background:#FFFFFF;border-color:rgba(74,52,28,.16);color:#2A2118}
 html[data-theme="light"] .phone-cc-head input::placeholder{color:#9C8B76}
 html[data-theme="light"] .phone-cc-item[aria-selected="true"]{background:rgba(196,131,47,.16)}
+
+/* ١٨٧: أزرار المذاكرة السريعة فوق خانة الكتابة */
+.study-row{
+  display:flex;gap:8px;padding:8px 10px 2px;
+}
+.study-btn{
+  flex:1 1 0;min-height:46px;padding:10px 8px;border-radius:14px;
+  border:1px solid rgba(243,173,84,.42);background:rgba(243,173,84,.13);
+  color:inherit;font:inherit;font-size:14px;font-weight:700;line-height:1.2;
+  cursor:pointer;-webkit-tap-highlight-color:transparent;
+}
+.study-btn:active{background:rgba(243,173,84,.22);transform:scale(.98)}
+@media(max-width:360px){.study-btn{font-size:13px;padding:10px 4px}}

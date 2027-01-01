@@ -168,7 +168,7 @@
      ========================================================== */
 
   var APP_VERSION = "1.0";
-  var BUILD = 186;                    /* بيتزوّد مع كل زيب */
+  var BUILD = 187;                    /* بيتزوّد مع كل زيب */
 
   /* سجل التحديثات: الأحدث فوق. زوّد سطر واحد في الأول لكل تحديث. */
   /* سجل التحديثات: إدخال واحد نضيف — التطبيق لسه بيتعرض لأول مرة،
@@ -1284,9 +1284,10 @@
     wrap.setAttribute("data-no-i18n", "");
     var en = false;
     try { en = window.WaneesI18n && window.WaneesI18n.getLang && window.WaneesI18n.getLang() === "en"; } catch (e) {}
+    /* ١٨٧: ونيس بقى مساعد مذاكرة للمرحلة الابتدائية */
     wrap.innerHTML = '<div class="bubble">' + (en
-      ? ("Hey 🤍 I'm " + escapeHtml(appName()) + ". Tell me what's on your mind — I'm listening.")
-      : ("أهلاً بيك 🤍 أنا " + escapeHtml(appName()) + ". قل لي ما يشغل بالك، وأنا أسمعك.")) + "</div>";
+      ? ("Hi 🤍 I'm " + escapeHtml(appName()) + ", your study helper for primary school. Where shall we start?")
+      : ("أهلًا بك 🤍 أنا " + escapeHtml(appName()) + "، مساعدك في مذاكرة المرحلة الابتدائية. من أين نبدأ؟")) + "</div>";
     els.messages.appendChild(wrap);
   }
 
@@ -8793,6 +8794,18 @@
       if (!text.trim()) return;
       send(text);
     });
+
+    /* ١٨٧: أزرار المذاكرة السريعة — كل زرار بيبعت نصه زي أي رسالة */
+    var studyRow = $("studyRow");
+    if (studyRow) {
+      studyRow.addEventListener("click", function (e) {
+        var b = e.target.closest ? e.target.closest(".study-btn") : null;
+        if (!b) return;
+        var text = String(b.getAttribute("data-prompt") || "").trim();
+        if (!text) return;
+        send(text);
+      });
+    }
 
     els.input.addEventListener("input", autoGrow);
     els.input.addEventListener("keydown", function (e) {
