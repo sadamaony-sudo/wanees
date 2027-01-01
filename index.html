@@ -87,8 +87,9 @@
 <link rel="apple-touch-icon" href="icons/apple-touch-icon-180.png">
 <script>try{if(localStorage.getItem("wanees_theme")==="light")document.documentElement.setAttribute("data-theme","light");}catch(e){}</script>
 <style>html{background:#0C0C18}html[data-theme="light"]{background:#FBF6EC}</style>
-<link rel="stylesheet" href="assets/styles.css?v=196">
-<link rel="stylesheet" href="assets/ludo.css?v=196">
+<link rel="stylesheet" href="assets/styles.css?v=197">
+<link rel="stylesheet" href="assets/home3.css?v=197">
+<link rel="stylesheet" href="assets/ludo.css?v=197">
 </head>
 <body>
 
@@ -196,6 +197,8 @@
 <!-- ============ ١٩٤: الشاشة الرئيسية ============ -->
 <section class="screen home" id="homeScreen" aria-hidden="true">
   <div class="home-wrap">
+    <div class="home-amb" aria-hidden="true"></div>
+
     <header class="home-top">
       <button class="home-av" id="homeAvatar" type="button" aria-label="حسابي">
         <img id="homeAvatarImg" class="hidden" src="" alt="">
@@ -203,40 +206,17 @@
         <svg class="home-av-icon hidden" id="homeAvatarIcon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8.6" r="3.6"/><path d="M4.9 20a7.1 7.1 0 0 1 14.2 0"/></svg>
       </button>
       <div class="home-who">
+        <span class="home-hi" id="homeHi">مساء الخير</span>
         <span class="home-name" id="homeName">أهلًا</span>
-        <span class="home-sub">إلى أين نذهب اليوم؟</span>
       </div>
       <button class="home-ic" id="homeSettings" type="button" aria-label="الإعدادات">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z"/><path d="M19.4 13a7.6 7.6 0 0 0 0-2l2-1.6-2-3.4-2.4 1a7.7 7.7 0 0 0-1.7-1L15 3.4h-4l-.4 2.6a7.7 7.7 0 0 0-1.7 1l-2.4-1-2 3.4L4.6 11a7.6 7.6 0 0 0 0 2l-2 1.6 2 3.4 2.4-1c.5.4 1.1.7 1.7 1l.4 2.6h4l.4-2.6c.6-.3 1.2-.6 1.7-1l2.4 1 2-3.4z"/></svg>
       </button>
     </header>
 
-    <div class="home-logo">
-      <h1 data-no-i18n>ونيس</h1>
-      <p>رفيقك في المذاكرة والحياة</p>
-    </div>
-
-    <div class="home-grid">
-      <button class="home-card card-ai" type="button" data-go="chat">
-        <span class="hc-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.4l1.9 5.1 5.1 1.9-5.1 1.9L12 17.4l-1.9-5.1L5 10.4l5.1-1.9z"/><path d="M18.4 16.4l.8 2.1 2.1.8-2.1.8-.8 2.1-.8-2.1-2.1-.8 2.1-.8z"/></svg></span>
-        <span class="hc-t">ونيس</span>
-        <span class="hc-s">الذكاء الاصطناعي</span>
-      </button>
-      <button class="home-card card-study" type="button" data-go="study">
-        <span class="hc-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H19v18H6.5A2.5 2.5 0 0 1 4 18.5z"/><path d="M8 7.5h7M8 11.5h7"/></svg></span>
-        <span class="hc-t">المواد</span>
-        <span class="hc-s">المذاكرة والدروس</span>
-      </button>
-      <button class="home-card card-fun" type="button" data-go="fun">
-        <span class="hc-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="7" width="18" height="11" rx="4"/><path d="M8.2 11.2v3.6M6.4 13h3.6"/><circle cx="15.6" cy="12" r="1"/><circle cx="17.8" cy="14.2" r="1"/></svg></span>
-        <span class="hc-t">الترفيه</span>
-        <span class="hc-s">لودو وغريب والمزيد</span>
-      </button>
-      <button class="home-card card-more" type="button" data-go="soon">
-        <span class="hc-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></span>
-        <span class="hc-t">قريبًا</span>
-        <span class="hc-s">أقسام جديدة</span>
-      </button>
+    <div class="home-stage">
+      <div class="sec-hero-slot" id="secHero"></div>
+      <div class="sec-grid" id="secGrid"></div>
     </div>
 
     <nav class="home-nav" aria-label="التنقل">
@@ -1161,7 +1141,7 @@
 <section class="screen auth" id="authScreen" aria-hidden="true">
   <div class="auth-inner">
     <span class="auth-logo">
-      <img src="icons/icon-192.png?v=196" alt="" class="auth-avatar" data-auth-logo>
+      <img src="assets/img/logo-cut.png" alt="ونيس" class="auth-avatar" data-auth-logo>
       <span class="auth-avatar auth-avatar-letter hidden" data-auth-letter aria-hidden="true">و</span>
     </span>
     <h2 id="authTitle">أهلًا بك</h2>
@@ -1276,7 +1256,7 @@
       <svg class="ic-back" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
     </button>
     <span class="auth-logo">
-      <img src="icons/icon-192.png?v=196" alt="" class="auth-avatar" data-auth-logo>
+      <img src="assets/img/logo-cut.png" alt="ونيس" class="auth-avatar" data-auth-logo>
       <span class="auth-avatar auth-avatar-letter hidden" data-auth-letter aria-hidden="true">و</span>
     </span>
     <h2>قبل أن نبدأ</h2>
@@ -1476,20 +1456,20 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<script src="assets/config.js?v=196"></script>
-<script src="assets/i18n.js?v=196"></script>
-<script src="assets/data.js?v=196"></script>
-<script src="assets/serverprompt.js?v=196"></script>
-<script src="assets/providers.js?v=196"></script>
-<script src="assets/stickers.js?v=196"></script>
-<script src="assets/prompt.js?v=196"></script>
-<script src="assets/convo.js?v=196"></script>
-<script src="assets/live.js?v=196"></script>
-<script src="assets/livecall.js?v=196"></script>
-<script src="assets/stranger.js?v=196"></script>
-<script src="assets/frames.js?v=196"></script>
-<script src="assets/app.js?v=196"></script>
-<script src="assets/ludo.js?v=196"></script>
+<script src="assets/config.js?v=197"></script>
+<script src="assets/i18n.js?v=197"></script>
+<script src="assets/data.js?v=197"></script>
+<script src="assets/serverprompt.js?v=197"></script>
+<script src="assets/providers.js?v=197"></script>
+<script src="assets/stickers.js?v=197"></script>
+<script src="assets/prompt.js?v=197"></script>
+<script src="assets/convo.js?v=197"></script>
+<script src="assets/live.js?v=197"></script>
+<script src="assets/livecall.js?v=197"></script>
+<script src="assets/stranger.js?v=197"></script>
+<script src="assets/frames.js?v=197"></script>
+<script src="assets/app.js?v=197"></script>
+<script src="assets/ludo.js?v=197"></script>
 
 <!-- اختيار البلد -->
 <div class="country-sheet hidden" id="countrySheet" aria-hidden="true">
@@ -1515,5 +1495,6 @@
             <ul class="phone-cc-list" id="phoneCountryList" role="listbox" aria-label="قائمة الدول" data-no-i18n></ul>
           </div>
         </div>
+<script src="assets/sections.js?v=197"></script>
 </body>
 </html>
