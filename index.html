@@ -647,6 +647,40 @@
       <button class="ghost-btn" id="profileEditBtn" type="button">عدّل بياناتك</button>
     </div>
 
+    <div class="card" id="peopleCard">
+      <h3>اسمك وصورتك</h3>
+      <p class="hint">الاسم والصورة يظهران في اللعبة وفي التطبيق. صور من هاتفك تُصغَّر قبل الحفظ.</p>
+
+      <div class="field">
+        <span>اسمك</span>
+        <input id="meNameInput" type="text" maxlength="30" autocomplete="off" spellcheck="false" placeholder="اسمك">
+      </div>
+      <div style="display:flex;align-items:center;gap:10px;margin:8px 0 4px">
+        <img id="mePhotoPrev" alt="" style="width:52px;height:52px;border-radius:50%;object-fit:cover;background:rgba(255,255,255,.08);display:none">
+        <label class="ghost-btn file-btn" id="mePhotoBtn" style="flex:1">
+          <span>اختر صورتك</span>
+          <input id="mePhotoInput" type="file" accept="image/*">
+        </label>
+        <button class="ghost-btn small hidden" id="mePhotoClear" type="button">مسح</button>
+      </div>
+
+      <div class="field" style="margin-top:14px">
+        <span>اسم ونيس</span>
+        <input id="botNameInput" type="text" maxlength="30" autocomplete="off" spellcheck="false" placeholder="ونيس">
+      </div>
+      <div style="display:flex;align-items:center;gap:10px;margin:8px 0 4px">
+        <img id="botPhotoPrev" alt="" style="width:52px;height:52px;border-radius:50%;object-fit:cover;background:rgba(255,255,255,.08);display:none">
+        <label class="ghost-btn file-btn" id="botPhotoBtn" style="flex:1">
+          <span>اختر صورة ونيس</span>
+          <input id="botPhotoInput" type="file" accept="image/*">
+        </label>
+        <button class="ghost-btn small hidden" id="botPhotoClear" type="button">مسح</button>
+      </div>
+
+      <button class="primary-btn" id="peopleSave" type="button" style="margin-top:12px">احفظ الاسم والصورة</button>
+      <p class="hint hidden" id="peopleMsg"></p>
+    </div>
+
     <p class="hint" style="margin:14px 0 4px">اسم التطبيق</p>
     <div class="card" id="nameCard">
       <h3>اسم التطبيق</h3>
