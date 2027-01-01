@@ -8,8 +8,8 @@
 <title>غرفة التحكم · ونيس</title>
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon-180.png">
-<link rel="stylesheet" href="assets/styles.css?v=216">
-<link rel="stylesheet" href="assets/admin.css?v=216">
+<link rel="stylesheet" href="assets/styles.css?v=217">
+<link rel="stylesheet" href="assets/admin.css?v=217">
 </head>
 <body class="ad-body">
 
@@ -166,6 +166,7 @@
     </div>
 
     <div id="waPaneChat">
+    <div id="waAlerts" class="ad-wa-alerts hidden"></div>
     <div class="ad-filters" id="waFilters">
       <button class="ad-filter on" data-waf="all" type="button">الكل</button>
       <button class="ad-filter" data-waf="needs" type="button">محتاج صدام</button>
@@ -567,6 +568,22 @@
       <textarea id="waReply" rows="2" maxlength="900" placeholder="اكتب الرد هنا…"></textarea>
       <button id="waSend" class="ad-btn gold" type="button">إرسال</button>
     </div>
+    <div class="ad-wa-mrow">
+      <button id="waMediaBtn" class="ad-btn small" type="button">ميديا</button>
+      <input id="waMediaFile" class="hidden" type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/3gpp,audio/*,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt">
+      <select id="waMediaType" class="ad-input ad-wa-mtype hidden" aria-label="نوع الميديا">
+        <option value="image">صورة</option>
+        <option value="video">فيديو</option>
+        <option value="audio">صوت</option>
+        <option value="document">مستند</option>
+        <option value="sticker">ستيكر</option>
+      </select>
+      <span id="waMediaChip" class="ad-wa-chip hidden"></span>
+      <button id="waMediaGo" class="ad-btn gold small hidden" type="button">ابعت الميديا</button>
+      <button id="waMediaX" class="ad-btn small hidden" type="button">إلغاء</button>
+    </div>
+    <p id="waMediaProg" class="ad-note hidden"></p>
+    <p id="waMediaNote" class="ad-warn hidden"></p>
   </div>
 </div>
 
@@ -637,7 +654,7 @@
   </div>
 </div>
 
-<script src="assets/config.js?v=216"></script>
-<script src="assets/admin.js?v=216"></script>
+<script src="assets/config.js?v=217"></script>
+<script src="assets/admin.js?v=217"></script>
 </body>
 </html>

@@ -87,9 +87,464 @@
 <link rel="apple-touch-icon" href="icons/apple-touch-icon-180.png">
 <script>try{if(localStorage.getItem("wanees_theme")==="light")document.documentElement.setAttribute("data-theme","light");}catch(e){}</script>
 <style>html{background:#0C0C18}html[data-theme="light"]{background:#FBF6EC}</style>
-<link rel="stylesheet" href="assets/styles.css?v=216">
-<link rel="stylesheet" href="assets/home3.css?v=216">
-<link rel="stylesheet" href="assets/ludo.css?v=216">
+<style>/* ٢١٨: سطر معرّف الحساب في «بياناتك» */
+.prof-id{display:flex;align-items:center;gap:8px;margin-top:9px;flex-wrap:wrap}
+.prof-id.hidden{display:none}
+.prof-id-k{font-size:12px;color:var(--muted,#9a9aae)}
+.prof-id-v{font-family:ui-monospace,Menlo,monospace;font-size:13px;font-weight:800;letter-spacing:.8px;background:rgba(243,173,84,.14);border:1px solid rgba(243,173,84,.38);color:var(--amber-2,#F3AD54);border-radius:8px;padding:2px 9px}
+.prof-id-c{padding:5px 10px;font-size:11.5px;border-radius:9px;background:transparent;border:1px solid rgba(243,173,84,.4);color:var(--amber-2,#F3AD54);font-family:inherit;font-weight:700}
+</style>
+<link rel="stylesheet" href="assets/styles.css?v=217">
+<link rel="stylesheet" href="assets/home3.css?v=217">
+<link rel="stylesheet" href="assets/ludo.css?v=217">
+<style>
+/* ==========================================================
+   ٢١٩: صفحة الحساب — أسود وذهبي بعمق معدني
+   ========================================================== */
+.p3-body{
+  background:
+    radial-gradient(130% 70% at 50% -10%, #241C09 0%, rgba(10,10,16,0) 60%),
+    radial-gradient(90% 50% at 50% 110%, #141018 0%, rgba(6,6,10,0) 70%),
+    #07070C;
+  padding-bottom:34px;
+}
+.p3-card{
+  flex:0 0 auto;position:relative;border-radius:22px;padding:16px;margin:0 0 16px;
+  background:
+    radial-gradient(56% 44% at 0% 0%, rgba(0,0,0,.78), rgba(0,0,0,0) 62%),
+    radial-gradient(56% 44% at 100% 0%, rgba(0,0,0,.78), rgba(0,0,0,0) 62%),
+    radial-gradient(56% 44% at 0% 100%, rgba(0,0,0,.70), rgba(0,0,0,0) 60%),
+    radial-gradient(56% 44% at 100% 100%, rgba(0,0,0,.70), rgba(0,0,0,0) 60%),
+    radial-gradient(120% 78% at 50% -8%, #35313F 0%, #1D1C27 36%, #101019 72%, #07070D 100%);
+  border:1px solid rgba(232,180,92,.34);
+  box-shadow:
+    inset 0 2px 0 rgba(255,246,220,.50),
+    inset 0 -3px 8px rgba(0,0,0,.95),
+    inset 3px 0 7px -5px rgba(0,0,0,.9),
+    inset -3px 0 7px -5px rgba(0,0,0,.9),
+    inset 0 0 0 1px rgba(0,0,0,.55),
+    0 2px 0 rgba(0,0,0,.95),
+    0 4px 0 -1px rgba(120,86,30,.30),
+    0 26px 38px -20px rgba(0,0,0,1);
+}
+.p3-card::before{
+  content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;
+  background:
+    linear-gradient(180deg,rgba(255,246,220,.18),rgba(255,246,220,0) 20%),
+    radial-gradient(100% 42% at 50% 0%, rgba(232,180,92,.16), rgba(232,180,92,0) 72%);
+}
+.p3-card::after{
+  content:"";position:absolute;left:7%;right:7%;top:-1px;height:2px;border-radius:3px;
+  background:linear-gradient(90deg,rgba(255,246,220,0),rgba(255,246,220,.95),rgba(201,147,65,.55),rgba(255,246,220,0));
+  box-shadow:0 0 10px rgba(255,220,150,.45);
+}
+.p3-h{
+  margin:0 0 12px;font-size:13px;font-weight:900;letter-spacing:.6px;
+  color:rgba(255,236,190,.85);text-transform:none;
+  display:flex;align-items:center;gap:8px;
+}
+.p3-h::before{
+  content:"";width:16px;height:16px;border-radius:5px;flex:0 0 auto;
+  background:conic-gradient(from 200deg,#5A3E14,#F7E3A1,#C99341,#8A6420,#F7E3A1,#5A3E14);
+  box-shadow:0 1px 2px rgba(0,0,0,.8), inset 0 1px 0 rgba(255,255,255,.5);
+}
+/* ---------- كارت البروفايل ---------- */
+.p3-hero{
+  display:flex;flex-direction:column;align-items:center;padding-top:22px;overflow:hidden;
+  background:
+    radial-gradient(90% 46% at 50% -8%, rgba(232,180,92,.22), rgba(232,180,92,0) 62%),
+    radial-gradient(56% 44% at 0% 0%, rgba(0,0,0,.78), rgba(0,0,0,0) 62%),
+    radial-gradient(56% 44% at 100% 0%, rgba(0,0,0,.78), rgba(0,0,0,0) 62%),
+    radial-gradient(56% 44% at 0% 100%, rgba(0,0,0,.70), rgba(0,0,0,0) 60%),
+    radial-gradient(56% 44% at 100% 100%, rgba(0,0,0,.70), rgba(0,0,0,0) 60%),
+    radial-gradient(120% 78% at 50% -8%, #35313F 0%, #1D1C27 36%, #101019 72%, #07070D 100%);
+}
+.p3-ring{
+  position:relative;flex:0 0 auto;width:116px;height:116px;aspect-ratio:1/1;border-radius:50%;padding:5px;
+  background:conic-gradient(from 205deg,#3A2609,#F7E3A1 16%,#C99341 32%,#FFFDF2 46%,#7A5719 64%,#F7E3A1 80%,#3A2609);
+  box-shadow:
+    0 18px 30px -12px rgba(0,0,0,1),
+    0 3px 0 rgba(0,0,0,.9),
+    0 0 0 1px rgba(0,0,0,.75),
+    0 0 30px -6px rgba(232,180,92,.6),
+    inset 0 2px 1px rgba(255,255,255,.65),
+    inset 0 -3px 6px rgba(0,0,0,.75);
+}
+.p3-ring::before{
+  content:"";position:absolute;inset:5px;border-radius:50%;pointer-events:none;z-index:2;
+  box-shadow:
+    inset 0 3px 6px rgba(0,0,0,.9),
+    inset 0 -2px 3px rgba(255,246,220,.22),
+    inset 0 0 0 1px rgba(0,0,0,.7);
+}
+.p3-ring::after{
+  content:"";position:absolute;inset:-4px;border-radius:50%;
+  border:1px solid rgba(255,240,200,.22);
+  box-shadow:inset 0 0 12px rgba(0,0,0,.7);
+}
+.p3-ava{
+  width:100%;height:100%;border-radius:50%;overflow:hidden;display:flex;align-items:center;justify-content:center;
+  background:radial-gradient(circle at 50% 28%,#23232F,#0B0B12 78%);
+  box-shadow:inset 0 3px 12px rgba(0,0,0,.95), inset 0 -1px 0 rgba(255,255,255,.07);
+}
+.p3-ava img{width:100%;height:100%;object-fit:cover;display:block}
+.p3-ava span{
+  font-size:38px;font-weight:900;
+  background:linear-gradient(180deg,#FFF6DC,#EFC778 52%,#A9772B);
+  -webkit-background-clip:text;background-clip:text;color:transparent;
+}
+.p3-idbox{display:flex;flex-direction:column;align-items:center;gap:7px;margin-top:14px}
+.p3-idlabel{font-size:11.5px;color:rgba(255,236,190,.55);letter-spacing:.5px}
+.p3-idrow{display:flex;align-items:center;gap:9px}
+.p3-id{
+  font-size:20px;font-weight:900;letter-spacing:1.8px;font-variant-numeric:tabular-nums;
+  background:linear-gradient(180deg,#FFF8E2,#EFC778 48%,#AE7C2C);
+  -webkit-background-clip:text;background-clip:text;color:transparent;
+  filter:drop-shadow(0 1px 0 rgba(0,0,0,.75));
+}
+.p3-copy{
+  font-family:inherit;font-size:11px;font-weight:800;padding:5px 11px;border-radius:9px;cursor:pointer;
+  color:#2A1804;border:1px solid rgba(255,236,190,.55);
+  background:linear-gradient(180deg,#FFF9E6 0%,#F2CE86 42%,#C08A3E 76%,#8E6220 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,.95),
+    inset 0 -2px 4px rgba(0,0,0,.4),
+    0 2px 0 rgba(0,0,0,.75),
+    0 5px 12px -4px rgba(232,180,92,.9);
+}
+.p3-copy:active{transform:translateY(1px);box-shadow:inset 0 1px 0 rgba(255,255,255,.6), 0 1px 0 rgba(0,0,0,.55)}
+.p3-rows{width:100%;display:flex;flex-direction:column;gap:8px;margin-top:16px}
+.p3-row{
+  display:flex;align-items:center;justify-content:space-between;gap:10px;
+  padding:11px 13px;border-radius:13px;
+  background:linear-gradient(180deg,rgba(0,0,0,.60),rgba(255,255,255,.05) 9%,rgba(255,255,255,.015) 62%,rgba(0,0,0,.28));
+  border:1px solid rgba(255,255,255,.055);
+  box-shadow:
+    inset 0 3px 8px rgba(0,0,0,.9),
+    inset 0 -1px 0 rgba(255,246,220,.12),
+    0 1px 0 rgba(0,0,0,.75);
+}
+.p3-row i{font-style:normal;font-size:12px;color:rgba(255,255,255,.5)}
+.p3-row b{font-size:13.5px;font-weight:800;color:#FFF6DC}
+/* ---------- شريط الخبرة ---------- */
+.p3-xp{width:100%;margin-top:16px}
+.p3-lvl{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+.p3-lvl span{font-size:12px;color:rgba(255,255,255,.55)}
+.p3-lvl b{
+  font-size:16px;font-weight:900;letter-spacing:.5px;
+  background:linear-gradient(180deg,#FFF8E2,#EFC778 55%,#A9772B);
+  -webkit-background-clip:text;background-clip:text;color:transparent;
+  filter:drop-shadow(0 1px 0 rgba(0,0,0,.7));
+}
+.p3-tube{
+  position:relative;height:20px;border-radius:999px;padding:3px;
+  background:linear-gradient(180deg,#03030A,#13121B 55%,#07070D);
+  border:1px solid rgba(0,0,0,.9);
+  box-shadow:
+    inset 0 4px 9px rgba(0,0,0,1),
+    inset 0 -2px 0 rgba(255,246,220,.16),
+    0 1px 0 rgba(255,246,220,.34),
+    0 3px 0 rgba(0,0,0,.9),
+    0 10px 18px -10px rgba(0,0,0,1);
+}
+.p3-tube-fill{
+  position:relative;height:100%;border-radius:999px;overflow:hidden;min-width:14px;
+  background:linear-gradient(180deg,#FFFCF0 0%,#F8DC9F 22%,#E2AF58 48%,#A8762A 76%,#6B4A12 100%);
+  box-shadow:
+    0 0 16px rgba(232,180,92,.75),
+    inset 0 -3px 6px rgba(0,0,0,.55),
+    inset 0 2px 0 rgba(255,255,255,.9);
+  transition:width .5s ease;
+}
+.p3-tube-fill::after{
+  content:"";position:absolute;left:5px;right:5px;top:2px;height:5px;border-radius:999px;
+  background:linear-gradient(180deg,rgba(255,255,255,.9),rgba(255,255,255,.05));
+}
+.p3-xptxt{margin-top:7px;font-size:11px;color:rgba(255,255,255,.45);text-align:center;direction:ltr;unicode-bidi:isolate}
+/* ---------- الإحصائيات ---------- */
+.p3-statgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.p3-stat{
+  position:relative;display:flex;flex-direction:column;align-items:center;gap:4px;
+  padding:17px 8px;border-radius:16px;
+  background:
+    radial-gradient(80% 58% at 50% -12%, rgba(255,246,220,.12), rgba(255,246,220,0) 72%),
+    linear-gradient(180deg,#282433 0%,#18171F 52%,#0A0A11 100%);
+  border:1px solid rgba(232,180,92,.26);
+  box-shadow:
+    inset 0 2px 0 rgba(255,246,220,.38),
+    inset 0 -3px 8px rgba(0,0,0,.95),
+    inset 2px 0 6px -4px rgba(0,0,0,.85),
+    inset -2px 0 6px -4px rgba(0,0,0,.85),
+    inset 0 0 0 1px rgba(0,0,0,.5),
+    0 2px 0 rgba(0,0,0,.9),
+    0 14px 22px -14px rgba(0,0,0,1);
+}
+.p3-stat::after{
+  content:"";position:absolute;left:10%;right:10%;top:-1px;height:2px;border-radius:2px;
+  background:linear-gradient(90deg,rgba(255,246,220,0),rgba(255,246,220,.9),rgba(255,246,220,0));
+  box-shadow:0 0 8px rgba(255,220,150,.4);
+}
+.p3-stat b{
+  font-size:26px;font-weight:900;font-variant-numeric:tabular-nums;line-height:1;
+  background:linear-gradient(180deg,#FFF8E2,#EFC778 50%,#A9772B);
+  -webkit-background-clip:text;background-clip:text;color:transparent;
+  filter:drop-shadow(0 1px 0 rgba(0,0,0,.8));
+}
+.p3-stat span{font-size:11.5px;color:rgba(255,255,255,.5)}
+/* ---------- الشارات ---------- */
+.p3-badgegrid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.p3-badge{display:flex;flex-direction:column;align-items:center;gap:7px;padding:10px 4px;border-radius:14px}
+.p3-medal{
+  width:58px;height:58px;border-radius:50%;position:relative;
+  display:flex;align-items:center;justify-content:center;
+  background:conic-gradient(from 200deg,#3A2609,#F7E3A1 18%,#C99341 38%,#FFFDF2 54%,#7A5719 72%,#F7E3A1 88%,#3A2609);
+  box-shadow:
+    0 14px 22px -10px rgba(0,0,0,1),
+    0 2px 0 rgba(0,0,0,.95),
+    inset 0 2px 1px rgba(255,255,255,.8),
+    inset 0 -3px 5px rgba(0,0,0,.75),
+    0 0 20px -6px rgba(232,180,92,.6);
+}
+.p3-medal::before{
+  content:"";position:absolute;inset:3px;border-radius:50%;z-index:2;pointer-events:none;
+  border:1px solid rgba(255,246,220,.42);
+  box-shadow:inset 0 1px 1px rgba(255,255,255,.55), 0 1px 3px rgba(0,0,0,.85);
+}
+.p3-medal::after{
+  content:"";position:absolute;inset:5px;border-radius:50%;
+  background:radial-gradient(circle at 50% 30%,#221E12,#0C0C10 78%);
+  box-shadow:inset 0 2px 8px rgba(0,0,0,.95), inset 0 -1px 0 rgba(255,255,255,.06);
+}
+.p3-medal svg{position:relative;z-index:1;width:26px;height:26px}
+.p3-medal .p3-lock{display:none;position:absolute;z-index:3;width:22px;height:22px;filter:drop-shadow(0 1px 2px rgba(0,0,0,.95))}
+.p3-badge.locked .p3-lock{display:block}
+.p3-badge.locked .p3-medal svg:not(.p3-lock){opacity:.14}
+.p3-badge em{font-style:normal;font-size:10.5px;color:rgba(255,255,255,.55);text-align:center;line-height:1.35}
+.p3-badge.locked .p3-medal{
+  background:conic-gradient(from 200deg,#26262E,#4A4A58 30%,#2A2A33 55%,#3C3C48 78%,#26262E);
+  box-shadow:0 8px 14px -9px rgba(0,0,0,.95), inset 0 1px 0 rgba(255,255,255,.12);
+  filter:saturate(.25) brightness(.8);
+}
+.p3-badge.locked em{color:rgba(255,255,255,.32)}
+
+/* ٢١٩: كارت تصحيح تاريخ الميلاد — نفس معدن باقي الكروت */
+.p3-fixcard{padding:14px 16px}
+.p3-fixrow{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.p3-fixtxt{display:flex;flex-direction:column;gap:4px;min-width:0}
+.p3-fixtxt b{font-size:13.5px;color:#F3E7C8;font-weight:700}
+.p3-fixtxt span{font-size:12.5px;color:rgba(255,255,255,.62);letter-spacing:.04em}
+.p3-fixbtn{padding:7px 14px;border-radius:11px;font-size:12.5px}
+.p3-fixnote{margin:10px 0 0;font-size:11.5px;line-height:1.6;color:rgba(239,199,120,.9)}
+.p3-fixnote.hidden{display:none}
+</style>
+<style>
+/* ==========================================================
+   ٢١٩: نوافذ التطبيق (شيتات، اختيار بلد، نافذة هاتف، تنبيهات)
+   بنفس معدن صفحة الحساب: لوح أسود، حرف علوي لامع، ظل داخلي غامق، خيط ذهبي
+   ========================================================== */
+
+/* ---------- الخلفية الضبابية ---------- */
+.sheet{background:rgba(3,3,8,.76) !important;backdrop-filter:blur(7px)}
+.country-sheet{background:rgba(3,3,8,.76) !important;backdrop-filter:blur(6px)}
+.phone-cc-backdrop{background:rgba(3,3,8,.76) !important;backdrop-filter:blur(6px)}
+
+/* ---------- اللوح المعدني ---------- */
+.sheet-card,.cs-inner,.phone-cc-card{
+  background:
+    radial-gradient(56% 44% at 0% 0%, rgba(0,0,0,.78), rgba(0,0,0,0) 62%),
+    radial-gradient(56% 44% at 100% 0%, rgba(0,0,0,.78), rgba(0,0,0,0) 62%),
+    radial-gradient(56% 44% at 0% 100%, rgba(0,0,0,.70), rgba(0,0,0,0) 60%),
+    radial-gradient(56% 44% at 100% 100%, rgba(0,0,0,.70), rgba(0,0,0,0) 60%),
+    radial-gradient(120% 78% at 50% -10%, #35313F 0%, #1D1C27 38%, #101019 74%, #07070D 100%) !important;
+  border:1px solid rgba(232,180,92,.34) !important;
+  border-top-color:rgba(255,246,220,.58) !important;
+  box-shadow:
+    inset 0 2px 0 rgba(255,246,220,.46),
+    inset 0 -3px 8px rgba(0,0,0,.95),
+    inset 0 0 0 1px rgba(0,0,0,.5),
+    0 2px 0 rgba(0,0,0,.95),
+    0 26px 40px -20px rgba(0,0,0,1) !important;
+}
+.sheet-card{border-radius:24px}
+.cs-inner{border-radius:22px 22px 0 0}
+.sheet-card h2,.sheet-card h3,.cs-head h3{color:#FFF6DC}
+
+/* ---------- حقول البحث ---------- */
+#countrySearch,.phone-cc-head input{
+  background:linear-gradient(180deg,#05050B,#14131C 58%,#0A0A11) !important;
+  border:1px solid rgba(232,180,92,.30) !important;
+  color:#FFF6DC !important;
+  box-shadow:
+    inset 0 3px 8px rgba(0,0,0,.95),
+    inset 0 -1px 0 rgba(255,246,220,.14),
+    0 1px 0 rgba(255,246,220,.18) !important;
+}
+#countrySearch:focus,.phone-cc-head input:focus{
+  border-color:rgba(232,180,92,.62) !important;
+  box-shadow:
+    inset 0 3px 8px rgba(0,0,0,.95),
+    0 0 0 2px rgba(232,180,92,.16),
+    0 0 16px -4px rgba(232,180,92,.75) !important;
+}
+#countrySearch::placeholder,.phone-cc-head input::placeholder{color:rgba(255,236,190,.40)}
+
+/* ---------- صفوف القوائم ---------- */
+.cs-row{
+  border:1px solid rgba(255,246,220,.07) !important;
+  border-radius:12px !important;
+  margin:3px 0;
+  padding:11px 10px !important;
+  background:linear-gradient(180deg,rgba(255,255,255,.055),rgba(255,255,255,.012)) !important;
+  box-shadow:inset 0 1px 0 rgba(255,246,220,.16), 0 1px 0 rgba(0,0,0,.6);
+  transition:transform .08s ease, box-shadow .08s ease, background .12s ease;
+}
+.cs-row:active{
+  transform:translateY(1px);
+  background:linear-gradient(180deg,rgba(0,0,0,.55),rgba(255,255,255,.03)) !important;
+  box-shadow:inset 0 3px 7px rgba(0,0,0,.9), inset 0 -1px 0 rgba(255,246,220,.10);
+}
+.cs-row.on{
+  color:#FFF3CE !important;
+  background:linear-gradient(180deg,rgba(232,180,92,.22),rgba(232,180,92,.07)) !important;
+  border-color:rgba(232,180,92,.45) !important;
+  box-shadow:inset 0 1px 0 rgba(255,246,220,.5), inset 0 -2px 6px rgba(0,0,0,.6), 0 0 14px -5px rgba(232,180,92,.7);
+}
+.cs-row.on .cs-code{color:rgba(255,246,220,.75)}
+
+/* ---------- نافذة دولة الهاتف ---------- */
+.phone-cc-item{
+  border-radius:12px;
+  border:1px solid transparent;
+  transition:transform .08s ease, box-shadow .08s ease, background .12s ease;
+}
+.phone-cc-item:active,.phone-cc-item[aria-selected="true"]{
+  transform:translateY(1px);
+  background:linear-gradient(180deg,rgba(232,180,92,.22),rgba(232,180,92,.07)) !important;
+  border-color:rgba(232,180,92,.40);
+  box-shadow:inset 0 1px 0 rgba(255,246,220,.45), inset 0 -2px 6px rgba(0,0,0,.55);
+}
+.phone-cc-close,.cs-head .icon-btn{
+  background:linear-gradient(180deg,#26232F,#14131C 70%,#0B0B12) !important;
+  border:1px solid rgba(232,180,92,.30) !important;
+  color:rgba(255,246,220,.8) !important;
+  box-shadow:inset 0 1px 0 rgba(255,246,220,.24), 0 2px 0 rgba(0,0,0,.85) !important;
+}
+.phone-cc-close:active,.cs-head .icon-btn:active{transform:translateY(1px)}
+
+/* ---------- أزرار الشيتات ---------- */
+.sheet-card .gold,.country-sheet .gold,.phone-cc-modal .gold{
+  background:linear-gradient(180deg,#FFF9E6 0%,#F2CE86 42%,#C08A3E 76%,#8E6220 100%) !important;
+  color:#2A1804 !important;
+  border:1px solid rgba(255,246,220,.62) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,.95),
+    inset 0 -2px 4px rgba(0,0,0,.4),
+    0 2px 0 rgba(0,0,0,.85),
+    0 7px 16px -7px rgba(232,180,92,.95) !important;
+}
+.sheet-card .gold:active,.country-sheet .gold:active{
+  transform:translateY(1px);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.7), 0 1px 0 rgba(0,0,0,.85) !important;
+}
+.sheet-card .ghost-btn{
+  background:linear-gradient(180deg,#1E1C26,#12111A 62%,#0A0A11) !important;
+  border:1px solid rgba(232,180,92,.24) !important;
+  color:rgba(255,246,220,.82) !important;
+  box-shadow:inset 0 1px 0 rgba(255,246,220,.20), inset 0 -2px 6px rgba(0,0,0,.9), 0 2px 0 rgba(0,0,0,.85) !important;
+}
+.sheet-card .ghost-btn:active{transform:translateY(1px)}
+
+/* ---------- شريط التنبيه ---------- */
+.toast{
+  background:linear-gradient(180deg,#2B2735,#15141D 58%,#0A0A11) !important;
+  border:1px solid rgba(232,180,92,.45) !important;
+  color:#FFF6DC !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255,246,220,.50),
+    inset 0 -2px 6px rgba(0,0,0,.9),
+    0 2px 0 rgba(0,0,0,.9),
+    0 16px 28px -14px rgba(0,0,0,1),
+    0 0 18px -6px rgba(232,180,92,.55) !important;
+}
+
+/* ---------- اختيار النوع ---------- */
+.prof-gender button{
+  background:
+    radial-gradient(80% 60% at 50% -10%, rgba(255,246,220,.10), rgba(255,246,220,0) 72%),
+    linear-gradient(180deg,#262331,#17161F 55%,#0A0A11) !important;
+  border:1px solid rgba(232,180,92,.24) !important;
+  color:rgba(255,246,220,.72) !important;
+  box-shadow:
+    inset 0 2px 0 rgba(255,246,220,.30),
+    inset 0 -3px 8px rgba(0,0,0,.9),
+    0 2px 0 rgba(0,0,0,.9) !important;
+}
+.prof-gender button:active{transform:translateY(1px)}
+.prof-gender button.on{
+  background:linear-gradient(180deg,#FFFCF0 0%,#F5D79A 40%,#D9A34D 72%,#9A6C22 100%) !important;
+  color:#2A1804 !important;
+  border-color:rgba(255,246,220,.75) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,.95),
+    inset 0 -2px 5px rgba(0,0,0,.45),
+    0 2px 0 rgba(0,0,0,.85),
+    0 8px 16px -8px rgba(232,180,92,.95) !important;
+}
+
+/* ---------- حقل التاريخ ---------- */
+.birth-input{
+  background:linear-gradient(180deg,#05050B,#14131C 58%,#0A0A11) !important;
+  border:1px solid rgba(232,180,92,.30) !important;
+  color:#FFF6DC !important;
+  box-shadow:
+    inset 0 3px 8px rgba(0,0,0,.95),
+    inset 0 -1px 0 rgba(255,246,220,.14),
+    0 1px 0 rgba(255,246,220,.18) !important;
+}
+
+/* ---------- حقول نموذج البيانات ---------- */
+.prof-field input,.field input{
+  background:linear-gradient(180deg,#05050B,#14131C 58%,#0A0A11) !important;
+  border:1px solid rgba(232,180,92,.30) !important;
+  color:#FFF6DC !important;
+  box-shadow:
+    inset 0 3px 8px rgba(0,0,0,.95),
+    inset 0 -1px 0 rgba(255,246,220,.14),
+    0 1px 0 rgba(255,246,220,.18) !important;
+}
+.prof-field input:focus,.field input:focus{
+  border-color:rgba(232,180,92,.62) !important;
+  box-shadow:
+    inset 0 3px 8px rgba(0,0,0,.95),
+    0 0 0 2px rgba(232,180,92,.16),
+    0 0 16px -4px rgba(232,180,92,.75) !important;
+}
+.prof-field input::placeholder,.field input::placeholder{color:rgba(255,236,190,.35)}
+.prof-country{
+  background:linear-gradient(180deg,#26232F,#17161F 55%,#0A0A11) !important;
+  border:1px solid rgba(232,180,92,.30) !important;
+  color:#FFF6DC !important;
+  box-shadow:
+    inset 0 2px 0 rgba(255,246,220,.28),
+    inset 0 -3px 8px rgba(0,0,0,.9),
+    0 2px 0 rgba(0,0,0,.9) !important;
+}
+.prof-country:active{transform:translateY(1px)}
+.prof-country svg{stroke:rgba(255,236,190,.7)}
+.prof-go{
+  background:linear-gradient(180deg,#FFF9E6 0%,#F2CE86 42%,#C08A3E 76%,#8E6220 100%) !important;
+  color:#2A1804 !important;
+  border:1px solid rgba(255,246,220,.62) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,.95),
+    inset 0 -2px 4px rgba(0,0,0,.4),
+    0 2px 0 rgba(0,0,0,.85),
+    0 8px 18px -8px rgba(232,180,92,.95) !important;
+}
+.prof-go:active{transform:translateY(1px)}
+</style>
+
+
 </head>
 <body>
 
@@ -402,6 +857,14 @@
         <button id="strangerAgeBlockBack" class="gold" type="button">العودة للرئيسية</button>
       </div>
       <a class="st-code-link" id="strangerAgeBlockHelp" href="https://wa.me/201117802997" target="_blank" rel="noopener">تاريخي صحيح وأحتاج مراجعة</a>
+    </div>
+    <div class="stranger-wait hidden" id="strangerRetryPanel">
+      <p class="st-invite-title">تعذّر التحقق من حسابك</p>
+      <p class="st-invite-note">لم نتمكن من التأكد من تاريخ الميلاد الآن، و«غريب» يبقى مغلقًا حتى ينجح التحقق. بقية التطبيق تعمل كما هي.</p>
+      <div class="st-wait-actions">
+        <button id="strangerRetryBtn" class="gold" type="button">إعادة المحاولة</button>
+        <button id="strangerRetryBack" type="button">العودة للرئيسية</button>
+      </div>
     </div>
     <div class="stranger-typing hidden" id="strangerTyping"><span></span><span></span><span></span></div>
   </div>
@@ -796,6 +1259,11 @@
       <h3>بياناتك</h3>
       <p class="hint">الاسم والسن والبلد — ونيس يتحدث بلغة بلدك.</p>
       <p class="prof-summary" id="profileSummary"></p>
+      <div class="prof-id hidden" id="profIdRow">
+        <span class="prof-id-k" id="profIdKey">معرّف حسابك</span>
+        <b class="prof-id-v" id="profIdVal" dir="ltr">—</b>
+        <button class="prof-id-c" id="profIdCopy" type="button">نسخ</button>
+      </div>
       <button class="ghost-btn" id="profileEditBtn" type="button">عدّل بياناتك</button>
     </div>
 
@@ -966,6 +1434,112 @@
   </div>
 </section>
 
+<!-- ============ ٢١٩: صفحة الحساب (أسود وذهبي) ============ -->
+<section class="screen" id="profScreen" aria-hidden="true">
+  <header class="screen-head">
+    <button class="icon-btn" id="profClose" type="button" aria-label="رجوع">
+      <svg class="ic-back" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
+    </button>
+    <h2>حسابي</h2>
+    <span class="head-spacer"></span>
+  </header>
+
+  <div class="screen-body p3-body">
+
+    <div class="p3-card p3-hero">
+      <div class="p3-ring">
+        <div class="p3-ava">
+          <img id="p3AvaImg" class="hidden" alt="">
+          <span id="p3AvaLetter">و</span>
+        </div>
+      </div>
+
+      <div class="p3-idbox">
+        <span class="p3-idlabel">رقم الحساب</span>
+        <div class="p3-idrow">
+          <b class="p3-id" id="p3Id" dir="ltr">—</b>
+          <button class="p3-copy" id="p3Copy" type="button">نسخ</button>
+        </div>
+      </div>
+
+      <div class="p3-rows">
+        <div class="p3-row"><i>الاسم</i><b id="p3Name">—</b></div>
+        <div class="p3-row"><i>البلد</i><b id="p3Country">—</b></div>
+        <div class="p3-row"><i>النوع</i><b id="p3Gender">—</b></div>
+      </div>
+
+      <div class="p3-xp">
+        <div class="p3-lvl"><span>المستوى</span><b id="p3Lvl">—</b></div>
+        <div class="p3-tube"><div class="p3-tube-fill" id="p3XpFill" style="width:14%"></div></div>
+        <div class="p3-xptxt" id="p3XpTxt">—</div>
+      </div>
+    </div>
+
+    <div class="p3-card p3-fixcard">
+      <div class="p3-fixrow">
+        <div class="p3-fixtxt">
+          <b>تاريخ الميلاد</b>
+          <span id="p3BirthVal" dir="ltr">—</span>
+        </div>
+        <button class="p3-copy p3-fixbtn" id="p3BirthFix" type="button">تصحيح</button>
+      </div>
+      <p class="p3-fixnote hidden" id="p3BirthNote"></p>
+    </div>
+
+    <div class="p3-card">
+      <h3 class="p3-h">لودو</h3>
+      <div class="p3-statgrid">
+        <div class="p3-stat"><b id="p3Games">—</b><span>عدد الألعاب</span></div>
+        <div class="p3-stat"><b id="p3Win">—</b><span>نسبة الفوز</span></div>
+      </div>
+    </div>
+
+    <div class="p3-card">
+      <h3 class="p3-h">الشارات</h3>
+      <div class="p3-badgegrid" id="p3Badges">
+        <div class="p3-badge" data-badge="first">
+          <div class="p3-medal">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <defs><linearGradient id="mg1" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0" stop-color="#FFF6DC"/><stop offset=".5" stop-color="#EFC778"/><stop offset="1" stop-color="#A9772B"/>
+              </linearGradient></defs>
+              <path fill="url(#mg1)" d="M12 2.6l2.9 5.9 6.5.9-4.7 4.6 1.1 6.5L12 17.4 6.2 20.5l1.1-6.5L2.6 9.4l6.5-.9z"/>
+            </svg>
+            <svg class="p3-lock" viewBox="0 0 24 24" aria-hidden="true"><path fill="#EFC778" d="M7 10V7.5a5 5 0 0 1 10 0V10h1.2A1.8 1.8 0 0 1 20 11.8v7.4A1.8 1.8 0 0 1 18.2 21H5.8A1.8 1.8 0 0 1 4 19.2v-7.4A1.8 1.8 0 0 1 5.8 10H7Zm2 0h6V7.5a3 3 0 0 0-6 0V10Z"/></svg>
+          </div>
+          <em>أول لعبة</em>
+        </div>
+        <div class="p3-badge" data-badge="ten">
+          <div class="p3-medal">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <defs><linearGradient id="mg2" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0" stop-color="#FFF6DC"/><stop offset=".5" stop-color="#EFC778"/><stop offset="1" stop-color="#A9772B"/>
+              </linearGradient></defs>
+              <path fill="url(#mg2)" d="M4 17.5h16l-1.6-9-4.2 3.4L12 5.5 9.8 11.9 5.6 8.5z"/>
+            </svg>
+            <svg class="p3-lock" viewBox="0 0 24 24" aria-hidden="true"><path fill="#EFC778" d="M7 10V7.5a5 5 0 0 1 10 0V10h1.2A1.8 1.8 0 0 1 20 11.8v7.4A1.8 1.8 0 0 1 18.2 21H5.8A1.8 1.8 0 0 1 4 19.2v-7.4A1.8 1.8 0 0 1 5.8 10H7Zm2 0h6V7.5a3 3 0 0 0-6 0V10Z"/></svg>
+          </div>
+          <em>10 ألعاب</em>
+        </div>
+        <div class="p3-badge" data-badge="vip">
+          <div class="p3-medal">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <defs><linearGradient id="mg3" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0" stop-color="#FFF6DC"/><stop offset=".5" stop-color="#EFC778"/><stop offset="1" stop-color="#A9772B"/>
+              </linearGradient></defs>
+              <path fill="url(#mg3)" d="M12 3l2.2 4.6 5 .7-3.6 3.6.9 5-4.5-2.4L7.5 16.9l.9-5L4.8 8.3l5-.7z"/>
+              <circle cx="12" cy="19.6" r="1.5" fill="url(#mg3)"/>
+            </svg>
+            <svg class="p3-lock" viewBox="0 0 24 24" aria-hidden="true"><path fill="#EFC778" d="M7 10V7.5a5 5 0 0 1 10 0V10h1.2A1.8 1.8 0 0 1 20 11.8v7.4A1.8 1.8 0 0 1 18.2 21H5.8A1.8 1.8 0 0 1 4 19.2v-7.4A1.8 1.8 0 0 1 5.8 10H7Zm2 0h6V7.5a3 3 0 0 0-6 0V10Z"/></svg>
+          </div>
+          <em>ونيس بلس</em>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</section>
+
 <!-- ============ شاشة حول الحساب ============ -->
 <section class="screen" id="accountScreen" aria-hidden="true">
   <header class="screen-head">
@@ -976,6 +1550,11 @@
     <span class="head-spacer"></span>
   </header>
   <div class="screen-body">
+    <button class="card row-link" id="accOpenProfile" type="button">
+      <span>صفحة الحساب</span>
+      <svg class="ic-fwd" viewBox="0 0 24 24" aria-hidden="true"><path d="m14 6-6 6 6 6"/></svg>
+    </button>
+
     <div class="card">
       <h3>هوية الحساب</h3>
       <p class="hint" id="accWho">—</p>
@@ -1188,6 +1767,12 @@
         </form>
       </div>
       <div class="phone-auth-step" id="phoneCodeStep" hidden>
+        <div class="phone-wa-send" id="phoneWaSend" hidden>
+          <p class="phone-auth-label">أرسل الرمز من واتساب</p>
+          <p class="phone-auth-hint">اضغط الزر ليُفتح واتساب على رقم ونيس برسالة تحمل الرمز. أرسلها كما هي، وسيُكمل الدخول تلقائيًا.</p>
+          <a class="primary-btn phone-auth-submit" id="phoneWaLink" href="#" target="_blank" rel="noopener">افتح واتساب وأرسل الرمز</a>
+          <p class="phone-auth-countdown" id="phoneWaWait" aria-live="polite">بانتظار الرسالة…</p>
+        </div>
         <form id="phoneVerifyForm" novalidate>
           <label class="phone-auth-label" for="phoneCode">رمز التحقق</label>
           <input id="phoneCode" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="one-time-code"
@@ -1205,15 +1790,15 @@
   </div>
 </section>
 
-<!-- ============ تاريخ الميلاد — خطوة إلزامية بعد الدخول ============ -->
+<!-- ============ تاريخ الميلاد — تُطلب مرة على الحساب، وبعدها تصحيح محدود ============ -->
 <section class="screen auth" id="birthScreen" aria-hidden="true" style="z-index:60">
   <div class="auth-inner">
     <span class="auth-logo">
       <img src="assets/img/logo-cut.png" alt="ونيس" class="auth-avatar" data-auth-logo>
       <span class="auth-avatar auth-avatar-letter hidden" data-auth-letter aria-hidden="true">و</span>
     </span>
-    <h2>تاريخ الميلاد</h2>
-    <p class="auth-sub">نحتاج تاريخ ميلادك مرة واحدة على حسابك. «غريب» لمن هم في السادسة عشرة أو أكبر، وباقي التطبيق للجميع.</p>
+    <h2 id="birthTitle">تاريخ الميلاد</h2>
+    <p class="auth-sub" id="birthSub">نحتاج تاريخ ميلادك مرة واحدة على حسابك. «غريب» لمن هم في السادسة عشرة أو أكبر، وباقي التطبيق للجميع.</p>
     <div class="birth-wrap">
       <input id="birthGateInput" class="birth-input" type="date" lang="ar" dir="ltr" aria-label="تاريخ الميلاد">
       <p class="birth-err" id="birthGateErr"></p>
@@ -1472,20 +2057,20 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<script src="assets/config.js?v=216"></script>
-<script src="assets/i18n.js?v=216"></script>
-<script src="assets/data.js?v=216"></script>
-<script src="assets/serverprompt.js?v=216"></script>
-<script src="assets/providers.js?v=216"></script>
-<script src="assets/stickers.js?v=216"></script>
-<script src="assets/prompt.js?v=216"></script>
-<script src="assets/convo.js?v=216"></script>
-<script src="assets/live.js?v=216"></script>
-<script src="assets/livecall.js?v=216"></script>
-<script src="assets/stranger.js?v=216"></script>
-<script src="assets/frames.js?v=216"></script>
-<script src="assets/app.js?v=216"></script>
-<script src="assets/ludo.js?v=216"></script>
+<script src="assets/config.js?v=217"></script>
+<script src="assets/i18n.js?v=217"></script>
+<script src="assets/data.js?v=217"></script>
+<script src="assets/serverprompt.js?v=217"></script>
+<script src="assets/providers.js?v=217"></script>
+<script src="assets/stickers.js?v=217"></script>
+<script src="assets/prompt.js?v=217"></script>
+<script src="assets/convo.js?v=217"></script>
+<script src="assets/live.js?v=217"></script>
+<script src="assets/livecall.js?v=217"></script>
+<script src="assets/stranger.js?v=217"></script>
+<script src="assets/frames.js?v=217"></script>
+<script src="assets/app.js?v=217"></script>
+<script src="assets/ludo.js?v=217"></script>
 
 <!-- اختيار البلد -->
 <div class="country-sheet hidden" id="countrySheet" aria-hidden="true">
@@ -1511,6 +2096,6 @@
             <ul class="phone-cc-list" id="phoneCountryList" role="listbox" aria-label="قائمة الدول" data-no-i18n></ul>
           </div>
         </div>
-<script src="assets/sections.js?v=216"></script>
+<script src="assets/sections.js?v=217"></script>
 </body>
 </html>
