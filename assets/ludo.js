@@ -369,7 +369,6 @@
     yourTurn: ["دورك — اضغط النرد", "Your turn — tap the dice"],
     cpuTurn: ["دور ونيس", "Wanees's turn"],
     choose: ["اختر قطعة لتحريكها", "Choose a token to move"],
-    changeMove: ["تغيير الحركة", "Change move"],
     autoYard: ["حرّكت قطعة من البيت", "Moved a token out of the yard"],
     autoEat: ["حرّكت القطعة وأكلت قطعة", "Moved and captured a token"],
     autoHome: ["حرّكت القطعة إلى المنتصف", "Moved a token home"],
@@ -631,11 +630,6 @@
         t.style.setProperty("--tok", P[key].color);
         t.setAttribute("data-player", key);
         t.setAttribute("data-i", String(i));
-        t.addEventListener("click", function (ev) {
-          ev.preventDefault();
-          var n = ev.currentTarget;
-          onTokenTap(n.getAttribute("data-player"), +n.getAttribute("data-i"));
-        });
         tk.appendChild(t);
         tokenEls.push({ player: key, i: i, node: t });
       }
@@ -675,7 +669,6 @@
         '<div class="ludo-inner">' +
           '<div class="ludo-top">' +
             '<p class="ludo-status" id="ludoStatus"></p>' +
-            '<button class="ludo-alt hidden" id="ludoAlt" type="button"></button>' +
           '</div>' +
           '<div class="ludo-panel ludo-panel-c" id="ludoPanelC">' +
             '<div class="ludo-bubble hidden" id="ludoBubbleC"></div>' +
@@ -891,7 +884,6 @@
     els.nameC = sec.querySelector("#ludoNameC");
     els.bodyEl = sec.querySelector(".ludo-body");
     els.status = sec.querySelector("#ludoStatus");
-    els.alt = sec.querySelector("#ludoAlt");
     els.ringP = sec.querySelector("#ludoRingP");
     els.ringWrap = sec.querySelector("#ludoDiceP .ludo-ring");
     els.countP = sec.querySelector("#ludoCountP");
@@ -949,7 +941,6 @@
     els.overNew.addEventListener("click", startNew);
     els.overExit.addEventListener("click", close);
     els.diceP.addEventListener("click", humanRoll);
-    if (els.alt) els.alt.addEventListener("click", undoLast);
     els.mic.addEventListener("click", toggleMic);
     els.sendBtn.addEventListener("click", sendTyped);
     els.modeBtn.addEventListener("click", toggleMode);
@@ -1170,7 +1161,6 @@
     for (var ti = 0; ti < tokenEls.length; ti++) {
       if (tokenEls[ti].player === HUMAN) tokenEls[ti].node.classList.toggle("live", lit);
     }
-    paintUndo();
   }
 
   function paintMovable(moves) {
@@ -1270,8 +1260,6 @@
   var idle = { t: 0, left: 0, beeped: 0 };
   /* آخر سطر شرح للحركة التلقائية: بيفضل ظاهر شوية بدل ما يتغيّر فورًا */
   var note = null;
-  /* إمكانية تغيير الحركة اللي اختارها البرنامج: بنحتفظ بالحالة قبلها */
-  var undoMove = null;
 
   function clearIdle() {
     if (idle.t) { clearInterval(idle.t); idle.t = 0; }
@@ -1296,48 +1284,6 @@
   function noteMove(key) {
     note = { key: key, at: Date.now() };
     setStatus(key);
-  }
-
-  function paintUndo() {
-    if (!els.alt) return;
-    els.alt.textContent = T("changeMove");
-    /* بيظهر لما اللعبة تكون واقفة، ولو الدور عدّى لونيس بنستناه شوية */
-    var show = !!(undoMove && !busy && S && !S.winner);
-    els.alt.classList.toggle("hidden", !show);
-  }
-
-  function clearUndo() {
-    if (undoMove && undoMove.timer) clearTimeout(undoMove.timer);
-    if (undoMove && undoMove.cpu) clearTimeout(undoMove.cpu);
-    undoMove = null;
-    paintUndo();
-  }
-
-  function armUndo(pre, moves, roll) {
-    clearUndo();
-    undoMove = { state: pre, moves: moves.slice(), roll: roll, timer: 0 };
-    paintUndo();
-    undoMove.timer = setTimeout(function () { clearUndo(); }, 9000);
-  }
-
-  /* رجوع للاختيار اليدوي: بنرجّع الحالة زي ما كانت قبل الحركة */
-  function undoLast() {
-    if (!undoMove || busy || !S || S.winner) return;
-    var u = undoMove;
-    clearUndo();
-    clearIdle();
-    S = cloneState(u.state);
-    S.dice = u.roll;
-    save();
-    renderTokens();
-    renderScores();
-    renderDiceFor("p", u.roll);
-    pending = u.moves;
-    paintMovable(pending);
-    if (els.status) els.status.textContent = "";
-    busy = false;
-    paintDiceState();
-    startIdle();
   }
 
   /* رجوع الدور لصدام: لو فيه سطر شرح جديد بنسيبه ظاهر شوية */
@@ -1390,7 +1336,6 @@
 
   function humanRoll() {
     clearIdle();
-    clearUndo();
     if (busy || !S || S.winner || S.turn !== HUMAN || pending) return;
     busy = true;
     paintDiceState();
@@ -1409,30 +1354,15 @@
       /* مفيش سؤال خالص: بنختار الحركة بنفسنا وننفّذها فورًا.
          الاختيار اليدوي باقي اختياري بس من زرار «تغيير الحركة». */
       var mv = autoPick(S, HUMAN, v, moves);
-      var pre = moves.length > 1 ? cloneState(S) : null;
       pending = moves;
       paintMovable(moves);
       noteMove(noteKeyFor(S, HUMAN, mv));
       return wait(420).then(function () {
         pending = null;
         clearMovable();
-        if (pre) armUndo(pre, moves, v);
         return doMove(mv, v);
       });
     });
-  }
-
-  function onTokenTap(player, i) {
-    if (busy || !pending || !S || S.turn !== HUMAN || player !== HUMAN) return;
-    clearIdle();
-    var mv = null, k;
-    for (k = 0; k < pending.length; k++) if (pending[k].i === i) mv = pending[k];
-    if (!mv) return;
-    pending = null;
-    clearMovable();
-    busy = true;
-    paintDiceState();
-    doMove(mv, S.dice);
   }
 
   function doMove(mv, roll) {
@@ -1449,7 +1379,6 @@
 
       if (S.winner) {
         clearIdle();
-        clearUndo();
         busy = false;
         paintDiceState();
         paintOver();
@@ -1481,17 +1410,7 @@
     save();
     if (S.turn === HUMAN) {
       backToHuman();
-    } else if (undoMove && !undoMove.cpu) {
-      /* بنسيب فرصة صغيرة لتغيير الحركة قبل ما ونيس يلعب */
-      undoMove.cpu = setTimeout(function () {
-        if (!undoMove) return;
-        undoMove.cpu = 0;
-        clearUndo();
-        cpuTurn();
-      }, 1700);
-      paintUndo();
     } else {
-      clearUndo();
       cpuTurn();
     }
   }
@@ -3167,7 +3086,6 @@
 
   function startNew() {
     clearIdle();
-    clearUndo();
     note = null;
     S = newState();
     pending = null;

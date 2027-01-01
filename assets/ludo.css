@@ -62,23 +62,6 @@
   color:var(--ivory,#f7f1e6);
   min-height:19px;
 }
-/* زرار «تغيير الحركة» — اختياري، بيظهر بس لما البرنامج يختار مكان اللاعب */
-#ludoScreen .ludo-alt{
-  flex:0 0 auto;
-  font:inherit;
-  font-size:11.5px;
-  line-height:1.2;
-  padding:5px 10px;
-  border-radius:999px;
-  border:1px solid rgba(243,173,84,.45);
-  background:rgba(243,173,84,.13);
-  color:var(--amber-2,#FFD696);
-  cursor:pointer;
-  -webkit-tap-highlight-color:transparent;
-  transition:background .18s, border-color .18s, transform .12s;
-}
-#ludoScreen .ludo-alt:active{background:rgba(243,173,84,.26);transform:scale(.97)}
-#ludoScreen .ludo-alt.hidden{display:none}
 #ludoScreen .ludo-chip{
   display:inline-flex;
   align-items:center;
