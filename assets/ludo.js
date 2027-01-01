@@ -330,6 +330,32 @@
     return best;
   }
 
+  /* اختيار الحركة تلقائيًا لصدام — ترتيب واضح:
+     ١) اللي بتوكل قطعة  ٢) اللي بتدخل المنتصف  ٣) اللي بتخرج من البيت
+     وبعدهم الأبعد في المشوار. مفيش سؤال للاعب. */
+  function autoPick(s, player, roll, moves) {
+    var best = moves[0], bestSc = -1e9, k;
+    for (k = 0; k < moves.length; k++) {
+      var mv = moves[k], sc = 0;
+      var caps = capturesAt(s, player, mv.to);
+      if (caps.length) sc += 1000 + caps.length * 40;
+      if (mv.to === START) sc += 600;
+      else if (mv.to > 50) sc += 200 + (mv.to - 51) * 8;
+      if (mv.from <= YARD) sc += 300;
+      sc += mv.to * 0.2;
+      if (sc > bestSc) { bestSc = sc; best = mv; }
+    }
+    return best;
+  }
+
+  /* وصف الحركة اللي اتنفذت بدل سؤال «اختر القطعة» */
+  function noteKeyFor(s, player, mv) {
+    if (capturesAt(s, player, mv.to).length) return "autoEat";
+    if (mv.to === START) return "autoHome";
+    if (mv.from <= YARD) return "autoYard";
+    return "autoStep";
+  }
+
   /* ==========================================================
      ٣) النصوص (فصحى / English)
      ========================================================== */
@@ -343,6 +369,11 @@
     yourTurn: ["دورك — اضغط النرد", "Your turn — tap the dice"],
     cpuTurn: ["دور ونيس", "Wanees's turn"],
     choose: ["اختر قطعة لتحريكها", "Choose a token to move"],
+    changeMove: ["تغيير الحركة", "Change move"],
+    autoYard: ["حرّكت قطعة من البيت", "Moved a token out of the yard"],
+    autoEat: ["حرّكت القطعة وأكلت قطعة", "Moved and captured a token"],
+    autoHome: ["حرّكت القطعة إلى المنتصف", "Moved a token home"],
+    autoStep: ["حرّكت القطعة", "Moved a token"],
     noMove: ["لا توجد حركة ممكنة", "No legal move"],
     extra: ["دور إضافي", "Extra turn"],
     youWin: ["فزت! وصلت قطعك الأربع", "You win! All four tokens are home"],
@@ -635,7 +666,10 @@
       '</header>' +
       '<div class="ludo-body">' +
         '<div class="ludo-inner">' +
-          '<p class="ludo-status" id="ludoStatus"></p>' +
+          '<div class="ludo-top">' +
+            '<p class="ludo-status" id="ludoStatus"></p>' +
+            '<button class="ludo-alt hidden" id="ludoAlt" type="button"></button>' +
+          '</div>' +
           '<div class="ludo-panel ludo-panel-c" id="ludoPanelC">' +
             '<div class="ludo-bubble hidden" id="ludoBubbleC"></div>' +
             '<img class="ludo-face" id="ludoFaceC" alt="" draggable="false">' +
@@ -695,8 +729,13 @@
               '<span id="ludoScoreP">٠/٤</span>' +
             '</div>' +
             '<button class="ludo-dice" id="ludoDiceP" type="button">' +
+              '<svg class="ludo-ring" viewBox="0 0 100 100" aria-hidden="true">' +
+                '<circle class="ludo-ring-bg" cx="50" cy="50" r="46"/>' +
+                '<circle class="ludo-ring-fg" id="ludoRingP" cx="50" cy="50" r="46"/>' +
+              '</svg>' +
               '<span class="ludo-pips" id="ludoPipsP"></span>' +
               '<span class="ludo-q" id="ludoQP">؟</span>' +
+              '<span class="ludo-count hidden" id="ludoCountP"></span>' +
             '</button>' +
           '</div>' +
           '<div class="ludo-bottom" id="ludoBottom">' +
@@ -842,7 +881,12 @@
     els.reactRow = sec.querySelector("#ludoReactRow");
     els.nameP = sec.querySelector("#ludoNameP");
     els.nameC = sec.querySelector("#ludoNameC");
+    els.bodyEl = sec.querySelector(".ludo-body");
     els.status = sec.querySelector("#ludoStatus");
+    els.alt = sec.querySelector("#ludoAlt");
+    els.ringP = sec.querySelector("#ludoRingP");
+    els.ringWrap = sec.querySelector("#ludoDiceP .ludo-ring");
+    els.countP = sec.querySelector("#ludoCountP");
     els.hint = sec.querySelector("#ludoHint");
     els.scoreP = sec.querySelector("#ludoScoreP");
     els.scoreC = sec.querySelector("#ludoScoreC");
@@ -897,6 +941,7 @@
     els.overNew.addEventListener("click", startNew);
     els.overExit.addEventListener("click", close);
     els.diceP.addEventListener("click", humanRoll);
+    if (els.alt) els.alt.addEventListener("click", undoLast);
     els.mic.addEventListener("click", toggleMic);
     els.sendBtn.addEventListener("click", sendTyped);
     els.modeBtn.addEventListener("click", toggleMode);
@@ -1051,15 +1096,18 @@
   }
 
   function statusKey() {
-    if (!S) return "yourTurn";
-    if (S.turn === HUMAN) return pending ? "choose" : "yourTurn";
-    return "cpuTurn";
+    if (!S) return "";
+    return pending ? "choose" : "";
   }
 
   /* صيغ متنوعة لكل رسالة نظامية — ممنوع نفس الجملة مرتين ورا بعض */
   var VAR = {
     yourTurn: ["دورك — اضغط النرد", "يلا يا بطل، ارمي النرد", "الدور دورك، اضغط النرد", "النرد مستنيك، اضغط", "تفضل، ارمي"],
     choose: ["اختر قطعة", "اختار القطعة اللي تتحرك", "يلا اختار قطعة", "أي قطعة تحركها؟", "اختار حركتك"],
+    autoYard: ["حرّكت قطعة من البيت", "خرجت قطعة من البيت", "حرّكت القطعة وطلعت من البيت", "قطعة طلعت على اللوح", "حرّكت قطعة وخرجتها"],
+    autoEat: ["حرّكت القطعة وأكلت قطعة", "أكلت قطعة من ونيس", "حرّكت وأكلت", "القطعة أكلت واحدة", "أكلتلك قطعة"],
+    autoHome: ["حرّكت القطعة ودخلت المنتصف", "قطعة وصلت المنتصف", "وصلت قطعة للمنتصف", "حرّكتها ودخلت المنتصف", "قطعة دخلت المنتصف"],
+    autoStep: ["حرّكت القطعة", "حرّكت قطعة خطوة", "حرّكت القطعة للأمام", "مشيت القطعة", "حرّكت قطعة على اللوح"],
     cpuTurn: ["دور ونيس", "ونيس بيرمي", "دور ونيس دلوقتي", "استنى ونيس", "ونيس بيلعب"],
     noMove: ["مفيش حركة بالنرد ده", "الرقم ده مايفيدش", "مفيش قطعة تقدر تتحرك", "النرد جاب رقم مش مناسب", "مش قادر أحرك حاجة"],
     extra: ["رميت ٦ — ترمي تاني", "ستة! دور كمان", "٦ يعني ليك رمية زيادة", "ستة يا معلم، ارمي تاني", "دور إضافي بفضل الستة"],
@@ -1112,6 +1160,7 @@
     els.diceC.classList.toggle("locked", !(live && S.turn !== HUMAN));
     if (els.panelP) els.panelP.classList.toggle("on", live && mine);
     if (els.panelC) els.panelC.classList.toggle("on", live && !mine);
+    paintUndo();
   }
 
   function paintMovable(moves) {
@@ -1181,31 +1230,110 @@
   }
 
   /* لو صدام ساب دوره ١٠ ثواني، اللعبة بتلعب مكانه */
+  var TURN_SECONDS = 15;
+  /* عداد الدور: قوس بيتناقص حوالين النرد، ولما يخلص النرد بيترمي لوحده */
   var idle = { t: 0, left: 0 };
+  /* آخر سطر شرح للحركة التلقائية: بيفضل ظاهر شوية بدل ما يتغيّر فورًا */
+  var note = null;
+  /* إمكانية تغيير الحركة اللي اختارها البرنامج: بنحتفظ بالحالة قبلها */
+  var undoMove = null;
 
   function clearIdle() {
     if (idle.t) { clearInterval(idle.t); idle.t = 0; }
     idle.left = 0;
-    idle.base = "";
+    paintRing();
   }
 
-  function paintIdle() {
-    if (!idle.left || !els.status) return;
-    if (!idle.base) idle.base = pick(pending ? "choose" : "yourTurn");
-    els.status.textContent = idle.base + " · " + arDigits(String(idle.left));
+  /* القوس بيتناقص مع الوقت، والرقم في نص الدايرة */
+  function paintRing() {
+    if (!els.ringP || !els.countP) return;
+    var on = !!(idle.t && idle.left > 0);
+    if (els.ringWrap) els.ringWrap.classList.toggle("on", on);
+    els.countP.classList.toggle("hidden", !on);
+    if (els.diceP) els.diceP.classList.toggle("counting", on);
+    if (!on) return;
+    var frac = Math.max(0, Math.min(1, idle.left / TURN_SECONDS));
+    var C = 289.03;                       /* محيط دايرة نصف قطرها ٤٦ */
+    els.ringP.style.strokeDashoffset = String(C * (1 - frac));
+    els.countP.textContent = arDigits(String(Math.max(1, Math.ceil(idle.left))));
+  }
+
+  function noteMove(key) {
+    note = { key: key, at: Date.now() };
+    setStatus(key);
+  }
+
+  function paintUndo() {
+    if (!els.alt) return;
+    els.alt.textContent = T("changeMove");
+    /* بيظهر لما اللعبة تكون واقفة، ولو الدور عدّى لونيس بنستناه شوية */
+    var show = !!(undoMove && !busy && S && !S.winner);
+    els.alt.classList.toggle("hidden", !show);
+  }
+
+  function clearUndo() {
+    if (undoMove && undoMove.timer) clearTimeout(undoMove.timer);
+    if (undoMove && undoMove.cpu) clearTimeout(undoMove.cpu);
+    undoMove = null;
+    paintUndo();
+  }
+
+  function armUndo(pre, moves, roll) {
+    clearUndo();
+    undoMove = { state: pre, moves: moves.slice(), roll: roll, timer: 0 };
+    paintUndo();
+    undoMove.timer = setTimeout(function () { clearUndo(); }, 9000);
+  }
+
+  /* رجوع للاختيار اليدوي: بنرجّع الحالة زي ما كانت قبل الحركة */
+  function undoLast() {
+    if (!undoMove || busy || !S || S.winner) return;
+    var u = undoMove;
+    clearUndo();
+    clearIdle();
+    S = cloneState(u.state);
+    S.dice = u.roll;
+    save();
+    renderTokens();
+    renderScores();
+    renderDiceFor("p", u.roll);
+    pending = u.moves;
+    paintMovable(pending);
+    setStatus("choose");
+    busy = false;
+    paintDiceState();
+    startIdle();
+  }
+
+  /* رجوع الدور لصدام: لو فيه سطر شرح جديد بنسيبه ظاهر شوية */
+  function backToHuman() {
+    if (!S || S.winner || S.turn !== HUMAN) return;
+    paintDiceState();
+    var fresh = !!(note && (Date.now() - note.at) < 2400);
+    note = null;
+    if (fresh) {
+      setTimeout(function () {
+        if (S && !S.winner && S.turn === HUMAN && !busy && !pending) {
+          if (els.status) els.status.textContent = "";
+          startIdle();
+        }
+      }, 1300);
+      return;
+    }
+    if (els.status) els.status.textContent = "";
+    startIdle();
   }
 
   function startIdle() {
     clearIdle();
-    if (!built || !S || S.winner || S.turn !== HUMAN) return;
-    idle.left = 10;
-    idle.base = "";
-    paintIdle();
+    if (!built || !S || S.winner || S.turn !== HUMAN || busy) return;
+    idle.left = TURN_SECONDS;
+    paintRing();
     idle.t = setInterval(function () {
-      idle.left -= 1;
+      idle.left -= 0.1;
       if (idle.left <= 0) { clearIdle(); autoPlayHuman(); return; }
-      paintIdle();
-    }, 1000);
+      paintRing();
+    }, 100);
   }
 
   function autoPlayHuman() {
@@ -1224,6 +1352,7 @@
 
   function humanRoll() {
     clearIdle();
+    clearUndo();
     if (busy || !S || S.winner || S.turn !== HUMAN || pending) return;
     busy = true;
     paintDiceState();
@@ -1238,21 +1367,20 @@
           endTurn();
         });
       }
-      if (moves.length === 1) {
-        pending = moves;
-        paintMovable(moves);
-        return wait(430).then(function () {
-          pending = null;
-          clearMovable();
-          return doMove(moves[0], v);
-        });
-      }
+
+      /* مفيش سؤال خالص: بنختار الحركة بنفسنا وننفّذها فورًا.
+         الاختيار اليدوي باقي اختياري بس من زرار «تغيير الحركة». */
+      var mv = autoPick(S, HUMAN, v, moves);
+      var pre = moves.length > 1 ? cloneState(S) : null;
       pending = moves;
       paintMovable(moves);
-      setStatus("choose");
-      busy = false;
-      paintDiceState();
-      startIdle();
+      noteMove(noteKeyFor(S, HUMAN, mv));
+      return wait(420).then(function () {
+        pending = null;
+        clearMovable();
+        if (pre) armUndo(pre, moves, v);
+        return doMove(mv, v);
+      });
     });
   }
 
@@ -1283,6 +1411,7 @@
 
       if (S.winner) {
         clearIdle();
+        clearUndo();
         busy = false;
         paintDiceState();
         paintOver();
@@ -1295,7 +1424,7 @@
         setStatus("extra");
         return wait(520).then(function () {
           busy = false;
-          if (S.turn === HUMAN) { paintDiceState(); setStatus("yourTurn"); startIdle(); }
+          if (S.turn === HUMAN) backToHuman();
           else cpuTurn();
         });
       }
@@ -1313,10 +1442,18 @@
     S.turn = nextPlayer(S.turn);
     save();
     if (S.turn === HUMAN) {
-      setStatus("yourTurn");
-      paintDiceState();
-      startIdle();
+      backToHuman();
+    } else if (undoMove && !undoMove.cpu) {
+      /* بنسيب فرصة صغيرة لتغيير الحركة قبل ما ونيس يلعب */
+      undoMove.cpu = setTimeout(function () {
+        if (!undoMove) return;
+        undoMove.cpu = 0;
+        clearUndo();
+        cpuTurn();
+      }, 1700);
+      paintUndo();
     } else {
+      clearUndo();
       cpuTurn();
     }
   }
@@ -1324,7 +1461,7 @@
   function cpuTurn() {
     if (!S || S.winner || S.turn === HUMAN || busy) return;
     busy = true;
-    setStatus("cpuTurn");
+    if (els.status) els.status.textContent = "";
     paintDiceState();
     wait(600).then(function () {
       return rollAnim("c");
@@ -1566,11 +1703,17 @@
     if (!vv || !els.sec) return;
     var apply = function () {
       var gap = Math.max(0, (root.innerHeight || 0) - vv.height - vv.offsetTop);
-      if (document.activeElement === els.textIn) els.sec.style.paddingBottom = gap + "px";
+      var typing = document.activeElement === els.textIn;
+      /* الشاشة ثابتة (مفيش سكرول)، فبنفتح السكرول بس وقت الكتابة
+         عشان خانة الكتابة تفضل ظاهرة فوق الكيبورد */
+      els.sec.style.paddingBottom = typing ? gap + "px" : "";
+      if (els.bodyEl) els.bodyEl.classList.toggle("kb", typing && gap > 30);
     };
     try {
       vv.addEventListener("resize", apply);
       vv.addEventListener("scroll", apply);
+      els.textIn.addEventListener("focus", apply);
+      els.textIn.addEventListener("blur", function () { setTimeout(apply, 60); });
     } catch (e) {}
   }
 
@@ -2898,6 +3041,8 @@
 
   function startNew() {
     clearIdle();
+    clearUndo();
+    note = null;
     S = newState();
     pending = null;
     busy = false;
@@ -3053,6 +3198,7 @@
     module.exports = {
       TRACK: TRACK, SAFE: SAFE, START: START, P: P, ACTIVE: ACTIVE,
       newState: newState, cloneState: cloneState, legalMoves: legalMoves,
+      autoPick: autoPick, noteKeyFor: noteKeyFor,
       applyMove: applyMove, capturesAt: capturesAt, pickMove: pickMove,
       allHome: allHome, countHome: countHome, posOf: posOf,
       trackIndex: trackIndex, nextPlayer: nextPlayer

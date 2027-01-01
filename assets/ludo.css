@@ -13,21 +13,30 @@
 
 /* ---------- الشاشة ---------- */
 #ludoScreen{z-index:70}
+/* الشاشة ثابتة: كل حاجة في قد الشاشة، مفيش سكرول خالص */
+#ludoScreen{
+  height:100dvh;
+  max-height:100dvh;
+  overflow:hidden;
+}
 #ludoScreen .ludo-body{
   flex:1 1 auto;
   display:flex;
   flex-direction:column;
-  padding:10px 12px calc(12px + var(--safe-b, env(safe-area-inset-bottom,0px)));
-  overflow-y:auto;
-  -webkit-overflow-scrolling:touch;
+  min-height:0;
+  padding:8px 12px calc(8px + var(--safe-b, env(safe-area-inset-bottom,0px)));
+  overflow:hidden;
 }
+/* وقت الكتابة بس (الكيبورد مفتوح) بنسمح بالسكرول عشان الخانة تبان */
+#ludoScreen .ludo-body.kb{overflow-y:auto;-webkit-overflow-scrolling:touch}
 #ludoScreen .ludo-inner{
   display:flex;
   flex-direction:column;
   align-items:center;
-  gap:12px;
+  gap:8px;
   width:100%;
   margin:auto 0;
+  min-height:0;
 }
 
 /* ---------- سطر الحالة والنقاط ---------- */
@@ -36,9 +45,10 @@
   max-width:440px;
   display:flex;
   align-items:center;
-  justify-content:space-between;
+  justify-content:center;
   gap:8px;
-  min-height:26px;
+  height:22px;
+  min-height:22px;
 }
 #ludoScreen .ludo-status{
   margin:0;
@@ -49,6 +59,23 @@
   color:var(--ivory,#f7f1e6);
   min-height:19px;
 }
+/* زرار «تغيير الحركة» — اختياري، بيظهر بس لما البرنامج يختار مكان اللاعب */
+#ludoScreen .ludo-alt{
+  flex:0 0 auto;
+  font:inherit;
+  font-size:11.5px;
+  line-height:1.2;
+  padding:5px 10px;
+  border-radius:999px;
+  border:1px solid rgba(243,173,84,.45);
+  background:rgba(243,173,84,.13);
+  color:var(--amber-2,#FFD696);
+  cursor:pointer;
+  -webkit-tap-highlight-color:transparent;
+  transition:background .18s, border-color .18s, transform .12s;
+}
+#ludoScreen .ludo-alt:active{background:rgba(243,173,84,.26);transform:scale(.97)}
+#ludoScreen .ludo-alt.hidden{display:none}
 #ludoScreen .ludo-chip{
   display:inline-flex;
   align-items:center;
@@ -76,6 +103,9 @@
 #ludoScreen .ludo-board{
   position:relative;
   width:min(94vw, 56vh, 430px);
+  /* الطول بيتحسب من الشاشة نفسها: البورد بياخد اللي فاضل بعد الهيدر
+     والبانلات وسطر الحالة وأزرار الشات — عشان مفيش سكرول */
+  width:min(92vw, calc(100dvh - 388px), 430px);
   aspect-ratio:1 / 1;
   border-radius:22px;
   background:
@@ -403,6 +433,55 @@
 #ludoScreen .ludo-dice.empty .ludo-pips{visibility:hidden}
 #ludoScreen .ludo-dice.empty .ludo-q{display:flex}
 
+/* ---------- عداد الدور حوالين النرد (١٥ ثانية) ---------- */
+#ludoScreen .ludo-ring{
+  position:absolute;
+  inset:-8px;
+  width:calc(100% + 16px);
+  height:calc(100% + 16px);
+  pointer-events:none;
+  opacity:0;
+  transition:opacity .18s;
+  transform:rotate(-90deg);
+  z-index:2;
+}
+#ludoScreen .ludo-ring.on{opacity:1}
+#ludoScreen .ludo-ring circle{fill:none;stroke-width:5.5}
+#ludoScreen .ludo-ring-bg{stroke:rgba(255,255,255,.13)}
+#ludoScreen .ludo-ring-fg{
+  stroke:#FFF3DA;
+  stroke-linecap:round;
+  stroke-dasharray:289.03;
+  stroke-dashoffset:0;
+  filter:drop-shadow(0 0 5px rgba(243,173,84,.9));
+  transition:stroke-dashoffset .12s linear;
+}
+#ludoScreen .ludo-count{
+  position:absolute;
+  left:50%;
+  top:50%;
+  transform:translate(-50%,-50%);
+  z-index:3;
+  min-width:21px;
+  height:21px;
+  padding:0 4px;
+  border-radius:999px;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  background:#12122A;
+  color:#FFD696;
+  border:1px solid rgba(243,173,84,.75);
+  font-size:12px;
+  font-weight:700;
+  line-height:1;
+  pointer-events:none;
+  box-shadow:0 2px 8px rgba(0,0,0,.35);
+}
+#ludoScreen .ludo-count.hidden{display:none}
+#ludoScreen .ludo-dice.counting .ludo-pips{opacity:.22}
+#ludoScreen .ludo-dice.counting .ludo-q{opacity:.25}
+
 /* ---------- المايك ---------- */
 #ludoScreen .ludo-mic{
   width:46px;
@@ -711,7 +790,7 @@
 
 /* ---------- شاشات قصيرة ---------- */
 @media (max-height:700px){
-  #ludoScreen .ludo-board{width:min(90vw, 46vh, 400px)}
+  #ludoScreen .ludo-board{width:min(90vw, calc(100dvh - 388px), 400px)}
   #ludoScreen .ludo-panel{padding:5px 8px;gap:8px}
   #ludoScreen .ludo-face{width:36px;height:36px}
   #ludoScreen .ludo-panel .ludo-dice{width:50px;height:50px;padding:7px;border-radius:15px}
@@ -720,7 +799,11 @@
   #ludoScreen .ludo-mic{width:52px;height:52px}
   #ludoScreen .ludo-mic svg{width:22px;height:22px}
   #ludoScreen .ludo-hint{font-size:10.5px}
-  #ludoScreen .ludo-inner{gap:9px}
+  #ludoScreen .ludo-inner{gap:6px}
+  #ludoScreen .ludo-top{height:20px;min-height:20px}
+  #ludoScreen .ludo-panel .ludo-dice{width:46px;height:46px;padding:6px;border-radius:14px}
+  #ludoScreen .ludo-face{width:34px;height:34px}
+  #ludoScreen .ludo-ring{inset:-6px;width:calc(100% + 12px);height:calc(100% + 12px)}
 }
 @media (max-height:600px){
   #ludoScreen .ludo-hint{display:none}
