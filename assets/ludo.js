@@ -395,7 +395,7 @@
     micTestHeard: ["السيرفر سمع: {t}", "Server heard: {t}"],
     micTestEmpty: ["السيرفر رجّع نص فاضي (سمع ملف بس مفيش كلام).", "Server returned empty text (got the file but no speech)."],
     micTestFail: ["السيرفر رفض الملف (كود {c}).", "Server rejected the file (code {c})."],
-    micDiagFmt: ["آخر تسجيل: {a} · {b} كيلو · {c} ث · مستوى {d}\nأول بايتات: {e}", "Last recording: {a} · {b} KB · {c}s · level {d}\nfirst bytes: {e}"],
+    micDiagFmt: ["آخر تسجيل: {a} · {b} كيلو · {c} ث\nمتوسط الصوت {d} · أعلى صوت {p}\nأول بايتات: {e}", "Last recording: {a} · {b} KB · {c}s\navg level {d} · peak {p}\nfirst bytes: {e}"],
     noMic: ["هذا المتصفح لا يدعم التسجيل.", "This browser can't record audio."],
     micDenied: ["لم يُسمح باستخدام الميكروفون. اسمح به من إعدادات المتصفح.", "Microphone access was blocked. Allow it in the browser settings."],
     netErr: ["تعذّر الوصول الآن. تحقّق من الإنترنت وحاول مرة أخرى.", "Couldn't reach Wanees. Check your connection and try again."],
@@ -1060,6 +1060,7 @@
     listening: ["أستمع إليك… تكلّم بحرية", "أنا سامعك، اتكلم", "قول اللي في بالك", "مستمع لك", "اتفضل، بسمعك"],
     thinking: ["ونيس بيفكر…", "لحظة أفكر…", "بفكر في رد…", "سيبني أفكر شوية…", "همم، لحظة…"],
     speakingNow: ["ونيس يتكلم…", "ونيس بيرد عليك…", "بيتكلم…"],
+    heardNothing: ["مسعتش حاجة، جرّب تاني", "مفيش صوت وصلني، جرّب تاني", "التسجيل طلع ساكت، اتكلم أعلى شوية", "مسعتش حاجة خالص — قرّب من المايك وجرب", "الصوت واطي أوي، جرّب تاني"],
     heardNone: ["مسعتكش يا صاحبي، قول تاني", "معلش، مسمعتش، كررها", "الصوت مقطع عندي، قول تاني", "إيه؟ مسعتكش، اعلي شوية", "معلش يا صاحبي، عيدها"],
     dailyCap: ["خلص سقف الصوت النهاردة. جرّب تاني بكرة، أو اكتب رسالتك نص.", "سقف الصوت خلص للنهاردة — اكتب رسالتك وأنا هرد عليك", "مش قادر أتكلم النهاردة (سقف الصوت خلص). نكتب؟", "سقف الصوت اليومي خلص، جرّب بكرة أو اكتب", "الرصيد الصوتي خلص للنهاردة — اكتب وأنا معاك"],
     voiceFail: ["في مشكلة في الصوت، جرّب تاني", "الصوت بيلخبط، جرّب كمان مرة", "حصلت مشكلة وأنا بسمعك، جرّب تاني", "مش عارف أسمع كويس، جرّب تاني", "في حاجة في الصوت، عيد"],
@@ -2029,9 +2030,12 @@
     call.peak = 0;
     call.startedAt = s.startedAt;
 
-    var audio = noiseOn()
-      ? { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 }
-      : true;
+    var audio = {
+      echoCancellation: false,
+      noiseSuppression: true,
+      autoGainControl: true,
+      channelCount: 1
+    };
 
     navigator.mediaDevices.getUserMedia({ audio: audio }).then(function (stream) {
       if (!call.on || call.seg !== s) {
@@ -2080,6 +2084,8 @@
         var now = Date.now();
         var thresh = noiseOn() ? 0.04 : 0.025;
         s.peak = Math.max(s.peak, rms);
+        s.rmsSum = (s.rmsSum || 0) + rms;
+        s.rmsN = (s.rmsN || 0) + 1;
         call.peak = s.peak;
         if (els.mic) els.mic.style.setProperty("--lvl", Math.min(1, rms * 7).toFixed(2));
         if (rms > thresh) {
@@ -2190,12 +2196,14 @@
     if (call.seg !== s || !call.on) return;
 
     var durMs = Date.now() - s.startedAt;
+    var avg = (s.rmsN ? (s.rmsSum / s.rmsN) : 0);
     readHead(blob).then(function (head) {
       call.lastRec = {
         mime: (blob && blob.type) || "",
         size: blob ? blob.size : 0,
         dur: durMs,
         peak: Math.round(s.peak * 1000) / 1000,
+        avg: Math.round(avg * 1000) / 1000,
         spoke: !!s.spoke,
         head: head.hex,
         ok: head.ok
@@ -2203,6 +2211,12 @@
       paintMicDiag();
 
       if (!blob || blob.size < 900 || !head.ok) { startSegment(); return; }
+      /* صوت واطي جدًا: مش بنبعته */
+      if (avg < 0.01) {
+        sayLine(pick("heardNothing"), false);
+        setTimeout(function () { if (call.on) resumeListening(); }, 1400);
+        return;
+      }
       /* تسجيل قصير أوي: نقوله بدل ما نبعته */
       if (durMs < 900 || blob.size < 2500) {
         sayLine(pick("tooShort"), false);
@@ -2698,7 +2712,8 @@
       .replace("{a}", r.mime || "—")
       .replace("{b}", arDigits(String(Math.round((r.size || 0) / 1024))))
       .replace("{c}", arDigits((Math.round((r.dur || 0) / 100) / 10).toString()))
-      .replace("{d}", arDigits(String(r.peak || 0)))
+      .replace("{d}", arDigits(String(r.avg == null ? "—" : r.avg)))
+      .replace("{p}", arDigits(String(r.peak || 0)))
       .replace("{e}", (r.head || "—") + (r.ok ? " ✓" : " ✗"));
   }
 
