@@ -62,7 +62,7 @@
     appPath: "./"
   };
 
-  var BUILD = "218";
+  var BUILD = "217";
   var users = [];            /* آخر قايمة اتجابت */
   var filter = "all";
   var query = "";
@@ -141,7 +141,7 @@
     var st = err && err.status;
     var code = String((err && err.code) || "");
     var srv = String((err && err.message) || "").trim();
-    if (st === 0) return "تعذّر الوصول إلى الخادم. تحقق من الاتصال ثم حاول مرة أخرى.";
+    if (!navigator.onLine) return "تعذّر الاتصال بالإنترنت. تحقق من الشبكة ثم حاول مرة أخرى.";
     if (st === 0) return "تعذّر الاتصال بالخادم. حاول مرة أخرى.";
     if (code === "no-backend") return "لا يوجد خادم مضبوط.";
     if (st === 401 || code === "no_session") return "يجب تسجيل الدخول في التطبيق أولًا.";
@@ -189,7 +189,7 @@
     var m = String((err && err.message) || "");
     /* ٢٠١: ممنوع أي نص إنجليزي خام (زي Failed to fetch) يوصل للشاشة */
     if (/[\u0600-\u06FF]/.test(m) && !/failed to fetch|network|load failed/i.test(m)) return m;
-    if (st === 0) return "تعذّر الوصول إلى الخادم. تحقق من الاتصال ثم حاول مرة أخرى.";
+    if (!navigator.onLine) return "تعذّر الاتصال بالإنترنت. تحقق من الشبكة ثم حاول مرة أخرى.";
     if (st === 401) return "كلمة المرور غير صحيحة.";
     if (st === 403) return "غير مسموح. يجب أن تكون داخلًا بحساب المالك.";
     if (st === 429) return "تمت محاولات كثيرة متتابعة. انتظر قليلًا ثم حاول مرة أخرى.";

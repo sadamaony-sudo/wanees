@@ -168,7 +168,7 @@
      ========================================================== */
 
   var APP_VERSION = "1.0";
-  var BUILD = 218;                    /* بيتزوّد مع كل زيب */
+  var BUILD = 217;                    /* بيتزوّد مع كل زيب */
 
   /* سجل التحديثات: الأحدث فوق. زوّد سطر واحد في الأول لكل تحديث. */
   /* سجل التحديثات: إدخال واحد نضيف — التطبيق لسه بيتعرض لأول مرة،
@@ -1317,10 +1317,8 @@
       text = "بلغت الرسائل حدها الآن، لذلك لا أستطيع جلب المحادثة. حاول مرة أخرى بعد قليل.";
     } else if (st >= 500 || /high demand|overloaded|unavailable/.test(code)) {
       text = "الخادم مشغول الآن، لذلك لا أستطيع جلب المحادثة. حاول مرة أخرى بعد لحظات.";
-    } else if (!st || st === 0) {
-      /* ٢١٩: مفيش رد من الخادم خالص — دي الحالة الوحيدة اللي نلوم فيها الشبكة.
-         navigator.onLine لوحده مش دليل: بيكدب جوه WebView. */
-      text = "تعذّر الوصول إلى الخادم. تحقق من الاتصال ثم حاول مرة أخرى.";
+    } else if (!navigator.onLine) {
+      text = "الإنترنت متوقف لديك، لذلك لا أستطيع جلب المحادثة. أعد تشغيله وحاول مرة أخرى.";
     } else {
       text = "لا أستطيع جلب المحادثة الآن.";
     }
@@ -2046,8 +2044,14 @@
     els.input.value = "";
     autoGrow();
 
-    /* ٢١٩: مابنمنعش الإرسال بسبب navigator.onLine — بيقول «مفيش نت» وهو غلط جوه WebView.
-       بنحاول نبعت فعلًا، ولو فشل الإرسال بيتحفظ في الطابور زي الأول. */
+    /* ١٢٣: مفيش شبكة — الرسالة اتحفظت على الجهاز وهتتبعت لوحدها */
+    if (T.hasBackend() && !navigator.onLine) {
+      state.sending = false;
+      els.sendBtn.disabled = false;
+      showTyping(false);
+      queueForLater(userMsg, opts);
+      return Promise.resolve();
+    }
 
     addFact(clean);
     memTick();
@@ -2410,8 +2414,8 @@
       queueForLater(last || { text: originalText, ts: Date.now(), clientId: newClientId() }, {});
       showTyping(false);
       return;
-    } else if (!status) {
-      msg = "تعذّر الوصول إلى الخادم. تحقق من الاتصال ثم حاول مرة أخرى 🙏";
+    } else if (!navigator.onLine) {
+      msg = "الإنترنت متوقف لديك. أعد تشغيله وحاول مرة أخرى 🙏";
     } else {
       msg = "حدثت مشكلة في الاتصال. حاول مرة أخرى بعد قليل 🙏";
     }
@@ -2856,7 +2860,7 @@
     if (st === 400 || code.indexOf("no_audio") >= 0) return "لا أستطيع قراءة هذا التسجيل. حاول مرة أخرى.";
     if (st === 502 || st === 503 || st === 500) return "الخادم لا يستطيع الاستماع الآن. حاول بعد قليل.";
     if (st === 401) return "انتهى وقت الجلسة. سجّل الدخول مرة أخرى.";
-    if (!st) return "تعذّر الوصول إلى الخادم. تحقق من الاتصال ثم حاول مرة أخرى.";
+    if (!navigator.onLine) return "الإنترنت متوقف لديك. أعد تشغيله وحاول مرة أخرى.";
     return "هناك مشكلة في تحويل الصوت. حاول مرة أخرى أو اكتب ما تريد.";
   }
 
@@ -3814,6 +3818,7 @@
   /* تزامن هادي: بنبعت اللي في الطابور بالترتيب، ولو حاجة فشلت بنسيبها للجاية */
   function replayOutbox() {
     if (replaying) return Promise.resolve();
+    if (!navigator.onLine) return Promise.resolve();
     if (T.hasBackend() && !T.getSession()) return Promise.resolve();
     var items = C.outbox.list();
     if (!items.length) return Promise.resolve();
@@ -3822,6 +3827,7 @@
     var chain = Promise.resolve();
     items.forEach(function (item) {
       chain = chain.then(function () {
+        if (!navigator.onLine) return null;
         return replayOne(item).then(function (ok) {
           if (ok) { C.outbox.remove(item.id); sent++; }
           else { C.outbox.bump(item.id); return Promise.reject("stop"); }
@@ -4441,7 +4447,7 @@
     else if (view === "subjects") {
       t = st ? st.name : t;
       var subs = subjSubjectsOf(SUBJ.grade);
-      hn = subs.length ? "اختر المادة." : "الدروس قادمة قريبًا.";
+      hn = subs.length ? "اختر المادة." : "الدروس جاية قريب.";
     } else if (view === "lessons") { t = SUBJ.subject || t; hn = subjLabel(); }
     else if (view === "lesson") { t = "الدرس"; hn = ""; }
     else if (view === "free") {
@@ -6459,7 +6465,7 @@
     var hs = $("homeSettings");
     if (hs) hs.addEventListener("click", function () { try { openSettings(); } catch (e) {} });
     var ha = $("homeAvatar");
-    if (ha) ha.addEventListener("click", function () { try { openAccountScreen(); } catch (e) {} });
+    if (ha) ha.addEventListener("click", function () { try { openSettings(); } catch (e) {} });
     var hb = $("homeBtn");
     if (hb) hb.addEventListener("click", function () { homeOpen(); });
     var fb = $("funBack");
@@ -6496,24 +6502,8 @@
     }
   }
 
-  /* ٢١٩: صف «لعبة لودو» في الإعدادات بيتحقن من ludo.js نفسه (#ludoEntryBtn).
-     لودو بقى له مكان واحد — الترفيه — فبنشيل الصف لو ظهر. ملف لودو ماتلمسش. */
-  function dropLudoSettingsRow() {
-    var b = document.getElementById("ludoEntryBtn");
-    if (b && b.parentNode) b.parentNode.removeChild(b);
-  }
-  (function watchLudoRow() {
-    dropLudoSettingsRow();
-    var host = document.getElementById("settingsScreen");
-    try {
-      var mo = new MutationObserver(dropLudoSettingsRow);
-      mo.observe(host || document.body, { childList: true, subtree: true });
-    } catch (e) {}
-  })();
-
   function openSettings() {
     try { paintVersion(); } catch (e) {}
-    try { dropLudoSettingsRow(); } catch (eL) {}
     fillProfileSummary();
     fillSettingsForm();
     try { renderMemory(); } catch (e) {}
@@ -6606,10 +6596,7 @@
     if (m) return m;
     var c = String((err && err.code) || "");
     if (c === "email_not_configured" || (err && err.status === 501)) return "الربط بالبريد الإلكتروني غير متاح بعد.";
-    /* ٢١٩: السبب الحقيقي بدل «مفيش إنترنت» — navigator.onLine بيكدب في WebView */
-    if (err && err.status === 0) return "تعذّر الوصول إلى الخادم. تحقق من الاتصال ثم حاول مرة أخرى.";
-    if (err && err.status === 404) return "هذه الخدمة غير متاحة على الخادم بعد.";
-    if (err && err.status >= 500) return "الخادم مشغول الآن. حاول بعد قليل.";
+    if (!navigator.onLine) return "لا يوجد اتصال بالإنترنت. حاول عند عودته.";
     return "لم أتمكن من إكمال الطلب. حاول بعد قليل.";
   }
 
@@ -6966,6 +6953,15 @@
         closeSettings();
         showAuth("سجّل الدخول لتحفظ محادثاتك وتستخدم كل الميزات.");
       });
+      var prBtn = $("settingsProfile");
+      if (prBtn) prBtn.addEventListener("click", function () {
+        closeSettings();
+        openPrivacy();
+        setTimeout(function () {
+          var nm = $("meNameInput") || $("appNameInput");
+          if (nm && nm.scrollIntoView) { try { nm.scrollIntoView({ block: "center" }); } catch (e) {} try { nm.focus(); } catch (e) {} }
+        }, 260);
+      });
     } catch (e) {}
     $("appNameSave").addEventListener("click", function () {
       var name = normalizeName($("appNameInput").value);
@@ -7060,16 +7056,6 @@
     if (phoneVerifyForm) phoneVerifyForm.addEventListener("submit", phoneAuthVerify);
     var phoneLoginButton = $("phoneLoginBtn");
     if (phoneLoginButton) phoneLoginButton.addEventListener("click", phoneAuthOpen);
-    var pwLoginButton = $("pwLoginBtn");
-    if (pwLoginButton) pwLoginButton.addEventListener("click", pwOpen);
-    var pwBackButton = $("pwBack");
-    if (pwBackButton) pwBackButton.addEventListener("click", pwClose);
-    var pwForm = $("pwLoginForm");
-    if (pwForm) pwForm.addEventListener("submit", pwLoginSubmit);
-    var pwSetForm = $("pwSetForm");
-    if (pwSetForm) pwSetForm.addEventListener("submit", pwSetSubmit);
-    var pwSkipButton = $("pwSkipBtn");
-    if (pwSkipButton) pwSkipButton.addEventListener("click", function () { pwMarkOffered(); pwHideSet(); });
     var phoneBackButton = $("phoneAuthBack");
     if (phoneBackButton) phoneBackButton.addEventListener("click", phoneAuthReset);
     var phoneChangeButton = $("phoneChangeNumber");
@@ -8424,21 +8410,18 @@
         sub.textContent = (left === null)
           ? "اكتب تاريخ الميلاد الصحيح، وسيُحفظ على حسابك."
           : (left <= 0
-              ? "استنفدت مرات التصحيح. تغيير تاريخ الميلاد صار عن طريق الدعم."
+              ? "استنفدت مرات التصحيح. تغيير تاريخ الميلاد بقى عن طريق الدعم."
               : (left === 1 ? "باقي محاولة تصحيح واحدة على حسابك." : "باقي " + left + " محاولات تصحيح على حسابك."));
       }
       if (okb) okb.textContent = (left !== null && left <= 0) ? "تواصل مع الدعم" : "حفظ التصحيح";
       var cur = currentBirthDate();
-      if (inp && cur) {
-        var mm = String(cur).match(/^(\d{4})-(\d{2})-(\d{2})$/);
-        inp.value = mm ? (mm[3] + "/" + mm[2] + "/" + mm[1]) : cur;
-      }
+      if (inp && cur) inp.value = cur;
     } else {
       if (title) title.textContent = "تاريخ الميلاد";
       if (sub) sub.textContent = "نحتاج تاريخ ميلادك مرة واحدة على حسابك. «غريب» لمن هم في السادسة عشرة أو أكبر، وباقي التطبيق للجميع.";
       if (okb) okb.textContent = "متابعة";
     }
-
+    if (inp) { try { inp.max = new Date().toISOString().slice(0, 10); } catch (e2) {} }
     s.classList.add("open");
     s.setAttribute("aria-hidden", "false");
   }
@@ -8457,29 +8440,15 @@
   }
 
   function birthGateSubmit() {
-    if (birthGateMode === "correct") {
-      var leftNow = numOrNull(statsCache().editsLeft);
-      if (leftNow !== null && leftNow <= 0) {
-        try { window.open("https://wa.me/201117802997", "_blank", "noopener"); } catch (e9) {}
-        return;
-      }
-    }
     var inp = $("birthGateInput");
     var b = ageParse(inp && inp.value);
-    if (!b) { birthGateErr("اكتب التاريخ بصيغة يوم/شهر/سنة، مثل 04/05/1999."); return; }
+    if (!b) { birthGateErr("مطلوب"); return; }                 /* فاضي أو ناقص */
     var yrs = ageYears(b.iso);
     if (yrs < 0) { birthGateErr("تاريخ الميلاد لا يكون في المستقبل."); return; }
     if (yrs > 110) { birthGateErr("تأكد من سنة الميلاد."); return; }
     var btn = $("birthGateOk");
     if (btn) { btn.disabled = true; btn.textContent = "لحظة..."; }
-    var restore = function () {
-      if (!btn) return;
-      btn.disabled = false;
-      var lf = numOrNull(statsCache().editsLeft);
-      btn.textContent = (birthGateMode === "correct")
-        ? ((lf !== null && lf <= 0) ? "تواصل مع الدعم" : "حفظ التصحيح")
-        : "متابعة";
-    };
+    var restore = function () { if (btn) { btn.disabled = false; btn.textContent = "متابعة"; } };
     birthGateErr("");
     var wasCorrect = (birthGateMode === "correct");
     var body = { birth_date: b.iso };
@@ -8499,11 +8468,11 @@
       if (res.status === 400 || code === "bad_birth_date") { birthGateErr("اكتب تاريخ ميلاد صحيح."); return; }
       /* السيرفر ما أكّدش: بنقفل الشاشة من غير أي تصريح، و«غريب» بيفضل مقفول */
       birthGateDone(b.iso, false, false);
-      toast("تعذّر التحقق من تاريخ الميلاد الآن. سيبقى «غريب» مغلقًا حتى يؤكده الخادم.");
+      toast("تعذّر التحقق من تاريخ الميلاد الآن. «غريب» هيفضل مقفول لحد ما السيرفر يأكده.");
     }).catch(function () {
       restore();
       birthGateDone(b.iso, false, false);
-      toast("تعذّر الاتصال للتحقق من تاريخ الميلاد. سيبقى «غريب» مغلقًا حتى يتأكد.");
+      toast("تعذّر الاتصال للتحقق من تاريخ الميلاد. «غريب» هيفضل مقفول لحد ما يتأكد.");
     });
   }
 
@@ -10452,13 +10421,6 @@
         if (bd) { saveBirthDate(bd); try { fillProfileSummary(); } catch (e) {} }
         /* ٢١٩: أرقام الحساب (مستوى/خبرة/لودو/عدّاد التصحيح) من نفس الرد */
         try { noteServerUser(u); paintProfPage(); } catch (e21) {}
-        /* ٢١٩: الصورة والاسم والبلد من الحساب — هي المرجع، مش الجهاز */
-        var purl = String(u.photo_url || u.avatar_url || "");
-        if (purl) { try { p3ApplyPhotoUrl(purl); } catch (e22) {} }
-        var sname = String(u.name || "");
-        if (sname) { try { var pp2 = loadProfile() || {}; if (pp2.name !== sname) { pp2.name = sname; saveProfileLocal(pp2); fillProfileSummary(); homePaint(); paintProfPage(); } } catch (e23) {} }
-        var sc = String(u.country || "");
-        if (sc) { try { var pp3 = loadProfile() || {}; if (pp3.country !== sc) { pp3.country = sc; saveProfileLocal(pp3); paintProfPage(); } } catch (e24) {} }
         if (!pid) return;
         try { localStorage.setItem(PROF_ID_KEY, pid); } catch (e) {}
         paintProfId(pid);
@@ -10468,7 +10430,6 @@
 
   function copyPublicId() {
     var pid = cachedPublicId();
-    if (!pid) { try { toast("لا يوجد رقم حساب بعد."); } catch (e0) {} return; }
     var en = isEnLang();
     if (!pid) return;
     var done = function () { toast(en ? ("ID copied: " + pid) : ("اتنسخ المعرّف: " + pid)); };
@@ -10578,8 +10539,6 @@
       var xpNx = numOrNull(cst.xpNext) || 0;
       xp = { level: lvN, xp: xpCur, next: xpNx, pct: xpNx > 0 ? Math.round((xpCur / xpNx) * 100) : 0 };
     }
-    /* من غير بيانات من السيرفر: البلوك بيتخبى بدل ما يعرض «—» */
-    if ($("p3XpWrap")) $("p3XpWrap").classList.toggle("hidden", !xp);
     if ($("p3Lvl")) $("p3Lvl").textContent = xp ? String(xp.level || 1) : "\u2014";
     if ($("p3XpFill")) {
       $("p3XpFill").style.display = xp ? "" : "none";
@@ -10598,13 +10557,12 @@
       else {
         $("p3BirthNote").classList.remove("hidden");
         $("p3BirthNote").textContent = left <= 0
-          ? (en ? "Corrections used up. Contact support." : "خلصت مرات التصحيح. التعديل صار عن طريق الدعم.")
+          ? (en ? "Corrections used up. Contact support." : "خلصت مرات التصحيح. التعديل بقى عن طريق الدعم.")
           : (en ? (left === 1 ? "1 correction left" : left + " corrections left")
                 : (left === 1 ? "باقي محاولة تصحيح واحدة" : "باقي " + left + " محاولات تصحيح"));
       }
     }
 
-    if ($("p3LudoCard")) $("p3LudoCard").classList.toggle("hidden", !st);
     /* الشارات: بتتفتح من الإحصائيات لما يبقى فيه مصدر حقيقي */
     var badges = document.querySelectorAll("#p3Badges .p3-badge");
     Array.prototype.forEach.call(badges, function (b) {
@@ -10619,187 +10577,17 @@
     });
   }
 
-  /* ==========================================================
-     ٢١٩: تعديل الملف من صفحة الحساب
-     الاسم والبلد والصورة بيتحفظوا محليًا فورًا، وبيتبعتوا للسيرفر
-     لما المسار يكون موجود (PATCH /api/me وPOST /api/me/photo).
-     لو السيرفر لسه ماعندهوش المسار، الحفظ المحلي بيفضل شغال.
-     ========================================================== */
-  var p3CountryMode = false;
-
-  function p3SaveLocal(patch) {
-    var p = loadProfile() || {};
-    for (var k in patch) { if (Object.prototype.hasOwnProperty.call(patch, k)) p[k] = patch[k]; }
-    try { saveProfileLocal(p); } catch (e) {}
-    try { fillProfileSummary(); } catch (e1) {}
-    try { homePaint(); } catch (e2) {}
-    try { paintProfPage(); } catch (e3) {}
-    return p;
-  }
-
-  function p3ServerPatch(patch) {
-    var base = "", sess = null;
-    try { base = T.backend(); sess = T.getSession && T.getSession(); } catch (e) { base = ""; sess = null; }
-    if (!base || !sess || !sess.token) return Promise.resolve(null);
-    return fetch(base + "/api/me", {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json", Authorization: "Bearer " + sess.token },
-      body: JSON.stringify(patch)
-    }).then(function (r) { return r.ok ? r.json().catch(function () { return null; }) : null; })
-      .catch(function () { return null; });
-  }
-
-  function p3ApplyPhotoUrl(url) {
-    var u = String(url || "");
-    if (!u) return;
-    var pl = loadPeople() || {};
-    pl.me = pl.me || {};
-    pl.me.photo = u;
-    try { localStorage.setItem(PEOPLE_KEY, JSON.stringify(pl)); } catch (e) {}
-    var p = loadProfile() || {};
-    p.photo = u;
-    try { saveProfileLocal(p); } catch (e2) {}
-    try { homePaint(); } catch (e3) {}
-    try { paintProfPage(); } catch (e4) {}
-  }
-
-  function p3ServerPhoto(dataUrl) {
-    var base = "", sess = null;
-    try { base = T.backend(); sess = T.getSession && T.getSession(); } catch (e) { base = ""; sess = null; }
-    if (!base || !sess || !sess.token) return Promise.resolve(null);
-    return fetch(base + "/api/me/photo", {
-      method: "POST",
-      headers: { "Content-Type": "application/json", Authorization: "Bearer " + sess.token },
-      body: JSON.stringify({ data_url: String(dataUrl || "") })
-    }).then(function (r) {
-      return r.json().catch(function () { return {}; }).then(function (j) {
-        if (r.ok && j && (j.photo_url || j.avatar_url)) { p3ApplyPhotoUrl(j.photo_url || j.avatar_url); return j; }
-        if (r.status === 413) { toast("الصورة كبيرة على السيرفر. جرّب صورة أصغر."); return null; }
-        if (r.status === 404) { return null; }   /* المسار لسه مش موجود: الحفظ المحلي بيفضل */
-        toast("تم الحفظ على الجهاز. الخادم لم يستقبل الصورة (" + (j.error || r.status) + ").");
-        return null;
-      });
-    }).catch(function () { return null; });
-  }
-
-  function p3EditName() {
-    var row = $("p3NameRow"), cell = $("p3Name");
-    if (!row || !cell || row.getAttribute("data-editing") === "1") return;
-    row.setAttribute("data-editing", "1");
-    var cur = String((loadProfile() || {}).name || "");
-    cell.textContent = "";
-    var inp = document.createElement("input");
-    inp.className = "p3-inline";
-    inp.setAttribute("dir", "auto");
-    inp.maxLength = 40;
-    inp.value = cur;
-    var ok = document.createElement("button");
-    ok.type = "button";
-    ok.className = "p3-inline-ok";
-    ok.textContent = "حفظ";
-    cell.appendChild(inp);
-    cell.appendChild(ok);
-    try { inp.focus(); inp.select(); } catch (e) {}
-    function done(save) {
-      row.removeAttribute("data-editing");
-      var v = String(inp.value || "").trim();
-      if (save && v) {
-        p3SaveLocal({ name: v });
-        p3ServerPatch({ name: v });
-        toast("تم حفظ الاسم.");
-      }
-      paintProfPage();
-    }
-    ok.addEventListener("click", function (e) { e.stopPropagation(); done(true); });
-    inp.addEventListener("keydown", function (e) {
-      if (e.key === "Enter") { e.preventDefault(); done(true); }
-      else if (e.key === "Escape") { done(false); }
-    });
-  }
-
-  function p3EditCountry() {
-    p3CountryMode = true;
-    try {
-      var p = loadProfile() || {};
-      if (p.country) countryPick = String(p.country);
-    } catch (e) {}
-    try { openCountrySheet(); } catch (e2) {}
-  }
-
-  /* اختيار البلد من نفس الشيت: بنلقطه بعد ما الشيت يقفل */
-  function p3WatchCountry() {
-    var list = $("countryList");
-    if (!list) return;
-    list.addEventListener("click", function (e) {
-      var row = e.target && e.target.closest ? e.target.closest(".cs-row") : null;
-      if (!row || !p3CountryMode) return;
-      p3CountryMode = false;
-      var code = row.getAttribute("data-c") || "";
-      if (!code) return;
-      p3SaveLocal({ country: code });
-      p3ServerPatch({ country: code });
-      toast("تم حفظ البلد.");
-    });
-  }
-
-  /* الصورة: تصغير داخل المتصفح قبل الحفظ — ٥١٢ بكسل وJPEG */
-  function p3PhotoChosen(file) {
-    if (!file) return;
-    if (!/^image\//.test(String(file.type || ""))) { toast("اختر صورة."); return; }
-    var url = URL.createObjectURL(file);
-    var img = new Image();
-    img.onload = function () {
-      var max = 512;
-      var w = img.naturalWidth || max, h = img.naturalHeight || max;
-      var scale = Math.min(1, max / Math.max(w, h));
-      var cw = Math.round(w * scale), ch = Math.round(h * scale);
-      var cv = document.createElement("canvas");
-      cv.width = cw; cv.height = ch;
-      var ctx = cv.getContext("2d");
-      ctx.drawImage(img, 0, 0, cw, ch);
-      var data = "";
-      try { data = cv.toDataURL("image/jpeg", 0.82); } catch (e) { data = ""; }
-      try { URL.revokeObjectURL(url); } catch (e2) {}
-      if (!data) { toast("تعذّر تجهيز الصورة."); return; }
-      var pl = loadPeople() || {};
-      pl.me = pl.me || {};
-      pl.me.photo = data;
-      try { localStorage.setItem(PEOPLE_KEY, JSON.stringify(pl)); } catch (e3) { toast("الصورة كبيرة على التخزين المحلي."); }
-      p3SaveLocal({ photo: data });
-      try { homePaint(); } catch (e4) {}
-      p3ServerPhoto(data).then(function (j) { if (j) toast("تم حفظ الصورة على حسابك."); });
-      toast("تم حفظ الصورة.");
-    };
-    img.onerror = function () { toast("تعذّر قراءة الصورة."); };
-    img.src = url;
-  }
-
   /* ٢١٩: مداخل صفحة الحساب — دايرة الصورة فوق يمين، وزرار تصحيح تاريخ الميلاد */
   function bindProfileEntries() {
-    /* ٢١٨: دايرة الهيدر في المحادثة هي «عن Wanees» — مابنلمسهاش.
-       مدخل صفحة الحساب بقى #homeAvatar في لوحة الأقسام. */
-    var ring = $("p3Ring");
-    if (ring && ring.getAttribute("data-bind") !== "1") {
-      ring.setAttribute("data-bind", "1");
-      ring.addEventListener("click", function (e) { e.preventDefault(); var f = $("p3PhotoInput"); if (f) f.click(); });
-      ring.addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); var f = $("p3PhotoInput"); if (f) f.click(); } });
+    var av = $("avatarBtn");
+    if (av && av.getAttribute("data-prof-entry") !== "1") {
+      av.setAttribute("data-prof-entry", "1");
+      av.addEventListener("click", function (e) {
+        e.preventDefault();
+        e.stopPropagation();
+        openProfScreen();
+      }, true);
     }
-    var pfile = $("p3PhotoInput");
-    if (pfile && pfile.getAttribute("data-bind") !== "1") {
-      pfile.setAttribute("data-bind", "1");
-      pfile.addEventListener("change", function () { p3PhotoChosen(this.files && this.files[0]); this.value = ""; });
-    }
-    var nameRow = $("p3NameRow");
-    if (nameRow && nameRow.getAttribute("data-bind") !== "1") {
-      nameRow.setAttribute("data-bind", "1");
-      nameRow.addEventListener("click", function (e) { if (e.target && e.target.closest && e.target.closest("input,button")) return; p3EditName(); });
-    }
-    var ctryRow = $("p3CountryRow");
-    if (ctryRow && ctryRow.getAttribute("data-bind") !== "1") {
-      ctryRow.setAttribute("data-bind", "1");
-      ctryRow.addEventListener("click", function () { p3EditCountry(); });
-    }
-    try { p3WatchCountry(); } catch (eW) {}
     var fix = $("p3BirthFix");
     if (fix && fix.getAttribute("data-bind") !== "1") {
       fix.setAttribute("data-bind", "1");
@@ -10925,7 +10713,7 @@
     if (code.indexOf("bad_token") >= 0 || st === 401) return T18("تعذر التحقق من حساب جوجل. حاول تسجيل الدخول مرة أخرى.");
     if (code.indexOf("no-backend") >= 0) return T18("التطبيق غير متاح الآن. حاول مرة أخرى بعد قليل.");
     if (st >= 500) return T18("الخادم مشغول الآن. حاول مرة أخرى بعد لحظات.");
-    if (!st) return T18("تعذّر الوصول إلى الخادم. تحقّق من الاتصال ثم حاول مرة أخرى.");
+    if (!navigator.onLine) return T18("الاتصال بالإنترنت غير متاح. تحقّق منه وحاول مرة أخرى.");
     return T18("لم يكتمل تسجيل الدخول. حاول مرة أخرى.");
   }
 
@@ -11151,7 +10939,7 @@
     $("phoneCodeStep").hidden = step !== "code";
     var sub = $("authSub");
     if (sub) sub.textContent = step === "code"
-      ? T18("اكتب الكود اللي وصلك على واتساب. لو الكود ماجاش، اضغط تاني.")
+      ? T18("أدخل الرمز المرسل إليك عبر واتساب.")
       : T18("أدخل رقم هاتفك لإرسال رمز التحقق عبر واتساب.");
     phoneAuthMessage("", false);
   }
@@ -11175,7 +10963,7 @@
   function phoneAuthReset() {
     if (phoneAuthState.timer) { clearInterval(phoneAuthState.timer); phoneAuthState.timer = null; }
     try { phoneAuthWaStop(); } catch (e0) {}
-    phoneAuthState.waLinkId = "";
+    phoneAuthState.waCode = "";
     var waBox = $("phoneWaSend"), waForm = $("phoneVerifyForm"), waResend = $("phoneResendButton");
     if (waBox) waBox.hidden = true;
     if (waForm) waForm.hidden = false;
@@ -11254,25 +11042,50 @@
   }
 
   /* ٢١٩: الباب الشغال للتسجيل — المستخدم هو اللي يبعت الرمز لرقم ونيس،
-     وإحنا بنستنى الرد على /api/auth/wa/link/status?link_id= (أو status?phone=) */
-  /* ٢٩١: الرابط بييجي من السيرفر جاهز — مفيش أي كود بنقراه أو بنخزنه أو بنعرضه هنا */
-  function phoneAuthWaSend(waLink, linkId) {
-    if (!waLink) return false;
+     وإحنا بنستنى الرد على /api/auth/wa/status?code= */
+  function phoneAuthWaSend(waLink, code) {
     var box = $("phoneWaSend"), form = $("phoneVerifyForm"), resend = $("phoneResendButton");
-    /* ٢٩١: بنسيب شاشة كتابة الرمز ظاهرة كـfallback لحد ما نستلم مسار الاستعلام الرسمي */
-    if (form) form.hidden = false;
-    if (resend) resend.hidden = false;
+    if (form) form.hidden = true;
+    if (resend) resend.hidden = true;
     if (box) box.hidden = false;
     var a = $("phoneWaLink");
-    if (a) a.setAttribute("href", waLink);
-    phoneAuthState.waLinkId = String(linkId || "");
+    if (a && waLink) a.setAttribute("href", waLink);
+    phoneAuthState.waCode = String(code || "");
     var wait = $("phoneWaWait");
-    if (wait) wait.textContent = T18("افتح واتساب وابعت الرسالة، وبعدها اكتب الكود تحت. لو الكود ماجاش، اضغط تاني.");
-    return true;
+    if (wait) wait.textContent = T18("بانتظار الرسالة…");
   }
 
   function phoneAuthWaStop() {
     if (phoneAuthState.waTimer) { clearInterval(phoneAuthState.waTimer); phoneAuthState.waTimer = null; }
+  }
+
+  function phoneAuthWaPoll(seconds) {
+    phoneAuthWaStop();
+    var code = phoneAuthState.waCode || "";
+    if (!code) return;
+    var deadline = Date.now() + (Math.max(60, Number(seconds) || 600) * 1000);
+    var wait = $("phoneWaWait");
+    phoneAuthState.waTimer = setInterval(function () {
+      if (Date.now() > deadline) {
+        phoneAuthWaStop();
+        if (wait) wait.textContent = T18("انتهت مهلة الانتظار. أعد المحاولة.");
+        return;
+      }
+      phoneAuthGet("/api/auth/wa/status?code=" + encodeURIComponent(code)).then(function (j) {
+        if (!j) return;
+        if (j.token) { phoneAuthWaStop(); phoneAuthComplete(j); return; }
+        if (j.status === "expired" || j.error === "expired") {
+          phoneAuthWaStop();
+          if (wait) wait.textContent = T18("انتهت مهلة الانتظار. أعد المحاولة.");
+        }
+      }).catch(function (err) {
+        var c = String((err && err.code) || "");
+        if (c === "expired" || c === "not_found") {
+          phoneAuthWaStop();
+          if (wait) wait.textContent = T18("انتهت مهلة الانتظار. أعد المحاولة.");
+        }
+      });
+    }, 3000);
   }
 
   function phoneAuthErrorText(err) {
@@ -11290,7 +11103,7 @@
       return T18("الرمز غير صحيح. حاول مرة أخرى.");
     }
     if (status === 429 || code === "rate_limited" || code === "too_many_attempts") return T18("طلبات كثيرة. حاول مرة أخرى بعد قليل.");
-    if (status === 0 || code === "failed to fetch" || (err && /fetch/i.test(String(err.message || "")))) {
+    if (!navigator.onLine || code === "failed to fetch" || (err && /fetch/i.test(String(err.message || "")))) {
       return T18("تعذر التحقق من الرمز. تحقق من اتصالك بالإنترنت وحاول مرة أخرى.");
     }
     return $("phoneCodeStep").hidden
@@ -11318,47 +11131,25 @@
     phoneAuthMessage("", false);
     phoneAuthLock(true);
     var lang = (function () { try { return (window.WaneesI18n && window.WaneesI18n.getLang && window.WaneesI18n.getLang()) === "en" ? "en" : "ar"; } catch (e) { return "ar"; } })();
-    phoneAuthRequest("/api/auth/wa/otp/start", { phone: phone }).then(function (result) {
+    phoneAuthRequest("/api/auth/wa/start", { phone: phone, lang: lang }).then(function (result) {
       if (requestId !== phoneAuthState.requestId) return;
       phoneAuthSetStep("code");
-      /* can_send=false: الرقم ما كلّمناش قبل كده، فالسيرفر مبعشّش الرمز.
-         بنعرض زرار الرابط بس، والاستعلام الموجود هو اللي بيكمّل الدخول. */
-      if (result && (result.can_send === false || result.needs_whatsapp === true)) {
-        phoneAuthMessage("", false);
-        phoneAuthWaSend(result.wa_link);      /* مفيش استعلام: الرابط وبعده كتابة الرمز */
-        var c1 = $("phoneCode"); if (c1) { c1.value = ""; }
-        phoneAuthCountdown(Number(result.expires_in) || 900);
+      /* المسار الشغال: لينك واتساب + رمز، وبعدها استعلام لحد ما الحساب يتعمل */
+      if (result && (result.wa_link || result.code)) {
+        phoneAuthWaSend(result.wa_link || ("https://wa.me/?text=" + encodeURIComponent(result.code || "")), result.code);
+        phoneAuthWaPoll(result.expires_in);
         return;
       }
-      /* can_send=true: السيرفر بعت الرمز كرسالة حرّة — شاشة الرمز زي ما هي */
+      /* سيرفر قديم: نرجع لكتابة الرمز */
       var code = $("phoneCode");
       if (code) { code.value = ""; setTimeout(function () { try { code.focus(); } catch (e) {} }, 100); }
       phoneAuthCountdown(Number(result && result.expires_in) || 300);
     }).catch(function (err) {
-      /* ٢٩٠: الرمز مااتوصّلش (502 code_not_delivered) — مفيش انتظار، الرابط على طول */
-      var pl0 = (err && err.payload) || {};
-      if ((pl0.needs_whatsapp || pl0.needs_link) && pl0.wa_link) {
-        phoneAuthSetStep("code");
-        phoneAuthWaSend(pl0.wa_link);
-        var c2 = $("phoneCode"); if (c2) { c2.value = ""; }
-        phoneAuthCountdown(Number(pl0.expires_in) || 900);
-        return;
-      }
-      /* سيرفر أقدم من العقد الجديد: نرجع للمسار القديم بدل ما الشاشة تتكسر */
+      /* لو المسار الجديد مش موجود على السيرفر، منكسرش الشاشة */
       if (err && err.status === 404) {
-        return phoneAuthRequest("/api/auth/wa/start", { phone: phone }).catch(function (e2) {
-          var pl2 = (e2 && e2.payload) || {};
-          if (pl2.needs_link && pl2.wa_link) return pl2;
-          throw e2;
-        }).then(function (result) {
+        return phoneAuthRequest("/api/auth/wa/otp/start", { phone: phone, lang: lang }).then(function (result) {
           if (requestId !== phoneAuthState.requestId) return;
           phoneAuthSetStep("code");
-          if (result && (result.needs_whatsapp || result.needs_link) && result.wa_link) {
-            phoneAuthWaSend(result.wa_link);
-            var c3 = $("phoneCode"); if (c3) { c3.value = ""; }
-            phoneAuthCountdown(Number(result.expires_in) || 900);
-            return;
-          }
           var code = $("phoneCode");
           if (code) { code.value = ""; setTimeout(function () { try { code.focus(); } catch (e) {} }, 100); }
           phoneAuthCountdown(Number(result && result.expires_in) || 300);
@@ -11404,133 +11195,7 @@
   function phoneAuthComplete(sess) {
     if (!sess || !sess.token) { phoneAuthMessage(T18("تعذر التحقق من الرمز. تحقق من اتصالك بالإنترنت وحاول مرة أخرى."), true); return; }
     phoneAuthReset();
-    authFinish(sess, true);
-  }
-
-  /* ==========================================================
-     ٢٨٣: كلمة السر — شاشة بعد أول دخول، ودخول برقم + كلمة سر
-     ========================================================== */
-  var PW_OFFERED_KEY = "wanees_pw_offered";
-
-  function pwMsg(el, text, error) {
-    var e = $(el);
-    if (!e) return;
-    e.textContent = text || "";
-    e.classList.toggle("error", !!error);
-  }
-
-  function pwShowSet() {
-    var s = $("pwSetScreen");
-    if (!s) return;
-    pwMsg("pwSetMsg", "", false);
-    ["pwNew", "pwNew2"].forEach(function (id) { var el = $(id); if (el) el.value = ""; });
-    s.classList.add("open");
-    s.setAttribute("aria-hidden", "false");
-    setTimeout(function () { var el = $("pwNew"); if (el) { try { el.focus(); } catch (e) {} } }, 150);
-  }
-
-  function pwHideSet() {
-    var s = $("pwSetScreen");
-    if (!s) return;
-    s.classList.remove("open");
-    s.setAttribute("aria-hidden", "true");
-  }
-
-  /* الشاشة تظهر بعد أول دخول بواتساب فقط — مش قبل ما حد يسجّل دخول ولا لكل مرة */
-  function pwOfferAfterWa(sess) {
-    var u = (sess && (sess.user || sess.profile)) || {};
-    var has = (typeof u.has_password === "boolean") ? u.has_password : null;
-    if (has === true) return;
-    if (has === null) {
-      var done = "";
-      try { done = localStorage.getItem(PW_OFFERED_KEY) || ""; } catch (e) { done = ""; }
-      if (done === "1") return;
-    }
-    pwShowSet();
-  }
-
-  function pwMarkOffered() {
-    try { localStorage.setItem(PW_OFFERED_KEY, "1"); } catch (e) {}
-  }
-
-  function pwSetSubmit(event) {
-    if (event) event.preventDefault();
-    var a = $("pwNew"), b = $("pwNew2");
-    var p1 = a ? String(a.value || "") : "";
-    var p2 = b ? String(b.value || "") : "";
-    if (p1.length < 8) { pwMsg("pwSetMsg", T18("كلمة السر لازم ٨ حروف على الأقل."), true); return; }
-    if (p1 !== p2) { pwMsg("pwSetMsg", T18("الكلمتين مش متطابقتين."), true); return; }
-    var btn = $("pwSaveBtn");
-    if (btn) { btn.disabled = true; btn.textContent = T18("جارٍ الحفظ…"); }
-    pwMsg("pwSetMsg", "", false);
-    phoneAuthRequest("/api/auth/pw/set", { password: p1 }).then(function () {
-      pwMarkOffered();
-      pwHideSet();
-      toast(T18("تم حفظ كلمة السر."));
-    }).catch(function (err) {
-      var code = String((err && err.code) || "").toLowerCase();
-      if (code === "weak_password") pwMsg("pwSetMsg", T18("كلمة السر قصيرة — ٨ حروف على الأقل."), true);
-      else pwMsg("pwSetMsg", T18("تعذر حفظ كلمة السر الآن. حاول بعد قليل."), true);
-    }).then(function () {
-      if (btn) { btn.disabled = false; btn.textContent = T18("حفظ كلمة السر"); }
-    });
-  }
-
-  function pwOpen() {
-    var methods = $("authMethods"), panel = $("pwPanel"), title = $("authTitle"), sub = $("authSub");
-    if (methods) methods.hidden = true;
-    if (panel) panel.hidden = false;
-    if (title) title.textContent = T18("تسجيل الدخول بكلمة السر");
-    if (sub) sub.textContent = T18("رقم هاتفك وكلمة السر.");
-    pwMsg("pwMsg", "", false);
-    var ph = $("pwPhone");
-    if (ph) { ph.value = phoneAuthState.phone || ""; setTimeout(function () { try { ph.focus(); } catch (e) {} }, 120); }
-  }
-
-  function pwClose() {
-    var methods = $("authMethods"), panel = $("pwPanel"), title = $("authTitle"), sub = $("authSub");
-    if (methods) methods.hidden = false;
-    if (panel) panel.hidden = true;
-    if (title) title.textContent = T18("أهلًا بك");
-    if (sub) sub.textContent = T18("سجّل الدخول للمتابعة.");
-    pwMsg("pwMsg", "", false);
-    var pw = $("pwPass"); if (pw) pw.value = "";
-  }
-
-  function pwLoginSubmit(event) {
-    if (event) event.preventDefault();
-    var phEl = $("pwPhone"), pwEl = $("pwPass");
-    var phone = normalizePhoneWithCountry(phEl ? phEl.value : "", phoneCCState.iso);
-    var pass = pwEl ? String(pwEl.value || "") : "";
-    if (!phone) { pwMsg("pwMsg", T18("أدخل رقم هاتف صحيح."), true); return; }
-    if (!pass) { pwMsg("pwMsg", T18("أدخل كلمة السر."), true); return; }
-    var btn = $("pwSubmit");
-    if (btn) { btn.disabled = true; btn.textContent = T18("جارٍ الدخول…"); }
-    pwMsg("pwMsg", "", false);
-    phoneAuthRequest("/api/auth/pw/login", { phone: phone, password: pass }).then(function (sess) {
-      if (!sess || !sess.token) throw { status: 0, code: "bad_response" };
-      pwClose();
-      authFinish(sess, false);
-    }).catch(function (err) {
-      var code = String((err && err.code) || "").toLowerCase();
-      var status = Number(err && err.status) || 0;
-      if (status === 423 || code === "locked") {
-        var ra = Number((err && err.payload && (err.payload.retry_after || err.payload.retryAfter)) || 0);
-        var mins = ra > 0 ? Math.max(1, Math.ceil(ra / 60)) : 0;
-        pwMsg("pwMsg", mins
-          ? T18("الحساب مقفل مؤقتًا، جرب بعد ") + phoneAuthDisplayDigits(mins) + T18(" دقيقة.")
-          : T18("الحساب مقفل مؤقتًا. جرب بعد شوية."), true);
-      } else if (status === 401 || code === "bad_credentials") {
-        pwMsg("pwMsg", T18("رقم الهاتف أو كلمة السر غير صحيحة."), true);
-      } else {
-        pwMsg("pwMsg", T18("تعذر الدخول الآن. تحقق من اتصالك وحاول مرة أخرى."), true);
-      }
-    }).then(function () {
-      if (btn) { btn.disabled = false; btn.textContent = T18("دخول"); }
-    });
-  }
-
-  function authFinish(sess, fromWa) {
+    try { rememberDevice(sess.device_id); } catch (e) {}
     saveSession(sess);
     applyTransportConfig();
     applyConvoAdapter();
@@ -11553,9 +11218,6 @@
       fillSettingsForm();
       maybeProfileGate();
       toast(T18("تم تسجيل الدخول."));
-    }).then(function () {
-      /* ٢٨٣: شاشة كلمة السر بعد أول دخول بواتساب فقط */
-      if (fromWa) { try { pwOfferAfterWa(sess); } catch (ePW) {} }
     });
   }
 
