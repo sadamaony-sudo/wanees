@@ -167,7 +167,7 @@
      ========================================================== */
 
   var APP_VERSION = "1.0";
-  var BUILD = 174;                    /* بيتزوّد مع كل زيب */
+  var BUILD = 178;                    /* بيتزوّد مع كل زيب */
 
   /* سجل التحديثات: الأحدث فوق. زوّد سطر واحد في الأول لكل تحديث. */
   /* سجل التحديثات: إدخال واحد نضيف — التطبيق لسه بيتعرض لأول مرة،
@@ -2110,6 +2110,9 @@
     /* ١٧٤: الصوت جملة بجملة وإحنا لسه بنستقبل الرد */
     var ttsQ = [], ttsBusy = false, ttsOff = false, ttsCursor = 0, ttsQueued = 0, ttsNote = false;
     var lastVisible = "";
+    var mySpeechGen = speechGen;
+    var clearSpeechNow = function () { ttsQ.length = 0; ttsOff = true; ttsBusy = false; ttsCursor = 1e9; };
+    speechHook(clearSpeechNow);
     var TTS_END = ".!?\u061f\u06d4\n";
 
     function ttsQueueFrom(visible) {
@@ -2131,8 +2134,10 @@
 
     function pumpTts() {
       if (ttsBusy || ttsOff || !ttsQ.length) return;
+      if (mySpeechGen !== speechGen) { ttsQ.length = 0; ttsOff = true; return; }
       var line = ttsQ.shift();
       ttsBusy = true;
+      var genNow = speechGen;
       var clean = P.cleanForSpeech(line);
       if (!clean) { ttsBusy = false; pumpTts(); return; }
       var pr;
@@ -2142,6 +2147,7 @@
           rate: 0.95,
           dialect: effectiveDialect(),
           gender: state.settings.voiceGender === "f" ? "f" : "m",
+          signal: speechSignal(),
           onFallback: function () {}
         });
       } catch (e) { pr = Promise.reject(e); }
@@ -2152,6 +2158,7 @@
         if (/tts_unavailable|no_tts|unavailable/.test(code)) { ttsOff = true; ttsQ.length = 0; showTtsNote(); }
       }).then(function () {
         ttsBusy = false;
+        if (genNow !== speechGen) return;
         if (!ttsOff) pumpTts();
       });
     }
@@ -2265,6 +2272,7 @@
       if (err && err.name === "AbortError") return;
       handleSendError(err, clean);
     }).then(function () {
+      speechHookDrop(clearSpeechNow);
       state.sending = false;
       state.abort = null;
       els.sendBtn.disabled = false;
@@ -2473,6 +2481,41 @@
     }
   }
 
+  /* ===== ١٧٨: مقاطعة الكلام — أي مايك بيبدأ يوقف الصوت ويمسح الطابور ===== */
+  var speechGen = 0;
+  var speechAbort = null;
+  var speechHooks = [];
+
+  function speechHook(fn) { speechHooks.push(fn); }
+  function speechHookDrop(fn) {
+    var i = speechHooks.indexOf(fn);
+    if (i >= 0) speechHooks.splice(i, 1);
+  }
+
+  function speechSignal() {
+    if (!speechAbort) {
+      try { speechAbort = new AbortController(); } catch (e) { speechAbort = null; }
+    }
+    return speechAbort ? speechAbort.signal : undefined;
+  }
+
+  function interruptSpeech() {
+    speechGen++;
+    try { if (speechAbort) speechAbort.abort(); } catch (e) {}
+    speechAbort = null;
+    try { if (T && T.stopSpeaking) T.stopSpeaking(); } catch (e2) {}
+    try { if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch (e3) {}
+    for (var i = 0; i < speechHooks.length; i++) { try { speechHooks[i](); } catch (e4) {} }
+    speechHooks.length = 0;
+    try { showTyping(false); } catch (e5) {}
+    try { if (state.abort) state.abort.abort(); } catch (e6) {}
+    try {
+      if (typeof call !== "undefined" && call && call.active && !call.muted && typeof callState === "function") {
+        callState("يستمع إليك... تحدّث عاديًا", "listening");
+      }
+    } catch (e7) {}
+  }
+
   function speak(text, msg) {
     var clean = P.cleanForSpeech(text);
     if (!clean) return Promise.resolve(false);
@@ -2541,6 +2584,7 @@
   }
 
   function startRecording() {
+    try { interruptSpeech(); } catch (e0) {}
     if (rec.active) return;
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.MediaRecorder) {
       toast("هذا المتصفح لا يدعم التسجيل");
@@ -2783,7 +2827,7 @@
   }
 
   function callStartSegment() {
-    if (!call.active || call.muted || call.speaking || seg.active) return;
+    if (!call.active || call.muted || seg.active) return;
     if (!callCanRecord()) {
       callState("هذا المتصفح لا يدعم الميكروفون. اكتب بدلًا من الكلام.", "idle");
       $("callNote").textContent = "المتصفح لا يدعم التسجيل. اكتب في الخانة أدناه وسأجيبك.";
@@ -2847,6 +2891,10 @@
           }
           var rms = Math.sqrt(sum / buf.length);
           var now = Date.now();
+          /* ١٧٨: بيقاطع ونيس لو صوته عالي بما يكفي (مش أي همس أو صدى) */
+          if (call.speaking && rms > 0.12 && now - seg.startedAt > 300) {
+            try { interruptSpeech(); } catch (eB) {}
+          }
           if (rms > 0.03) {
             seg.spoke = true;
             seg.quietSince = 0;
@@ -7593,6 +7641,7 @@
   }
 
   function recStart() {
+    try { interruptSpeech(); } catch (e0) {}
     if (!mediaGate()) return;
     if (rec.mr) return;
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.MediaRecorder) {
