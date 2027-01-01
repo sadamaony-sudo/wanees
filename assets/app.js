@@ -168,7 +168,7 @@
      ========================================================== */
 
   var APP_VERSION = "1.0";
-  var BUILD = 205;                    /* بيتزوّد مع كل زيب */
+  var BUILD = 206;                    /* بيتزوّد مع كل زيب */
 
   /* سجل التحديثات: الأحدث فوق. زوّد سطر واحد في الأول لكل تحديث. */
   /* سجل التحديثات: إدخال واحد نضيف — التطبيق لسه بيتعرض لأول مرة،
@@ -945,7 +945,7 @@
     kvSet("memory_on", state.memoryOn);
     renderMemory();
     if (state.memoryOn) toast("حسنًا، سأبدأ التذكر");
-    else toast("قفلت الذاكرة");
+    else toast("تم إيقاف الذاكرة");
   }
 
   var MEM_GROUPS = [
@@ -989,7 +989,7 @@
         dbDelete("memory", id).then(function () {
           state.memory = state.memory.filter(function (m) { return m.id !== id; });
           renderMemory();
-          toast("اتشالت من الذاكرة");
+          toast("تم حذفها من الذاكرة");
         });
       });
     });
@@ -2404,7 +2404,7 @@
         pushMessage({
           role: "bot",
           text: "خلصت الـ" + arNum(qcap) + " رسائل اليوم.\n\n" +
-                "يمكنك الاشتراك في VIP والمتابعة فورًا، أو الانتظار حتى صباح الغد.",
+                "يمكنك الاشتراك في «ونيس بلس» والمتابعة فورًا، أو الانتظار حتى صباح الغد.",
           ts: Date.now(),
           chips: [
             { label: "اشترك في بلس", act: "vip" },
@@ -4212,14 +4212,14 @@
      الدرس بيفتح شاشة شرح وأسئلة، وفيها زرار يبعت للسيرفر:
      «اشرحلي درس [العنوان] — [المرحلة] [الصف]».
      ========================================================== */
-  var SUBJ = { data: null, view: "stages", stage: "", grade: 0, subject: "", lessonId: "", loading: false };
+  var SUBJ = { data: null, view: "stages", stage: "", grade: 0, subject: "", major: "", lessonId: "", loading: false };
 
   var SUBJ_STAGES = [
     { id: "primary", name: "ابتدائي", grades: [1, 2, 3, 4, 5, 6] },
     { id: "prep", name: "إعدادي", grades: [7, 8, 9] },
     { id: "secondary", name: "ثانوي", grades: [10, 11, 12] },
     { id: "college", name: "جامعي", grades: [13, 14] },
-    { id: "grad", name: "دراسات عليا", free: true, majors: [
+    { id: "grad", name: "دراسات عليا", grades: [14], majors: [
       { id: "mba", name: "إدارة أعمال" }, { id: "meng", name: "هندسة" }, { id: "mcs", name: "حاسبات" },
       { id: "mlaw", name: "قانون" }, { id: "mmed", name: "طب" }
     ] }
@@ -4256,6 +4256,23 @@
   }
 
   function subjLessons() { return (SUBJ.data && SUBJ.data.lessons) || []; }
+
+  /* ٢٠٦: تخصصات المرحلة صف فلتر فوق الدروس، مش صفحة قبلها */
+  function subjMajorsRow() {
+    var st = subjStage();
+    if (!st || !st.majors || !st.majors.length) return "";
+    var all = '<button class="subj-chip' + (SUBJ.major ? "" : " on") + '" type="button" data-major-filter="">كل التخصصات</button>';
+    var chips = st.majors.map(function (m) {
+      return '<button class="subj-chip' + (String(SUBJ.major) === String(m.id) ? " on" : "") +
+        '" type="button" data-major-filter="' + escapeHtml(String(m.id)) + '">' + escapeHtml(m.name) + "</button>";
+    }).join("");
+    return '<div class="subj-majors">' + all + chips + "</div>";
+  }
+
+  function subjFiltered(list) {
+    if (!SUBJ.major) return list;
+    return list.filter(function (l) { return String(l.major || "") === String(SUBJ.major); });
+  }
 
   function subjByGrade(n) {
     return subjLessons().filter(function (l) { return Number(l.grade) === Number(n); });
@@ -4406,7 +4423,12 @@
     }
     if (view === "subjects") {
       var names = subjSubjectsOf(SUBJ.grade);
-      grid.innerHTML = names.map(function (name) {
+      if (SUBJ.major && !subjFiltered(subjByGrade(SUBJ.grade)).length) {
+        grid.innerHTML = subjMajorsRow() + '<p class="empty-note">لا توجد دروس لهذا التخصص بعد. اختر «كل التخصصات» لترى الدروس المتاحة في هذه المرحلة.</p>';
+        if (empty) empty.classList.add("hidden");
+        return;
+      }
+      grid.innerHTML = subjMajorsRow() + names.map(function (name) {
         return '<button class="subj-card" type="button" data-subject="' + escapeHtml(name) + '">' +
           '<span class="subj-card-t">' + escapeHtml(name) + "</span></button>";
       }).join("");
@@ -4423,7 +4445,7 @@
         if (empty) empty.classList.remove("hidden");
         return;
       }
-      lessonsBox.innerHTML = list.map(function (l) {
+      lessonsBox.innerHTML = subjMajorsRow() + list.map(function (l) {
         return '<button class="lesson-card" type="button" data-lesson="' + escapeHtml(String(l.id)) + '">' +
           '<span class="lesson-t">' + escapeHtml(l.title || "") + "</span>" +
           (l.unit ? '<span class="lesson-u">' + escapeHtml(l.unit) + "</span>" : "") +
@@ -4470,7 +4492,13 @@
   function subjBack() {
     if (SUBJ.view === "lesson") { SUBJ.view = "lessons"; SUBJ.lessonId = ""; subjPaint(); return; }
     if (SUBJ.view === "lessons") { SUBJ.view = "subjects"; SUBJ.subject = ""; subjPaint(); return; }
-    if (SUBJ.view === "subjects") { SUBJ.view = "grades"; SUBJ.grade = 0; subjPaint(); return; }
+    if (SUBJ.view === "subjects") {
+      var bs = subjStage();
+      if (bs && bs.grades && bs.grades.length === 1) { SUBJ.view = "stages"; SUBJ.stage = ""; SUBJ.grade = 0; }
+      else { SUBJ.view = "grades"; SUBJ.grade = 0; }
+      SUBJ.major = "";
+      subjPaint(); return;
+    }
     if (SUBJ.view === "grades") { SUBJ.view = "stages"; SUBJ.stage = ""; subjPaint(); return; }
     if (SUBJ.view === "free") { SUBJ.view = "majors"; SUBJ.grade = 0; subjPaint(); return; }
     if (SUBJ.view === "majors") { SUBJ.view = "stages"; SUBJ.grade = 0; subjPaint(); return; }
@@ -4531,8 +4559,10 @@
       if ((b = t.closest("[data-stage]"))) {
         var st = subjFind(SUBJ_STAGES, b.getAttribute("data-stage"));
         if (!st) return;
-        SUBJ.stage = st.id; SUBJ.grade = 0; SUBJ.subject = "";
+        SUBJ.stage = st.id; SUBJ.grade = 0; SUBJ.subject = ""; SUBJ.major = "";
         SUBJ.view = st.free ? "majors" : "grades";
+        /* ٢٠٦: مرحلة بصفّ واحد (دراسات عليا) تفتح دروسها مباشرة بدل صفحة فاصلة */
+        if (!st.free && st.grades && st.grades.length === 1) { SUBJ.grade = st.grades[0]; SUBJ.view = "subjects"; }
         subjPaint();
         return;
       }
@@ -4554,6 +4584,13 @@
       if ((b = t.closest("[data-subject]"))) {
         SUBJ.subject = b.getAttribute("data-subject");
         SUBJ.view = "lessons";
+        subjPaint();
+        return;
+      }
+      if ((b = t.closest("[data-major-filter]"))) {
+        SUBJ.major = b.getAttribute("data-major-filter") || "";
+        SUBJ.subject = "";
+        if (SUBJ.view === "lessons") SUBJ.view = "subjects";
         subjPaint();
         return;
       }
@@ -4828,8 +4865,8 @@
       var sn = LANG_NAMES[savedLang] || LANG_NAMES["ar-gulf"];
       var hn = LANG_NAMES[home] || LANG_NAMES["ar-eg"];
       stText.textContent = !staleOn ? "" : (en2
-        ? "Your " + sn.en + " is paused until VIP comes back — we'll speak " + hn.en + " for now."
-        : "لغتك (" + sn.ar + ") متوقفة حتى يعود الـVIP — سنتحدث معك ب" + hn.ar + " الآن.");
+        ? "Your " + sn.en + " is paused until Wanees Plus comes back — we'll speak " + hn.en + " for now."
+        : "لغتك (" + sn.ar + ") متوقفة حتى يعود اشتراك «ونيس بلس» — سنتحدث معك ب" + hn.ar + " الآن.");
     }
   }
 
@@ -4975,7 +5012,7 @@
      ونسخة أصغر منها على فقاعات «غريب». */
   function vipBadgeHtml(tier) {
     var t = tier || vipTierNow() || "m";
-    return '<span class="vip-mark t-' + t + '" dir="ltr" role="button" tabindex="0" aria-label="VIP">VIP</span>';
+    return '<span class="vip-mark t-' + t + '" dir="ltr" role="button" tabindex="0" aria-label="بلس">بلس</span>';
   }
 
   /* ===== بانر نتيجة الطعن (حظر اتفك) ===== */
@@ -5033,8 +5070,8 @@
     try { seen = localStorage.getItem(key) || ""; } catch (e) {}
     if (seen === stamp) return;
     try { localStorage.setItem(key, stamp); } catch (e) {}
-    try { chatNotice("🎉 تهانينا! تم تفعيل خدمة VIP"); } catch (e) {}
-    try { toast("🎉 تم تفعيل VIP"); } catch (e) {}
+    try { chatNotice("🎉 تهانينا! تم تفعيل «ونيس بلس»"); } catch (e) {}
+    try { toast("🎉 تم تفعيل «ونيس بلس»"); } catch (e) {}
   }
 
   /* ===== كود الدعوة: الكود بتاع المستخدم + مشاركة ===== */
@@ -5724,7 +5761,7 @@
     try { if (vipActive()) tier = vipTierNow() || "m"; } catch (e) {}
     if (el) {
       if (!tier) { el.classList.add("hidden"); el.textContent = ""; }
-      else { el.textContent = "VIP"; el.classList.remove("hidden"); }
+      else { el.textContent = "بلس"; el.classList.remove("hidden"); }
     }
     if (box) {
       if (!tier) { box.innerHTML = ""; box.classList.remove("on"); }
@@ -6112,12 +6149,12 @@
       /* ١٠٨: النص بيتكوّن من أجزاء مترجمة — قبل كده كان عربي دايمًا، وفي الوضع
          الإنجليزي كان بيتقلب لأن الصندوق LTR والنص عربي. */
       note.textContent = qc
-        ? (T18("بدون VIP لديك") + " " + arNum(qc.cap) + " " + T18("رسالة في اليوم على الشات."))
-        : T18("بدون VIP لديك حد للرسائل في اليوم على الشات.");
+        ? (T18("في الخطة المجانية لديك") + " " + arNum(qc.cap) + " " + T18("رسالة في اليوم على الشات."))
+        : T18("في الخطة المجانية لديك حد للرسائل في اليوم على الشات.");
     }
     if (activeCard) activeCard.classList.toggle("hidden", !active);
     if (buyBox) buyBox.classList.toggle("hidden", active);
-    if (badge) badge.textContent = active ? T18("شغال") : "VIP";
+    if (badge) badge.textContent = active ? T18("شغال") : "بلس";
     if (note) note.classList.toggle("hidden", active);
     var line = $("vipActiveLine");
     if (line && active) {
@@ -7060,7 +7097,7 @@
     if (memOk) memOk.addEventListener("click", function () {
       var d = $("memClearDlg");
       if (d) { d.classList.add("hidden"); d.setAttribute("aria-hidden", "true"); }
-      clearMemory().then(function () { toast("اتمسحت ذاكرتك"); });
+      clearMemory().then(function () { toast("تم مسح الذاكرة"); });
     });
     $("vipBtn").addEventListener("click", openVip);
     var vp = $("vipPlans");
@@ -7900,7 +7937,7 @@
     }
     if (!on) return;
     node.classList.add("vip");
-    node.insertAdjacentHTML("beforeend", '<span class="vip-mark bub t-' + (tier || "m") + '" dir="ltr" role="button" tabindex="0" aria-label="VIP">VIP</span>');
+    node.insertAdjacentHTML("beforeend", '<span class="vip-mark bub t-' + (tier || "m") + '" dir="ltr" role="button" tabindex="0" aria-label="بلس">بلس</span>');
   }
 
   function strangerAdd(role, text, msgId, meta) {
@@ -7985,7 +8022,7 @@
     try { en = window.WaneesI18n && window.WaneesI18n.getLang && window.WaneesI18n.getLang() === "en"; } catch (e) {}
     if (tag) {
       if (!tier) { tag.classList.add("hidden"); tag.textContent = ""; }
-      else { tag.textContent = "VIP"; tag.classList.remove("hidden"); }
+      else { tag.textContent = "بلس"; tag.classList.remove("hidden"); }
     }
   }
 
@@ -8402,7 +8439,7 @@
     var mode = $("strangerMode");
     if (mode) {
       mode.textContent = locked
-        ? "محادثة — الصور والرسائل الصوتية في VIP"
+        ? "محادثة — الصور والرسائل الصوتية في «ونيس بلس»"
         : "محادثة";
     }
     [["strangerImgBtn", "صورة"], ["strangerVoiceBtn", "تسجيل صوتي"]].forEach(function (pair) {
@@ -8752,7 +8789,7 @@
 
   /* السيرفر رفض الوسائط: الحساب غير مشترك */
   function strangerMediaLocked() {
-    toast("الصور والتسجيل للمشتركين في ونيس VIP.");
+    toast("الصور والتسجيل للمشتركين في «ونيس بلس».");
     openVip();
   }
 

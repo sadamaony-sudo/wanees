@@ -641,3 +641,12 @@
 .lesson-points li b{color:#F6E8CF; font-weight:600}
 .lesson-ask-q{font-size:14px; line-height:1.75; color:#F6E8CF; margin:0 0 10px}
 .lesson-answer{margin:10px 0 0; font-size:13.5px; line-height:1.75; color:#F3D9A8}
+
+/* ===== ٢٠٦: تخصصات دراسات عليا كصف فلتر فوق الدروس ===== */
+.subj-majors{display:flex; flex-wrap:wrap; gap:8px; margin:0 0 12px; grid-column:1 / -1; align-self:start}
+.subj-chip{
+  font:inherit; font-size:13px; padding:7px 13px; border-radius:999px;
+  border:1px solid rgba(243,173,84,.26); background:rgba(243,173,84,.06);
+  color:rgba(243,234,216,.72);
+}
+.subj-chip.on{background:rgba(243,173,84,.18); border-color:rgba(243,173,84,.55); color:#FFF3DC}

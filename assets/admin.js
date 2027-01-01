@@ -60,7 +60,7 @@
     appPath: "./"
   };
 
-  var BUILD = "205";
+  var BUILD = "206";
   var users = [];            /* آخر قايمة اتجابت */
   var filter = "all";
   var query = "";
@@ -976,7 +976,7 @@
     }
     var q = box ? String(box.value || "").trim().toLowerCase() : "";
     if (q.length < 3) { say("اكتب ٣ حروف على الأقل."); return; }
-    if (!users.length) { say("الحسابات ما زال بتتحمّل، جرّب بعد لحظة."); return; }
+    if (!users.length) { say("الحسابات قيد التحميل، حاول بعد لحظة."); return; }
     var hits = users.filter(function (u) {
       return String(u.email || "").toLowerCase() === q ||
         String(u.phone || "") === q ||
@@ -2444,7 +2444,7 @@
       if (refresh && j && j.sync && j.sync.ok === false) {
         var m = $("waTplMsg");
         if (m) {
-          m.textContent = "ميتا رفضت الجلب:" + String((j.sync && j.sync.error) || "") + " — القايمة اللي تحت مخزّنة من آخر مرة.";
+          m.textContent = "ميتا رفضت الجلب:" + String((j.sync && j.sync.error) || "") + " — والقائمة أدناه محفوظة من آخر مرة.";
           m.classList.remove("hidden");
         }
       }
@@ -3078,7 +3078,7 @@
     }).catch(function (err) {
       var code = String((err && err.code) || "");
       msg.textContent = code === "bad_phone" ? "الرقم غير مفهوم. اكتبه 01001234567 أو +201001234567."
-        : code === "template_rejected" ? "ميتا رافضة هذا القالب. جرّب قالبًا آخر أو عدّله في واتساب مانجر."
+        : code === "template_rejected" ? "رفضت ميتا هذا القالب. جرّب قالبًا آخر أو عدّله في مدير واتساب."
         : code === "params_mismatch" ? "عدد قيم المتغيرات غير مطابق للقالب."
         : (code && code !== "HTTP 502" ? ("رد ميتا:" + code) : errText(err));
       msg.classList.remove("hidden");
