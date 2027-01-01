@@ -60,7 +60,7 @@
     appPath: "./"
   };
 
-  var BUILD = "208";
+  var BUILD = "209";
   var users = [];            /* آخر قايمة اتجابت */
   var filter = "all";
   var query = "";
@@ -166,10 +166,10 @@
     /* ٢٠١: ممنوع أي نص إنجليزي خام (زي Failed to fetch) يوصل للشاشة */
     if (/[\u0600-\u06FF]/.test(m) && !/failed to fetch|network|load failed/i.test(m)) return m;
     if (!navigator.onLine) return "تعذّر الاتصال بالإنترنت. تحقق من الشبكة ثم حاول مرة أخرى.";
-    if (st === 401) return "كلمة السر غير صحيحة.";
+    if (st === 401) return "كلمة المرور غير صحيحة.";
     if (st === 403) return "غير مسموح. يجب أن تكون داخلًا بحساب المالك.";
     if (st === 429) return "تمت محاولات كثيرة متتابعة. انتظر قليلًا ثم حاول مرة أخرى.";
-    if (st === 404) return "ميزة كلمة السر غير مفعّلة على الخادم بعد.";
+    if (st === 404) return "ميزة كلمة المرور غير مفعّلة على الخادم بعد.";
     return "تعذّر إتمام الطلب الآن، حاول مرة أخرى بعد قليل.";
   }
 
@@ -188,7 +188,7 @@
       if (has) {
         $("adPwLogin").classList.remove("hidden");
         $("adPwSetup").classList.add("hidden");
-        if (link) { link.textContent = "الدخول بكلمة السر"; link.classList.remove("hidden"); }
+        if (link) { link.textContent = "الدخول بكلمة المرور"; link.classList.remove("hidden"); }
         /* إعادة التحديد بتنفع بس لو فيه جلسة مالك */
         if ($("adPwResetWrap")) $("adPwResetWrap").classList.toggle("hidden", !appSession());
       } else {
@@ -198,7 +198,7 @@
         var codeEl = $("adPwCode");
         if (codeEl) codeEl.classList.toggle("hidden", !!appSession());
         /* مفيش كلمة سر ما زال: خانة التحديد ظاهرة، فاللينك مالوش لزمة */
-        if (link) { link.textContent = "الدخول بكلمة السر"; link.classList.add("hidden"); }
+        if (link) { link.textContent = "الدخول بكلمة المرور"; link.classList.add("hidden"); }
       }
     }).catch(function (err) {
       box.classList.add("hidden");
@@ -212,7 +212,7 @@
     var btn = $("adPwGo");
     var val = ($("adPwInput") && $("adPwInput").value) || "";
     pwSay("adPwMsg", "");
-    if (!val) { pwSay("adPwMsg", "اكتب كلمة السر الأول."); return; }
+    if (!val) { pwSay("adPwMsg", "اكتب كلمة المرور الأول."); return; }
     if (btn) btn.disabled = true;
     pwSay("adPwMsg", "بنتأكد…");
     httpJson("POST", CFG.api.pwLogin, { password: val }, false)
@@ -233,7 +233,7 @@
     var p2 = ($("adPwNew2") && $("adPwNew2").value) || "";
     var code = ($("adPwCode") && $("adPwCode").value) || "";
     pwSay("adPwMsg", "");
-    if (p1.length < 6) { pwSay("adPwMsg", "كلمة السر لازم ٦ حروف أو أرقام على الأقل."); return; }
+    if (p1.length < 6) { pwSay("adPwMsg", "كلمة المرور لازم ٦ حروف أو أرقام على الأقل."); return; }
     if (p1 !== p2) { pwSay("adPwMsg", "التأكيد غير مطابق."); return; }
     if (btn) btn.disabled = true;
     pwSay("adPwMsg", "بنحفظ…");
@@ -249,23 +249,23 @@
         }
         if (appSession()) { location.reload(); return; }
         /* اتحفظت بكود التهيئة: بنحوّله لشاشة الدخول */
-        pwSay("adPwMsg", "اتحددت. ادخل بكلمة السر الآن.");
+        pwSay("adPwMsg", "اتحددت. ادخل بكلمة المرور الآن.");
         $("adPwSetup").classList.add("hidden");
         $("adPwLogin").classList.remove("hidden");
         var link = $("adPwLink");
-        if (link) { link.textContent = "الدخول بكلمة السر"; link.classList.remove("hidden"); }
+        if (link) { link.textContent = "الدخول بكلمة المرور"; link.classList.remove("hidden"); }
       })
       .catch(function (err) { pwSay("adPwMsg", pwErr(err)); })
       .then(function () { if (btn) btn.disabled = false; });
   }
 
-  /* ١٣١: نسيت كلمة السر — إعادة تحديد بالجلسة الحالية (setup) */
+  /* ١٣١: نسيت كلمة المرور — إعادة تحديد بالجلسة الحالية (setup) */
   function pwReset() {
     var btn = $("adPwReset");
     var p1 = ($("adPwReset1") && $("adPwReset1").value) || "";
     var p2 = ($("adPwReset2") && $("adPwReset2").value) || "";
     pwSay("adPwForgotMsg", "");
-    if (p1.length < 6) { pwSay("adPwForgotMsg", "كلمة السر لازم ٦ حروف أو أرقام على الأقل."); return; }
+    if (p1.length < 6) { pwSay("adPwForgotMsg", "كلمة المرور لازم ٦ حروف أو أرقام على الأقل."); return; }
     if (p1 !== p2) { pwSay("adPwForgotMsg", "التأكيد غير مطابق."); return; }
     if (btn) btn.disabled = true;
     pwSay("adPwForgotMsg", "بنحدد…");
@@ -277,7 +277,7 @@
           location.reload();
           return;
         }
-        pwSay("adPwForgotMsg", "اتحددت. ادخل بكلمة السر الآن.");
+        pwSay("adPwForgotMsg", "اتحددت. ادخل بكلمة المرور الآن.");
         if ($("adPwForgotBox")) $("adPwForgotBox").classList.add("hidden");
         if ($("adPwLogin")) $("adPwLogin").classList.remove("hidden");
       })
@@ -291,8 +291,8 @@
     var p1 = ($("adPwChg1") && $("adPwChg1").value) || "";
     var p2 = ($("adPwChg2") && $("adPwChg2").value) || "";
     pwSay("adPwChgMsg", "");
-    if (!cur) { pwSay("adPwChgMsg", "اكتب كلمة السر الحالية."); return; }
-    if (p1.length < 6) { pwSay("adPwChgMsg", "كلمة السر الجديدة لازم ٦ حروف أو أرقام على الأقل."); return; }
+    if (!cur) { pwSay("adPwChgMsg", "اكتب كلمة المرور الحالية."); return; }
+    if (p1.length < 6) { pwSay("adPwChgMsg", "كلمة المرور الجديدة لازم ٦ حروف أو أرقام على الأقل."); return; }
     if (p1 !== p2) { pwSay("adPwChgMsg", "التأكيد غير مطابق."); return; }
     if (btn) btn.disabled = true;
     pwSay("adPwChgMsg", "بنغيّر…");
@@ -304,7 +304,7 @@
         if ($("adPwCur")) $("adPwCur").value = "";
         if ($("adPwChg1")) $("adPwChg1").value = "";
         if ($("adPwChg2")) $("adPwChg2").value = "";
-        toast("كلمة السر اتغيّرت");
+        toast("كلمة المرور اتغيّرت");
       })
       .catch(function (err) { pwSay("adPwChgMsg", pwErr(err)); })
       .then(function () { if (btn) btn.disabled = false; });
@@ -598,7 +598,7 @@
     $("adGate").classList.remove("hidden");
     var el = $("adGateMsg");
     if (el) el.textContent = msg || "";
-    /* ١٢٨: أي مرة البوابة تظهر، لازم خانة كلمة السر تكون موجودة */
+    /* ١٢٨: أي مرة البوابة تظهر، لازم خانة كلمة المرور تكون موجودة */
     if (!pwReady) { pwReady = true; pwInit(); }
   }
 
@@ -1610,7 +1610,7 @@
             : ("الرسائل المشتركة (" + num(msgs.items.length) + ")");
           msgsHtml = '<details class="ad-msgs"><summary>' + head + "</summary>" +
             shown.map(function (m) {
-              var who = m.from === "me" ? "المُبلِّغ" : (m.from === "them" ? "الطرف التاني" : "");
+              var who = m.from === "me" ? "المُبلِّغ" : (m.from === "them" ? "الطرف الآخر" : "");
               return '<div class="ad-msg ' + (m.from ==="me" ?"me" :"") + '">' +
                 (who ? "<b>" + who + ":</b>" : "") + esc(m.text) + "</div>";
             }).join("") + "</details>";
@@ -1691,7 +1691,7 @@
     wireWa();
     wireWaSend();
     wireWaNewChat();
-    /* ١٢٧: كلمة السر */
+    /* ١٢٧: كلمة المرور */
     if ($("adPwGo")) $("adPwGo").addEventListener("click", pwLogin);
     if ($("adPwSet")) $("adPwSet").addEventListener("click", pwSetup);
     if ($("adPwChange")) $("adPwChange").addEventListener("click", pwChange);
@@ -3244,8 +3244,8 @@
     if (pkBtn) pkBtn.classList.toggle("hidden", !passkeyOk());
     if (!appSession()) {
       showGate(passkeyOk()
-        ? "ادخل بكلمة السر أو بالبصمة، أو افتح التطبيق وسجّل الدخول ثم ارجع هنا."
-        : "ادخل بكلمة السر، أو افتح التطبيق وسجّل الدخول ثم ارجع إلى هذه الصفحة.");
+        ? "ادخل بكلمة المرور أو بالبصمة، أو افتح التطبيق وسجّل الدخول ثم ارجع هنا."
+        : "ادخل بكلمة المرور، أو افتح التطبيق وسجّل الدخول ثم ارجع إلى هذه الصفحة.");
       /* ١٢٧: نشوف فيه كلمة سر متحددة ولا لأ */
       pwReady = true;
       pwInit();

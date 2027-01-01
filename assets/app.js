@@ -168,7 +168,7 @@
      ========================================================== */
 
   var APP_VERSION = "1.0";
-  var BUILD = 208;                    /* بيتزوّد مع كل زيب */
+  var BUILD = 209;                    /* بيتزوّد مع كل زيب */
 
   /* سجل التحديثات: الأحدث فوق. زوّد سطر واحد في الأول لكل تحديث. */
   /* سجل التحديثات: إدخال واحد نضيف — التطبيق لسه بيتعرض لأول مرة،
@@ -382,32 +382,7 @@
     return "https://accounts.google.com/o/oauth2/v2/auth?" + q.join("&");
   }
 
-  /* ================= ضيف ================= */
-  function ensureGuest() {
-    var btn = $("guestBtn");
-    if (btn) { btn.disabled = true; btn.textContent = "بنجهز..."; }
-    return T.auth.guest(deviceId()).then(function (sess) {
-      rememberDevice(sess && sess.device_id);
-      saveSession(sess);
-      applyTransportConfig();
-      applyConvoAdapter();
-      hideAuth();
-      state.settings.onboarded = true;
-      saveSettings();
-      return openLatestOrNew();
-    }).then(function () {
-      fillSettingsForm();
-      maybeNudgeGuest();
-      maybeProfileGate();
-      openPendingInvite();
-    }).catch(function (err) {
-      if (maybeBan(err)) return;
-      showAuth(authErrorMessage(err));
-    }).then(function () {
-      var b2 = $("guestBtn");
-      if (b2) { b2.disabled = false; b2.textContent = T18("المتابعة كضيف"); }
-    });
-  }
+  /* ٢٠٩: خيار «المتابعة كضيف» اتشال — السيرفر بيرفضه بـguest_disabled، فوجوده كان فخ */
 
   /* التنبيه: تقريبًا كل تالت جلسة، مرة واحدة في الجلسة، ومن غير ما يقفل الشات */
   var SESSIONS_KEY = "wanees_sessions";
@@ -1179,8 +1154,15 @@
   }
 
   function currentAppName() {
-    try { return normalizeName(localStorage.getItem(NAME_KEY) || "") || "Wanees"; }
-    catch (e) { return "Wanees"; }
+    var stored = "";
+    try { stored = normalizeName(localStorage.getItem(NAME_KEY) || ""); } catch (e) { stored = ""; }
+    /* ٢٠٩: ترحيل لمرة واحدة — الاسم المحفوظ القديم «Wanees» بالحرف يتحوّل لـ«ونيس».
+       أي اسم اختاره المستخدم بنفسه ما بيتلمسش. */
+    if (stored === "Wanees") {
+      stored = "ونيس";
+      try { localStorage.setItem(NAME_KEY, stored); } catch (e) {}
+    }
+    return stored || "ونيس";
   }
 
   /* بيحطّ الاسم في كل مكان ظاهر، ويحفظه على الجهاز وعلى الحساب */
@@ -3545,7 +3527,14 @@
   var guestCarryBusy = false;
   function carryGuestChat() {
     if (guestCarryBusy) return Promise.resolve(false);
-    if (kvGet("guest_carry_done") === "1") return Promise.resolve(false);
+    /* ٢٠٩: kvGet بيرجّع Promise — لازم نستناه قبل المقارنة، وإلا العلم ما بيتقراش أبدًا */
+    return kvGet("guest_carry_done").then(function (done) {
+      if (String(done) === "1") return false;
+      return carryGuestChatNow();
+    }).catch(function () { return false; });
+  }
+
+  function carryGuestChatNow() {
     var oldId = state.convId || (state.settings && state.settings.lastConv) || "";
     if (!oldId) { kvSet("guest_carry_done", "1"); return Promise.resolve(false); }
     guestCarryBusy = true;
@@ -7083,7 +7072,6 @@
     if (isb) isb.addEventListener("click", shareInvite);
     var lg = $("linkGoogleBtn");
     if (lg) lg.addEventListener("click", linkAccount);
-    $("guestBtn").addEventListener("click", ensureGuest);
     $("nudgeLater").addEventListener("click", hideNudge);
     $("nudgeLink").addEventListener("click", function () {
       hideNudge();
