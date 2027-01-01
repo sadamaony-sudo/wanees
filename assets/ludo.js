@@ -82,11 +82,40 @@
 
   var HUMAN = "p";              /* اللاعب اللي بيلعب بإيده */
 
-  /* صور الطرفين. تتغيّر من هنا في سطر واحد لما صدام يبعت الصور اللي يختارها. */
-  var FACES = {
-    p: "sadam-portrait.jpg",
-    c: "icons/icon-192.png"
-  };
+  /* الصور والأسماء الافتراضية. صدام يقدر يغيّرها من الإعدادات، وبتتحفظ في الجهاز. */
+  var DEFAULT_FACES = { p: "sadam-portrait.jpg", c: "icons/icon-192.png" };
+  var DEFAULT_NAMES = { p: "أنت", c: "ونيس" };
+  function esc(s) {
+    return String(s == null ? "" : s)
+      .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  /* الاسم والصورة بييجوا من بروفايل التطبيق نفسه (مش إعدادات اللودو) */
+  function appProfile() {
+    var out = { name: "", img: "" };
+    try {
+      var st = root.__sadiq && root.__sadiq.state && root.__sadiq.state.settings;
+      if (st && st.name) out.name = String(st.name).trim();
+    } catch (e) {}
+    try {
+      var p = JSON.parse(localStorage.getItem("wanees_profile") || "{}") || {};
+      if (!out.name && p.name) out.name = String(p.name).trim();
+      var img = p.photo || p.avatar || p.img || p.picture || "";
+      if (img) out.img = String(img);
+    } catch (e2) {}
+    return out;
+  }
+
+  function nameOf(k) {
+    if (k === "p") { var n = appProfile().name; if (n) return n; }
+    return DEFAULT_NAMES[k];
+  }
+
+  function faceOf(k) {
+    if (k === "p") { var f = appProfile().img; if (f) return f; }
+    return DEFAULT_FACES[k];
+  }
 
   /* ==========================================================
      ٢) منطق اللعبة (من غير أي DOM — عشان يتجرّب لوحده)
@@ -291,6 +320,7 @@
     noiseOff: ["إلغاء الضوضاء: متوقف", "Noise suppression: off"],
     noiseHint: ["مُفعّل = استماع أدق في الزحمة (طلب إضافي لكل جملة). متوقف = استماع أسرع وأوفر.",
                 "On = steadier listening in noise (one extra request per sentence). Off = faster and cheaper."],
+    arFallback: ["معلش، مخدتش بالي. قول تاني؟", "Sorry, I missed that. Say it again?"],
     thinking: ["ونيس بيفكر…", "Wanees is thinking…"],
     heardNone: ["لم أسمعك. اقترب من الميكروفون وحاول مرة أخرى.", "I didn't catch that. Move closer to the mic and try again."],
     noMic: ["هذا المتصفح لا يدعم التسجيل.", "This browser can't record audio."],
@@ -645,10 +675,10 @@
     els.bubbleC = sec.querySelector("#ludoBubbleC");
     els.faceP = sec.querySelector("#ludoFaceP");
     els.faceC = sec.querySelector("#ludoFaceC");
-    els.reactRow = sec.querySelector("#ludoReactRow");
-    els.reactBtn = sec.querySelector("#ludoReactBtn");
     els.noiseBtn = sec.querySelector("#ludoNoiseBtn");
     els.noiseHint = sec.querySelector("#ludoNoiseHint");
+    els.reactBtn = sec.querySelector("#ludoReactBtn");
+    els.reactRow = sec.querySelector("#ludoReactRow");
     els.nameP = sec.querySelector("#ludoNameP");
     els.nameC = sec.querySelector("#ludoNameC");
     els.status = sec.querySelector("#ludoStatus");
@@ -694,8 +724,7 @@
     els.pipsC.innerHTML = pips;
 
     buildBoard();
-    if (els.faceP) els.faceP.src = FACES.p;
-    if (els.faceC) els.faceC.src = FACES.c;
+    paintProfiles();
     buildReactions();
 
     els.back.addEventListener("click", close);
@@ -763,8 +792,7 @@
     els.stickerTitle.textContent = T("stickers");
     if (els.qP) els.qP.textContent = lang === "en" ? "?" : "؟";
     if (els.qC) els.qC.textContent = lang === "en" ? "?" : "؟";
-    if (els.nameP) els.nameP.textContent = T("you");
-    if (els.nameC) els.nameC.textContent = T("cpu");
+    paintProfiles();
     if (S) {
       renderScores();
       if (!S.winner) setStatus(statusKey());
@@ -1061,13 +1089,10 @@
      ========================================================== */
 
   var TALK_SYS = [
-    "أنت ونيس، وبتلعب لودو دلوقتي مع صاحبك، وهو بيكلمك بصوته وأنت بترد عليه بصوتك.",
-    "اتكلم بالعامية المصرية زي شخصيتك العادية، وردودك قصيرة جدًا: سطر واحد، أقل من ٢٠ كلمة.",
-    "علّق على اللعبة بخفة: لما ياخد قطعة منك اشتكي بمزاح، ولما يقع في خطر نبهه بلطف.",
-    "ممنوع تقول إنك موديل أو ذكاء اصطناعي، وممنوع تشرح القواعد إلا لو سأل.",
-    "ممكن يكون فيه دوشة حواليه: ناس بتتكلم، تلفزيون، أو زحمة. أي كلام تسمعه من صدام اعتبره موجّه ليك ورد عليه، ومتسكتش ولا تفترض إنه بيكلم حد تاني.",
-    "لو الكلام مش واضح بسبب الدوشة، اسأله يكرر بهزار في سطر واحد.",
-    "لو سألك عن حاجة برّه اللعبة رد باختصار في سطر ورجّع الكلام للعبة."
+    "أنت ونيس، بتلعب لودو مع صاحبك وبتكلمه بصوتك.",
+    "اكتب بالعربية المصرية بالحروف العربية بس — ممنوع أي كلمة إنجليزية.",
+    "رد واحد قصير جدًا: سطر واحد أقل من ١٨ كلمة، من غير إيموجي ولا تعداد.",
+    "لو الكلام مش واضح من الدوشة، اطلب منه يكرر بهزار."
   ].join("\n");
 
   var NOISE_KEY = "wanees_ludo_noise";
@@ -1079,6 +1104,13 @@
   function paintNoise() {
     if (els.noiseBtn) els.noiseBtn.textContent = noiseOn() ? T("noiseOn") : T("noiseOff");
     if (els.noiseHint) els.noiseHint.textContent = T("noiseHint");
+  }
+
+  function paintProfiles() {
+    if (els.faceP) els.faceP.src = faceOf("p");
+    if (els.faceC) els.faceC.src = faceOf("c");
+    if (els.nameP) els.nameP.textContent = nameOf("p");
+    if (els.nameC) els.nameC.textContent = nameOf("c");
   }
 
   function toggleNoise() {
@@ -1103,12 +1135,13 @@
     });
   }
 
-  function showBubble(who, html) {
+  function showBubble(who, html, hold) {
     var b = who === "p" ? els.bubbleP : els.bubbleC;
     if (!b) return;
     b.innerHTML = html;
     b.classList.remove("hidden");
     clearTimeout(b._hide);
+    if (hold) return;
     b._hide = setTimeout(function () { b.classList.add("hidden"); }, who === "c" ? 4600 : 3400);
   }
 
@@ -1397,28 +1430,134 @@
 
   /* ---------- الرد ---------- */
 
+  var AR_RE = /[\u0600-\u06FF]/;
+  var SENT_END = ".!?؟۔\n";
+
+  function hasArabic(s) { return AR_RE.test(String(s || "")); }
+
+  /* بيشيل الجمل اللي ملهاش أي حرف عربي (زي المقدمة الإنجليزية) ويسيب العربي بس */
+  function arabicOnly(s) {
+    var t = String(s || "").replace(/[\u200e\u200f\u202a-\u202e]/g, " ").trim();
+    if (!hasArabic(t)) return "";
+    var out = [], cur = "", i, ch;
+    for (i = 0; i < t.length; i++) {
+      ch = t.charAt(i);
+      cur += ch;
+      if (SENT_END.indexOf(ch) >= 0) { if (cur.trim()) out.push(cur.trim()); cur = ""; }
+    }
+    if (cur.trim()) out.push(cur.trim());
+    var keep = [];
+    for (i = 0; i < out.length; i++) if (hasArabic(out[i])) keep.push(out[i]);
+    return keep.join(" ").replace(/[ \t]+/g, " ").trim();
+  }
+
+  /* أول جملة عربية كاملة في النص — عشان نبدأ الصوت بدري */
+  function firstArabicSentence(buf) {
+    var i, ch;
+    for (i = 0; i < buf.length; i++) {
+      ch = buf.charAt(i);
+      if (SENT_END.indexOf(ch) >= 0) {
+        var head = buf.slice(0, i + 1).trim();
+        if (head.length < 8) continue;
+        return { head: hasArabic(head) ? head : "", rest: buf.slice(i + 1) };
+      }
+    }
+    return null;
+  }
+
+  /* نطق مقطع واحد، ويرجّع وعد بيخلص لما الصوت يخلص */
+  function speakOnce(text) {
+    var tr = transport();
+    if (!tr || !tr.speak || !text) return Promise.resolve();
+    var st = (root.__sadiq && root.__sadiq.state && root.__sadiq.state.settings) || {};
+    var opts = {
+      voiceURI: st.voiceURI,
+      rate: 1,
+      lang: "ar-EG",
+      dialect: "eg",
+      gender: st.voiceGender === "f" ? "f" : "m",
+      onFallback: function () {}
+    };
+    return Promise.resolve()
+      .then(function () { return tr.speak(text, opts); })
+      .catch(function () {
+        try { if (tr.speakDevice) return tr.speakDevice(text, opts); } catch (e) {}
+        return null;
+      });
+  }
+
   function liveReply(text) {
     var tr = transport();
     if (!tr) { stopCall(); return; }
     setCallState("think");
+    showBubble("c", '<span class="ludo-typing">' + esc(T("thinking")) + "</span>", true);
     sayLine(T("youSaid") + text, true, "me");
+
     var msgs = [{ role: "system", content: TALK_SYS + "\n" + gameContext() }], i;
     for (i = 0; i < talk.hist.length; i++) msgs.push(talk.hist[i]);
     msgs.push({ role: "user", content: text });
 
-    tr.chat({ messages: msgs, maxTokens: 140, search: false }).then(function (raw) {
-      var reply = String(raw || "").trim();
-      if (!reply) { resumeListening(); return; }
-      talk.hist.push({ role: "user", content: text }, { role: "assistant", content: reply });
-      if (talk.hist.length > 8) talk.hist = talk.hist.slice(-8);
+    var streamed = "", early = "", earlyDone = false;
+    var chain = Promise.resolve();
+
+    function say(chunk) {
+      if (!chunk || !hasArabic(chunk)) return;
+      chain = chain.then(function () {
+        if (!call.on) return null;
+        return speakOnce(chunk);
+      });
+    }
+
+    function onDelta(delta, full) {
+      var t = (typeof full === "string" && full) ? full : String(delta || "");
+      if (!t) return;
+      streamed = t;
+      var vis = arabicOnly(t);
+      if (vis) showBubble("c", esc(vis) + '<i class="ludo-caret"></i>', true);
+      if (earlyDone) return;
+      var fs = firstArabicSentence(vis);
+      if (!fs) return;
+      earlyDone = true;
+      if (fs.head) { early = fs.head; say(fs.head); }
+    }
+
+    function finish(reply, earlyText) {
+      var clean = arabicOnly(reply);
+      if (!clean) clean = T("arFallback");
+      talk.hist.push({ role: "user", content: text }, { role: "assistant", content: clean });
+      if (talk.hist.length > 6) talk.hist = talk.hist.slice(-6);
+      var rest = clean;
+      if (earlyText) rest = clean.indexOf(earlyText) === 0 ? clean.slice(earlyText.length).trim() : "";
+      showBubble("c", esc(clean));
       setCallState("speak");
-      sayLine(T("waneesSaid") + reply, true, "them");
-      speakIt(reply, resumeListening);
-    }).catch(function (err) {
-      if (!call.on) return;
-      sayLine(err && err.status === 401 ? T("noSession") : T("netErr"), false);
-      setTimeout(resumeListening, 1300);
-    });
+      sayLine(T("speakingNow"), true, "them");
+      if (rest) say(rest);
+      return chain.then(function () { if (call.on) resumeListening(); });
+    }
+
+    /* لو الرد رجع إنجليزي بالكامل: محاولة تانية سريعة بحد صريح */
+    function retryArabic() {
+      var m2 = msgs.concat([{ role: "user", content: "ردك كان مش عربي. اكتب الرد بالعربية المصرية بالحروف العربية بس، سطر واحد قصير." }]);
+      return tr.chat({ messages: m2, maxTokens: 60, search: false }).then(function (r) {
+        return String(r || "");
+      }).catch(function () { return ""; });
+    }
+
+    return tr.chat({ messages: msgs, maxTokens: 90, search: false, onDelta: onDelta })
+      .then(function (raw) {
+        var reply = String(raw || streamed || "").trim();
+        if (arabicOnly(reply)) return finish(reply, early);
+        return retryArabic().then(function (r2) {
+          var ok = arabicOnly(String(r2 || ""));
+          return finish(ok || T("arFallback"), "");
+        });
+      })
+      .catch(function (err) {
+        if (!call.on) return;
+        showBubble("c", esc(err && err.status === 401 ? T("noSession") : T("netErr")));
+        sayLine(err && err.status === 401 ? T("noSession") : T("netErr"), false);
+        setTimeout(resumeListening, 1300);
+      });
   }
 
   function resumeListening() {
@@ -1430,29 +1569,8 @@
   }
 
   function speakIt(text, done) {
-    var tr = transport();
     var finish = function () { if (done) setTimeout(done, 240); };
-    if (!tr || !tr.speak) { finish(); return; }
-    var st = (root.__sadiq && root.__sadiq.state && root.__sadiq.state.settings) || {};
-    var opts = {
-      voiceURI: st.voiceURI,
-      rate: 0.95,
-      dialect: st.dialect,
-      gender: st.voiceGender === "f" ? "f" : "m",
-      onFallback: function () {}
-    };
-    try {
-      var p = tr.speak(text, opts);
-      if (p && p.then) {
-        p.then(finish, function () {
-          try { if (tr.speakDevice) tr.speakDevice(text, opts); } catch (e) {}
-          finish();
-        });
-      } else finish();
-    } catch (e) {
-      try { if (tr.speakDevice) tr.speakDevice(text, opts); } catch (e2) {}
-      finish();
-    }
+    speakOnce(text).then(finish, finish);
   }
 
   /* ==========================================================
