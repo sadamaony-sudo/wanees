@@ -385,7 +385,7 @@
     thinking: ["ونيس بيفكر…", "Wanees is thinking…"],
     heardNone: ["لم أسمعك. اقترب من الميكروفون وحاول مرة أخرى.", "I didn't catch that. Move closer to the mic and try again."],
     micDiagNone: ["لسه مفيش تسجيل.", "No recording yet."],
-    micDiagFmt: ["آخر تسجيل: {a} · {b} كيلو · {c} ث · مستوى {d}", "Last recording: {a} · {b} KB · {c}s · level {d}"],
+    micDiagFmt: ["آخر تسجيل: {a} · {b} كيلو · {c} ث · مستوى {d}\nأول بايتات: {e}", "Last recording: {a} · {b} KB · {c}s · level {d}\nfirst bytes: {e}"],
     noMic: ["هذا المتصفح لا يدعم التسجيل.", "This browser can't record audio."],
     micDenied: ["لم يُسمح باستخدام الميكروفون. اسمح به من إعدادات المتصفح.", "Microphone access was blocked. Allow it in the browser settings."],
     netErr: ["تعذّر الوصول الآن. تحقّق من الإنترنت وحاول مرة أخرى.", "Couldn't reach Wanees. Check your connection and try again."],
@@ -1680,11 +1680,10 @@
     call.state = "idle";
     try { srStop(); } catch (e) {}
     clearTimeout(call.timer);
-    try { if (call.rec && call.rec.state && call.rec.state !== "inactive") call.rec.stop(); } catch (e2) {}
-    try { if (call.stream) call.stream.getTracks().forEach(function (t) { t.stop(); }); } catch (e3) {}
+    try { teardownSegment(call.seg); } catch (e2) {}
+    call.seg = null;
     call.stream = null;
     call.analyser = null;
-    try { if (call.ctx) { call.ctx.close(); call.ctx = null; } } catch (e4) {}
     stopMyAudio();
     try { var tr = transport(); if (tr && tr.stopSpeaking) tr.stopSpeaking(); } catch (e5) {}
     paintCall();
@@ -1740,73 +1739,98 @@
 
   /* ---------- المسار البديل: تسجيل بالجملة + كشف سكوت ---------- */
 
+  /* كل تسجيل ليه جلسة لوحده (rec + chunks + stream) — ممنوع أي خلط بينهم */
+  var segSeq = 0;
+
+  function teardownSegment(s) {
+    if (!s) return;
+    try { if (s.rec) { s.rec.ondataavailable = null; s.rec.onstop = null; } } catch (e) {}
+    try { if (s.rec && s.rec.state && s.rec.state !== "inactive") s.rec.stop(); } catch (e2) {}
+    try { if (s.stream) s.stream.getTracks().forEach(function (t) { t.stop(); }); } catch (e3) {}
+    try { if (s.ctx && s.ctx.state !== "closed") s.ctx.close(); } catch (e4) {}
+    s.stream = null; s.ctx = null; s.analyser = null;
+  }
+
   function startSegment() {
     if (!call.on || call.state !== "listen") return;
+    teardownSegment(call.seg);
+    clearTimeout(call.timer);
+
+    var s = {
+      id: ++segSeq, chunks: [], rec: null, stream: null, ctx: null, analyser: null,
+      spoke: false, loud: 0, peak: 0, startedAt: Date.now(),
+      done: false, finished: false, mime: ""
+    };
+    call.seg = s;
+    call.spoke = false;
+    call.loud = 0;
+    call.peak = 0;
+    call.startedAt = s.startedAt;
+
     var audio = noiseOn()
       ? { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 }
       : true;
+
     navigator.mediaDevices.getUserMedia({ audio: audio }).then(function (stream) {
-      if (!call.on) {
+      if (!call.on || call.seg !== s) {
         try { stream.getTracks().forEach(function (t) { t.stop(); }); } catch (e) {}
         return;
       }
-      call.stream = stream;
-      call.chunks = [];
-      call.spoke = false;
-      call.loud = 0;
-      call.peak = 0;
-      call.startedAt = Date.now();
+      s.stream = stream;
       var mime = "";
       ["audio/webm;codecs=opus", "audio/webm", "audio/mp4"].forEach(function (m) {
         if (!mime && root.MediaRecorder.isTypeSupported && root.MediaRecorder.isTypeSupported(m)) mime = m;
       });
-      try { call.rec = new root.MediaRecorder(stream, mime ? { mimeType: mime } : undefined); }
-      catch (e) { call.rec = new root.MediaRecorder(stream); }
-      call.rec.ondataavailable = function (ev) {
-        if (ev.data && ev.data.size) call.chunks.push(ev.data);
+      s.mime = mime;
+      try { s.rec = new root.MediaRecorder(stream, mime ? { mimeType: mime } : undefined); }
+      catch (e) { s.rec = new root.MediaRecorder(stream); }
+      s.rec.ondataavailable = function (ev) {
+        if (ev.data && ev.data.size) s.chunks.push(ev.data);
       };
-      call.rec.onstop = function () { segmentDone(); };
-      /* أول ٢٠٠ مللي في أندرويد ساكتة */
-      setTimeout(function () { try { call.rec.start(400); } catch (e) {} }, 200);
-      listenLevel(stream);
+      s.rec.onstop = function () { finishSegment(s); };
+      try { s.rec.start(400); }
+      catch (e2) {
+        setTimeout(function () {
+          try { if (s.rec && s.rec.state === "inactive" && !s.done) s.rec.start(400); } catch (e3) {}
+        }, 220);
+      }
+      listenLevel(s);
     }).catch(function () {
       sayLine(T("micDenied"));
       stopCall();
     });
   }
 
-  function listenLevel(stream) {
+  function listenLevel(s) {
     try {
-      call.ctx = new (root.AudioContext || root.webkitAudioContext)();
-      var src = call.ctx.createMediaStreamSource(stream);
-      call.analyser = call.ctx.createAnalyser();
-      call.analyser.fftSize = 256;
-      src.connect(call.analyser);
-      var buf = new Uint8Array(call.analyser.fftSize);
+      s.ctx = new (root.AudioContext || root.webkitAudioContext)();
+      var src = s.ctx.createMediaStreamSource(s.stream);
+      s.analyser = s.ctx.createAnalyser();
+      s.analyser.fftSize = 256;
+      src.connect(s.analyser);
+      var buf = new Uint8Array(s.analyser.fftSize);
       var tick = function () {
-        if (!call.on || call.state !== "listen" || !call.analyser) return;
-        call.analyser.getByteTimeDomainData(buf);
+        if (!call.on || call.seg !== s || !s.analyser || s.done) return;
+        s.analyser.getByteTimeDomainData(buf);
         var sum = 0, i;
         for (i = 0; i < buf.length; i++) { var v = (buf[i] - 128) / 128; sum += v * v; }
         var rms = Math.sqrt(sum / buf.length);
         var now = Date.now();
         var thresh = noiseOn() ? 0.04 : 0.025;
-        call.peak = Math.max(call.peak || 0, rms);
-        if (els.mic) {
-          var lvl = Math.min(1, rms * 7);
-          els.mic.style.setProperty("--lvl", lvl.toFixed(2));
-        }
+        s.peak = Math.max(s.peak, rms);
+        call.peak = s.peak;
+        if (els.mic) els.mic.style.setProperty("--lvl", Math.min(1, rms * 7).toFixed(2));
         if (rms > thresh) {
-          call.loud = (call.loud || 0) + 1;
-          if (call.loud >= 1) { call.spoke = true; call.lastVoice = now; }
+          s.loud += 1;
+          if (s.loud >= 1) { s.spoke = true; call.spoke = true; s.lastVoice = now; call.lastVoice = now; }
         } else {
-          call.loud = 0;
+          s.loud = 0;
         }
-        var dur = now - call.startedAt;
+        var dur = now - s.startedAt;
         var gap = noiseOn() ? 1250 : 1100;
-        if (call.spoke && now - call.lastVoice > gap && dur > 900) { endSegment(); return; }
+        if (s.spoke && now - s.lastVoice > gap && dur > 900) { endSegment(); return; }
         if (dur > 15000) { endSegment(); return; }
-        if (!call.spoke && dur > 9000) { endSegment(); return; }
+        if (!s.spoke && dur > 9000) { endSegment(); return; }
         call.timer = setTimeout(tick, 90);
       };
       tick();
@@ -1816,65 +1840,105 @@
   }
 
   function endSegment() {
+    var s = call.seg;
+    if (!s || s.done) return;
+    s.done = true;
     clearTimeout(call.timer);
-    call.analyser = null;
-    try { if (call.ctx) { call.ctx.close(); call.ctx = null; } } catch (e) {}
-    try { call.rec.stop(); } catch (e2) { segmentDone(); }
+    s.analyser = null;
+    try { if (s.ctx && s.ctx.state !== "closed") s.ctx.close(); } catch (e) {}
+    s.ctx = null;
+    var stopped = false;
+    try {
+      if (s.rec && s.rec.state === "recording") {
+        try { s.rec.requestData(); } catch (e2) {}
+        s.rec.stop();
+        stopped = true;
+      }
+    } catch (e3) { stopped = false; }
+    /* شبكة أمان: لو onstop ماجاش لأي سبب */
+    setTimeout(function () { finishSegment(s); }, stopped ? 1500 : 0);
+    if (!stopped) finishSegment(s);
   }
 
-  function segmentDone() {
-    try { if (call.stream) call.stream.getTracks().forEach(function (t) { t.stop(); }); } catch (e) {}
-    call.stream = null;
-    var blob = null;
-    try { blob = new Blob(call.chunks, { type: (call.chunks[0] && call.chunks[0].type) || "audio/webm" }); } catch (e) {}
-    call.chunks = [];
-    if (!call.on) return;
-    var durMs = Date.now() - (call.startedAt || Date.now());
-    call.lastRec = {
-      mime: (blob && blob.type) || "",
-      size: blob ? blob.size : 0,
-      dur: durMs,
-      peak: Math.round((call.peak || 0) * 1000) / 1000,
-      spoke: !!call.spoke
-    };
-    paintMicDiag();
-    /* مش بنرمي التسجيل لمجرد إن حساسية الصوت ماحسّتش — بنبعته ونشوف */
-    if (!blob || blob.size < 900) { startSegment(); return; }
+  /* أول ١٢ بايت من الملف: webm سليم بيبدأ بـ1a45dfa3، و mp4 فيه ftyp */
+  function readHead(blob) {
+    return new Promise(function (resolve) {
+      if (!blob || !blob.size) { resolve({ hex: "", ok: false }); return; }
+      try {
+        var fr = new FileReader();
+        fr.onload = function () {
+          var b = new Uint8Array(fr.result), i, h = "";
+          for (i = 0; i < b.length; i++) h += (b[i] < 16 ? "0" : "") + b[i].toString(16);
+          resolve({ hex: h, ok: h.indexOf("1a45dfa3") === 0 || h.slice(8, 16) === "66747970" });
+        };
+        fr.onerror = function () { resolve({ hex: "", ok: false }); };
+        fr.readAsArrayBuffer(blob.slice(0, 12));
+      } catch (e) { resolve({ hex: "", ok: false }); }
+    });
+  }
 
-    var tr = transport();
-    if (!tr) { stopCall(); return; }
-    setCallState("think");
-    sayLine(T("thinking"), true);
-    var tTr = (root.performance && performance.now) ? performance.now() : Date.now();
-    tr.transcribe(blob).then(function (res) {
-      var tTrEnd = (root.performance && performance.now) ? performance.now() : Date.now();
-      speed.tr = tTrEnd - tTr;
-      speed.first = 0; speed.full = 0; speed.tts = 0;
-      var text = String((res && res.text) || "").trim();
-      if (!text) {
-        call.emptyTries = (call.emptyTries || 0) + 1;
-        if (call.emptyTries === 1) {
-          sayLine(T("heardNone"), false);
-          setTimeout(function () {
-            if (!call.on) return;
-            tr.transcribe(blob).then(function (r2) {
-              var t2 = String((r2 && r2.text) || "").trim();
-              if (t2) { call.emptyTries = 0; pushChat("p", t2); liveReply(t2); }
-              else { call.emptyTries = 2; afterEmpty(); }
-            }).catch(function () { afterEmpty(); });
-          }, 500);
+  function finishSegment(s) {
+    if (!s || s.finished) return;
+    s.finished = true;
+    try { if (s.stream) s.stream.getTracks().forEach(function (t) { t.stop(); }); } catch (e) {}
+    s.stream = null;
+
+    var type = (s.rec && s.rec.mimeType) || (s.chunks[0] && s.chunks[0].type) || "audio/webm";
+    var blob = null;
+    try { blob = new Blob(s.chunks, { type: type }); } catch (e2) {}
+    s.chunks = [];
+    if (call.seg !== s || !call.on) return;
+
+    var durMs = Date.now() - s.startedAt;
+    readHead(blob).then(function (head) {
+      call.lastRec = {
+        mime: (blob && blob.type) || "",
+        size: blob ? blob.size : 0,
+        dur: durMs,
+        peak: Math.round(s.peak * 1000) / 1000,
+        spoke: !!s.spoke,
+        head: head.hex,
+        ok: head.ok
+      };
+      paintMicDiag();
+
+      if (!blob || blob.size < 900 || !head.ok) { startSegment(); return; }
+
+      var tr = transport();
+      if (!tr) { stopCall(); return; }
+      setCallState("think");
+      sayLine(T("thinking"), true);
+      var tTr = (root.performance && performance.now) ? performance.now() : Date.now();
+      tr.transcribe(blob).then(function (res) {
+        var tTrEnd = (root.performance && performance.now) ? performance.now() : Date.now();
+        speed.tr = tTrEnd - tTr;
+        speed.first = 0; speed.full = 0; speed.tts = 0;
+        var text = String((res && res.text) || "").trim();
+        if (!text) {
+          call.emptyTries = (call.emptyTries || 0) + 1;
+          if (call.emptyTries === 1) {
+            sayLine(T("heardNone"), false);
+            setTimeout(function () {
+              if (!call.on) return;
+              tr.transcribe(blob).then(function (r2) {
+                var t2 = String((r2 && r2.text) || "").trim();
+                if (t2) { call.emptyTries = 0; pushChat("p", t2); liveReply(t2); }
+                else { call.emptyTries = 2; afterEmpty(); }
+              }).catch(function () { afterEmpty(); });
+            }, 500);
+            return;
+          }
+          afterEmpty();
           return;
         }
-        afterEmpty();
-        return;
-      }
-      call.emptyTries = 0;
-      pushChat("p", text);
-      liveReply(text);
-    }).catch(function (err) {
-      if (!call.on) return;
-      sayLine(err && err.status === 401 ? T("noSession") : T("netErr"), false);
-      setTimeout(resumeListening, 1300);
+        call.emptyTries = 0;
+        pushChat("p", text);
+        liveReply(text);
+      }).catch(function (err) {
+        if (!call.on) return;
+        sayLine(err && err.status === 401 ? T("noSession") : T("netErr"), false);
+        setTimeout(resumeListening, 1300);
+      });
     });
   }
 
@@ -2267,7 +2331,8 @@
       .replace("{a}", r.mime || "—")
       .replace("{b}", arDigits(String(Math.round((r.size || 0) / 1024))))
       .replace("{c}", arDigits((Math.round((r.dur || 0) / 100) / 10).toString()))
-      .replace("{d}", arDigits(String(r.peak || 0)));
+      .replace("{d}", arDigits(String(r.peak || 0)))
+      .replace("{e}", (r.head || "—") + (r.ok ? " ✓" : " ✗"));
   }
 
   function resumeListening() {
