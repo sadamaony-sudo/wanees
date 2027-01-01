@@ -67,9 +67,11 @@ a.ad-btn{display:block;text-align:center;text-decoration:none;box-sizing:border-
 .ad-ok{margin:6px 0 0;font-size:12.5px;color:var(--ok);min-height:1px}
 
 /* ---- تابات ---- */
-.ad-tabs{display:flex;gap:8px}
+/* ١٨٦: سطر تابات بيتزحلق — خمسة أقسام بأسماء طويلة على الموبايل */
+.ad-tabs{display:flex;gap:8px;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;padding-bottom:2px}
+.ad-tabs::-webkit-scrollbar{display:none}
 .ad-tab{
-  flex:1 1 0;padding:11px 10px;border-radius:14px;font-size:14px;font-weight:800;
+  flex:0 0 auto;white-space:nowrap;padding:11px 14px;border-radius:14px;font-size:14px;font-weight:800;
   background:rgba(255,255,255,.04);border:1px solid var(--line);color:var(--muted);
   font-family:inherit;cursor:pointer;position:relative;
 }
@@ -81,6 +83,9 @@ a.ad-btn{display:block;text-align:center;text-decoration:none;box-sizing:border-
 .ad-tab-n.hidden{display:none}
 .ad-pane{display:flex;flex-direction:column;gap:12px}
 .ad-pane.hidden{display:none}
+/* ١٨٦: أقسام فرعية جوه تاب المستخدمون */
+.ad-sub{display:flex;flex-direction:column;gap:12px}
+.ad-sub.hidden{display:none}
 
 /* ---- أرقام ---- */
 .ad-stats{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}

@@ -26,6 +26,11 @@
       resolve: "/api/admin/reports/:id/resolve",  /* POST → {ok} */
       appeals: "/api/admin/appeals",              /* GET ?status=open → {ok, appeals:[...]} */
       appealResolve: "/api/admin/appeals/:id/resolve", /* POST {action:"unban"|"reject"} */
+      /* ١٨٦: الاشتراكات والدفعات */
+      vipStats: "/api/admin/vip",                /* GET → عدادات active / expiring7 / expired */
+      payments: "/api/admin/payments",           /* GET ?status=&q=&limit=&offset= · POST {user_id|phone|email, amount, method, note, plan_days} */
+      paymentsCount: "/api/admin/payments/count",/* GET → {total, pending, confirmed_sum} */
+      payment: "/api/admin/payments/:id",        /* POST {status, note} */
       /* ١٤٣: صندوق الاقتراحات */
       suggestions: "/api/admin/suggestions",              /* GET ?status=&q=&limit=&offset= → {ok,count,total,counts,suggestions} */
       suggestionsCount: "/api/admin/suggestions/count",  /* GET → {ok,new,total} */
@@ -42,11 +47,20 @@
       pwChange: "/api/auth/admin/pw/change"    /* POST {current, password} + Bearer */
     },
     plans: { m: 30, q: 90, forever: -1, cancel: 0 },
+    /* ١٨٦: قيم الدفعات. لو السيرفر بيستنى أسماء تانية، التعديل هنا وبس. */
+    payMethods: [
+      { v: "cash", t: "كاش" },
+      { v: "vodafone_cash", t: "فودافون كاش" },
+      { v: "instapay", t: "إنستاباي" },
+      { v: "bank_transfer", t: "تحويل بنكي" },
+      { v: "card", t: "بطاقة" }
+    ],
+    payStatus: { pending: "pending", confirmed: "confirmed", rejected: "rejected" },
     sessionKey: "wanees_session",
     appPath: "./"
   };
 
-  var BUILD = "150";
+  var BUILD = "186";
   var users = [];            /* آخر قايمة اتجابت */
   var filter = "all";
   var query = "";
@@ -589,25 +603,45 @@
     loadUsers();
     loadReports();
     loadSuggestCount();
+    showTab("wa");
+    loadWaList();
   }
 
-  /* ---------- التابات ---------- */
+  /* ---------- التابات ----------
+     ١٨٦: خمسة أقسام: واتساب · الاقتراحات · المستخدمون · الاشتراكات · الإعدادات.
+     البلاغات والطعون بقوا جزء من «المستخدمون» (سيجمنت جوه التاب). */
+  var userSub = "accounts";
+
+  function setUserSub(sub) {
+    userSub = sub === "reports" || sub === "appeals" ? sub : "accounts";
+    var map = { accounts: "usubAccounts", reports: "usubReports", appeals: "usubAppeals" };
+    Object.keys(map).forEach(function (k) {
+      var el = $(map[k]);
+      if (el) el.classList.toggle("hidden", k !== userSub);
+    });
+    Array.prototype.forEach.call(document.querySelectorAll("#usersSeg .ad-seg-btn"), function (b) {
+      b.classList.toggle("on", (b.getAttribute("data-usub") || "accounts") === userSub);
+    });
+    if (userSub === "reports") loadReports();
+    if (userSub === "appeals") loadAppeals();
+  }
+
   function showTab(which) {
-    var acc = which === "accounts";
-    var rep = which === "reports";
-    var ape = which === "appeals";
-    var wa = which === "wa";
-    var sug = which === "suggest";
-    $("tabAccounts").classList.toggle("on", acc);
-    $("tabReports").classList.toggle("on", rep);
-    $("tabAppeals").classList.toggle("on", ape);
-    if ($("tabWa")) $("tabWa").classList.toggle("on", wa);
-    if ($("tabSuggest")) $("tabSuggest").classList.toggle("on", sug);
-    $("paneAccounts").classList.toggle("hidden", !acc);
-    $("paneReports").classList.toggle("hidden", !rep);
-    $("paneAppeals").classList.toggle("hidden", !ape);
-    if ($("paneWa")) $("paneWa").classList.toggle("hidden", !wa);
-    if ($("paneSuggest")) $("paneSuggest").classList.toggle("hidden", !sug);
+    /* توافق: أي نداء قديم بـaccounts/reports/appeals يروح للمستخدمون */
+    if (which === "accounts" || which === "reports" || which === "appeals") {
+      setUserSub(which);
+      which = "users";
+    }
+    var tabs = { tabWa: "wa", tabSuggest: "suggest", tabUsers: "users", tabVip: "vip", tabSettings: "settings" };
+    Object.keys(tabs).forEach(function (id) {
+      if ($(id)) $(id).classList.toggle("on", tabs[id] === which);
+    });
+    var panes = { paneWa: "wa", paneSuggest: "suggest", paneUsers: "users", paneVip: "vip", paneSettings: "settings" };
+    Object.keys(panes).forEach(function (id) {
+      if ($(id)) $(id).classList.toggle("hidden", panes[id] !== which);
+    });
+    if (which === "users") setUserSub(userSub);
+    if (which === "vip") { loadVip(); loadPayments(true); }
   }
 
   /* ---------- الأرقام ---------- */
@@ -684,7 +718,7 @@
         return null;
       });
     }
-    page().then(function () {
+    return page().then(function () {
       /* مفيش تكرار: آخر نسخة من نفس الحساب هي اللي تعد */
       var seen = {}, uniq = [];
       for (var i = 0; i < all.length; i++) {
@@ -695,11 +729,13 @@
       users = uniq;
       paintUsers();
       paintLinkCounts(lastCounts);
+      try { loadVip(); } catch (e3) {}
       var msg = $("adListMsg");
       if (msg) { msg.textContent = ""; msg.classList.add("hidden"); }
     }).catch(function (err) {
       box.innerHTML = '<p class="ad-note">' + esc(errText(err)) + "</p>";
       if (err && (err.status === 401 || err.status === 403)) showGate(errText(err));
+      try { loadVip(); } catch (e4) {}
       /* ١٤٨: الكروت ما تفضلش «—» لو القايمة نفسها فشلت — بتتحسب من اللي اتحمّل */
       try { paintLinkCounts(null); } catch (e2) {}
     });
@@ -790,6 +826,431 @@
     }).join("");
   }
 
+  /* ---------- الاشتراكات ----------
+     ١٨٦: قسم مستقل. المصدر GET /api/admin/vip (counts + vip[]) من السيرفر،
+     ولو مش متاح بنحسب من قايمة المستخدمين. التفعيل والتمديد والإلغاء من ورقة الـVIP. */
+  var vipFilter = "active";
+  var vipQuery = "";
+  var vipRows = [];
+  var vipCounts = null;
+
+  function bucketOf(v) {
+    var b = String((v && v.bucket) || "");
+    if (b === "active" || b === "expiring7" || b === "expired") return b;
+    var d = v ? v.days_left : null;
+    if (d == null) return (v && v.vip) ? "active" : "expired";
+    if (Number(d) < 0) return "expired";
+    return Number(d) <= 7 ? "expiring7" : "active";
+  }
+
+  function vipRowFromUser(u) {
+    if (!u.vip && !u.until) return null;
+    var now = Date.now();
+    var bucket = u.until ? (u.until <= now ? "expired" : ((u.until - now <= 7 * 86400000) ? "expiring7" : "active")) : "active";
+    return {
+      id: u.id, name: u.name, email: u.email, phone: u.phone,
+      expires_at: u.until || 0,
+      bucket: bucket,
+      days_left: u.until ? Math.ceil((u.until - now) / 86400000) : null,
+      plan: u.plan || ""
+    };
+  }
+
+  function paintVipCounts() {
+    var c = vipCounts;
+    if (!c) {
+      c = { active: 0, expiring7: 0, expired: 0 };
+      for (var i = 0; i < vipRows.length; i++) {
+        var b = bucketOf(vipRows[i]);
+        if (c[b] != null) c[b]++;
+      }
+    }
+    if ($("stVipActive")) $("stVipActive").textContent = num(c.active);
+    if ($("stVipSoon")) $("stVipSoon").textContent = num(c.expiring7);
+    if ($("stVipExpired")) $("stVipExpired").textContent = num(c.expired);
+    if ($("stVipAll")) {
+      $("stVipAll").textContent = num(Number(c.active || 0) + Number(c.expiring7 || 0) + Number(c.expired || 0));
+    }
+  }
+
+  function vipWhen(v) {
+    var b = bucketOf(v);
+    var d = v.days_left;
+    if (v.expires_at) {
+      if (b === "expired") return "انتهى " + timeText(v.expires_at);
+      if (d != null) return "باقي " + num(d) + " يوم · لحد " + timeText(v.expires_at);
+      return "لحد " + timeText(v.expires_at);
+    }
+    return b === "expired" ? "منتهي" : "بلا نهاية";
+  }
+
+  function paintVip() {
+    var box = $("vipList");
+    if (!box) return;
+    paintVipCounts();
+
+    var q = String(vipQuery || "").trim().toLowerCase();
+    var list = vipRows.filter(function (v) {
+      if (vipFilter !== "all" && bucketOf(v) !== vipFilter) return false;
+      if (!q) return true;
+      var hay = ((v.name || "") + " " + (v.email || "") + " " + (v.phone || "") + " " + (v.id || "")).toLowerCase();
+      return hay.indexOf(q) >= 0;
+    });
+    list.sort(function (a, b) { return (a.expires_at || 9e15) - (b.expires_at || 9e15); });
+
+    var c = $("vipCount");
+    if (c) {
+      c.textContent = (list.length === vipRows.length)
+        ? (num(vipRows.length) + " اشتراك")
+        : (num(list.length) + " من " + num(vipRows.length));
+    }
+    if (!list.length) {
+      box.innerHTML = '<p class="ad-note">مفيش اشتراكات في القسم ده.</p>';
+      return;
+    }
+    box.innerHTML = list.map(function (v) {
+      var b = bucketOf(v);
+      var badge = b === "expired" ? '<span class="ad-badge bad">منتهي</span>'
+        : (b === "expiring7" ? '<span class="ad-badge warn">قرب يخلص</span>' : '<span class="ad-badge on">نشط</span>');
+      return '<div class="ad-user" data-id="' + esc(v.id) + '">' +
+        '<div class="ad-user-top"><b>' + esc(v.name || "بدون اسم") + '</b><span class="ad-badges">' + badge + "</span></div>" +
+        '<div class="ad-acts">' +
+          '<button class="ad-btn gold small" data-vipact="vip" data-id="' + esc(v.id) + '" type="button">' +
+            (b === "expired" ? "جدّد" : "مدّد") + "</button>" +
+          (b === "expired" ? "" :
+            '<button class="ad-btn small" data-vipact="cancel" data-id="' + esc(v.id) + '" type="button">إلغاء</button>') +
+        "</div>" +
+        '<div class="ad-user-mail">' + esc(v.email || v.phone || v.id) + "</div>" +
+        '<div class="ad-meta">' +
+          "<span>الاشتراك: <i>" + esc(vipWhen(v)) + "</i></span>" +
+          "<span>آخر دخول: <i>" + esc(timeText((users.filter(function (x) { return x.id === v.id; })[0] || {}).lastSeen)) + "</i></span>" +
+        "</div>" +
+        "</div>";
+    }).join("");
+  }
+
+  function loadVip() {
+    return api(CFG.api.vipStats).then(function (j) {
+      var arr = (j && j.vip) || [];
+      vipRows = Array.isArray(arr) ? arr : [];
+      var c = (j && j.counts) || null;
+      vipCounts = c ? {
+        active: Number(c.active) || 0,
+        expiring7: Number(c.expiring7) || 0,
+        expired: Number(c.expired) || 0
+      } : null;
+      paintVip();
+    }).catch(function () {
+      vipRows = [];
+      for (var i = 0; i < users.length; i++) {
+        var row = vipRowFromUser(users[i]);
+        if (row) vipRows.push(row);
+      }
+      vipCounts = null;
+      paintVip();
+    });
+  }
+
+  function vipManualOpen() {
+    var box = $("vipManualQ");
+    var msg = $("vipManualMsg");
+    function say(t) {
+      if (!msg) return;
+      msg.textContent = t || "";
+      msg.classList.toggle("hidden", !t);
+    }
+    var q = box ? String(box.value || "").trim().toLowerCase() : "";
+    if (q.length < 3) { say("اكتب ٣ حروف على الأقل."); return; }
+    if (!users.length) { say("الحسابات لسه بتتحمّل، جرّب بعد لحظة."); return; }
+    var hits = users.filter(function (u) {
+      return String(u.email || "").toLowerCase() === q ||
+        String(u.phone || "") === q ||
+        String(u.code || "").toLowerCase() === q ||
+        String(u.id).toLowerCase() === q;
+    });
+    if (!hits.length) {
+      hits = users.filter(function (u) {
+        var hay = (u.name + " " + u.email + " " + (u.phone || "") + " " + (u.code || "") + " " + u.id).toLowerCase();
+        return hay.indexOf(q) >= 0;
+      });
+    }
+    if (!hits.length) { say("مفيش حساب بالبيانات دي."); return; }
+    say("");
+    if (box) box.value = "";
+    openVipSheet(hits[0], "vip");
+  }
+
+  function setVipFilter(f) {
+    vipFilter = f || "active";
+    Array.prototype.forEach.call(document.querySelectorAll("#vipFilters .ad-filter"), function (x) {
+      x.classList.toggle("on", (x.getAttribute("data-vipf") || "") === vipFilter);
+    });
+    paintVip();
+  }
+
+  function wireVip() {
+    if ($("vipFilters")) $("vipFilters").addEventListener("click", function (e) {
+      var b = e.target.closest ? e.target.closest(".ad-filter") : null;
+      if (b) setVipFilter(b.getAttribute("data-vipf"));
+    });
+    if ($("vipStats")) $("vipStats").addEventListener("click", function (e) {
+      var c = e.target.closest ? e.target.closest(".ad-stat[data-vipf]") : null;
+      if (c) setVipFilter(c.getAttribute("data-vipf"));
+    });
+    if ($("vipStats")) $("vipStats").addEventListener("keydown", function (e) {
+      if (e.key !== "Enter" && e.key !== " ") return;
+      var c = e.target.closest ? e.target.closest(".ad-stat[data-vipf]") : null;
+      if (!c) return;
+      e.preventDefault();
+      setVipFilter(c.getAttribute("data-vipf"));
+    });
+    if ($("vipFind")) $("vipFind").addEventListener("click", function () {
+      var b = $("vipQ");
+      vipQuery = b ? String(b.value || "") : "";
+      paintVip();
+    });
+    if ($("vipQ")) $("vipQ").addEventListener("keydown", function (e) {
+      if (e.key !== "Enter") return;
+      e.preventDefault();
+      vipQuery = String(this.value || "");
+      paintVip();
+    });
+    if ($("vipManualGo")) $("vipManualGo").addEventListener("click", vipManualOpen);
+    if ($("vipManualQ")) $("vipManualQ").addEventListener("keydown", function (e) {
+      if (e.key !== "Enter") return;
+      e.preventDefault();
+      vipManualOpen();
+    });
+    if ($("vipList")) $("vipList").addEventListener("click", function (e) {
+      var b = e.target.closest ? e.target.closest("[data-vipact]") : null;
+      if (!b) return;
+      var id = b.getAttribute("data-id");
+      var u = users.filter(function (x) { return x.id === id; })[0];
+      if (!u) return;
+      openVipSheet(u, b.getAttribute("data-vipact") === "cancel" ? "cancel" : "vip");
+    });
+  }
+
+  /* ---------- الدفعات ----------
+     ١٨٦: سجل الدفعات + تسجيل دفعة + تأكيد/رفض، بعقد السيرفر الحقيقي:
+     ts (مش created_at) · name · amount · currency · method · plan_days · status. */
+  var payStatus = "";
+  var payQuery = "";
+  var payOffset = 0;
+  var PAY_PAGE = 100;
+  var payRows = [];
+  var payTotal = 0;
+  var payPlanDays = 30;
+
+  function moneyText(v, cur) {
+    var n = Number(v);
+    if (!isFinite(n)) return "—";
+    var c = String(cur || "EGP").toUpperCase();
+    if (c === "EGP") return num(Math.round(n)) + " جنيه";
+    return num(Math.round(n)) + " " + c;
+  }
+
+  function paySay(elId, t) {
+    var el = $(elId);
+    if (!el) return;
+    el.textContent = t || "";
+    el.classList.toggle("hidden", !t);
+  }
+
+  function methodText(v) {
+    var k = String(v || "");
+    for (var i = 0; i < CFG.payMethods.length; i++) {
+      if (CFG.payMethods[i].v === k) return CFG.payMethods[i].t;
+    }
+    return k || "—";
+  }
+
+  function payStatusInfo(v) {
+    var k = String(v || "").toLowerCase();
+    if (k === "confirmed") return { t: "مؤكد", c: "on", raw: "confirmed" };
+    if (k === "rejected") return { t: "مرفوض", c: "bad", raw: "rejected" };
+    return { t: "معلّق", c: "warn", raw: "pending" };
+  }
+
+  function payName(p) {
+    return p.name || p.email || p.phone || p.user_id || "—";
+  }
+
+  function payErrText(err, fallback) {
+    var st = err && err.status;
+    var code = String((err && err.code) || "");
+    if (st === 404 || code === "user_not_found") return "مفيش حساب بالبيانات دي.";
+    if (code === "bad_amount") return "المبلغ غير صحيح.";
+    if (code === "bad_status") return "الحالة غير مقبولة. جرّب تاني.";
+    if (st === 403) return "غير مسموح.";
+    if (st === 401) return "الجلسة انتهت. سجّل الدخول من جديد.";
+    return fallback;
+  }
+
+  function paintPayments() {
+    var box = $("payList");
+    if (!box) return;
+    if (!payRows.length) {
+      box.innerHTML = '<p class="ad-note">مفيش دفعات في القسم ده.</p>';
+    } else {
+      box.innerHTML = payRows.map(function (p) {
+        var st = payStatusInfo(p.status);
+        var days = (p.plan_days != null ? Number(p.plan_days) : null);
+        var daysTxt = days ? (days >= 3650 ? "بلا نهاية" : (num(days) + " يوم")) : "—";
+        var acts = st.raw === "pending"
+          ? '<div class="ad-acts">' +
+              '<button class="ad-btn gold small" data-payact="confirm" data-id="' + esc(p.id) + '" type="button">تأكيد</button>' +
+              '<button class="ad-btn danger small" data-payact="reject" data-id="' + esc(p.id) + '" type="button">رفض</button>' +
+            "</div>"
+          : "";
+        return '<div class="ad-user" data-payid="' + esc(p.id) + '">' +
+          '<div class="ad-user-top"><b>' + esc(payName(p)) + "</b>" +
+            '<span class="ad-badges"><span class="ad-badge ' + st.c + '">' + st.t + "</span></span></div>" +
+          '<div class="ad-user-mail">' + esc(moneyText(p.amount, p.currency)) + " · " + esc(methodText(p.method)) +
+            " · " + esc(daysTxt) + " · " + esc(timeText(p.ts)) + "</div>" +
+          (p.note ? '<div class="ad-meta"><span>ملاحظة: <i>' + esc(p.note) + "</i></span></div>" : "") +
+          acts +
+          "</div>";
+      }).join("");
+    }
+    var c = $("payCount");
+    if (c) c.textContent = num(payRows.length) + (payTotal > payRows.length ? (" من " + num(payTotal)) : "") + " دفعة";
+    var more = $("payMore");
+    if (more) more.classList.toggle("hidden", !(payTotal > payRows.length));
+  }
+
+  function loadPayCount() {
+    api(CFG.api.paymentsCount).then(function (j) {
+      var el = $("paySum");
+      if (!el) return;
+      el.textContent = "الإجمالي " + num(j.total) + " · معلّق " + num(j.pending) +
+        " · محصّل " + moneyText(j.confirmed_sum);
+    }).catch(function () {});
+  }
+
+  function loadPayments(reset) {
+    if (reset) { payOffset = 0; payRows = []; }
+    var qs = ["limit=" + PAY_PAGE, "offset=" + payOffset];
+    if (payStatus) qs.push("status=" + encodeURIComponent(payStatus));
+    if (payQuery) qs.push("q=" + encodeURIComponent(payQuery));
+    paySay("payMsg", "");
+    return api(CFG.api.payments + "?" + qs.join("&")).then(function (j) {
+      var list = (j && (j.payments || j.items || j.rows || j.list)) || (Array.isArray(j) ? j : []);
+      payTotal = Number(j && (j.total != null ? j.total : j.count));
+      if (!isFinite(payTotal)) payTotal = list.length;
+      payRows = payRows.concat(list);
+      payOffset = payRows.length;
+      paintPayments();
+      loadPayCount();
+    }).catch(function (err) {
+      paySay("payMsg", payErrText(err, "تعذّر جلب الدفعات."));
+      if (err && (err.status === 401 || err.status === 403)) showGate(errText(err));
+      paintPayments();
+    });
+  }
+
+  function setPayFilter(f) {
+    payStatus = f || "";
+    Array.prototype.forEach.call(document.querySelectorAll("#payFilters .ad-filter"), function (x) {
+      x.classList.toggle("on", (x.getAttribute("data-payf") || "") === payStatus);
+    });
+    loadPayments(true);
+  }
+
+  function setPayStatus(id, status) {
+    api(CFG.api.payment.replace(":id", encodeURIComponent(id)), { status: status }).then(function () {
+      toast(status === CFG.payStatus.confirmed ? "تم تأكيد الدفعة وتفعيل الاشتراك." : "تم رفض الدفعة.");
+      loadPayments(true);
+      loadVip();
+      loadUsers();
+      loadStats();
+    }).catch(function (err) {
+      toast(payErrText(err, "لم يتم تحديث الدفعة."));
+    });
+  }
+
+  function paySave() {
+    var who = $("payWho") ? String($("payWho").value || "").trim() : "";
+    var amount = $("payAmount") ? String($("payAmount").value || "").trim() : "";
+    var method = $("payMethod") ? $("payMethod").value : "";
+    var note = $("payNote") ? String($("payNote").value || "").trim() : "";
+    var btn = $("paySave");
+    if (who.length < 3) { paySay("paySaveMsg", "اكتب حساب المستخدم أولًا."); return; }
+    var amt = Number(amount);
+    if (!isFinite(amt) || amt <= 0) { paySay("paySaveMsg", "اكتب مبلغًا صحيحًا."); return; }
+    var body = {
+      amount: amt,
+      method: method,
+      plan_days: payPlanDays,
+      days: payPlanDays,
+      plan: payPlanDays + "d",
+      currency: "EGP"
+    };
+    if (note) body.note = note;
+    if (who.indexOf("@") >= 0) body.email = who;
+    else if (/^[+0-9]+$/.test(who)) body.phone = who;
+    else body.user_id = who;
+    paySay("paySaveMsg", "");
+    if (btn) { btn.disabled = true; btn.textContent = "بنسجّل..."; }
+    api(CFG.api.payments, body).then(function () {
+      paySay("paySaveMsg", "تم تسجيل الدفعة وتفعيل الاشتراك.");
+      if ($("payWho")) $("payWho").value = "";
+      if ($("payAmount")) $("payAmount").value = "";
+      if ($("payNote")) $("payNote").value = "";
+      loadPayments(true);
+      loadVip();
+      loadUsers();
+      loadStats();
+    }).catch(function (err) {
+      paySay("paySaveMsg", payErrText(err, "لم يتم تسجيل الدفعة. حاول مرة أخرى."));
+    }).then(function () {
+      if (btn) { btn.disabled = false; btn.textContent = "سجّل الدفعة"; }
+    });
+  }
+
+  function fillPayMethods() {
+    var sel = $("payMethod");
+    if (!sel || sel.options.length) return;
+    sel.innerHTML = CFG.payMethods.map(function (m) {
+      return '<option value="' + esc(m.v) + '">' + esc(m.t) + "</option>";
+    }).join("");
+  }
+
+  function wirePayments() {
+    fillPayMethods();
+    if ($("payFilters")) $("payFilters").addEventListener("click", function (e) {
+      var b = e.target.closest ? e.target.closest(".ad-filter") : null;
+      if (b) setPayFilter(b.getAttribute("data-payf"));
+    });
+    if ($("payFind")) $("payFind").addEventListener("click", function () {
+      var b = $("payQ");
+      payQuery = b ? String(b.value || "") : "";
+      loadPayments(true);
+    });
+    if ($("payQ")) $("payQ").addEventListener("keydown", function (e) {
+      if (e.key !== "Enter") return;
+      e.preventDefault();
+      payQuery = String(this.value || "");
+      loadPayments(true);
+    });
+    if ($("payMore")) $("payMore").addEventListener("click", function () { loadPayments(false); });
+    if ($("payList")) $("payList").addEventListener("click", function (e) {
+      var b = e.target.closest ? e.target.closest("[data-payact]") : null;
+      if (!b) return;
+      var id = b.getAttribute("data-id");
+      setPayStatus(id, b.getAttribute("data-payact") === "reject" ? CFG.payStatus.rejected : CFG.payStatus.confirmed);
+    });
+    if ($("payPlan")) $("payPlan").addEventListener("click", function (e) {
+      var b = e.target.closest ? e.target.closest(".ad-dur") : null;
+      if (!b) return;
+      payPlanDays = Number(b.getAttribute("data-days")) || 30;
+      Array.prototype.forEach.call(document.querySelectorAll("#payPlan .ad-dur"), function (x) {
+        x.classList.toggle("on", x === b);
+      });
+    });
+    if ($("paySave")) $("paySave").addEventListener("click", paySave);
+  }
+
   /* ---------- ورقة الاشتراك ---------- */
   function openVipSheet(u, mode) {
     vipTarget = u;
@@ -827,6 +1288,7 @@
       toast(label);
       loadUsers();
       loadStats();
+      try { loadVip(); } catch (e5) {}
     }).catch(function (err) {
       toast(errText(err));
     }).then(function () { $("vipConfirm").disabled = false; });
@@ -1174,17 +1636,18 @@
     var parts = String(go || "").split(":");
     var where = parts[0];
     if (where === "appeals") {
-      showTab("appeals");
-      loadAppeals();
+      showTab("users");
+      setUserSub("appeals");
       return;
     }
     if (where === "reports") {
-      showTab("reports");
-      loadReports();
+      showTab("users");
+      setUserSub("reports");
       return;
     }
     /* users:<filter> */
-    showTab("accounts");
+    showTab("users");
+    setUserSub("accounts");
     setFilter(parts[1] || "all");
     var box = $("adUsers");
     if (box && box.scrollIntoView) { try { box.scrollIntoView({ behavior: "smooth", block: "start" }); } catch (e) { box.scrollIntoView(); } }
@@ -1236,9 +1699,18 @@
     /* ١٢٦: أزرار البصمة */
     if ($("adPasskey")) $("adPasskey").addEventListener("click", passkeyLogin);
     if ($("adPasskeyReg")) $("adPasskeyReg").addEventListener("click", passkeyRegister);
-    $("tabAccounts").addEventListener("click", function () { showTab("accounts"); });
-    $("tabReports").addEventListener("click", function () { showTab("reports"); loadReports(); });
-    $("tabAppeals").addEventListener("click", function () { showTab("appeals"); loadAppeals(); });
+    /* ١٨٦: خمسة تابات + سيجمنت «المستخدمون» */
+    if ($("tabWa")) $("tabWa").addEventListener("click", function () { showTab("wa"); loadWaList(); });
+    if ($("tabSuggest")) $("tabSuggest").addEventListener("click", function () { showTab("suggest"); loadSuggestions(); });
+    if ($("tabUsers")) $("tabUsers").addEventListener("click", function () { showTab("users"); });
+    if ($("tabVip")) $("tabVip").addEventListener("click", function () { showTab("vip"); });
+    if ($("tabSettings")) $("tabSettings").addEventListener("click", function () { showTab("settings"); });
+    if ($("usersSeg")) $("usersSeg").addEventListener("click", function (e) {
+      var b = e.target.closest ? e.target.closest(".ad-seg-btn") : null;
+      if (b) setUserSub(b.getAttribute("data-usub"));
+    });
+    wireVip();
+    wirePayments();
 
     /* ورقة الحظر */
     Array.prototype.forEach.call(document.querySelectorAll("#banDurs .ad-dur"), function (b) {
@@ -1822,9 +2294,7 @@
   }
 
   function wireWa() {
-    if (!$("tabWa")) return;
-    $("tabWa").addEventListener("click", function () { showTab("wa"); loadWaList(); });
-    if ($("tabSuggest")) $("tabSuggest").addEventListener("click", function () { showTab("suggest"); loadSuggestions(); });
+    if (!$("waSeg")) return;
     if ($("sugFilters")) $("sugFilters").addEventListener("click", function (e) {
       var b = e.target && e.target.closest ? e.target.closest("[data-sugf]") : null;
       if (!b) return;

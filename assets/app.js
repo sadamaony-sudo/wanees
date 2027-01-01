@@ -168,7 +168,7 @@
      ========================================================== */
 
   var APP_VERSION = "1.0";
-  var BUILD = 185;                    /* بيتزوّد مع كل زيب */
+  var BUILD = 186;                    /* بيتزوّد مع كل زيب */
 
   /* سجل التحديثات: الأحدث فوق. زوّد سطر واحد في الأول لكل تحديث. */
   /* سجل التحديثات: إدخال واحد نضيف — التطبيق لسه بيتعرض لأول مرة،
@@ -5847,6 +5847,8 @@
     m.classList.remove("hidden");
   }
 
+  var suggestCloseTimer = 0;
+
   function suggestSend() {
     var box = $("suggestText");
     var text = box ? String(box.value || "").trim() : "";
@@ -5871,6 +5873,15 @@
       if (res.ok) {
         if (box) box.value = "";
         suggestSay("وصل اقتراحك. شكرًا لك 🤍", true);
+        /* ١٨٦: رسالة الشكر تفضل ثانيتين وبعدها نقفل الشاشة ونرجع للإعدادات */
+        clearTimeout(suggestCloseTimer);
+        suggestCloseTimer = setTimeout(function () {
+          var m = $("suggestMsg");
+          if (m) { m.classList.add("hidden"); m.textContent = ""; }
+          var b2 = $("suggestText");
+          if (b2) b2.value = "";
+          closeSuggest();
+        }, 2000);
       } else if (res.status === 429) {
         suggestSay("أرسلت اقتراحات كثيرة في وقت قصير. حاول بعد قليل.", false);
       } else if (res.status === 400) {
