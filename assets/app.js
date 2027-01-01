@@ -168,7 +168,7 @@
      ========================================================== */
 
   var APP_VERSION = "1.0";
-  var BUILD = 191;                    /* بيتزوّد مع كل زيب */
+  var BUILD = 192;                    /* بيتزوّد مع كل زيب */
 
   /* سجل التحديثات: الأحدث فوق. زوّد سطر واحد في الأول لكل تحديث. */
   /* سجل التحديثات: إدخال واحد نضيف — التطبيق لسه بيتعرض لأول مرة،
@@ -2086,7 +2086,8 @@
       if (state.sending) showTyping(true);
     }, 1000);
 
-    var history = historyForModel(40);
+    /* ١٩٢: آخر ٨ رسائل بس — البرومبت لوحده ٢٧ ألف حرف، والتاريخ الطويل كان بيضخّم الطلب */
+    var history = historyForModel(8);
     /* البرومبت بييجي من السيرفر: بنستناه لحظة قصيرة (بحد أقصى ١.٥ ثانية) قبل أول رسالة،
        وبعد كده بقى محفوظ على الجهاز فمفيش أي انتظار */
     var promptReady = (window.WaneesServerPrompt && window.WaneesServerPrompt.ready) || Promise.resolve();
@@ -3697,7 +3698,7 @@
       if (upToTs && (m.ts || 0) > upToTs) return;
       out.push(m.apiText ? { role: m.role, text: m.apiText } : { role: m.role, text: m.text });
     });
-    return out.slice(-40);
+    return out.slice(-8);   /* ١٩٢: نفس حد المحادثة العادية */
   }
 
   var offlineHintShown = false;
