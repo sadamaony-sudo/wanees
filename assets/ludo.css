@@ -896,3 +896,36 @@
   background:#151524;
 }
 #ludoScreen .ludo-chat-slot .ludo-compose{margin-top:0}
+
+/* ---------- حلقة مستوى الصوت على المايك ---------- */
+#ludoScreen .ludo-mic{position:relative}
+#ludoScreen .ludo-mic.rec::after{
+  content:"";
+  position:absolute;
+  inset:-5px;
+  border-radius:50%;
+  border:2px solid rgba(240,196,110,.9);
+  transform:scale(calc(.62 + var(--lvl,0) * .85));
+  opacity:calc(.18 + var(--lvl,0) * .8);
+  pointer-events:none;
+  transition:transform .08s linear, opacity .08s linear;
+}
+
+/* ---------- آثار التفاعلات (بيضة/طماطم/قنبلة) ---------- */
+#ludoScreen .ludo-splat{
+  position:fixed;
+  border-radius:50%;
+  pointer-events:none;
+  z-index:80;
+  filter:blur(.5px);
+}
+#ludoScreen .ludo-spark{
+  position:fixed;
+  width:7px;
+  height:7px;
+  border-radius:50%;
+  background:rgba(255,255,255,.95);
+  box-shadow:0 0 6px rgba(255,220,150,.9);
+  pointer-events:none;
+  z-index:81;
+}

@@ -384,6 +384,8 @@
     pingErr: ["القياس فشل. اتأكد من الاتصال أو من تسجيل الدخول.", "Test failed. Check the connection or your sign-in."],
     thinking: ["ونيس بيفكر…", "Wanees is thinking…"],
     heardNone: ["لم أسمعك. اقترب من الميكروفون وحاول مرة أخرى.", "I didn't catch that. Move closer to the mic and try again."],
+    micDiagNone: ["لسه مفيش تسجيل.", "No recording yet."],
+    micDiagFmt: ["آخر تسجيل: {a} · {b} كيلو · {c} ث · مستوى {d}", "Last recording: {a} · {b} KB · {c}s · level {d}"],
     noMic: ["هذا المتصفح لا يدعم التسجيل.", "This browser can't record audio."],
     micDenied: ["لم يُسمح باستخدام الميكروفون. اسمح به من إعدادات المتصفح.", "Microphone access was blocked. Allow it in the browser settings."],
     netErr: ["تعذّر الوصول الآن. تحقّق من الإنترنت وحاول مرة أخرى.", "Couldn't reach Wanees. Check your connection and try again."],
@@ -695,6 +697,7 @@
           '<p class="ludo-sheet-sub" id="ludoSpeedTitle">سرعة آخر رد</p>' +
           '<p class="ludo-speed" id="ludoSpeed"></p>' +
           '<button class="ludo-sheet-btn" id="ludoPingBtn" type="button">قياس الصوت</button>' +
+          '<p class="ludo-speed" id="ludoMicDiag"></p>' +
           '<button class="ludo-sheet-btn" id="ludoAudioBtn2" type="button">مشاكل الصوت</button>' +
           '<button class="ludo-sheet-btn danger" id="ludoLogoutBtn" type="button">الخروج من الجيم</button>' +
           '<button class="ludo-sheet-btn ghost" id="ludoSheetClose" type="button">إغلاق</button>' +
@@ -763,6 +766,7 @@
     els.speed = sec.querySelector("#ludoSpeed");
     els.speedTitle = sec.querySelector("#ludoSpeedTitle");
     els.pingBtn = sec.querySelector("#ludoPingBtn");
+    els.micDiag = sec.querySelector("#ludoMicDiag");
     els.say = sec.querySelector("#ludoSay");
     els.panelP = sec.querySelector("#ludoPanelP");
     els.panelC = sec.querySelector("#ludoPanelC");
@@ -892,6 +896,7 @@
     renderChat();
     if (els.speedTitle) els.speedTitle.textContent = T("speedTitle");
     if (els.pingBtn) els.pingBtn.textContent = T("pingBtn");
+    paintMicDiag();
     if (els.textIn) els.textIn.setAttribute("placeholder", T("textPh"));
     if (els.sendBtn) els.sendBtn.setAttribute("aria-label", T("send"));
     els.audioBtn2.textContent = T("audioHelp");
@@ -1128,6 +1133,9 @@
       save();
       renderTokens();
       renderScores();
+
+      if (r.captured > 0 && player === HUMAN) cpuThrow("angry");
+      else if (r.finished && player !== HUMAN) cpuThrow("nice");
 
       if (S.winner) {
         busy = false;
@@ -1450,15 +1458,74 @@
     b._hide = setTimeout(function () { b.classList.add("hidden"); }, who === "c" ? 4600 : 3400);
   }
 
-  /* التفاعل بيطير من دماغ صدام لحد دماغ ونيس */
-  function throwReaction(emoji) {
-    if (!els.faceP || !els.faceC) return;
-    var from = els.faceP.getBoundingClientRect();
-    var to = els.faceC.getBoundingClientRect();
+  /* التفاعل بيطير من دماغ صدام لحد دماغ ونيس، وكل حاجة ليها أثرها */
+  var IMPACTS = {
+    "🥚": { splat: "rgba(247,222,120,.92)", size: 52, sparks: 7 },
+    "🍅": { splat: "rgba(198,40,40,.9)", size: 52, sparks: 8 },
+    "💣": { splat: "rgba(255,150,40,.9)", size: 62, sparks: 10, burst: true },
+    "🔨": { spin: -540, size: 42, sparks: 5 },
+    "🥾": { spin: 420, size: 42, sparks: 4 },
+    "🧦": { spin: 30, size: 38 },
+    "🌹": { size: 34 },
+    "❤️": { size: 34 }
+  };
+
+  function spawnSplat(x, y, color, size) {
+    var s = el("span", "ludo-splat");
+    s.style.left = x + "px";
+    s.style.top = y + "px";
+    s.style.width = size + "px";
+    s.style.height = size + "px";
+    s.style.background = "radial-gradient(circle at 45% 40%, " + color + ", rgba(0,0,0,0) 72%)";
+    els.sec.appendChild(s);
+    try {
+      s.animate([
+        { transform: "translate(-50%,-50%) scale(.2)", opacity: .95 },
+        { transform: "translate(-50%,-50%) scale(1.15)", opacity: .95, offset: .35 },
+        { transform: "translate(-50%,-50%) scale(1)", opacity: 0 }
+      ], { duration: 1300, easing: "ease-out" });
+    } catch (e) {}
+    setTimeout(function () { if (s.parentNode) s.parentNode.removeChild(s); }, 1350);
+  }
+
+  function spawnSparks(x, y, n) {
+    for (var i = 0; i < (n || 6); i++) {
+      (function (k) {
+        var sp = el("span", "ludo-spark");
+        sp.style.left = x + "px";
+        sp.style.top = y + "px";
+        els.sec.appendChild(sp);
+        var ang = (Math.PI * 2 * k) / (n || 6) + Math.random() * 0.6;
+        var dist = 26 + Math.random() * 30;
+        var ddx = Math.cos(ang) * dist, ddy = Math.sin(ang) * dist;
+        try {
+          sp.animate([
+            { transform: "translate(-50%,-50%) scale(1)", opacity: 1 },
+            { transform: "translate(calc(-50% + " + ddx + "px), calc(-50% + " + ddy + "px)) scale(.3)", opacity: 0 }
+          ], { duration: 520, easing: "ease-out" });
+        } catch (e) {}
+        setTimeout(function () { if (sp.parentNode) sp.parentNode.removeChild(sp); }, 560);
+      })(i);
+    }
+  }
+
+  function throwAt(fromWho, emoji) {
+    var fromEl = fromWho === "c" ? els.faceC : els.faceP;
+    var toEl = fromWho === "c" ? els.faceP : els.faceC;
+    if (!fromEl || !toEl) return;
+    var panelTo = fromWho === "c" ? els.panelP : els.panelC;
+
+    var from = fromEl.getBoundingClientRect();
+    var to = toEl.getBoundingClientRect();
     var sx = from.x + from.width / 2, sy = from.y + from.height / 2;
-    var dx = (to.x + to.width / 2) - sx, dy = (to.y + to.height / 2) - sy;
+    var tx = to.x + to.width / 2, ty = to.y + to.height / 2;
+    var dx = tx - sx, dy = ty - sy;
+    var cfg = IMPACTS[emoji] || {};
+    var spin = cfg.spin || 0;
+
     var fly = el("span", "ludo-fly");
     fly.textContent = emoji;
+    if (cfg.size) fly.style.fontSize = Math.max(26, Math.round(cfg.size * 0.9)) + "px";
     fly.style.left = sx + "px";
     fly.style.top = sy + "px";
     els.sec.appendChild(fly);
@@ -1466,33 +1533,66 @@
     var anim = null;
     try {
       anim = fly.animate([
-        { transform: "translate(-50%,-50%) scale(.5)", opacity: .3 },
-        { transform: "translate(calc(-50% + " + (dx * 0.55) + "px), calc(-50% + " + (dy * 0.55 - 70) + "px)) scale(1.5)", opacity: 1, offset: .55 },
-        { transform: "translate(calc(-50% + " + dx + "px), calc(-50% + " + dy + "px)) scale(.85)", opacity: 0 }
-      ], { duration: 850, easing: "cubic-bezier(.2,.75,.3,1)" });
+        { transform: "translate(-50%,-50%) scale(.45) rotate(0deg)", opacity: .35 },
+        { transform: "translate(calc(-50% + " + (dx * 0.55) + "px), calc(-50% + " + (dy * 0.55 - 95) + "px)) scale(1.55) rotate(" + (spin * 0.55) + "deg)", opacity: 1, offset: .55 },
+        { transform: "translate(calc(-50% + " + dx + "px), calc(-50% + " + dy + "px)) scale(1) rotate(" + spin + "deg)", opacity: 1 }
+      ], { duration: 780, easing: "cubic-bezier(.3,.7,.4,1)" });
     } catch (e) {}
 
     var fired = false;
     var done = function () {
       if (fired) return;
       fired = true;
-      if (fly.parentNode) fly.parentNode.removeChild(fly);
-      if (els.panelC) {
-        els.panelC.classList.remove("hit");
-        void els.panelC.offsetWidth;
-        els.panelC.classList.add("hit");
-        setTimeout(function () { if (els.panelC) els.panelC.classList.remove("hit"); }, 600);
+
+      if (cfg.splat) spawnSplat(tx, ty, cfg.splat, cfg.size || 48);
+      spawnSparks(tx, ty, cfg.sparks || 0);
+
+      if (panelTo) {
+        panelTo.classList.remove("hit");
+        void panelTo.offsetWidth;
+        panelTo.classList.add("hit");
+        setTimeout(function () { panelTo.classList.remove("hit"); }, 600);
       }
-      showBubble("c", '<span class="ludo-emoji">' + emoji + "</span>");
+
+      try {
+        fly.animate([
+          { transform: "translate(-50%,-50%) scale(1) rotate(" + spin + "deg)" },
+          { transform: "translate(-50%,-50%) scale(1.35) rotate(" + spin + "deg)", offset: .3 },
+          { transform: "translate(-50%,-50%) scale(.9) rotate(" + spin + "deg)", opacity: 0 }
+        ], { duration: 420, easing: "ease-out" });
+      } catch (e) {}
+      setTimeout(function () { if (fly.parentNode) fly.parentNode.removeChild(fly); }, 440);
+
+      /* الإيموجي بيظهر في فقاعة اللي اترمى عليه وبيختفي لوحده — مش بيغيّر حالته */
+      var bub = fromWho === "c" ? els.bubbleP : els.bubbleC;
+      if (bub) {
+        bub.innerHTML = '<span class="ludo-emoji">' + emoji + "</span>";
+        bub.classList.remove("hidden");
+        clearTimeout(bub._hide);
+        bub._hide = setTimeout(function () { bub.classList.add("hidden"); }, 1800);
+      }
     };
     if (anim && anim.onfinish) anim.onfinish = done;
-    setTimeout(done, 900);
+    setTimeout(done, 820);
+  }
 
-    setTimeout(function () {
-      if (!built) return;
-      var back = ["🌹", "😂", "👏", "😅", "❤️", "🔥"];
-      showBubble("c", '<span class="ludo-emoji">' + back[Math.floor(Math.random() * back.length)] + "</span>");
-    }, 3000);
+  function throwReaction(emoji) { throwAt("p", emoji); }
+
+  /* خطاف داخلي للتجربة (مش ظاهر في الواجهة) */
+  try { root.__ludoThrow = throwAt; } catch (e) {}
+
+  /* ونيس كمان بيرمي لما يتعصب */
+  var lastCThrow = 0;
+
+  function cpuThrow(kind) {
+    var now = Date.now();
+    if (now - lastCThrow < 12000) return;
+    lastCThrow = now;
+    var angry = ["🍅", "🥚", "🔨", "🥾", "🧦"];
+    var nice = ["🌹", "❤️", "👏"];
+    var list = kind === "nice" ? nice : angry;
+    var e = list[Math.floor(Math.random() * list.length)];
+    setTimeout(function () { if (built) throwAt("c", e); }, 450);
   }
 
   var talk = { hist: [], hideTimer: 0, lastAi: "" };
@@ -1654,6 +1754,7 @@
       call.chunks = [];
       call.spoke = false;
       call.loud = 0;
+      call.peak = 0;
       call.startedAt = Date.now();
       var mime = "";
       ["audio/webm;codecs=opus", "audio/webm", "audio/mp4"].forEach(function (m) {
@@ -1689,10 +1790,15 @@
         for (i = 0; i < buf.length; i++) { var v = (buf[i] - 128) / 128; sum += v * v; }
         var rms = Math.sqrt(sum / buf.length);
         var now = Date.now();
-        var thresh = noiseOn() ? 0.055 : 0.035;
+        var thresh = noiseOn() ? 0.04 : 0.025;
+        call.peak = Math.max(call.peak || 0, rms);
+        if (els.mic) {
+          var lvl = Math.min(1, rms * 7);
+          els.mic.style.setProperty("--lvl", lvl.toFixed(2));
+        }
         if (rms > thresh) {
           call.loud = (call.loud || 0) + 1;
-          if (call.loud >= 2) { call.spoke = true; call.lastVoice = now; }
+          if (call.loud >= 1) { call.spoke = true; call.lastVoice = now; }
         } else {
           call.loud = 0;
         }
@@ -1723,7 +1829,17 @@
     try { blob = new Blob(call.chunks, { type: (call.chunks[0] && call.chunks[0].type) || "audio/webm" }); } catch (e) {}
     call.chunks = [];
     if (!call.on) return;
-    if (!call.spoke || !blob || blob.size < (noiseOn() ? 2400 : 1200)) { startSegment(); return; }
+    var durMs = Date.now() - (call.startedAt || Date.now());
+    call.lastRec = {
+      mime: (blob && blob.type) || "",
+      size: blob ? blob.size : 0,
+      dur: durMs,
+      peak: Math.round((call.peak || 0) * 1000) / 1000,
+      spoke: !!call.spoke
+    };
+    paintMicDiag();
+    /* مش بنرمي التسجيل لمجرد إن حساسية الصوت ماحسّتش — بنبعته ونشوف */
+    if (!blob || blob.size < 900) { startSegment(); return; }
 
     var tr = transport();
     if (!tr) { stopCall(); return; }
@@ -1735,7 +1851,24 @@
       speed.tr = tTrEnd - tTr;
       speed.first = 0; speed.full = 0; speed.tts = 0;
       var text = String((res && res.text) || "").trim();
-      if (!text) { resumeListening(); return; }
+      if (!text) {
+        call.emptyTries = (call.emptyTries || 0) + 1;
+        if (call.emptyTries === 1) {
+          sayLine(T("heardNone"), false);
+          setTimeout(function () {
+            if (!call.on) return;
+            tr.transcribe(blob).then(function (r2) {
+              var t2 = String((r2 && r2.text) || "").trim();
+              if (t2) { call.emptyTries = 0; pushChat("p", t2); liveReply(t2); }
+              else { call.emptyTries = 2; afterEmpty(); }
+            }).catch(function () { afterEmpty(); });
+          }, 500);
+          return;
+        }
+        afterEmpty();
+        return;
+      }
+      call.emptyTries = 0;
       pushChat("p", text);
       liveReply(text);
     }).catch(function (err) {
@@ -2113,6 +2246,30 @@
       });
   }
 
+  /* لو السيرفر رجّع فاضي مرتين: نجرب تعرّف كلام المتصفح لو متاح */
+  function afterEmpty() {
+    if (!call.on) return;
+    if (!call.srPath && initSR()) {
+      call.srPath = true;
+      sayLine(T("heardNone"), false);
+      srStart();
+      return;
+    }
+    sayLine(T("heardNone"), false);
+    resumeListening();
+  }
+
+  function paintMicDiag() {
+    if (!els.micDiag) return;
+    var r = call.lastRec;
+    if (!r) { els.micDiag.textContent = T("micDiagNone"); return; }
+    els.micDiag.textContent = T("micDiagFmt")
+      .replace("{a}", r.mime || "—")
+      .replace("{b}", arDigits(String(Math.round((r.size || 0) / 1024))))
+      .replace("{c}", arDigits((Math.round((r.dur || 0) / 100) / 10).toString()))
+      .replace("{d}", arDigits(String(r.peak || 0)));
+  }
+
   function resumeListening() {
     if (!call.on) return;
     setCallState("listen");
@@ -2239,6 +2396,8 @@
         page: "ludo",
         version: String(appBuild()),
         speed: (speed.at ? { tr: speed.tr, first: speed.first, full: speed.full, firstAudio: speed.firstAudio, tts: speed.tts, deltas: speed.deltas } : null),
+        rec: call.lastRec || null,
+        emptyTries: call.emptyTries || 0,
         replyMode: replyMode()
       })
     }).then(function (r) {
@@ -2361,13 +2520,24 @@
         '<span class="ludo-entry-t">' + T("entry") + '</span>' +
       '</span>' +
       '<svg class="ic-fwd" viewBox="0 0 24 24" aria-hidden="true"><path d="m14 6-6 6 6 6"/></svg>';
-    btn.addEventListener("click", function (ev) {
-      try { ev.preventDefault(); ev.stopPropagation(); } catch (e) {}
+    var stop = function (ev) {
+      try { ev.preventDefault(); ev.stopPropagation(); ev.stopImmediatePropagation(); } catch (e) {}
+    };
+    var enter = function (ev) {
+      stop(ev);
       open();
       /* التطبيق ساعات بيعمل تنقل بعد الضغطة — بنتأكد إن الشاشة فاضلة مفتوحة */
       setTimeout(function () { if (!els.sec.classList.contains("open")) open(); }, 140);
       setTimeout(function () { if (!els.sec.classList.contains("open")) open(); }, 450);
-    }, true);
+      setTimeout(function () { if (!els.sec.classList.contains("open")) open(); }, 900);
+    };
+    /* بنمسك الحدث بدري (capture) عشان الصفحة الرئيسية ماتستقبلوش */
+    ["pointerdown", "pointerup", "touchend", "click"].forEach(function (t) {
+      btn.addEventListener(t, enter, true);
+    });
+    btn.addEventListener("keydown", function (ev) {
+      if (ev.key === "Enter" || ev.key === " ") { stop(ev); open(); }
+    });
     host.insertBefore(btn, anchor);
   }
 
