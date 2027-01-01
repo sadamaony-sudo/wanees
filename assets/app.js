@@ -168,7 +168,7 @@
      ========================================================== */
 
   var APP_VERSION = "1.0";
-  var BUILD = 194;                    /* بيتزوّد مع كل زيب */
+  var BUILD = 195;                    /* بيتزوّد مع كل زيب */
 
   /* سجل التحديثات: الأحدث فوق. زوّد سطر واحد في الأول لكل تحديث. */
   /* سجل التحديثات: إدخال واحد نضيف — التطبيق لسه بيتعرض لأول مرة،
@@ -10603,11 +10603,14 @@
     bindTheme();
     bindUI();
     bindHome();
-    /* ١٩٤: الرئيسية أول حاجة تبان لو فيه جلسة محفوظة — من غير ما نستنى الشبكة */
-    try {
-      var sessBoot = loadSession();
-      if (sessBoot && sessBoot.token) homeOpen();
-    } catch (eBoot) {}
+    /* ١٩٤: الرئيسية أول حاجة تبان — طالما التطبيق فتح ومفيش شاشة دخول.
+       (الضيف اللي مش داخل بحساب بيشوفها برضه.) */
+    setTimeout(function () {
+      try {
+        var a = $("authScreen");
+        if (a && !a.classList.contains("open")) homeOpen();
+      } catch (eBoot) {}
+    }, 80);
     bindStranger();
     bindProfileGate();
     bindSettings();
