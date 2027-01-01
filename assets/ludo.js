@@ -622,6 +622,12 @@
         t.style.setProperty("--tok", P[key].color);
         t.setAttribute("data-player", key);
         t.setAttribute("data-i", String(i));
+        (function (who, idx) {
+          t.addEventListener("click", function (ev) {
+            if (ev && ev.preventDefault) ev.preventDefault();
+            onTokenTap(who, idx);
+          });
+        })(key, i);
         tk.appendChild(t);
         tokenEls.push({ player: key, i: i, node: t });
       }
@@ -721,13 +727,8 @@
               '<span id="ludoScoreP">٠/٤</span>' +
             '</div>' +
             '<button class="ludo-dice" id="ludoDiceP" type="button">' +
-              '<svg class="ludo-ring" viewBox="0 0 100 100" aria-hidden="true">' +
-                '<circle class="ludo-ring-bg" cx="50" cy="50" r="46"/>' +
-                '<circle class="ludo-ring-fg" id="ludoRingP" cx="50" cy="50" r="46"/>' +
-              '</svg>' +
               cubeHTML("ludoCubeP") +
               '<span class="ludo-q" id="ludoQP">؟</span>' +
-              '<span class="ludo-count hidden" id="ludoCountP"></span>' +
             '</button>' +
           '</div>' +
           '<div class="ludo-bottom" id="ludoBottom">' +
@@ -877,9 +878,6 @@
     els.nameC = sec.querySelector("#ludoNameC");
     els.bodyEl = sec.querySelector(".ludo-body");
     els.status = sec.querySelector("#ludoStatus");
-    els.ringP = sec.querySelector("#ludoRingP");
-    els.ringWrap = sec.querySelector("#ludoDiceP .ludo-ring");
-    els.countP = sec.querySelector("#ludoCountP");
     els.hint = sec.querySelector("#ludoHint");
     els.scoreP = sec.querySelector("#ludoScoreP");
     els.scoreC = sec.querySelector("#ludoScoreC");
@@ -1068,6 +1066,7 @@
   /* زاوية دوران المكعب عشان الرقم يبان في الوش */
   var FACE_ROT = { 1: [0, 0], 2: [0, -90], 3: [0, 180], 4: [0, 90], 5: [-90, 0], 6: [90, 0] };
   var DIE_TILT_X = -11, DIE_TILT_Y = -13;
+  var lastRot = { p: [DIE_TILT_X, DIE_TILT_Y], c: [DIE_TILT_X, DIE_TILT_Y] };
 
   function cubeHTML(id) {
     var out = '<span class="ludo-die3d"><span class="ludo-cube" id="' + id + '">', i, j;
@@ -1093,7 +1092,15 @@
     var die = who === "p" ? els.diceP : els.diceC;
     if (!cube || !die) return;
     var rot = FACE_ROT[v] || [0, 0];
-    cube.style.transform = "rotateX(" + (DIE_TILT_X + rot[0]) + "deg) rotateY(" + (DIE_TILT_Y + rot[1]) + "deg)";
+    var tx = DIE_TILT_X + rot[0], ty = DIE_TILT_Y + rot[1];
+    var tf = "rotateX(" + tx + "deg) rotateY(" + ty + "deg)";
+    if (cube.style.transform !== tf) {
+      cube.style.transition = "none";
+      cube.style.transform = tf;
+      void cube.offsetWidth;
+      cube.style.transition = "";
+    }
+    lastRot[who] = [tx, ty];
     cube.setAttribute("data-v", String(v || 1));
     die.classList.toggle("empty", !v);
   }
@@ -1157,7 +1164,7 @@
     var mine = !S || S.turn === HUMAN;
     var live = !!(S && !S.winner);
     /* نرد صدام: هو اللي بيضغط عليه، وبيبقى شغال في دوره بس */
-    var on = !!(live && S.turn === HUMAN && !busy);
+    var on = !!(live && S.turn === HUMAN && !busy && !pending);
     els.diceP.classList.toggle("ready", on);
     els.diceP.disabled = !on;
     /* نرد ونيس: مبيتضغطش خالص، بينوّر بس وقت دوره */
@@ -1204,18 +1211,32 @@
     var die = who === "p" ? els.diceP : els.diceC;
     var cube = who === "p" ? els.cubeP : els.cubeC;
     if (!die) return Promise.resolve(1);
+    /* النتيجة بتتحدد قبل اللف، فالمكعب بيهبط على الوش الصح بدل ما ينط عليه في الآخر */
+    var v = 1 + Math.floor(Math.random() * 6);
+    var rot = FACE_ROT[v] || [0, 0];
+    var tx = DIE_TILT_X + rot[0], ty = DIE_TILT_Y + rot[1];
     die.classList.add("rolling");
     die.classList.remove("empty");
     if (cube) {
-      cube.classList.remove("tumbling");
-      void cube.offsetWidth;
-      cube.classList.add("tumbling");
+      var from = lastRot[who] || [DIE_TILT_X, DIE_TILT_Y];
+      var dx = 720 + ((((tx - from[0]) % 360) + 360) % 360);
+      var dy = 720 + ((((ty - from[1]) % 360) + 360) % 360);
+      var endX = from[0] + dx, endY = from[1] + dy;
+      cube.style.transition = "none";
+      cube.style.transform = "rotateX(" + endX + "deg) rotateY(" + endY + "deg)";
+      try {
+        if (cube.animate) {
+          cube.animate([
+            { transform: "rotateX(" + from[0] + "deg) rotateY(" + from[1] + "deg) scale(1)" },
+            { transform: "rotateX(" + (from[0] + dx * 0.55) + "deg) rotateY(" + (from[1] + dy * 0.55) + "deg) scale(1.07)", offset: 0.55 },
+            { transform: "rotateX(" + endX + "deg) rotateY(" + endY + "deg) scale(1)" }
+          ], { duration: 620, easing: "cubic-bezier(.35,.05,.4,1)" });
+        }
+      } catch (e) {}
     }
     return wait(620).then(function () {
       if (stale(g)) return 0;
       die.classList.remove("rolling");
-      if (cube) cube.classList.remove("tumbling");
-      var v = 1 + Math.floor(Math.random() * 6);
       renderDiceFor(who, v);
       lastRoll[who] = v;
       return v;
@@ -1243,57 +1264,8 @@
     return chain.then(function () { if (!stale(g)) delete anim[key]; });
   }
 
-  /* لو صدام ساب دوره ١٠ ثواني، اللعبة بتلعب مكانه */
-  var TURN_SECONDS = 15;
-  /* صفارة آخر ٣ ثواني (من غير أي ملف صوت) */
-  var actx = null;
-  function beep(freq, dur, vol) {
-    try {
-      var AC = root.AudioContext || root.webkitAudioContext;
-      if (!AC) return;
-      if (!actx) actx = new AC();
-      if (actx.state === "suspended" && actx.resume) actx.resume();
-      var o = actx.createOscillator(), g = actx.createGain();
-      o.type = "triangle";
-      o.frequency.value = freq || 880;
-      o.connect(g); g.connect(actx.destination);
-      var t0 = actx.currentTime;
-      g.gain.setValueAtTime(0.0001, t0);
-      g.gain.exponentialRampToValueAtTime(vol || 0.16, t0 + 0.015);
-      g.gain.exponentialRampToValueAtTime(0.0001, t0 + (dur || 0.13));
-      o.start(t0);
-      o.stop(t0 + (dur || 0.13) + 0.03);
-    } catch (e) {}
-  }
-  function beepTick() {
-    /* مبنصفّرش وقت ما المايك بيسجل عشان الصفارة متدخلش التسجيل */
-    if (call && call.on && call.state === "listen") return;
-    beep(900, 0.12, 0.16);
-  }
-  /* عداد الدور: قوس بيتناقص حوالين النرد، ولما يخلص النرد بيترمي لوحده */
-  var idle = { t: 0, left: 0, beeped: 0 };
   /* آخر سطر شرح للحركة التلقائية: بيفضل ظاهر شوية بدل ما يتغيّر فورًا */
   var note = null;
-
-  function clearIdle() {
-    if (idle.t) { clearInterval(idle.t); idle.t = 0; }
-    idle.left = 0;
-    paintRing();
-  }
-
-  /* القوس بيتناقص مع الوقت، والرقم في نص الدايرة */
-  function paintRing() {
-    if (!els.ringP || !els.countP) return;
-    var on = !!(idle.t && idle.left > 0);
-    if (els.ringWrap) els.ringWrap.classList.toggle("on", on);
-    els.countP.classList.toggle("hidden", !on);
-    if (els.diceP) els.diceP.classList.toggle("counting", on);
-    if (!on) return;
-    var frac = Math.max(0, Math.min(1, idle.left / TURN_SECONDS));
-    var C = 289.03;                       /* محيط دايرة نصف قطرها ٤٦ */
-    els.ringP.style.strokeDashoffset = String(C * (1 - frac));
-    els.countP.textContent = arDigits(String(Math.max(1, Math.ceil(idle.left))));
-  }
 
   function noteMove(key) {
     note = { key: key, at: Date.now() };
@@ -1312,46 +1284,15 @@
         if (stale(g)) return;
         if (S && !S.winner && S.turn === HUMAN && !busy && !pending) {
           if (els.status) els.status.textContent = "";
-          startIdle();
         }
       }, 1300);
       return;
     }
     if (els.status) els.status.textContent = "";
-    startIdle();
   }
 
-  function startIdle() {
-    clearIdle();
-    if (!built || !S || S.winner || S.turn !== HUMAN || busy) return;
-    idle.left = TURN_SECONDS;
-    idle.beeped = 0;
-    paintRing();
-    idle.t = setInterval(function () {
-      idle.left -= 0.1;
-      if (idle.left <= 0) { clearIdle(); autoPlayHuman(); return; }
-      var sec = Math.ceil(idle.left);
-      if (sec <= 3 && sec !== idle.beeped) { idle.beeped = sec; beepTick(); }
-      paintRing();
-    }, 100);
-  }
-
-  function autoPlayHuman() {
-    if (!S || S.winner || S.turn !== HUMAN || busy) return;
-    if (pending && pending.length) {
-      var mv = pickMove(S, HUMAN, S.dice, pending) || pending[0];
-      pending = null;
-      clearMovable();
-      busy = true;
-      paintDiceState();
-      doMove(mv, S.dice);
-      return;
-    }
-    humanRoll();
-  }
 
   function humanRoll() {
-    clearIdle();
     if (busy || !S || S.winner || S.turn !== HUMAN || pending) return;
     var g = gen;
     busy = true;
@@ -1370,19 +1311,40 @@
         });
       }
 
-      /* مفيش سؤال خالص: بنختار الحركة بنفسنا وننفّذها فورًا.
-         الاختيار اليدوي باقي اختياري بس من زرار «تغيير الحركة». */
-      var mv = autoPick(S, HUMAN, v, moves);
+      /* حركة واحدة بس؟ مفيش اختيار أصلًا — بننفّذها.
+         أكتر من واحدة؟ بننوّر القطع ونستنى لمسته، من غير أي وقت. */
+      if (moves.length === 1) {
+        noteMove(noteKeyFor(S, HUMAN, moves[0]));
+        return wait(260).then(function () {
+          if (stale(g)) return;
+          return doMove(moves[0], v);
+        });
+      }
       pending = moves;
       paintMovable(moves);
-      noteMove(noteKeyFor(S, HUMAN, mv));
-      return wait(420).then(function () {
-        if (stale(g)) return;
-        pending = null;
-        clearMovable();
-        return doMove(mv, v);
-      });
+      busy = false;            /* مستنيين لمسة — النرد مقفول بسبب pending مش busy */
+      paintDiceState();
+      setStatus("choose");
+      return;
     });
+  }
+
+  /* اللاعب بيختار قطعته بنفسه */
+  function onTokenTap(who, idx) {
+    if (!S || S.winner || who !== HUMAN || S.turn !== HUMAN) return;
+    if (busy || !pending || !pending.length) return;
+    var mv = null, k;
+    for (k = 0; k < pending.length; k++) {
+      if (pending[k].i === idx) { mv = pending[k]; break; }
+    }
+    if (!mv) return;
+    var v = S.dice;
+    pending = null;
+    clearMovable();
+    busy = true;
+    paintDiceState();
+    noteMove(noteKeyFor(S, HUMAN, mv));
+    doMove(mv, v);
   }
 
   function doMove(mv, roll) {
@@ -1396,11 +1358,7 @@
       renderTokens();
       renderScores();
 
-      if (r.captured > 0 && player === HUMAN) cpuThrow("angry");
-      else if (r.finished && player !== HUMAN) cpuThrow("nice");
-
       if (S.winner) {
-        clearIdle();
         busy = false;
         paintDiceState();
         paintOver();
@@ -2011,28 +1969,39 @@
     var from = fromEl.getBoundingClientRect();
     var to = toEl.getBoundingClientRect();
     var sx = from.x + from.width / 2, sy = from.y + from.height / 2;
-    /* بنستهدف الدماغ: أعلى صورة اللي اترمى عليه */
-    var tx = to.x + to.width / 2, ty = to.y + to.height * 0.34;
+    /* التفاعل بيتقذف لنص البورد — مكان مكشوف، مش فوق دماغ حد */
+    var board = els.board ? els.board.getBoundingClientRect() : to;
+    var tx = board.x + board.width / 2;
+    var ty = board.y + board.height / 2;
     var dx = tx - sx, dy = ty - sy;
     var cfg = IMPACTS[id] || {};
     var spin = cfg.spin || 0;
 
-    var fly = el("span", "ludo-fly");
+    var fly = el("span", "ludo-3d");
     fly.innerHTML = prop.svg;
-    var fs = Math.max(26, Math.round((cfg.size || 38) * 0.92));
+    var fs = Math.max(40, Math.round((cfg.size || 38) * 1.18));
     fly.style.width = fs + "px";
     fly.style.height = fs + "px";
     fly.style.left = sx + "px";
     fly.style.top = sy + "px";
     els.sec.appendChild(fly);
 
+    var at = function (x, y, s, rot) {
+      return "translate(calc(-50% + " + x + "px), calc(-50% + " + y + "px)) scale(" + s + ") rotate(" + rot + "deg)";
+    };
     var anim = null;
     try {
+      /* بيطلع من عند صاحبه، بيطير قوس، بيهبط بترتدّة صغيرة، بيقعد، وبعدها بيروح بنعومة */
       anim = fly.animate([
-        { transform: "translate(-50%,-50%) scale(.45) rotate(0deg)", opacity: .35 },
-        { transform: "translate(calc(-50% + " + (dx * 0.55) + "px), calc(-50% + " + (dy * 0.55 - 95) + "px)) scale(1.55) rotate(" + (spin * 0.55) + "deg)", opacity: 1, offset: .55 },
-        { transform: "translate(calc(-50% + " + dx + "px), calc(-50% + " + dy + "px)) scale(1) rotate(" + spin + "deg)", opacity: 1 }
-      ], { duration: 780, easing: "cubic-bezier(.3,.7,.4,1)" });
+        { transform: at(0, 0, .2, -22), opacity: 0 },
+        { transform: at(dx * .16, dy * .16 - 26, 1.12, 6), opacity: 1, offset: .18 },
+        { transform: at(dx * .62, dy * .62 - 78, 1.22, spin * .6), opacity: 1, offset: .46 },
+        { transform: at(dx, dy, 1.06, spin), opacity: 1, offset: .66 },
+        { transform: at(dx, dy - 6, 1.14, spin), opacity: 1, offset: .72 },
+        { transform: at(dx, dy, 1, spin), opacity: 1, offset: .78 },
+        { transform: at(dx, dy, 1, spin), opacity: 1, offset: .9 },
+        { transform: at(dx, dy - 34, .78, spin), opacity: 0 }
+      ], { duration: 2500, easing: "cubic-bezier(.32,.72,.36,1)", fill: "forwards" });
     } catch (e) {}
 
     var fired = false;
@@ -2062,26 +2031,12 @@
       /* الأثر بيفضل مرسوم على دماغه لحد ما يتغيّر */
       setWear(targetWho, id);
     };
-    if (anim && anim.onfinish) anim.onfinish = done;
-    setTimeout(done, 820);
+    setTimeout(done, 1650);
+    setTimeout(function () { if (fly.parentNode) fly.parentNode.removeChild(fly); }, 2560);
   }
 
   function throwReaction(id) { throwAt("p", id); }
 
-
-  /* ونيس كمان بيرمي لما يتعصب */
-  var lastCThrow = 0;
-
-  function cpuThrow(kind) {
-    var now = Date.now();
-    if (now - lastCThrow < 12000) return;
-    lastCThrow = now;
-    var angry = ["tomato", "egg", "shoe"];
-    var nice = ["rose", "heart"];
-    var list = kind === "nice" ? nice : angry;
-    var e = list[Math.floor(Math.random() * list.length)];
-    setTimeout(function () { if (built) throwAt("c", e); }, 450);
-  }
 
   var talk = { hist: [], hideTimer: 0, lastAi: "" };
   var call = {
@@ -3205,7 +3160,6 @@
 
   function startNew() {
     gen++;                 /* كل كول باك قديم بقى ميت — ميقدرش يكتب في اللعبة الجديدة */
-    clearIdle();
     note = null;
     S = newState();
     pending = null;
@@ -3254,8 +3208,18 @@
   function open() {
     build();
     refreshTexts();
-    if (!S) S = load() || newState();
-    if (!S) S = newState();
+    /* كل دخول جديد للقسم بيبدأ لعبة جديدة — لكن النداء المتكرر وانت جوّه ميعملش ريست */
+    var entering = !els.sec.classList.contains("open");
+    if (entering) {
+      gen++;
+      S = newState();
+      pending = null;
+      busy = false;
+      anim = {};
+      lastRoll = { p: 0, c: 0 };
+    } else if (!S) {
+      S = newState();
+    }
     if (S.winner) {
       renderTokens();
       renderScores();
@@ -3273,12 +3237,10 @@
     els.sec.setAttribute("aria-hidden", "false");
     fitBoard();
     setTimeout(fitBoard, 60);
-    if (S && !S.winner && S.turn === HUMAN) startIdle();
   }
 
   function close() {
     if (!built) return;
-    clearIdle();
     if (els.reactRow) els.reactRow.classList.add("hidden");
     try { stopMyAudio(); } catch (e0) {}
     try { if (call.on) stopCall(); } catch (e) {}

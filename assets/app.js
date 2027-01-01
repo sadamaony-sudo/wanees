@@ -7521,11 +7521,9 @@
     var lk = $("strangerLinkPanel");
     var bn = $("strangerBannedPanel");
     var wn = $("strangerWarnPanel");
-    var ag = $("strangerAgePanel");
-    var yg = $("strangerYoungPanel");
+    var ab = $("strangerAgeBlockPanel");
     if (wn) wn.classList.toggle("hidden", kind !== "warn");
-    if (ag) ag.classList.toggle("hidden", kind !== "age");
-    if (yg) yg.classList.toggle("hidden", kind !== "young");
+    if (ab) ab.classList.toggle("hidden", kind !== "ageblock");
     if (bn) bn.classList.toggle("hidden", kind !== "banned");
     if (w) w.classList.toggle("hidden", kind !== "wait");
     if (iv) iv.classList.toggle("hidden", kind !== "invite");
@@ -7536,7 +7534,7 @@
     if (lk) lk.classList.toggle("hidden", kind !== "link");
     /* «غريب آخر» مالوش لازمة وانت لسه مربطتش */
     var nx = $("strangerNext");
-    if (nx) nx.classList.toggle("hidden", kind === "link" || kind === "warn" || kind === "age" || kind === "young");
+    if (nx) nx.classList.toggle("hidden", kind === "link" || kind === "warn" || kind === "ageblock");
   }
 
   function inviteExpired() {
@@ -8177,7 +8175,7 @@
   }
 
   /* ===== ١٩٣: تحذير قبل أول دخول + بوابة السن =====
-     السيرفر بيقول need_age / too_young، والتطبيق بيعرض الخانة ويبعت السن
+     السيرفر بيقول stranger_age_required، والتطبيق بيعرض خانة تاريخ الميلاد ويبعته
      وبعدها بيكمّل الاتصال. الفحص قبل الاتصال عشان الرسالة تبان من الأول. */
   var STRANGER_WARN_KEY = "wanees.stranger.warned";
 
@@ -8210,64 +8208,201 @@
   }
 
   /* رد السيرفر ممكن يجي بأكتر من شكل — بنقرا كل الاحتمالات */
+  /* رد السيرفر بيتقري من code الأول (عقد v263)، وبعدين من الحقول القديمة.
+     القيم: ok / ask / retry / blocked / "" (مش عارف). */
   function entryVerdict(res) {
     var j = (res && res.data) || {};
-    var marks = [j.error, j.code, j.reason, j.status, j.state, j.result];
-    for (var i = 0; i < marks.length; i++) {
-      var v = String(marks[i] || "").toLowerCase();
-      if (v === "need_age") return "need_age";
-      if (v === "too_young" || v === "under_16") return "too_young";
+    var code = String(j.code || j.error || j.reason || "").toLowerCase();
+    if (code === "ok") return "ok";
+    if (code === "stranger_age_required" || code === "need_age") return "ask";
+    if (code === "stranger_age_blocked" || code === "age_blocked" || code === "blocked") return "blocked";
+    if (code === "stranger_age_retry") return "retry";
+    if (code === "too_young" || code === "under_16") {
+      return (j.can_retry === false || j.tries_left === 0 || j.attempts_left === 0) ? "blocked" : "retry";
     }
-    if (j.need_age === true || j.needAge === true) return "need_age";
-    if (j.too_young === true || j.under_16 === true || j.underAge === true) return "too_young";
+    if (j.stranger_blocked === true || j.blocked === true || j.age_blocked === true) return "blocked";
+    if (j.need_birth_date === true || j.need_age === true) return "ask";
+    if (j.can_stranger === true) return "ok";
+    if (j.tries_left === 0 || j.attempts_left === 0) return "blocked";
     return "";
   }
 
   function strangerEntryCheck() {
     return strangerApi("GET", "/api/stranger/entry").then(function (res) {
       if (res.status === 401) return "auth";
-      return entryVerdict(res);
-    }).catch(function () { return ""; });   /* الشبكة وقعت: بنكمّل زي الأول */
+      var v = entryVerdict(res);
+      if (v) return v;
+      return res.ok ? "ok" : "";            /* ok = السيرفر رد وقال مسموح */
+    }).catch(function () { return ""; });   /* "" = السيرفر مش عارف أو الشبكة وقعت */
   }
 
-  function strangerAgeShow(msg) {
-    if (!strangerOpen) return;
-    var e = $("strangerAgeErr");
-    if (e) { e.textContent = msg || ""; e.classList.toggle("hidden", !msg); }
-    strangerState("waiting");
-    strangerPanels("age");
-    var inp = $("strangerAgeInput");
-    if (inp) setTimeout(function () { try { inp.focus(); } catch (er) {} }, 120);
+  /* ==========================================================
+     تاريخ الميلاد — جزء من الحساب
+     ----------------------------------------------------------
+     مفيش سؤال تاريخ جوه «غريب» خلاص. التاريخ بيتسأل مرة واحدة بعد
+     الدخول (أو أول فتح لحساب قديم مالوش تاريخ)، وبيتحفظ على الحساب:
+       POST /api/stranger/birthdate {birth_date}
+         → stranger_age_ok | stranger_age_retry | stranger_age_blocked
+       GET  /api/stranger/entry
+         → ok | stranger_age_required | stranger_age_retry | stranger_age_blocked
+     تحت ١٦: الحساب بيدخل عادي، و«غريب» بس هو اللي بيتقفل.
+     مفيش محاولة تصحيح: التاريخ جزء من الحساب، والأدمن هو اللي يمسحه.
+     ========================================================== */
+  var AGE_KEY = "wanees.stranger.age";
+  var AGE_MIN = 16;
+
+  function ageUid() {
+    try {
+      var s = T.getSession && T.getSession();
+      var u = (s && (s.user || s.profile)) || {};
+      return String(u.id || u.uid || u.email || u.phone || "");
+    } catch (e) { return ""; }
   }
 
-  function strangerYoungShow() {
+  function ageLoad() {
+    var raw = null;
+    try { raw = JSON.parse(window.localStorage.getItem(AGE_KEY) || "null"); } catch (e) { raw = null; }
+    var uid = ageUid();
+    var empty = { uid: uid, birth: "", allowed: false, blocked: false };
+    if (!raw || typeof raw !== "object") return empty;
+    if (raw.uid && uid && raw.uid !== uid) return empty;   /* حساب تاني على نفس الجهاز */
+    return {
+      uid: uid,
+      birth: String(raw.birth || ""),
+      allowed: raw.allowed === true,
+      blocked: raw.blocked === true
+    };
+  }
+
+  function ageSave(next) {
+    var v = {
+      uid: ageUid(),
+      birth: String((next && next.birth) || ""),
+      allowed: !!(next && next.allowed),
+      blocked: !!(next && next.blocked),
+      at: Date.now()
+    };
+    try { window.localStorage.setItem(AGE_KEY, JSON.stringify(v)); } catch (e) {}
+    return v;
+  }
+
+  /* التاريخ بييجي YYYY-MM-DD من input[type=date]، أو DD/MM/YYYY لو اتكتب بإيد */
+  function ageParse(raw) {
+    var s = String(raw || "").trim();
+    if (!s) return null;
+    var y, m, d;
+    var iso = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
+    var dmy = s.match(/^(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{4})$/);
+    if (iso) { y = +iso[1]; m = +iso[2]; d = +iso[3]; }
+    else if (dmy) { d = +dmy[1]; m = +dmy[2]; y = +dmy[3]; }
+    else return null;
+    if (!(y > 1900) || m < 1 || m > 12 || d < 1 || d > 31) return null;
+    var dt = new Date(Date.UTC(y, m - 1, d));
+    if (dt.getUTCFullYear() !== y || dt.getUTCMonth() !== m - 1 || dt.getUTCDate() !== d) return null;
+    return { y: y, m: m, d: d, iso: y + "-" + ("0" + m).slice(-2) + "-" + ("0" + d).slice(-2) };
+  }
+
+  function ageYears(birth) {
+    var b = ageParse(birth);
+    if (!b) return -1;
+    var now = new Date();
+    var y = now.getFullYear(), m = now.getMonth() + 1, d = now.getDate();
+    var age = y - b.y;
+    if (m < b.m || (m === b.m && d < b.d)) age -= 1;
+    return age;
+  }
+
+  /* ---------- شاشة تاريخ الميلاد (إلزامية بعد الدخول) ---------- */
+  function birthGateErr(msg) {
+    var e = $("birthGateErr");
+    if (e) e.textContent = msg || "";
+  }
+
+  function birthGateShow() {
+    var s = $("birthScreen");
+    if (!s) return;
+    try { homeClose(); } catch (e) {}
+    birthGateErr("");
+    var inp = $("birthGateInput");
+    if (inp) { try { inp.max = new Date().toISOString().slice(0, 10); } catch (e2) {} }
+    s.classList.add("open");
+    s.setAttribute("aria-hidden", "false");
+  }
+
+  function birthGateClose() {
+    var s = $("birthScreen");
+    if (s) { s.classList.remove("open"); s.setAttribute("aria-hidden", "true"); }
+    birthGateErr("");
+  }
+
+  function birthGateDone(birth, allowed, blocked) {
+    ageSave({ birth: birth, allowed: allowed, blocked: blocked });
+    birthGateClose();
+    try { homeOpen(); } catch (e) {}
+  }
+
+  function birthGateSubmit() {
+    var inp = $("birthGateInput");
+    var b = ageParse(inp && inp.value);
+    if (!b) { birthGateErr("مطلوب"); return; }                 /* فاضي أو ناقص */
+    var yrs = ageYears(b.iso);
+    if (yrs < 0) { birthGateErr("تاريخ الميلاد لا يكون في المستقبل."); return; }
+    if (yrs > 110) { birthGateErr("تأكد من سنة الميلاد."); return; }
+    var btn = $("birthGateOk");
+    if (btn) { btn.disabled = true; btn.textContent = "لحظة..."; }
+    var restore = function () { if (btn) { btn.disabled = false; btn.textContent = "متابعة"; } };
+    birthGateErr("");
+    strangerApi("POST", "/api/stranger/birthdate", { birth_date: b.iso }).then(function (res) {
+      restore();
+      var v = entryVerdict(res);
+      var code = String((res.data && (res.data.code || res.data.error)) || "").toLowerCase();
+      if (v === "ok") { birthGateDone(b.iso, true, false); return; }
+      /* تحت ١٦: الحساب بيدخل، و«غريب» بس هو اللي بيتقفل */
+      if (v === "blocked" || v === "retry") { birthGateDone(b.iso, false, true); return; }
+      if (res.status === 400 || code === "bad_birth_date") { birthGateErr("اكتب تاريخ ميلاد صحيح."); return; }
+      birthGateDone(b.iso, yrs >= AGE_MIN, yrs < AGE_MIN);     /* السيرفر مش عارف: القاعدة المحلية */
+    }).catch(function () {
+      restore();
+      birthGateDone(b.iso, yrs >= AGE_MIN, yrs < AGE_MIN);
+    });
+  }
+
+  /* «غريب» مقفول على الحساب: الشاشة اللي بتقول إن باقي التطبيق شغال */
+  function strangerAgeBlockShow() {
     if (!strangerOpen) return;
     try { window.WaneesStranger.stop(); } catch (e) {}
     strangerState("waiting");
-    strangerPanels("young");
+    strangerPanels("ageblock");
   }
 
-  function strangerAgeSubmit() {
-    var inp = $("strangerAgeInput");
-    var v = parseInt((inp && inp.value) || "", 10);
-    if (!isFinite(v) || v < 5 || v > 100) { strangerAgeShow("اكتب سنك بالأرقام."); return; }
-    var btn = $("strangerAgeOk");
-    if (btn) { btn.disabled = true; btn.textContent = "لحظة..."; }
-    var restore = function () { if (btn) { btn.disabled = false; btn.textContent = "متابعة"; } };
-    strangerApi("POST", "/api/profile/age", { age: v }).then(function (res) {
-      if (entryVerdict(res) === "too_young") { restore(); strangerYoungShow(); return; }
-      if (!res.ok && res.status !== 409) {
-        restore();
-        strangerAgeShow(String((res.data && (res.data.message || res.data.error)) || "لم نستطع حفظ السن الآن. حاول مرة أخرى."));
+  /* بيتنادى بعد أي دخول وعند فتح التطبيق: بيوقف أي حساب مالوش تاريخ */
+  function birthGateMaybe() {
+    var sess = T.getSession && T.getSession();
+    if (!sess || !sess.token) return;
+    strangerEntryCheck().then(function (v) {
+      var st = ageLoad();
+      if (v === "ask") {
+        if (st.birth) {
+          /* محلي معاه تاريخ والسيرفر لسه مش حافظه: بنبعته بدل ما نسأل تاني */
+          strangerApi("POST", "/api/stranger/birthdate", { birth_date: st.birth }).then(function (res) {
+            var w = entryVerdict(res);
+            if (w === "ok") { ageSave({ birth: st.birth, allowed: true, blocked: false }); birthGateClose(); return; }
+            if (w === "blocked" || w === "retry") { ageSave({ birth: st.birth, allowed: false, blocked: true }); birthGateClose(); return; }
+            birthGateShow();
+          }).catch(function () { birthGateClose(); });
+          return;
+        }
+        birthGateShow();
         return;
       }
-      restore();
-      if (inp) inp.value = "";
-      openStranger();            /* يعيد الفحص ويبدأ الاتصال */
-    }).catch(function () {
-      restore();
-      strangerAgeShow("لم نستطع الوصول للسيرفر. حاول مرة أخرى.");
-    });
+      if (v === "ok") {
+        if (st.blocked || !st.allowed) ageSave({ birth: st.birth, allowed: true, blocked: false });
+        return;
+      }
+      if (v === "blocked" || v === "retry") {
+        ageSave({ birth: st.birth, allowed: false, blocked: true });
+      }
+    }).catch(function () {});
   }
 
   function openStranger() {
@@ -8329,10 +8464,17 @@
     scr.classList.add("open");
     scr.setAttribute("aria-hidden", "false");
     strangerEntryCheck().then(function (verdict) {
-      if (verdict === "need_age") { strangerAgeShow(""); return; }
-      if (verdict === "too_young") { strangerYoungShow(); return; }
       if (verdict === "auth") { closeStranger(); sessionLost(AUTH_EXPIRED_MSG); return; }
       if (!strangerOpen) return;
+      /* التاريخ بقى على الحساب: «غريب» بيفتح على طول، والمقفول بس هو اللي بيشوف الشاشة */
+      if (verdict === "retry" || verdict === "blocked") { strangerAgeBlockShow(); return; }
+      if (verdict === "ok") {
+        var stP = ageLoad();
+        if (stP.blocked || !stP.allowed) ageSave({ birth: stP.birth, allowed: true, blocked: false });
+      } else if (ageLoad().blocked) {          /* السيرفر مش عارف + محلي مقفول */
+        strangerAgeBlockShow();
+        return;
+      }
     S.start({
       invite: pendingInviteCode || "",
       vip: function () { try { return vipActive(); } catch (e) { return false; } },
@@ -8390,13 +8532,12 @@
           sessionLost("انتهى وقت الجلسة. سجّل الدخول مرة أخرى للعودة إلى «غريب».");
         }
       },
-      /* ١٩٣: السيرفر قفل بـneed_age / under_16 */
-      needAge: function () { strangerAgeShow(""); },
-      underAge: strangerYoungShow,
+      /* السيرفر قفل بـneed_age / under_16 */
+      needAge: function () { birthGateMaybe(); },
+      underAge: strangerAgeBlockShow,
       ageOrLink: function () {
         strangerEntryCheck().then(function (v) {
-          if (v === "need_age") strangerAgeShow("");
-          else if (v === "too_young") strangerYoungShow();
+          if (v === "retry" || v === "blocked" || ageLoad().blocked) strangerAgeBlockShow();
           else strangerLinkRequired();
         });
       }
@@ -9548,15 +9689,13 @@
     if (wok) wok.addEventListener("click", strangerWarnOk);
     var wbk = $("strangerWarnBack");
     if (wbk) wbk.addEventListener("click", closeStranger);
-    var aok = $("strangerAgeOk");
-    if (aok) aok.addEventListener("click", strangerAgeSubmit);
-    var abk = $("strangerAgeBack");
-    if (abk) abk.addEventListener("click", closeStranger);
-    var ybk = $("strangerYoungBack");
-    if (ybk) ybk.addEventListener("click", closeStranger);
-    var ain = $("strangerAgeInput");
-    if (ain) ain.addEventListener("keydown", function (e) {
-      if (e.key === "Enter") { e.preventDefault(); strangerAgeSubmit(); }
+    var blk = $("strangerAgeBlockBack");
+    if (blk) blk.addEventListener("click", closeStranger);
+    var bgOk = $("birthGateOk");
+    if (bgOk) bgOk.addEventListener("click", birthGateSubmit);
+    var bgIn = $("birthGateInput");
+    if (bgIn) bgIn.addEventListener("keydown", function (e) {
+      if (e.key === "Enter") { e.preventDefault(); birthGateSubmit(); }
     });
     var rc = $("reportCancel");
     if (rc) rc.addEventListener("click", closeReport);
@@ -10573,6 +10712,7 @@
       return;
     }
     hideAuth();
+    try { birthGateMaybe(); } catch (eBG) {}
     state.settings.onboarded = true;
     saveSettings();
     $("guestNudge").classList.add("hidden");
@@ -10816,6 +10956,7 @@
         var a = $("authScreen");
         if (a && !a.classList.contains("open")) homeOpen();
       } catch (eBoot) {}
+      try { birthGateMaybe(); } catch (eBG) {}
     }, 80);
     bindStranger();
     bindProfileGate();

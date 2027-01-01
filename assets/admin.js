@@ -22,6 +22,7 @@
       vip: "/api/admin/users/:id/vip",           /* POST {days} → 30 / 90 / 0 إلغاء / -1 بلا نهاية */
       ban: "/api/admin/users/:id/ban",           /* POST من غير body */
       unban: "/api/admin/users/:id/unban",       /* POST من غير body */
+      ageUnlock: "/api/admin/stranger/unlock",   /* POST {user_id, clear_birth_date} — يفتح «غريب» لحساب واحد */
       reports: "/api/admin/reports",             /* GET ?status= → {ok, reports:[...]} */
       resolve: "/api/admin/reports/:id/resolve",  /* POST → {ok} */
       appeals: "/api/admin/appeals",              /* GET ?status=open → {ok, appeals:[...]} */
@@ -586,6 +587,7 @@
       bannedUntil: ts(u.banned_until),
       bannedAt: ts(u.banned_at),
       appealPending: !!u.appeal_pending,
+      ageBlocked: !!(u.age_blocked === true || u.ageBlocked === true || u.stranger_blocked === true || u.strangerBlocked === true),
       chatUsed: (u.chat_used == null ? null : Number(u.chat_used))
     };
   }
@@ -809,6 +811,7 @@
     box.innerHTML = list.map(function (u) {
       var badges = "";
       if (u.banned) badges += '<span class="ad-badge bad">محظور</span>';
+      if (u.ageBlocked || u.strangerBlocked) badges += '<span class="ad-badge warn">موقوف من «غريب»</span>';
       if (u.appealPending) badges += '<span class="ad-badge warn">لديه طعن</span>';
       if (u.provider === "phone") badges += '<span class="ad-badge on">رقم</span>';
       else if (u.provider === "google") badges += '<span class="ad-badge">جوجل</span>';
@@ -827,6 +830,7 @@
           (u.vip ? '<button class="ad-btn small" data-act="vipcancel" type="button">إلغاء VIP</button>' : "") +
           '<button class="ad-btn small ' + (u.banned ?"" :"danger") + '" data-act="ban" type="button">' +
             (u.banned ? "فك الحظر" : "حظر") + "</button>" +
+          '<button class="ad-btn small" data-act="ageunlock" type="button">فتح «غريب»</button>' +
         "</div>" +
         '<div class="ad-user-mail">' + esc(u.email || u.code || u.id || "—") + "</div>" +
         '<div class="ad-meta">' +
@@ -1452,6 +1456,19 @@
         try { var p2 = loadStats(); if (p2 && p2.catch) p2.catch(function () {}); } catch (e) { /* ignore */ }
         return bannedNow ? "تم فك الحظر." : "تم الحظر.";
       });
+    } else if (act === "ageunlock") {
+      path = CFG.api.ageUnlock;
+      body = { user_id: id, clear_birth_date: true };
+      return api(path, body, "POST").then(function () {
+        try {
+          for (var j = 0; j < users.length; j++) {
+            if (users[j] && users[j].id === id) { users[j].ageBlocked = false; users[j].strangerBlocked = false; }
+          }
+          paintUsers();
+        } catch (e) { /* ignore */ }
+        try { var p5 = loadUsers(); if (p5 && p5.catch) p5.catch(function () {}); } catch (e) { /* ignore */ }
+        return "تم فتح «غريب» لهذا الحساب.";
+      });
     } else {
       var days = act === "forever" ? CFG.plans.forever : CFG.plans.m;
       path = CFG.api.vip.replace(":id", encodeURIComponent(id));
@@ -1833,6 +1850,10 @@
         var u = users.filter(function (x) { return x.id === id; })[0] || { id: id };
         openBanSheet(u);
         return;
+      }
+      if (act === "ageunlock") {
+        var ua = users.filter(function (x) { return x.id === id; })[0] || { id: id };
+        if (!window.confirm("فتح «غريب» لـ" + (ua.name || ua.email || id) + "؟ القرار نهائي لهذا الحساب حتى تغيّره.")) return;
       }
       if (act === "vip" || act === "vipcancel") {
         var uv = users.filter(function (x) { return x.id === id; })[0] || { id: id };
