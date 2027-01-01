@@ -46,7 +46,7 @@
     appPath: "./"
   };
 
-  var BUILD = "149";
+  var BUILD = "150";
   var users = [];            /* آخر قايمة اتجابت */
   var filter = "all";
   var query = "";
@@ -1425,6 +1425,7 @@
   var waThreads = [];
   var waOpen = null;
   var waVipDays = 30;
+  var waReplyTo = null;   /* الرسالة اللي بترد عليها (١٦٩) */
 
   function setWaCounts(c) {
     c = c || {};
@@ -1507,17 +1508,150 @@
       (t ? ' \u00b7 <span style="opacity:.8">' + esc(t) + "</span>" : "") + "</div>";
   }
 
-  function waMsgBubble(m) {
+  /* ١٦٩: معرّف الرسالة الواحدة — بنجرب الأسماء الشائعة بالترتيب */
+  function waMsgId(m) {
+    if (!m) return "";
+    var c = [m.message_id, m.id, m.wamid, m.wa_id, m.msg_id];
+    for (var i = 0; i < c.length; i++) {
+      if (c[i] !== undefined && c[i] !== null && String(c[i]).trim() !== "") return String(c[i]).trim();
+    }
+    return "";
+  }
+
+  /* ١٦٩: رابط الوسائط (ستيكر/صورة) — أسماء الحقول مش ثابتة، فبنجربهم كلهم */
+  function waMediaUrl(m) {
+    if (!m) return "";
+    var c = [m.media_url, m.mediaUrl, m.file_url, m.sticker_url, m.image_url, m.url, m.link, m.media];
+    for (var i = 0; i < c.length; i++) {
+      var v = c[i];
+      if (typeof v === "string" && v && /^(https?:|\/)/i.test(v)) return v;
+      if (v && typeof v === "object" && typeof v.url === "string" && v.url) return v.url;
+    }
+    return "";
+  }
+
+  function waKindLabel(kind) {
+    var k = String(kind || "").toLowerCase();
+    if (k === "sticker") return "ستيكر";
+    if (k === "image") return "صورة";
+    if (k === "audio" || k === "voice") return "رسالة صوتية";
+    if (k === "video") return "فيديو";
+    if (k === "document" || k === "file") return "ملف";
+    if (k === "location") return "موقع";
+    return k ? k : "";
+  }
+
+  function waMediaBubble(m, label) {
+    var url = waMediaUrl(m);
+    if (!url) return "";
+    var cls = label === "ستيكر" ? " sticker" : "";
+    return '<div class="ad-wa-media"><img class="ad-wa-img' + cls + '" src="' + esc(url) + '" data-media="' + esc(url) +
+      '" alt="' + esc(label || "وسائط") + '" loading="lazy"></div>';
+  }
+
+  /* ١٦٩: الاقتباس — لو السيرفر رجّع حقل للرد عليه، أو بنجيب الرسالة الأصلية بالمعرّف */
+  function waQuoteBubble(m, byId) {
+    if (!m) return "";
+    var q = m.reply_to || m.quoted || m.quote || null;
+    var src = null;
+    if (q && typeof q === "object") src = q;
+    var id = "";
+    if (src) id = String(src.message_id || src.id || src.wamid || "").trim();
+    if (!id) id = String(m.reply_to_message_id || m.reply_message_id || m.quote_id || "").trim();
+    if (!id && !src) return "";
+    var orig = null;
+    if (byId && id && byId[id]) orig = byId[id];
+    var who = "";
+    var txt = "";
+    if (orig) {
+      var mine = orig.direction === "out";
+      who = mine ? (orig.by === "sadam" ? "صدام" : "ونيس") : "العميل";
+      txt = String(orig.body || waKindLabel(orig.kind) || "رسالة");
+    } else if (src) {
+      who = String(src.who || src.from || src.author || "");
+      txt = String(src.body || src.text || src.snippet || waKindLabel(src.kind) || "رسالة");
+    } else {
+      txt = "رسالة";
+    }
+    return '<div class="ad-wa-quote"><span class="ad-wa-quote-who">' + esc(who || "رسالة") + '</span>' +
+      '<span class="ad-wa-quote-txt">' + esc(txt.slice(0, 90)) + "</span></div>";
+  }
+
+  function waMsgBubble(m, byId) {
     var mine = m.direction === "out";
     var who = mine ? (m.by === "sadam" ? "صدام" : "ونيس") : "العميل";
     var failed = String(m.status || "").toLowerCase() === "failed" || Number(m.sent_ok) === 0;
     var fail = (mine && failed) ? '<span class="ad-wa-fail">ما اتبعتتش' + (m.error ? " \u00b7 " + esc(String(m.error).slice(0, 60)) : "") + "</span>" : "";
-    var kind = (m.kind && m.kind !== "text") ? '<span class="ad-wa-kind">[' + esc(m.kind) + "]</span> " : "";
+    var kl = waKindLabel(m.kind);
+    var isMediaKind = (kl === "ستيكر" || kl === "صورة");
     var ticks = mine ? waTick(m) : "";
+    var quote = waQuoteBubble(m, byId);
+    var media = isMediaKind ? waMediaBubble(m, kl) : "";
+    var tag = (kl && !isMediaKind) ? '<span class="ad-wa-kind">[' + esc(m.kind) + "]</span> " : "";
+    var bodyText = String(m.body || "");
+    /* ١٦٩: لو الصورة/الستيكر موجود مش بنعرض نص زي [sticker] مكانها */
+    if (isMediaKind && media && /^\s*\[[^\]]+\]\s*$/.test(bodyText)) bodyText = "";
+    var showText = bodyText || (isMediaKind ? (media ? "" : kl) : (kl || "\u2014"));
+    var id = waMsgId(m);
+    var rep = id ? '<button class="ad-wa-rep" type="button" data-rep="' + esc(id) + '">رد</button>' : "";
     return '<div class="ad-wa-bub ' + (mine ? "out" : "in") + '">' +
       '<div class="ad-wa-bub-head">' + esc(who) + " \u00b7 " + esc(timeText(m.ts)) + "</div>" +
-      '<div class="ad-wa-bub-body">' + kind + esc(m.body || (m.kind === "image" ? "صورة" : m.kind === "audio" ? "رسالة صوتية" : "\u2014")) + "</div>" +
-      fail + ticks + "</div>";
+      quote + media +
+      (showText ? '<div class="ad-wa-bub-body">' + tag + esc(showText) + "</div>" : (tag ? '<div class="ad-wa-bub-body">' + tag + "</div>" : "")) +
+      fail + ticks + rep + "</div>";
+  }
+
+  /* ١٦٩: صور الستيكرات اللي على الـworker محتاجة توكن، فبنجيبها blob */
+  function hydrateWaMedia(box) {
+    if (!box) return;
+    var imgs = box.querySelectorAll("img.ad-wa-img");
+    Array.prototype.forEach.call(imgs, function (img) {
+      var src = img.getAttribute("data-media") || "";
+      var base = backend() || "";
+      if (!src || !base || src.indexOf(base) !== 0) return;
+      var sess = appSession();
+      if (!sess) return;
+      fetch(src, { headers: { Authorization: "Bearer " + sess.token } }).then(function (r) {
+        if (!r.ok) throw new Error("media");
+        return r.blob();
+      }).then(function (b) {
+        img.src = URL.createObjectURL(b);
+      }).catch(function () {
+        img.classList.add("failed");
+        var box2 = img.parentNode;
+        if (box2 && !box2.querySelector(".ad-wa-media-fb")) {
+          var sp = document.createElement("span");
+          sp.className = "ad-wa-media-fb";
+          sp.textContent = "ستيكر";
+          box2.appendChild(sp);
+        }
+      });
+    });
+  }
+
+  function paintWaReplyQuote() {
+    var bar = $("waReplyQuote");
+    if (!bar) return;
+    if (!waReplyTo) { bar.classList.add("hidden"); bar.innerHTML = ""; return; }
+    bar.innerHTML = '<div class="ad-wa-quote-txt"><b>' + esc(waReplyTo.who || "رسالة") + ":</b> " +
+      esc(String(waReplyTo.text || "ستيكر").slice(0, 90)) + "</div>" +
+      '<button type="button" id="waReplyCancel" class="ad-wa-quote-x" aria-label="إلغاء الرد">\u2715</button>';
+    bar.classList.remove("hidden");
+    var x = $("waReplyCancel");
+    if (x) x.addEventListener("click", clearWaReply);
+  }
+
+  function startWaReply(id, who, text) {
+    if (!id) return;
+    waReplyTo = { message_id: id, who: who || "", text: text || "" };
+    paintWaReplyQuote();
+    var ta = $("waReply");
+    if (ta) { try { ta.focus(); } catch (e) {} }
+  }
+
+  function clearWaReply() {
+    waReplyTo = null;
+    paintWaReplyQuote();
   }
 
   function paintWaThread(j) {
@@ -1529,7 +1663,10 @@
     $("waState").textContent = st === "closed" ? "مقفولة" : (st === "read" ? "مفتوحة" : "منتظرة");
     $("waState").className = "ad-wa-state " + (st === "closed" ? "closed" : (st === "read" ? "read" : "new"));
     var box = $("waMsgs");
-    box.innerHTML = msgs.length ? msgs.map(waMsgBubble).join("") : '<p class="ad-note">مفيش رسايل.</p>';
+    var byId = {};
+    msgs.forEach(function (x) { var k = waMsgId(x); if (k) byId[k] = x; });
+    box.innerHTML = msgs.length ? msgs.map(function (x) { return waMsgBubble(x, byId); }).join("") : '<p class="ad-note">مفيش رسايل.</p>';
+    hydrateWaMedia(box);
     box.scrollTop = box.scrollHeight;
     var vipBtn = $("waVipBtn");
     if (vipBtn) vipBtn.classList.toggle("hidden", !t.payment);
@@ -1604,6 +1741,7 @@
     $("waMsgs").innerHTML = '<p class="ad-note">بنجيب المحادثة…</p>';
     $("waSendMsg").classList.add("hidden");
     $("waReply").value = "";
+    clearWaReply();
     if ($("waTag")) $("waTag").value = "";
     api("/api/admin/wa/thread?phone=" + encodeURIComponent(phone)).then(function (j) {
       paintWaThread(j);
@@ -1625,9 +1763,12 @@
     var btn = $("waSend");
     btn.disabled = true;
     $("waSendMsg").classList.add("hidden");
-    api("/api/admin/wa/reply", { phone: waOpen.phone, body: body }).then(function (j) {
+    var payload = { phone: waOpen.phone, body: body };
+    if (waReplyTo && waReplyTo.message_id) payload.message_id = waReplyTo.message_id;
+    api("/api/admin/wa/reply", payload).then(function (j) {
       if (j && j.ok) {
         $("waReply").value = "";
+        clearWaReply();
         openWaThread(waOpen.phone);
         return;
       }
@@ -1744,6 +1885,17 @@
     });
     $("waBack").addEventListener("click", closeWaThread);
     $("waSend").addEventListener("click", sendWaReply);
+    /* ١٦٩: زرار «رد» على كل رسالة */
+    $("waMsgs").addEventListener("click", function (e) {
+      var b = e.target && e.target.closest ? e.target.closest("[data-rep]") : null;
+      if (!b) return;
+      var bub = b.closest(".ad-wa-bub");
+      var head = bub ? bub.querySelector(".ad-wa-bub-head") : null;
+      var bodyEl = bub ? bub.querySelector(".ad-wa-bub-body") : null;
+      var who = head ? String(head.textContent || "").split("\u00b7")[0].trim() : "";
+      var txt = bodyEl ? String(bodyEl.textContent || "").trim() : "";
+      startWaReply(b.getAttribute("data-rep"), who, txt);
+    });
     $("waLockBtn").addEventListener("click", lockWaThread);
     $("waVipBtn").addEventListener("click", openWaVipSheet);
     $("waVipCancel").addEventListener("click", function () { $("waVipSheet").classList.add("hidden"); });

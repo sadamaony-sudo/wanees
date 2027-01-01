@@ -330,3 +330,20 @@ body{height:auto;min-height:100%;overflow:visible}
 .ad-wa-cost b{color:var(--amber-2)}
 .ad-wa-cost p{margin:0 0 6px}
 .ad-wa-cost p:last-child{margin:0}
+
+/* ================= ١٦٩: ستيكرات + رد باقتباس في الإنبوكس ================= */
+.ad-wa-quote{background:rgba(255,255,255,.05);border-right:3px solid var(--amber-2);border-radius:8px;padding:5px 8px;margin-bottom:5px;font-size:11.5px;line-height:1.5;max-width:100%}
+.ad-wa-quote-who{display:block;color:var(--amber-2);font-weight:700;font-size:10.5px;margin-bottom:2px}
+.ad-wa-quote-txt{color:var(--muted);white-space:pre-wrap;word-break:break-word}
+.ad-wa-bub.out .ad-wa-quote{background:rgba(0,0,0,.16)}
+.ad-wa-media{margin:2px 0 4px}
+.ad-wa-img{max-width:150px;max-height:150px;border-radius:10px;display:block;border:1px solid var(--line-soft);background:rgba(0,0,0,.18)}
+.ad-wa-img.sticker{max-width:120px;max-height:120px;border:0;background:transparent}
+.ad-wa-img.failed{display:none}
+.ad-wa-media-fb{display:inline-block;font-size:11.5px;color:var(--muted)}
+.ad-wa-rep{display:inline-block;margin-top:5px;background:transparent;border:0;color:var(--amber-2);font-size:11px;font-weight:700;cursor:pointer;padding:2px 0;font-family:inherit}
+.ad-wa-rep:hover{text-decoration:underline}
+.ad-wa-quote-bar{display:flex;align-items:center;gap:8px;background:rgba(243,173,84,.10);border:1px solid rgba(243,173,84,.30);border-radius:10px;padding:6px 9px;margin-top:8px}
+.ad-wa-quote-bar .ad-wa-quote-txt{flex:1;font-size:11.5px;color:var(--ivory)}
+.ad-wa-quote-x{background:transparent;border:0;color:var(--muted);font-size:14px;cursor:pointer;padding:0 2px;font-family:inherit}
+.ad-wa-quote-x:hover{color:var(--ivory)}
