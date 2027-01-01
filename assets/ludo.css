@@ -585,6 +585,28 @@
 #ludoScreen .ludo-cf.f4{transform:rotateY(-90deg) translateZ(21px)}
 #ludoScreen .ludo-cf.f5{transform:rotateX(90deg) translateZ(21px)}
 #ludoScreen .ludo-cf.f6{transform:rotateX(-90deg) translateZ(21px)}
+/* الأوشوش اللي مش نتيجة أغمق، فالوش الأمامي هو أوضح حاجة على النرد.
+   مش بيتطبّق على نرد لسه مرماش عشان «؟» ميتبهتش أبدًا. */
+#ludoScreen .ludo-dice:not(.empty) .ludo-cube:not([data-v="1"]) .ludo-cf.f1,
+#ludoScreen .ludo-dice:not(.empty) .ludo-cube:not([data-v="2"]) .ludo-cf.f2,
+#ludoScreen .ludo-dice:not(.empty) .ludo-cube:not([data-v="3"]) .ludo-cf.f3,
+#ludoScreen .ludo-dice:not(.empty) .ludo-cube:not([data-v="4"]) .ludo-cf.f4,
+#ludoScreen .ludo-dice:not(.empty) .ludo-cube:not([data-v="5"]) .ludo-cf.f5,
+#ludoScreen .ludo-dice:not(.empty) .ludo-cube:not([data-v="6"]) .ludo-cf.f6{
+  box-shadow:
+    inset 0 0 0 99px rgba(6,4,2,.42),
+    inset 0 1px 0 rgba(255,255,255,.9),
+    inset 0 -2px 3px rgba(120,98,66,.35),
+    0 1px 2px rgba(0,0,0,.35);
+}
+#ludoScreen .ludo-dice:not(.empty) .ludo-cube:not([data-v="1"]) .ludo-cf.f1 .ludo-pip,
+#ludoScreen .ludo-dice:not(.empty) .ludo-cube:not([data-v="2"]) .ludo-cf.f2 .ludo-pip,
+#ludoScreen .ludo-dice:not(.empty) .ludo-cube:not([data-v="3"]) .ludo-cf.f3 .ludo-pip,
+#ludoScreen .ludo-dice:not(.empty) .ludo-cube:not([data-v="4"]) .ludo-cf.f4 .ludo-pip,
+#ludoScreen .ludo-dice:not(.empty) .ludo-cube:not([data-v="5"]) .ludo-cf.f5 .ludo-pip,
+#ludoScreen .ludo-dice:not(.empty) .ludo-cube:not([data-v="6"]) .ludo-cf.f6 .ludo-pip{
+  opacity:.25;
+}
 #ludoScreen .ludo-pip{
   display:block;
   width:100%;
@@ -620,7 +642,7 @@
   z-index:4;
   pointer-events:none;
 }
-#ludoScreen .ludo-dice.empty .ludo-cube{opacity:.14}
+#ludoScreen .ludo-dice.empty .ludo-cf{opacity:.14}
 #ludoScreen .ludo-dice.empty .ludo-q{display:flex}
 
 /* ---------- عداد الدور حوالين النرد (١٥ ثانية) ---------- */
@@ -674,7 +696,7 @@
 /* «ث» بعد الرقم عشان يتقري وقت مش وش نرد */
 #ludoScreen .ludo-count::after{content:"\00a0ث";font-size:7.5px;font-weight:600;opacity:.9}
 #ludoScreen .ludo-count.hidden{display:none}
-#ludoScreen .ludo-dice.counting .ludo-cube{opacity:.94}
+#ludoScreen .ludo-dice.counting .ludo-cf{opacity:.94}
 #ludoScreen .ludo-dice.counting .ludo-q{opacity:.25}
 
 /* ---------- المايك ---------- */
