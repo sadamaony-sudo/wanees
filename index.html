@@ -87,8 +87,8 @@
 <link rel="apple-touch-icon" href="icons/apple-touch-icon-180.png">
 <script>try{if(localStorage.getItem("wanees_theme")==="light")document.documentElement.setAttribute("data-theme","light");}catch(e){}</script>
 <style>html{background:#0C0C18}html[data-theme="light"]{background:#FBF6EC}</style>
-<link rel="stylesheet" href="assets/styles.css?v=195">
-<link rel="stylesheet" href="assets/ludo.css?v=195">
+<link rel="stylesheet" href="assets/styles.css?v=196">
+<link rel="stylesheet" href="assets/ludo.css?v=196">
 </head>
 <body>
 
@@ -198,7 +198,9 @@
   <div class="home-wrap">
     <header class="home-top">
       <button class="home-av" id="homeAvatar" type="button" aria-label="حسابي">
-        <img src="icons/icon-192.png?v=195" alt="">
+        <img id="homeAvatarImg" class="hidden" src="" alt="">
+        <span class="home-av-letter hidden" id="homeAvatarLetter" aria-hidden="true"></span>
+        <svg class="home-av-icon hidden" id="homeAvatarIcon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8.6" r="3.6"/><path d="M4.9 20a7.1 7.1 0 0 1 14.2 0"/></svg>
       </button>
       <div class="home-who">
         <span class="home-name" id="homeName">أهلًا</span>
@@ -1159,7 +1161,7 @@
 <section class="screen auth" id="authScreen" aria-hidden="true">
   <div class="auth-inner">
     <span class="auth-logo">
-      <img src="icons/icon-192.png?v=195" alt="" class="auth-avatar" data-auth-logo>
+      <img src="icons/icon-192.png?v=196" alt="" class="auth-avatar" data-auth-logo>
       <span class="auth-avatar auth-avatar-letter hidden" data-auth-letter aria-hidden="true">و</span>
     </span>
     <h2 id="authTitle">أهلًا بك</h2>
@@ -1274,7 +1276,7 @@
       <svg class="ic-back" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
     </button>
     <span class="auth-logo">
-      <img src="icons/icon-192.png?v=195" alt="" class="auth-avatar" data-auth-logo>
+      <img src="icons/icon-192.png?v=196" alt="" class="auth-avatar" data-auth-logo>
       <span class="auth-avatar auth-avatar-letter hidden" data-auth-letter aria-hidden="true">و</span>
     </span>
     <h2>قبل أن نبدأ</h2>
@@ -1474,20 +1476,20 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<script src="assets/config.js?v=195"></script>
-<script src="assets/i18n.js?v=195"></script>
-<script src="assets/data.js?v=195"></script>
-<script src="assets/serverprompt.js?v=195"></script>
-<script src="assets/providers.js?v=195"></script>
-<script src="assets/stickers.js?v=195"></script>
-<script src="assets/prompt.js?v=195"></script>
-<script src="assets/convo.js?v=195"></script>
-<script src="assets/live.js?v=195"></script>
-<script src="assets/livecall.js?v=195"></script>
-<script src="assets/stranger.js?v=195"></script>
-<script src="assets/frames.js?v=195"></script>
-<script src="assets/app.js?v=195"></script>
-<script src="assets/ludo.js?v=195"></script>
+<script src="assets/config.js?v=196"></script>
+<script src="assets/i18n.js?v=196"></script>
+<script src="assets/data.js?v=196"></script>
+<script src="assets/serverprompt.js?v=196"></script>
+<script src="assets/providers.js?v=196"></script>
+<script src="assets/stickers.js?v=196"></script>
+<script src="assets/prompt.js?v=196"></script>
+<script src="assets/convo.js?v=196"></script>
+<script src="assets/live.js?v=196"></script>
+<script src="assets/livecall.js?v=196"></script>
+<script src="assets/stranger.js?v=196"></script>
+<script src="assets/frames.js?v=196"></script>
+<script src="assets/app.js?v=196"></script>
+<script src="assets/ludo.js?v=196"></script>
 
 <!-- اختيار البلد -->
 <div class="country-sheet hidden" id="countrySheet" aria-hidden="true">
