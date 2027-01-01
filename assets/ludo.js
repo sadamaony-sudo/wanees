@@ -82,6 +82,12 @@
 
   var HUMAN = "p";              /* اللاعب اللي بيلعب بإيده */
 
+  /* صور الطرفين. تتغيّر من هنا في سطر واحد لما صدام يبعت الصور اللي يختارها. */
+  var FACES = {
+    p: "sadam-portrait.jpg",
+    c: "icons/icon-192.png"
+  };
+
   /* ==========================================================
      ٢) منطق اللعبة (من غير أي DOM — عشان يتجرّب لوحده)
      ========================================================== */
@@ -280,6 +286,11 @@
     listening: ["أستمع إليك… تكلّم بحرية وسأرد عندما تسكت.", "Listening… speak freely, I'll answer when you pause."],
     callEnded: ["انتهت المكالمة.", "Call ended."],
     speakingNow: ["ونيس يتكلم…", "Wanees is speaking…"],
+    reactions: ["تفاعلات", "Reactions"],
+    noiseOn: ["إلغاء الضوضاء: مُفعّل", "Noise suppression: on"],
+    noiseOff: ["إلغاء الضوضاء: متوقف", "Noise suppression: off"],
+    noiseHint: ["مُفعّل = استماع أدق في الزحمة (طلب إضافي لكل جملة). متوقف = استماع أسرع وأوفر.",
+                "On = steadier listening in noise (one extra request per sentence). Off = faster and cheaper."],
     thinking: ["ونيس بيفكر…", "Wanees is thinking…"],
     heardNone: ["لم أسمعك. اقترب من الميكروفون وحاول مرة أخرى.", "I didn't catch that. Move closer to the mic and try again."],
     noMic: ["هذا المتصفح لا يدعم التسجيل.", "This browser can't record audio."],
@@ -517,10 +528,24 @@
       '</header>' +
       '<div class="ludo-body">' +
         '<div class="ludo-inner">' +
-          '<div class="ludo-top">' +
-            '<span class="ludo-chip ludo-chip-p" id="ludoChipP"><i></i><em id="ludoNameP">أنت</em><b id="ludoScoreP">٠/٤</b></span>' +
-            '<p class="ludo-status" id="ludoStatus"></p>' +
-            '<span class="ludo-chip ludo-chip-c" id="ludoChipC"><i></i><em id="ludoNameC">ونيس</em><b id="ludoScoreC">٠/٤</b></span>' +
+          '<p class="ludo-status" id="ludoStatus"></p>' +
+          '<div class="ludo-panel ludo-panel-c" id="ludoPanelC">' +
+            '<div class="ludo-bubble hidden" id="ludoBubbleC"></div>' +
+            '<img class="ludo-face" id="ludoFaceC" alt="" draggable="false">' +
+            '<div class="ludo-pinfo">' +
+              '<b id="ludoNameC">ونيس</b>' +
+              '<span id="ludoScoreC">٠/٤</span>' +
+            '</div>' +
+            '<button class="ludo-report" id="ludoReportBtn" type="button">' +
+              '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+                '<path d="M6 21V4"/><path d="M6 4h11l-2.2 3.5L17 11H6"/>' +
+              '</svg>' +
+              '<span>بلاغ</span>' +
+            '</button>' +
+            '<button class="ludo-dice turn-c locked" id="ludoDiceC" type="button" disabled>' +
+              '<span class="ludo-pips" id="ludoPipsC"></span>' +
+              '<span class="ludo-q" id="ludoQC">؟</span>' +
+            '</button>' +
           '</div>' +
           '<div class="ludo-board" id="ludoBoard">' +
             '<div class="ludo-cells" id="ludoCells"></div>' +
@@ -533,48 +558,41 @@
               '<button class="ludo-btn ghost" id="ludoOverExit" type="button">خروج من اللعبة</button>' +
             '</div>' +
           '</div>' +
-          '<div class="ludo-foot">' +
-            '<div class="ludo-actions">' +
-              '<div class="ludo-side">' +
-                '<button class="ludo-dice" id="ludoDiceP" type="button">' +
-                  '<span class="ludo-pips" id="ludoPipsP"></span>' +
-                  '<span class="ludo-q" id="ludoQP">؟</span>' +
-                '</button>' +
-                '<p class="ludo-dice-cap" id="ludoCapP">نردك</p>' +
-              '</div>' +
-              '<button class="ludo-mic" id="ludoMic" type="button">' +
-                '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
-                  '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0"/><path d="M12 18v3"/>' +
-                '</svg>' +
-              '</button>' +
-              '<div class="ludo-side">' +
-                '<button class="ludo-dice turn-c locked" id="ludoDiceC" type="button" disabled>' +
-                  '<span class="ludo-pips" id="ludoPipsC"></span>' +
-                  '<span class="ludo-q" id="ludoQC">؟</span>' +
-                '</button>' +
-                '<p class="ludo-dice-cap" id="ludoCapC">نرد ونيس' +
-                  '<button class="ludo-report" id="ludoReportBtn" type="button" aria-label="بلاغ">' +
-                    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
-                      '<path d="M6 21V4"/><path d="M6 4h11l-2.2 3.5L17 11H6"/>' +
-                    '</svg>' +
-                    '<span id="ludoReportTxt">بلاغ</span>' +
-                  '</button>' +
-                '</p>' +
-              '</div>' +
+          '<div class="ludo-panel ludo-panel-p" id="ludoPanelP">' +
+            '<div class="ludo-bubble hidden" id="ludoBubbleP"></div>' +
+            '<img class="ludo-face" id="ludoFaceP" alt="" draggable="false">' +
+            '<div class="ludo-pinfo">' +
+              '<b id="ludoNameP">أنت</b>' +
+              '<span id="ludoScoreP">٠/٤</span>' +
             '</div>' +
-            '<div class="ludo-tools">' +
-              '<button class="ludo-tool" id="ludoStickerBtn" type="button">ستيكرات</button>' +
-              '<button class="ludo-tool" id="ludoAudioBtn" type="button">مشاكل الصوت</button>' +
-            '</div>' +
-            '<p class="ludo-hint" id="ludoHint"></p>' +
-            '<p class="ludo-say hidden" id="ludoSay"></p>' +
+            '<button class="ludo-dice" id="ludoDiceP" type="button">' +
+              '<span class="ludo-pips" id="ludoPipsP"></span>' +
+              '<span class="ludo-q" id="ludoQP">؟</span>' +
+            '</button>' +
           '</div>' +
+          '<div class="ludo-call">' +
+            '<button class="ludo-mic" id="ludoMic" type="button">' +
+              '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+                '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0"/><path d="M12 18v3"/>' +
+              '</svg>' +
+            '</button>' +
+          '</div>' +
+          '<div class="ludo-tools">' +
+            '<button class="ludo-tool" id="ludoStickerBtn" type="button">ستيكرات</button>' +
+            '<button class="ludo-tool" id="ludoReactBtn" type="button">تفاعلات</button>' +
+            '<button class="ludo-tool" id="ludoAudioBtn" type="button">مشاكل الصوت</button>' +
+          '</div>' +
+          '<div class="ludo-react-row hidden" id="ludoReactRow"></div>' +
+          '<p class="ludo-hint" id="ludoHint"></p>' +
+          '<p class="ludo-say hidden" id="ludoSay"></p>' +
         '</div>' +
       '</div>' +
       '<div class="ludo-sheet hidden" id="ludoSheet">' +
         '<div class="ludo-sheet-card">' +
           '<h3 id="ludoSheetTitle">الإعدادات</h3>' +
           '<button class="ludo-sheet-btn" id="ludoNewBtn" type="button">لعبة جديدة</button>' +
+          '<button class="ludo-sheet-btn" id="ludoNoiseBtn" type="button">إلغاء الضوضاء</button>' +
+          '<p class="ludo-noise-hint" id="ludoNoiseHint"></p>' +
           '<button class="ludo-sheet-btn" id="ludoAudioBtn2" type="button">مشاكل الصوت</button>' +
           '<button class="ludo-sheet-btn danger" id="ludoLogoutBtn" type="button">الخروج من الجيم</button>' +
           '<button class="ludo-sheet-btn ghost" id="ludoSheetClose" type="button">إغلاق</button>' +
@@ -621,8 +639,16 @@
     els.capC = sec.querySelector("#ludoCapC");
     els.mic = sec.querySelector("#ludoMic");
     els.say = sec.querySelector("#ludoSay");
-    els.chipP = sec.querySelector("#ludoChipP");
-    els.chipC = sec.querySelector("#ludoChipC");
+    els.panelP = sec.querySelector("#ludoPanelP");
+    els.panelC = sec.querySelector("#ludoPanelC");
+    els.bubbleP = sec.querySelector("#ludoBubbleP");
+    els.bubbleC = sec.querySelector("#ludoBubbleC");
+    els.faceP = sec.querySelector("#ludoFaceP");
+    els.faceC = sec.querySelector("#ludoFaceC");
+    els.reactRow = sec.querySelector("#ludoReactRow");
+    els.reactBtn = sec.querySelector("#ludoReactBtn");
+    els.noiseBtn = sec.querySelector("#ludoNoiseBtn");
+    els.noiseHint = sec.querySelector("#ludoNoiseHint");
     els.nameP = sec.querySelector("#ludoNameP");
     els.nameC = sec.querySelector("#ludoNameC");
     els.status = sec.querySelector("#ludoStatus");
@@ -668,6 +694,9 @@
     els.pipsC.innerHTML = pips;
 
     buildBoard();
+    if (els.faceP) els.faceP.src = FACES.p;
+    if (els.faceC) els.faceC.src = FACES.c;
+    buildReactions();
 
     els.back.addEventListener("click", close);
     els.gear.addEventListener("click", function () { openSheet("main"); });
@@ -685,6 +714,11 @@
     els.reportClose.addEventListener("click", closeSheets);
     els.reportSend.addEventListener("click", sendReport);
     els.stickerBtn.addEventListener("click", toggleStickers);
+    els.reactBtn.addEventListener("click", function () {
+      els.reactRow.classList.toggle("hidden");
+      if (els.stickerPanel) els.stickerPanel.classList.add("hidden");
+    });
+    els.noiseBtn.addEventListener("click", toggleNoise);
     els.stickerClose.addEventListener("click", function () { els.stickerPanel.classList.add("hidden"); });
     els.stickerGrid.addEventListener("click", function (ev) {
       var cell = ev.target && ev.target.closest ? ev.target.closest("[data-sticker]") : null;
@@ -705,8 +739,6 @@
     els.diceP.setAttribute("aria-label", T("dice"));
     els.diceC.setAttribute("aria-label", T("diceHis"));
     if (els.mic) els.mic.setAttribute("aria-label", T("mic"));
-    els.capP.textContent = T("diceMine");
-    if (els.capC) els.capC.firstChild.nodeValue = T("diceHis");
     els.reportBtn.setAttribute("aria-label", T("report"));
     var rt = els.reportBtn.querySelector("span");
     if (rt) rt.textContent = T("report");
@@ -715,6 +747,8 @@
     els.sheetTitle.textContent = T("gear");
     els.newBtn.textContent = T("newGameBtn");
     els.audioBtn.textContent = T("audioHelp");
+    els.reactBtn.textContent = T("reactions");
+    paintNoise();
     els.audioBtn2.textContent = T("audioHelp");
     els.audioTitle.textContent = T("audioTitle");
     els.audioBody.textContent = T("audioBody");
@@ -828,8 +862,8 @@
     els.diceC.disabled = true;
     els.diceC.classList.toggle("ready", !!(live && S.turn !== HUMAN));
     els.diceC.classList.toggle("locked", !(live && S.turn !== HUMAN));
-    if (els.chipP) els.chipP.classList.toggle("on", live && mine);
-    if (els.chipC) els.chipC.classList.toggle("on", live && !mine);
+    if (els.panelP) els.panelP.classList.toggle("on", live && mine);
+    if (els.panelC) els.panelC.classList.toggle("on", live && !mine);
   }
 
   function paintMovable(moves) {
@@ -1031,8 +1065,91 @@
     "اتكلم بالعامية المصرية زي شخصيتك العادية، وردودك قصيرة جدًا: سطر واحد، أقل من ٢٠ كلمة.",
     "علّق على اللعبة بخفة: لما ياخد قطعة منك اشتكي بمزاح، ولما يقع في خطر نبهه بلطف.",
     "ممنوع تقول إنك موديل أو ذكاء اصطناعي، وممنوع تشرح القواعد إلا لو سأل.",
+    "ممكن يكون فيه دوشة حواليه: ناس بتتكلم، تلفزيون، أو زحمة. أي كلام تسمعه من صدام اعتبره موجّه ليك ورد عليه، ومتسكتش ولا تفترض إنه بيكلم حد تاني.",
+    "لو الكلام مش واضح بسبب الدوشة، اسأله يكرر بهزار في سطر واحد.",
     "لو سألك عن حاجة برّه اللعبة رد باختصار في سطر ورجّع الكلام للعبة."
   ].join("\n");
+
+  var NOISE_KEY = "wanees_ludo_noise";
+
+  function noiseOn() {
+    try { return localStorage.getItem(NOISE_KEY) !== "0"; } catch (e) { return true; }
+  }
+
+  function paintNoise() {
+    if (els.noiseBtn) els.noiseBtn.textContent = noiseOn() ? T("noiseOn") : T("noiseOff");
+    if (els.noiseHint) els.noiseHint.textContent = T("noiseHint");
+  }
+
+  function toggleNoise() {
+    try { localStorage.setItem(NOISE_KEY, noiseOn() ? "0" : "1"); } catch (e) {}
+    paintNoise();
+    if (call.on) { stopCall(); startCall(); }
+  }
+
+  /* ---------- التفاعلات ---------- */
+  var REACTIONS = ["🌹", "❤️", "😂", "👍", "😮", "🔥"];
+
+  function buildReactions() {
+    if (!els.reactRow || els.reactRow.childNodes.length) return;
+    els.reactRow.innerHTML = REACTIONS.map(function (e) {
+      return '<button type="button" class="ludo-react" data-emoji="' + e + '">' + e + "</button>";
+    }).join("");
+    els.reactRow.addEventListener("click", function (ev) {
+      var b = ev.target && ev.target.closest ? ev.target.closest("[data-emoji]") : null;
+      if (!b) return;
+      els.reactRow.classList.add("hidden");
+      throwReaction(b.getAttribute("data-emoji"));
+    });
+  }
+
+  function showBubble(who, html) {
+    var b = who === "p" ? els.bubbleP : els.bubbleC;
+    if (!b) return;
+    b.innerHTML = html;
+    b.classList.remove("hidden");
+    clearTimeout(b._hide);
+    b._hide = setTimeout(function () { b.classList.add("hidden"); }, who === "c" ? 4600 : 3400);
+  }
+
+  /* التفاعل بيطير من دماغ صدام لحد دماغ ونيس */
+  function throwReaction(emoji) {
+    if (!els.faceP || !els.faceC) return;
+    var from = els.faceP.getBoundingClientRect();
+    var to = els.faceC.getBoundingClientRect();
+    var sx = from.x + from.width / 2, sy = from.y + from.height / 2;
+    var dx = (to.x + to.width / 2) - sx, dy = (to.y + to.height / 2) - sy;
+    var fly = el("span", "ludo-fly");
+    fly.textContent = emoji;
+    fly.style.left = sx + "px";
+    fly.style.top = sy + "px";
+    els.sec.appendChild(fly);
+
+    var anim = null;
+    try {
+      anim = fly.animate([
+        { transform: "translate(-50%,-50%) scale(.5)", opacity: .3 },
+        { transform: "translate(calc(-50% + " + (dx * 0.55) + "px), calc(-50% + " + (dy * 0.55 - 70) + "px)) scale(1.5)", opacity: 1, offset: .55 },
+        { transform: "translate(calc(-50% + " + dx + "px), calc(-50% + " + dy + "px)) scale(.85)", opacity: 0 }
+      ], { duration: 850, easing: "cubic-bezier(.2,.75,.3,1)" });
+    } catch (e) {}
+
+    var fired = false;
+    var done = function () {
+      if (fired) return;
+      fired = true;
+      if (fly.parentNode) fly.parentNode.removeChild(fly);
+      showBubble("c", '<span class="ludo-emoji">' + emoji + "</span>");
+    };
+    if (anim && anim.onfinish) anim.onfinish = done;
+    setTimeout(done, 900);
+
+    setTimeout(function () {
+      if (!built) return;
+      var back = ["🌹", "😂", "👏", "😅", "❤️", "🔥"];
+      showBubble("c", '<span class="ludo-emoji">' + back[Math.floor(Math.random() * back.length)] + "</span>");
+    }, 3000);
+  }
 
   var talk = { hist: [], hideTimer: 0 };
   var call = {
@@ -1106,7 +1223,8 @@
     var tr = transport();
     try { if (tr.stopSpeaking) tr.stopSpeaking(); } catch (e) {}
     call.on = true;
-    call.srPath = initSR();
+    /* إلغاء الضوضاء مُفعّل = تسجيل بالجملة مع قمع الضوضاء (أدق في الزحمة) */
+    call.srPath = noiseOn() ? false : initSR();
     setCallState("listen");
     sayLine(T("listening"), true);
     if (call.srPath) srStart(); else startSegment();
@@ -1179,7 +1297,10 @@
 
   function startSegment() {
     if (!call.on || call.state !== "listen") return;
-    navigator.mediaDevices.getUserMedia({ audio: true }).then(function (stream) {
+    var audio = noiseOn()
+      ? { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 }
+      : true;
+    navigator.mediaDevices.getUserMedia({ audio: audio }).then(function (stream) {
       if (!call.on) {
         try { stream.getTracks().forEach(function (t) { t.stop(); }); } catch (e) {}
         return;
@@ -1187,6 +1308,7 @@
       call.stream = stream;
       call.chunks = [];
       call.spoke = false;
+      call.loud = 0;
       call.startedAt = Date.now();
       var mime = "";
       ["audio/webm;codecs=opus", "audio/webm", "audio/mp4"].forEach(function (m) {
@@ -1222,9 +1344,16 @@
         for (i = 0; i < buf.length; i++) { var v = (buf[i] - 128) / 128; sum += v * v; }
         var rms = Math.sqrt(sum / buf.length);
         var now = Date.now();
-        if (rms > 0.03) { call.spoke = true; call.lastVoice = now; }
+        var thresh = noiseOn() ? 0.055 : 0.035;
+        if (rms > thresh) {
+          call.loud = (call.loud || 0) + 1;
+          if (call.loud >= 2) { call.spoke = true; call.lastVoice = now; }
+        } else {
+          call.loud = 0;
+        }
         var dur = now - call.startedAt;
-        if (call.spoke && now - call.lastVoice > 1100 && dur > 900) { endSegment(); return; }
+        var gap = noiseOn() ? 1250 : 1100;
+        if (call.spoke && now - call.lastVoice > gap && dur > 900) { endSegment(); return; }
         if (dur > 15000) { endSegment(); return; }
         if (!call.spoke && dur > 9000) { endSegment(); return; }
         call.timer = setTimeout(tick, 90);
@@ -1249,7 +1378,7 @@
     try { blob = new Blob(call.chunks, { type: (call.chunks[0] && call.chunks[0].type) || "audio/webm" }); } catch (e) {}
     call.chunks = [];
     if (!call.on) return;
-    if (!call.spoke || !blob || blob.size < 1200) { startSegment(); return; }
+    if (!call.spoke || !blob || blob.size < (noiseOn() ? 2400 : 1200)) { startSegment(); return; }
 
     var tr = transport();
     if (!tr) { stopCall(); return; }
@@ -1351,8 +1480,15 @@
   function doLogout() {
     closeSheets();
     var b = document.getElementById("logoutBtn");
-    if (!b) { sayLine(T("noSession")); return; }
-    try { b.click(); } catch (e) {}
+    try { if (b) b.click(); } catch (e) {}
+    /* لو التطبيق ماوصلش لشاشة الدخول لأي سبب، بنعمل إعادة تحميل كاملة —
+       الجلسة بتكون اتمسحت، فالتطبيق هيفتح على شاشة الدخول. */
+    setTimeout(function () {
+      try {
+        var a = document.getElementById("authScreen");
+        if (!a || !a.classList.contains("open")) { location.reload(); return; }
+      } catch (e2) { try { location.reload(); } catch (e3) {} }
+    }, 400);
     close();
   }
 
@@ -1385,25 +1521,19 @@
     if (els.hint) els.hint.style.display = "";
   }
 
-  /* ستيكر من صدام، وونيس بيرد بستيكر من عنده */
+  /* ستيكر من صدام فوق دماغه، وونيس بيرد بستيكر فوق دماغه */
   function saySticker(id) {
     var W = root.WaneesStickers;
-    if (!W || !els.say || !W.has(id)) return;
+    if (!W || !W.has(id)) return;
     if (els.stickerPanel) els.stickerPanel.classList.add("hidden");
     var pack = stickerPack();
-    clearTimeout(talk.hideTimer);
-    els.say.className = "ludo-say me sticker";
-    els.say.innerHTML = W.img(id, pack, "ludo-sticker-img");
-    if (els.hint) els.hint.style.display = "none";
-    talk.hideTimer = setTimeout(hideSay, 4200);
+    showBubble("p", W.img(id, pack, "ludo-sticker-img"));
     setTimeout(function () {
-      if (!els.say || els.say.classList.contains("hidden")) return;
+      if (!built) return;
       var back = ["laugh", "smug", "think", "side-eye", "clap", "fire", "ok", "giggle", "thumbs-up"];
       var pick = back[Math.floor(Math.random() * back.length)];
-      els.say.className = "ludo-say them sticker";
-      els.say.innerHTML = W.img(pick, pack, "ludo-sticker-img");
-      talk.hideTimer = setTimeout(hideSay, 5200);
-    }, 850);
+      showBubble("c", W.img(pick, pack, "ludo-sticker-img"));
+    }, 900);
   }
 
   function appBuild() {

@@ -212,6 +212,117 @@
   color:rgba(247,241,230,.62);
 }
 
+/* ---------- بانل كل لاعب (صورة + اسم + نرده) ---------- */
+#ludoScreen .ludo-panel{
+  position:relative;
+  width:100%;
+  max-width:440px;
+  display:flex;
+  align-items:center;
+  gap:10px;
+  padding:7px 10px;
+  border-radius:16px;
+  background:rgba(255,255,255,.04);
+  border:1px solid rgba(255,255,255,.07);
+  transition:border-color .2s, background .2s;
+}
+#ludoScreen .ludo-panel.on{border-color:rgba(243,173,84,.45);background:rgba(243,173,84,.09)}
+#ludoScreen .ludo-panel-c.on{border-color:rgba(247,241,230,.35);background:rgba(247,241,230,.07)}
+#ludoScreen .ludo-face{
+  width:42px;
+  height:42px;
+  border-radius:50%;
+  object-fit:cover;
+  flex:0 0 auto;
+  border:1.5px solid rgba(255,255,255,.18);
+  background:#0C0C18;
+}
+#ludoScreen .ludo-panel-p .ludo-face{border-color:rgba(243,173,84,.55)}
+#ludoScreen .ludo-panel-c .ludo-face{border-color:rgba(247,241,230,.45)}
+#ludoScreen .ludo-pinfo{display:flex;flex-direction:column;align-items:flex-start;gap:1px;flex:1 1 auto;min-width:0}
+#ludoScreen .ludo-pinfo b{font-size:13.5px;font-weight:600;color:var(--ivory,#f7f1e6)}
+#ludoScreen .ludo-pinfo span{font-size:11.5px;color:var(--muted-2,#837D75);direction:ltr}
+#ludoScreen .ludo-panel .ludo-dice{width:58px;height:58px;padding:9px;border-radius:17px}
+#ludoScreen .ludo-panel .ludo-dice.turn-c{border-radius:50%}
+#ludoScreen .ludo-panel .ludo-report{margin-inline-start:auto}
+
+/* فقاعة فوق دماغ الشخص */
+#ludoScreen .ludo-bubble{
+  position:absolute;
+  bottom:calc(100% + 8px);
+  inset-inline-start:8px;
+  z-index:6;
+  padding:6px 8px;
+  border-radius:14px;
+  background:rgba(12,12,24,.96);
+  border:1px solid rgba(243,173,84,.3);
+  box-shadow:0 8px 20px rgba(0,0,0,.5);
+  animation:ludoPop .18s ease-out;
+}
+#ludoScreen .ludo-bubble::after{
+  content:"";
+  position:absolute;
+  top:100%;
+  inset-inline-start:16px;
+  border:6px solid transparent;
+  border-top-color:rgba(12,12,24,.96);
+}
+/* بانل ونيس فوق: الفقاعة تحته عشان متتقصّش عند حدود الشاشة */
+#ludoScreen .ludo-panel-c .ludo-bubble{bottom:auto;top:calc(100% + 8px)}
+#ludoScreen .ludo-panel-c .ludo-bubble::after{
+  top:auto;
+  bottom:100%;
+  border-top-color:transparent;
+  border-bottom-color:rgba(12,12,24,.96);
+}
+#ludoScreen .ludo-bubble.hidden{display:none}
+#ludoScreen .ludo-bubble img{width:auto;max-width:100px;height:auto;max-height:68px;display:block}
+#ludoScreen .ludo-emoji{font-size:26px;line-height:1;display:block}
+@keyframes ludoPop{from{transform:scale(.8);opacity:0}to{transform:none;opacity:1}}
+
+/* التفاعل الطاير */
+#ludoScreen .ludo-fly{
+  position:fixed;
+  z-index:80;
+  font-size:30px;
+  line-height:1;
+  pointer-events:none;
+  transform:translate(-50%,-50%);
+}
+
+/* صف التفاعلات */
+#ludoScreen .ludo-react-row{
+  display:flex;
+  gap:8px;
+  justify-content:center;
+  flex-wrap:wrap;
+  padding:6px 12px;
+  border-radius:999px;
+  background:rgba(255,255,255,.05);
+  border:1px solid rgba(255,255,255,.08);
+}
+#ludoScreen .ludo-react-row.hidden{display:none}
+#ludoScreen .ludo-react{
+  background:transparent;
+  border:0;
+  font-size:24px;
+  line-height:1;
+  padding:2px 4px;
+  cursor:pointer;
+}
+#ludoScreen .ludo-react:active{transform:scale(1.2)}
+
+/* صف المايك */
+#ludoScreen .ludo-call{display:flex;justify-content:center;width:100%}
+
+#ludoScreen .ludo-noise-hint{
+  margin:-4px 0 2px;
+  font-size:11px;
+  line-height:1.7;
+  color:var(--muted-2,#837D75);
+  text-align:center;
+}
+
 /* ---------- النرد ---------- */
 #ludoScreen .ludo-dice{
   position:relative;
@@ -577,7 +688,10 @@
 
 /* ---------- شاشات قصيرة ---------- */
 @media (max-height:700px){
-  #ludoScreen .ludo-board{width:min(90vw, 50vh, 400px)}
+  #ludoScreen .ludo-board{width:min(90vw, 46vh, 400px)}
+  #ludoScreen .ludo-panel{padding:5px 8px;gap:8px}
+  #ludoScreen .ludo-face{width:36px;height:36px}
+  #ludoScreen .ludo-panel .ludo-dice{width:50px;height:50px;padding:7px;border-radius:15px}
   #ludoScreen .ludo-dice{width:62px;height:62px;padding:9px;border-radius:17px}
   #ludoScreen .ludo-dice.turn-c{border-radius:50%}
   #ludoScreen .ludo-mic{width:52px;height:52px}
