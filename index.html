@@ -95,9 +95,9 @@
 .prof-id-v{font-family:ui-monospace,Menlo,monospace;font-size:13px;font-weight:800;letter-spacing:.8px;background:rgba(243,173,84,.14);border:1px solid rgba(243,173,84,.38);color:var(--amber-2,#F3AD54);border-radius:8px;padding:2px 9px}
 .prof-id-c{padding:5px 10px;font-size:11.5px;border-radius:9px;background:transparent;border:1px solid rgba(243,173,84,.4);color:var(--amber-2,#F3AD54);font-family:inherit;font-weight:700}
 </style>
-<link rel="stylesheet" href="assets/styles.css?v=229">
-<link rel="stylesheet" href="assets/home3.css?v=229">
-<link rel="stylesheet" href="assets/ludo.css?v=229">
+<link rel="stylesheet" href="assets/styles.css?v=231">
+<link rel="stylesheet" href="assets/home3.css?v=231">
+<link rel="stylesheet" href="assets/ludo.css?v=231">
 <style>
 /* ==========================================================
    ٢١٩: صفحة الحساب — أسود وذهبي بعمق معدني
@@ -2042,7 +2042,7 @@
     <p class="hint" id="accMsg"></p>
 
     <div class="card hidden" id="accountCard" style="margin-top:14px">
-      <h3>مسح الحساب</h3>
+      <h3>مسح بيانات الجهاز</h3>
       <p class="hint" id="accountEmail"></p>
       <button class="ghost-btn danger" id="deleteAccountBtn" type="button">مسح بيانات الجهاز</button>
     </div>
@@ -2214,7 +2214,7 @@
       </div>
       <div class="phone-auth-step" id="phoneCodeStep" hidden>
         <div class="phone-wa-send" id="phoneWaSend" hidden>
-          <p class="phone-auth-label">كود الدخول بتاعك</p>
+          <p class="phone-auth-label">رمز الدخول الخاص بك</p>
           <p class="phone-wa-code" id="phoneWaCode" dir="ltr">—</p>
           <p class="phone-auth-hint">ابعته في واتساب على 01126569957 مع الرسالة اللي اتفتحت لك، وبعدها هيوصلك رمز التحقق.</p>
           <p class="phone-auth-label">أرسل الرمز من واتساب</p>
@@ -2249,7 +2249,7 @@
                  aria-label="كلمة السر">
           <button class="primary-btn phone-auth-submit" id="pwSubmit" type="submit">دخول</button>
         </form>
-        <p class="phone-auth-hint">نسيتها؟ ارجع وسجّل الدخول برقم الهاتف عبر واتساب، وبعدها اعمل كلمة سر جديدة.</p>
+        <p class="phone-auth-hint">نسيتها؟ ارجع وسجّل الدخول برقم الهاتف عبر واتساب، وبعدها أنشئ كلمة سر جديدة.</p>
       </div>
       <p class="phone-auth-msg" id="pwMsg" role="status" aria-live="polite"></p>
     </div>
@@ -2265,8 +2265,8 @@
       <img src="assets/img/logo-cut.png" alt="ونيس" class="auth-avatar" data-auth-logo>
       <span class="auth-avatar auth-avatar-letter hidden" data-auth-letter aria-hidden="true">و</span>
     </span>
-    <h2>اعمل كلمة سر</h2>
-    <p class="auth-sub">كلمة السر تخلّيك تدخل من غير رمز واتساب في المرات الجاية.</p>
+    <h2>أنشئ كلمة سر</h2>
+    <p class="auth-sub">كلمة السر تتيح لك الدخول دون رمز واتساب في المرات القادمة.</p>
     <div class="phone-auth-step">
       <form id="pwSetForm" novalidate>
         <label class="phone-auth-label" for="pwNew">كلمة السر</label>
@@ -2277,7 +2277,7 @@
         <button class="primary-btn phone-auth-submit" id="pwSaveBtn" type="submit">حفظ كلمة السر</button>
       </form>
       <button class="auth-toggle" id="pwSkipBtn" type="button">ليس الآن</button>
-      <p class="phone-auth-hint">لو نسيتها بعد كده: سجّل الدخول بواتساب من الشاشة الأولى، واعمل كلمة سر جديدة من هنا.</p>
+      <p class="phone-auth-hint">إذا نسيتها لاحقًا: سجّل الدخول بواتساب من الشاشة الأولى، وأنشئ كلمة سر جديدة من هنا.</p>
     </div>
     <p class="phone-auth-msg" id="pwSetMsg" role="status" aria-live="polite"></p>
   </div>
@@ -2544,7 +2544,7 @@
   <div class="sheet-card welcome">
     <img src="icons/icon-192.png" alt="" class="welcome-avatar">
     <h2 id="welcomeName">Wanees</h2>
-    <p>التطبيق غير متاح الآن. كلّمنا وسنعيده لك في أقرب وقت.</p>
+    <p>التطبيق غير متاح الآن. راسلنا وسنعيده في أقرب وقت.</p>
     <div class="welcome-actions">
       <a class="primary-btn" href="https://wa.me/201117802997" target="_blank" rel="noopener">راسلنا على واتساب</a>
     </div>
@@ -2557,21 +2557,21 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<script src="assets/config.js?v=229"></script>
-<script src="assets/i18n.js?v=229"></script>
-<script src="assets/data.js?v=229"></script>
-<script src="assets/serverprompt.js?v=229"></script>
-<script src="assets/providers.js?v=229"></script>
-<script src="assets/stickers.js?v=229"></script>
-<script src="assets/prompt.js?v=229"></script>
-<script src="assets/convo.js?v=229"></script>
-<script src="assets/live.js?v=229"></script>
-<script src="assets/livecall.js?v=229"></script>
-<script src="assets/stranger.js?v=229"></script>
-<script src="assets/frames.js?v=229"></script>
-<script src="assets/app.js?v=229"></script>
-<script src="assets/ludo.js?v=229"></script>
-<script src="assets/voice.js?v=229"></script>
+<script src="assets/config.js?v=231"></script>
+<script src="assets/i18n.js?v=231"></script>
+<script src="assets/data.js?v=231"></script>
+<script src="assets/serverprompt.js?v=231"></script>
+<script src="assets/providers.js?v=231"></script>
+<script src="assets/stickers.js?v=231"></script>
+<script src="assets/prompt.js?v=231"></script>
+<script src="assets/convo.js?v=231"></script>
+<script src="assets/live.js?v=231"></script>
+<script src="assets/livecall.js?v=231"></script>
+<script src="assets/stranger.js?v=231"></script>
+<script src="assets/frames.js?v=231"></script>
+<script src="assets/app.js?v=231"></script>
+<script src="assets/ludo.js?v=231"></script>
+<script src="assets/voice.js?v=231"></script>
 
 <!-- اختيار البلد -->
 <div class="country-sheet hidden" id="countrySheet" aria-hidden="true">
@@ -2597,6 +2597,6 @@
             <ul class="phone-cc-list" id="phoneCountryList" role="listbox" aria-label="قائمة الدول" data-no-i18n></ul>
           </div>
         </div>
-<script src="assets/sections.js?v=229"></script>
+<script src="assets/sections.js?v=231"></script>
 </body>
 </html>
