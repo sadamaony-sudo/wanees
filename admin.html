@@ -8,8 +8,8 @@
 <title>غرفة التحكم · ونيس</title>
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon-180.png">
-<link rel="stylesheet" href="assets/styles.css?v=244">
-<link rel="stylesheet" href="assets/admin.css?v=244">
+<link rel="stylesheet" href="assets/styles.css?v=245">
+<link rel="stylesheet" href="assets/admin.css?v=245">
 </head>
 <body class="ad-body">
 
@@ -66,6 +66,7 @@
     <button class="ad-tab" id="tabSuggest" type="button" role="tab">الاقتراحات <span id="tabSuggestN" class="ad-tab-n hidden"></span></button>
     <button class="ad-tab" id="tabUsers" type="button" role="tab">المستخدمون</button>
     <button class="ad-tab" id="tabVip" type="button" role="tab">الاشتراكات</button>
+    <button class="ad-tab" id="tabGifts" type="button" role="tab">الهدايا</button>
     <button class="ad-tab" id="tabSettings" type="button" role="tab">الإعدادات</button>
   </div>
 
@@ -423,6 +424,27 @@
   </section>
 
   <!-- ============ تاب الإعدادات ============ -->
+  <section id="paneGifts" class="ad-pane hidden">
+    <div class="ad-stats">
+      <div class="ad-stat"><b id="giftTotal">—</b><span>إجمالي المسات</span></div>
+      <div class="ad-stat"><b id="giftCount">—</b><span>عدد الهدايا</span></div>
+      <div class="ad-stat"><b id="giftToRecipients">—</b><span>وصل للمستلمين</span></div>
+      <div class="ad-stat"><b id="giftToPlatform">—</b><span>حصة المنصة</span></div>
+    </div>
+    <div class="ad-card">
+      <h3>نسبة التقسيم</h3>
+      <div style="display:flex;gap:8px;align-items:center;margin-top:8px">
+        <input id="giftPct" class="ad-input" type="number" min="0" max="100" dir="ltr" style="max-width:120px" placeholder="70">
+        <button id="giftPctSave" class="ad-btn gold" type="button">حفظ النسبة</button>
+        <span id="giftPctMsg" class="ad-warn"></span>
+      </div>
+      <p class="ad-note">النسبة دي حصة المستلم من كل هدية؛ الباقي للمنصة.</p>
+    </div>
+    <div class="ad-card">
+      <h3>آخر الهدايا المستلمة</h3>
+      <div id="giftList" class="ad-list"></div>
+    </div>
+  </section>
   <section id="paneSettings" class="ad-pane hidden">
     <!-- ١٢٧: كلمة سر الأدمن -->
     <div class="ad-card" id="adPwCard">
@@ -654,7 +676,7 @@
   </div>
 </div>
 
-<script src="assets/config.js?v=244"></script>
-<script src="assets/admin.js?v=244"></script>
+<script src="assets/config.js?v=245"></script>
+<script src="assets/admin.js?v=245"></script>
 </body>
 </html>
