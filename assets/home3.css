@@ -693,3 +693,16 @@
 .home-continue .hc-k{font-size:10.5px; font-weight:700; letter-spacing:.02em; color:rgba(239,199,120,.85)}
 .home-continue .hc-t{font-size:13.5px; font-weight:800; color:#F7EEDC; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
 .home-continue .hc-chev{flex:0 0 auto; width:16px; height:16px; fill:none; stroke:rgba(247,238,220,.45); stroke-width:2; stroke-linecap:round; stroke-linejoin:round}
+
+
+/* ===== ٢٣١: كارت الأقسام على عرض الموبايل — صورة جوّه الكارت والاسم تحتها ===== */
+@media (max-width:619px){
+  .sec:not(.wide){display:flex !important; flex-direction:column !important; align-items:center !important;
+    justify-content:flex-end !important; padding:10px 8px 12px !important; overflow:hidden !important}
+  .sec:not(.wide) .sec-objwrap{position:static !important; inset:auto !important; display:flex !important;
+    flex:1 1 auto !important; min-height:0 !important; width:100% !important; align-items:center; justify-content:center}
+  .sec:not(.wide) .sec-obj{max-width:72% !important; max-height:100% !important; margin:0 auto !important}
+  .sec:not(.wide) .sec-txt{position:static !important; inset:auto !important; flex:0 0 auto !important;
+    margin-top:6px !important; padding:0 !important}
+  .sec:not(.wide) .sec-t{font-size:14.5px !important}
+}
