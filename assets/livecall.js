@@ -33,15 +33,15 @@ window.WaneesLive = (function () {
     var n = String((err && err.name) || "");
     var msg = String((err && err.message) || "");
     if (n === "NotAllowedError" || n === "SecurityError" || /denied|not allowed|permission/i.test(msg)) {
-      return "إذن الميكروفون مقفول. افتحه من إعدادات المتصفح للتطبيق ده وجرب تاني.";
+      return "إذن الميكروفون مغلق. افتحه من إعدادات المتصفح لهذا التطبيق ثم حاول مرة أخرى.";
     }
     if (n === "NotFoundError" || n === "DevicesNotFoundError") {
-      return "مفيش ميكروفون على الجهاز ده.";
+      return "لا يوجد ميكروفون على هذا الجهاز.";
     }
     if (n === "NotReadableError" || n === "TrackStartError") {
-      return "الميكروفون مشغول بتطبيق تاني. اقفله وجرب تاني.";
+      return "الميكروفون مستخدم في تطبيق آخر. أغلقه ثم حاول مرة أخرى.";
     }
-    return "مش قادر أوصل للميكروفون.";
+    return "تعذّر الوصول إلى الميكروفون.";
   }
 
   var micTries = 0, micFailed = false;
@@ -58,27 +58,27 @@ window.WaneesLive = (function () {
       onStuck: function (used) {
         if (micTries >= 2) {
           micFailed = true;
-          state("الميك مش بيبعت صوت");
-          if (ui.hint) ui.hint("الميك مش بيبعت صوت — اتأكد من إذن الميكروفون");
-          say("الميك مش بيبعت صوت — اتأكد من إذن الميكروفون.", "sys");
+          state("الميكروفون لا يرسل صوتًا");
+          if (ui.hint) ui.hint("الميكروفون لا يرسل صوتًا — تحقق من إذن الميكروفون");
+          say("الميكروفون لا يرسل صوتًا — تحقق من إذن الميكروفون.", "sys");
           return;
         }
-        say("الميك مش بيبعت صوت. بجرب طريقة تانية...", "sys");
-        state("بجرب الميك تاني...");
+        say("الميكروفون لا يرسل صوتًا. جرّب طريقة أخرى...", "sys");
+        state("جارٍ تجربة الميكروفون مرة أخرى...");
         try {
           var next = a.switchMethod ? a.switchMethod() : null;
           startMic(next && next.method ? next.method : "script");
         } catch (e) {
           micFailed = true;
-          state("الميك مش بيبعت صوت");
-          say("الميك مش بيبعت صوت — اتأكد من إذن الميكروفون.", "sys");
+          state("الميكروفون لا يرسل صوتًا");
+          say("الميكروفون لا يرسل صوتًا — تحقق من إذن الميكروفون.", "sys");
         }
       }
     }).catch(function (err) {
       micFailed = true;
       var text = micErrorText(err);
-      state(/إذن/.test(text) ? "الميك مقفول" : "الميك مش شغال");
-      if (ui.hint) ui.hint("الميك مش شغال — راجع إذن الميكروفون");
+      state(/إذن/.test(text) ? "الميكروفون مغلق" : "الميكروفون لا يعمل");
+      if (ui.hint) ui.hint("الميكروفون لا يعمل — راجع إذن الميكروفون");
       say(text, "sys");
       if (err && (err.name === "NotAllowedError" || err.name === "SecurityError")) {
         say("من إعدادات المتصفح: الأذونات ← الميكروفون ← اسمح للتطبيق.", "sys");
@@ -93,7 +93,7 @@ window.WaneesLive = (function () {
     if (m.type === "ready") {
       ready = true;
       /* لو الميك فشل، منكتبش «بتكلمك» فوق الرسالة اللي بتقول السبب */
-      if (!micFailed) state("بتكلمك...");
+      if (!micFailed) state("أكلّمك...");
       return;
     }
     if (m.type === "audio") { if (m.data) audio().play(m.data); return; }
@@ -104,25 +104,25 @@ window.WaneesLive = (function () {
     if (m.type === "interrupted") {
       /* المستخدم قطع الكلام: بنقطع الصوت فورًا */
       audio().flush();
-      state("بسمعك...");
+      state("أسمعك...");
       return;
     }
-    if (m.type === "turn_complete") { state("بسمعك..."); return; }
+    if (m.type === "turn_complete") { state("أسمعك..."); return; }
     if (m.type === "error") {
       var code = String(m.code || "");
       /* الجلسة خلصت في نص المكالمة: بنقفل ونقول السبب، مش بنسيبها تقع بصمت */
       if (code.indexOf("session-expired") >= 0 || code === "bad_token" || code === "unauthorized") {
-        say("المكالمة وقفت لأن وقت الدخول خلص.", "sys");
+        say("توقفت المكالمة لأن وقت الدخول انتهى.", "sys");
         failed("session-expired");
         return;
       }
       /* حد المحاولات في الدقيقة أو ضغط على السيرفر: مفيش إعادة محاولة تلقائية */
       if (code === "live_unavailable" || /quota|rate|busy|overload|unavailable|capacity/i.test(code)) {
-        say("المكالمة مش متاحة دلوقتي.", "sys");
+        say("المكالمة غير متاحة الآن.", "sys");
         failed("unavailable");
         return;
       }
-      var msg = m.message || (code === "live_limit" ? "خلص وقت المكالمة." : "المكالمة مش متاحة دلوقتي.");
+      var msg = m.message || (code === "live_limit" ? "انتهى وقت المكالمة." : "المكالمة غير متاحة الآن.");
       state(msg);
       say(msg, "sys");
       return;
@@ -141,9 +141,9 @@ window.WaneesLive = (function () {
     opts = opts || {};
     ui = opts;
     ended = false; ready = false; opened = false; ending = false; micTries = 0; micFailed = false;
-    if (!opts.token) { state("مفيش جلسة"); return; }
+    if (!opts.token) { state("لا توجد جلسة"); return; }
     var url = socketUrl(opts.token, opts.dialect || "eg");
-    try { ws = new WebSocket(url); } catch (e) { state("مش قادر أفتح المكالمة"); if (ui.done) ui.done("open_failed"); return; }
+    try { ws = new WebSocket(url); } catch (e) { state("تعذّر فتح المكالمة"); if (ui.done) ui.done("open_failed"); return; }
 
     ws.onopen = function () {
       opened = true;
@@ -159,8 +159,8 @@ window.WaneesLive = (function () {
     ws.onmessage = function (ev) { handle(ev.data); };
     ws.onerror = function () {
       if (!opened) return;                  /* فشل الاتصال من الأول: بيتعامل في onclose */
-      state("في مشكلة في الاتصال");
-      say("الاتصال بالمكالمة اتقطع.", "sys");
+      state("توجد مشكلة في الاتصال");
+      say("انقطع الاتصال بالمكالمة.", "sys");
     };
     ws.onclose = function (ev) {
       if (ended) return;

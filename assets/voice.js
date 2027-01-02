@@ -14,7 +14,7 @@
 (function () {
   "use strict";
 
-  var MAX = 6;
+  var MAX = 10;
   var STUN = [{ urls: "stun:stun.l.google.com:19302" }, { urls: "stun:stun1.l.google.com:19302" }];
 
   var S = {
@@ -23,6 +23,8 @@
     me: null,
     peers: {},       /* id → {id, name, state} */
     pcs: {},         /* id → RTCPeerConnection */
+    speakerOn: true, /* ٢٣٩: سماعة الغرفة */
+    music: { on: false, name: "", by: "", el: null, track: null, sender: null },
     streams: {},     /* id → MediaStream */
     local: null,
     micReady: false,
@@ -204,7 +206,7 @@
     d.className = "voice-peer voice-seat";
     d.setAttribute("data-peer", p.id);
     d.innerHTML =
-      '<span class="voice-mic-orb' + (p.micOn === false ? " off" : "") + '">' + MIC_SVG +
+      '<span class="voice-mic-orb' + (p.micOn === false ? " off" : "") + (p.photo ? " has-photo" : "") + '">' + MIC_SVG +
         (p.photo ? '<img class="voice-ava-img" alt="" src="' + String(p.photo).replace(/"/g, "&quot;") + '">' : '') +
         '<i class="voice-ini">' + (String(p.name || "?").trim().charAt(0) || "?") + "</i>" +
       "</span>" +
@@ -214,9 +216,240 @@
     return d;
   }
 
+  /* ٢٣٩: شريط الهدايا — بيتغذى من أحداث الهدايا الحقيقية */
+  function tickerShow(text) {
+    var roll = $("vrTickerRoll");
+    if (!roll) return;
+    roll.textContent = text || "";
+    roll.classList.remove("roll");
+    void roll.offsetWidth;
+    roll.classList.add("roll");
+  }
+
+  function tickerRoom() {
+    var num = $("vrTickerNum");
+    if (num) num.textContent = S.room || "—";
+  }
+
+  /* ٢٣٩: شريحة الهيدر — صورة صاحب الغرفة واسمه ومعرّفه وكؤوسه */
+  function trophies() {
+    try {
+      var st = JSON.parse(localStorage.getItem("wanees_server_stats") || "null") || {};
+      var w = Number(st.wins);
+      return isFinite(w) && w > 0 ? w : 0;
+    } catch (e) { return 0; }
+  }
+
+  function paintHostChip() {
+    var nameEl = $("voiceHostName"), idEl = $("voiceIdVal"), photo = $("voiceHostPhoto"), ava = $("voiceHostAva");
+    var tr = $("voiceTrophyNum");
+    if (tr) tr.textContent = arNum(trophies());
+    var owner = null;
+    if (S.isOwner) {
+      owner = { name: name(), photo: myPhoto(), id: S.me && S.me.id };
+    } else {
+      var ids = Object.keys(S.peers || {});
+      if (ids.length) owner = S.peers[ids[0]];
+    }
+    if (nameEl) nameEl.textContent = roomName() || (owner && owner.name) || "الغرفة الصوتية";
+    if (idEl) idEl.textContent = (S.room || (owner && owner.id) || "—");
+    if (photo && ava) {
+      var src = (owner && owner.photo) || "";
+      if (src) { photo.src = src; photo.classList.remove("hidden"); ava.classList.add("hidden"); }
+      else { photo.classList.add("hidden"); ava.classList.remove("hidden"); }
+    }
+  }
+
+  function arNum(n) {
+    var map = ["٠","١","٢","٣","٤","٥","٦","٧","٨","٩"];
+    return String(n == null ? 0 : n).replace(/[0-9]/g, function (d) { return map[+d]; });
+  }
+
+  /* ٢٣٩: موسيقى الغرفة — صاحب الغرفة يختار ملف من جهازه، وبيتبعت لكل الأعضاء
+     على نفس مسار الصوت (تراك جوه نفس الاتصال)، فسماعة الغرفة بتتحكم فيه كمان. */
+  function musicAttach(pc) {
+    try {
+      if (!S.music.on || !S.music.track) return;
+      var sender = pc.addTrack(S.music.track, new MediaStream([S.music.track]));
+      S.music.senders = S.music.senders || [];
+      S.music.senders.push({ pc: pc, sender: sender });
+    } catch (e) {}
+  }
+
+  function musicStop(broadcast) {
+    if (S.music.track) { try { S.music.track.stop(); } catch (e0) {} }
+    if (S.music.el) { try { S.music.el.pause(); S.music.el.src = ""; } catch (e1) {} }
+    (S.music.senders || []).forEach(function (x) {
+      try { x.pc.removeTrack(x.sender); } catch (e2) {}
+    });
+    S.music = { on: false, name: "", by: "", el: null, track: null, senders: [] };
+    if (broadcast) {
+      Object.keys(S.peers).forEach(function (id) {
+        send({ t: "signal", to: id, data: { type: "music", stop: true } });
+      });
+      logAdd("تم إيقاف الموسيقى.");
+      tickerShow("تم إيقاف الموسيقى");
+    }
+  }
+
+  function musicPlayFile(file) {
+    if (!file) return;
+    if (!S.isOwner) { msg("الموسيقى يشغّلها صاحب الغرفة فقط.", true); return; }
+    musicStop(false);
+    var url = URL.createObjectURL(file);
+    var el = new Audio(url);
+    el.loop = true;
+    el.volume = 1;
+    var stream = null;
+    try { stream = el.captureStream ? el.captureStream() : el.mozCaptureStream(); } catch (e3) { stream = null; }
+    if (!stream || !stream.getAudioTracks().length) {
+      /* ٢٣٩: بديل لو captureStream مش مدعوم — Web Audio بيرسل نفس الملف كتراك */
+      try {
+        var AC = window.AudioContext || window.webkitAudioContext;
+        if (AC) {
+          S.musicCtx = S.musicCtx || new AC();
+          var src = S.musicCtx.createMediaElementSource(el);
+          var dest = S.musicCtx.createMediaStreamDestination();
+          src.connect(dest);
+          stream = dest.stream;
+        }
+      } catch (e4) { stream = null; }
+    }
+    if (!stream || !stream.getAudioTracks().length) { msg("تعذّر تجهيز الملف للبث.", true); return; }
+    S.music = { on: true, name: String(file.name || "مقطع"), by: name(), el: el, track: stream.getAudioTracks()[0], senders: [] };
+    Object.keys(S.pcs || {}).forEach(function (id) { musicAttach(S.pcs[id]); });
+    el.play().catch(function () {});
+    logAdd("يشغّل الآن: " + S.music.name);
+    tickerShow("🎵 " + S.music.name);
+    Object.keys(S.peers).forEach(function (id) {
+      send({ t: "signal", to: id, data: { type: "music", name: S.music.name, by: name() } });
+    });
+  }
+
+  /* ٢٣٩: شكل الغرفة — إعداد لكل مستخدم، والتاني والتالت يتفتحوا لاحقًا */
+  var THEME_KEY = "wanees_room_theme";
+  var THEMES = [
+    { id: "nebula", name: "سديم", unlocked: true },
+    { id: "emerald", name: "زمردي", unlocked: false },
+    { id: "royal", name: "ملكي", unlocked: false }
+  ];
+
+  function themeGet() {
+    var v = "";
+    try { v = localStorage.getItem(THEME_KEY) || ""; } catch (e) {}
+    var t = THEMES.filter(function (x) { return x.id === v && x.unlocked; })[0];
+    return (t && t.id) || "nebula";
+  }
+
+  function themeApply() {
+    var vr = document.querySelector("#voiceRoom .vr");
+    if (vr) vr.setAttribute("data-theme", themeGet());
+    var box = $("vrThemes");
+    if (box) {
+      [].slice.call(box.querySelectorAll(".vr-theme")).forEach(function (b) {
+        b.classList.toggle("on", b.getAttribute("data-theme") === themeGet());
+      });
+    }
+  }
+
+  function themeSet(id) {
+    var t = THEMES.filter(function (x) { return x.id === id; })[0];
+    if (!t) return;
+    if (!t.unlocked) { msg("هذا الشكل يُفتح لاحقًا.", false); return; }
+    try { localStorage.setItem(THEME_KEY, id); } catch (e) {}
+    themeApply();
+    themeSheet(false);
+    logAdd("تم تغيير شكل الغرفة.");
+  }
+
+  function themeBuild() {
+    var box = $("vrThemes");
+    if (!box || box.childNodes.length) return;
+    THEMES.forEach(function (t) {
+      var b = document.createElement("button");
+      b.type = "button";
+      b.className = "vr-theme" + (t.unlocked ? "" : " locked");
+      b.setAttribute("data-theme", t.id);
+      b.innerHTML = '<span class="sw"></span>' + (t.unlocked ? t.name : t.name + " 🔒");
+      box.appendChild(b);
+    });
+  }
+
+  function themeSheet(show) {
+    themeBuild();
+    var el = $("vrThemeSheet");
+    if (!el) return;
+    el.classList.toggle("hidden", !show);
+    if (show) themeApply();
+  }
+
+  /* ٢٣٩: بانر الهدايا الكبيرة بين الغرف */
+  var announceSince = 0;
+  var announceTimer = null;
+
+  function bannerShow(a) {
+    var el = $("giftBanner"), txt = $("giftBannerTxt");
+    if (!el || !txt) return;
+    txt.textContent = (a.sender_name || "عضو") + " أرسل " + (GIFTS[a.gift] || "هدية") + " في غرفة " + (a.room_id || "");
+    el.classList.remove("hidden");
+    el.setAttribute("data-room", a.room_id || "");
+    clearTimeout(el._hide);
+    el._hide = setTimeout(function () { el.classList.add("hidden"); }, 8000);
+  }
+
+  function announcePoll() {
+    if (document.hidden) return;
+    apiGet("/api/voice/announcements?since=" + encodeURIComponent(announceSince))
+      .then(function (j) {
+        var list = j.announcements || j.items || [];
+        list.forEach(function (a) {
+          if (Number(a.ts) > announceSince) announceSince = Number(a.ts);
+          if (String(a.room_id) === String(S.room)) return;   /* غرفتي أنا — مش محتاج إعلان */
+          bannerShow(a);
+        });
+      })
+      .catch(function () {});
+  }
+
+  function announceStart() {
+    if (announceTimer) return;
+    announcePoll();
+    announceTimer = setInterval(announcePoll, 10000);
+  }
+
+  function announceSend(gift) {
+    var coins = GIFT_COINS[gift] || 0;
+    if (!S.room || coins < announceMin()) return;
+    apiPost("/api/voice/gift/announce", {
+      room_id: S.room, sender_name: name(), gift: gift, coins: coins
+    }).catch(function () {});
+  }
+
+  function speakerToggle() {
+    S.speakerOn = !S.speakerOn;
+    var btn = $("vrSpeaker");
+    if (btn) btn.classList.toggle("off", !S.speakerOn);
+    try {
+      [].slice.call(document.querySelectorAll("audio[id^='voiceAudio-']")).forEach(function (a) {
+        try { a.muted = !S.speakerOn; } catch (e) {}
+      });
+    } catch (eSP) {}
+    logAdd(S.speakerOn ? "تم تشغيل صوت الغرفة." : "تم كتم صوت الغرفة.");
+  }
+
+  function paintLevel() {
+    var el = $("vrLevelNum");
+    if (!el) return;
+    try {
+      var st = JSON.parse(localStorage.getItem("wanees_server_stats") || "null") || {};
+      el.textContent = arNum(Number(st.level) || 1);
+    } catch (e) { el.textContent = arNum(1); }
+  }
+
   function paint() {
     var g = $("voiceGrid");
     if (!g) return;
+    try { tickerRoom(); paintHostChip(); paintLevel(); themeApply(); } catch (ePH) {}
     g.innerHTML = "";
     var all = [];
     if (S.me) all.push({ id: S.me.id, name: S.me.name, self: true, state: "connected", photo: myPhoto(), micOn: !!S.micOn });
@@ -281,6 +514,13 @@
      ========================================================== */
   var ID_KEY = "wanees_public_id";
   var GIFTS = { rose: "🌹", heart: "💛", crown: "👑", star: "⭐" };
+  var GIFT_COINS = { rose: 10, heart: 50, crown: 500, star: 2000 };
+  var ANNOUNCE_MIN_KEY = "wanees_gift_announce_min";
+  function announceMin() {
+    var v = 0;
+    try { v = Number(localStorage.getItem(ANNOUNCE_MIN_KEY)); } catch (e) { v = 0; }
+    return isFinite(v) && v > 0 ? v : 500;   /* ٢٣٩: الحد إعداد مش ثابت في الكود */
+  }
   var NAME_KEY = "wanees_room_name_";
   var BG_KEY = "wanees_room_bg_";
   var KEEP_KEY = "wanees_room_keep";
@@ -463,15 +703,19 @@
       var stream = e.streams && e.streams[0];
       if (!stream) return;
       S.streams[id] = stream;
-      var a = document.getElementById("voiceAudio-" + id);
+      var sid = (stream.id || "s").replace(/[^A-Za-z0-9]/g, "").slice(-8);
+      var aid = "voiceAudio-" + id + "-" + sid;
+      var a = document.getElementById(aid);
       if (!a) {
         a = document.createElement("audio");
-        a.id = "voiceAudio-" + id;
+        a.id = aid;
         a.autoplay = true;
         a.setAttribute("playsinline", "");
         document.body.appendChild(a);
       }
       a.srcObject = stream;
+      try { a.muted = !S.speakerOn; } catch (eMU) {}
+      try { a.play().catch(function () {}); } catch (ePL) {}
       try { a.play(); } catch (err) {}
     };
     pc.onnegotiationneeded = function () {
@@ -493,7 +737,7 @@
       else if (st === "failed") {
         p.state = "failed";
         if (p.timer) { clearTimeout(p.timer); p.timer = null; }
-        warn("تعذّر توصيل صوت " + (p.name || "عضو") + ". جرّب تخرج وتدخل الغرفة تاني، أو قول له يشغّل المايك من جديد.");
+        warn("تعذّر توصيل صوت " + (p.name || "عضو") + ". جرّب أن تخرج من الغرفة وتدخلها مرة أخرى، أو اطلب منه تشغيل المايك من جديد.");
       }
       else if (st === "disconnected") { p.state = "weak"; }
       else if (st === "connecting" || st === "new") {
@@ -504,7 +748,7 @@
             if (!q || q.state === "connected") return;
             q.state = "failed";
             paint();
-            warn("الصوت مع " + (q.name || "عضو") + " مااتوصلش. الشبكة عندكم بتعطّل الاتصال المباشر.");
+            warn("الصوت مع " + (q.name || "عضو") + " لم يصل. الشبكة لديكم تعطّل الاتصال المباشر.");
           }, 15000);
         }
       }
@@ -558,6 +802,12 @@
       return;
     }
     if (data.type === "gift") { giftRender((S.peers[from] && S.peers[from].name) || data.name || "عضو", data.gift); return; }
+    if (data.type === "music") {
+      var who2 = (S.peers[from] && S.peers[from].name) || data.by || "صاحب الغرفة";
+      if (data.stop) { logAdd("تم إيقاف الموسيقى."); tickerShow("تم إيقاف الموسيقى"); }
+      else { logAdd(who2 + " يشغّل: " + (data.name || "مقطع")); tickerShow("🎵 " + (data.name || "مقطع")); }
+      return;
+    }
     if (data.type === "song") { songRender((S.peers[from] && S.peers[from].name) || data.name || "عضو", data.title); return; }
     if (data.type === "mic") { if (S.peers[from]) { S.peers[from].micOn = !!data.on; paint(); } return; }
     if (data.type === "profile") { if (S.peers[from]) { S.peers[from].name = data.name || S.peers[from].name; S.peers[from].photo = data.photo || ""; paint(); } return; }
@@ -573,7 +823,7 @@
       return;
     }
     if (data.type === "down") {
-      if (String(data.id) === String(S.me && S.me.id)) { S.micOn = false; if (S.local) S.local.getAudioTracks().forEach(function (t) { t.enabled = false; }); paint(); logAdd("نزلت من المايك."); }
+      if (String(data.id) === String(S.me && S.me.id)) { S.micOn = false; if (S.local) S.local.getAudioTracks().forEach(function (t) { t.enabled = false; }); paint(); logAdd("تم النزول من المايك."); }
       return;
     }
     var pc = pcFor(from);
@@ -627,10 +877,12 @@
           paint();
           logAdd(String(m.peer.name || "عضو") + " انضم للغرفة.");
           offerTo(m.peer.id);
+          setTimeout(function () { try { if (S.pcs[m.peer.id]) musicAttach(S.pcs[m.peer.id]); } catch (eMA) {} }, 900);
           /* ٢٣٨: اسمي وصورتي من حسابي تروح للعضو الجديد */
           setTimeout(function () {
             send({ t: "signal", to: m.peer.id, data: { type: "profile", name: name(), photo: myPhoto() } });
             send({ t: "signal", to: m.peer.id, data: { type: "mic", on: !!S.micOn } });
+            if (S.music && S.music.on) send({ t: "signal", to: m.peer.id, data: { type: "music", name: S.music.name, by: name() } });
           }, 300);
           if (S.isOwner) setTimeout(metaSend, 400);
         }
@@ -799,6 +1051,7 @@
   }
 
   function giftRender(who, gift) {
+    try { tickerShow((who || "عضو") + " أرسل " + (GIFTS[gift] || "🎁")); } catch (eTK) {}
     var box = $("voiceLog");
     if (!box) return;
     var d = document.createElement("div");
@@ -810,6 +1063,7 @@
 
   function sendGift(gift) {
     if (!GIFTS[gift]) return;
+    try { announceSend(gift); } catch (eAN) {}
     giftRender(name(), gift);
     Object.keys(S.peers).forEach(function (id) {
       send({ t: "signal", to: id, data: { type: "gift", gift: gift, name: name() } });
@@ -940,6 +1194,17 @@
     apiPost("/api/voice/rooms/leave", { room_id: id }).catch(function () {});
   }
 
+  function listLoading(text) {
+    var box = $("vrList");
+    if (!box) return;
+    box.innerHTML = "";
+    box.classList.remove("hidden");
+    var d = document.createElement("div");
+    d.className = "vr-empty vr-loading";
+    d.textContent = text || "جارٍ التحميل…";
+    box.appendChild(d);
+  }
+
   function listRender(items, emptyText) {
     var box = $("vrList");
     if (!box) return;
@@ -948,7 +1213,7 @@
     if (!items || !items.length) {
       var e = document.createElement("div");
       e.className = "vr-empty";
-      e.textContent = emptyText || "مفيش غرف دلوقتي.";
+      e.textContent = emptyText || "لا توجد غرف الآن.";
       box.appendChild(e);
       return;
     }
@@ -960,8 +1225,8 @@
       var ava = r.owner_photo
         ? '<img src="' + String(r.owner_photo).replace(/"/g, "&quot;") + '" alt="">'
         : '<span class="vr-row-ava">' + (String(r.owner_name || "?").trim().charAt(0) || "?") + '</span>';
-      var sub = (r.members || 0) + " في الغرفة" + (r.kind === "playing" ? " · بيلعبوا" : "");
-      b.innerHTML = ava + '<span class="vr-row-txt"><b></b><i>' + sub + '</i></span><span class="vr-row-go">ادخل</span>';
+      var sub = (r.members || 0) + " في الغرفة" + (r.kind === "playing" ? " · يلعبون" : "");
+      b.innerHTML = ava + '<span class="vr-row-txt"><b></b><i>' + sub + '</i></span><span class="vr-row-go">دخول</span>';
       b.querySelector("b").textContent = r.owner_name || r.room_id;
       box.appendChild(b);
     });
@@ -973,9 +1238,10 @@
     listKind = kind;
     if (listTimer) { clearInterval(listTimer); listTimer = null; }
     var go = function () {
+      listLoading(kind === "discovery" ? "جارٍ تحميل الاكتشاف…" : "جارٍ تحميل الغرف…");
       apiGet("/api/voice/rooms?country=" + encodeURIComponent(myCountry()) + "&kind=" + encodeURIComponent(kind) + "&limit=50")
-        .then(function (j) { listRender(j.rooms || [], kind === "discovery" ? "مفيش حد بيلعب أو بيتفرج دلوقتي." : "مفيش غرف شغالة في بلدك دلوقتي."); })
-        .catch(function (err) { listRender([], errText(err)); });
+        .then(function (j) { listRender(j.rooms || [], kind === "discovery" ? "لا يوجد أحد يلعب أو يشاهد الآن." : "لا توجد غرف مفتوحة في بلدك الآن."); })
+        .catch(function (err) { listRender([], "تعذّر تحميل القائمة. " + errText(err)); });
     };
     go();
     listTimer = setInterval(go, 30000);   /* ٢٣٨: تحديث القائمة كل ٣٠ ثانية */
@@ -986,14 +1252,15 @@
     var q = String((inp && inp.value) || "").trim();
     if (listTimer) { clearInterval(listTimer); listTimer = null; }
     if (q.length < 2) { listRender([], "اكتب حرفين على الأقل."); return; }
+    listLoading("جارٍ البحث…");
     apiGet("/api/people/search?q=" + encodeURIComponent(q) + "&limit=20")
       .then(function (j) {
         var rows = (j.results || []).map(function (u) {
           return { room_id: u.room_id, owner_name: u.name, owner_photo: u.photo_url, members: u.room_id ? 1 : 0, kind: "" };
         });
-        listRender(rows.filter(function (r) { return r.room_id; }), "مفيش حد بالاسم ده فاتح غرفة.");
+        listRender(rows.filter(function (r) { return r.room_id; }), "لا يوجد أحد بهذا الاسم لديه غرفة مفتوحة.");
       })
-      .catch(function (err) { listRender([], errText(err)); });
+      .catch(function (err) { listRender([], "تعذّر إتمام البحث. " + errText(err)); });
   }
 
   function bind() {
@@ -1017,8 +1284,6 @@
     if (br) br.addEventListener("click", function () { closeScreen(); });
     var cb = $("voiceCodeBtn");
     if (cb) cb.addEventListener("click", function () { share(); });
-    var gb = $("voiceGiftBtn");
-    if (gb) gb.addEventListener("click", function () { msg("الهدايا قريبًا — بنجهزها.", false); });
     /* ٢٣٨: تبويبات الشائعة / الاكتشاف / البحث */
     var tabs = $("vrTabs");
     if (tabs) tabs.addEventListener("click", function (e) {
@@ -1064,9 +1329,9 @@
         if (S.local) S.local.getAudioTracks().forEach(function (t) { t.enabled = false; });
         paint(); micBroadcast();
         Object.keys(S.peers).forEach(function (pid) { send({ t: "signal", to: pid, data: { type: "down", id: me } }); });
-        logAdd("نزلت من المايك.");
-      } else if (act === "ban") { var bp = firstPeerId(); if (bp) banPeer(bp); else msg("مفيش عضو تاني في الغرفة.", true); }
-      else if (act === "pin") { var pp2 = firstPeerId(); if (pp2) pinPeer(pp2); else msg("مفيش عضو تاني في الغرفة.", true); }
+        logAdd("تم النزول من المايك.");
+      } else if (act === "ban") { var bp = firstPeerId(); if (bp) banPeer(bp); else msg("لا يوجد عضو آخر في الغرفة.", true); }
+      else if (act === "pin") { var pp2 = firstPeerId(); if (pp2) pinPeer(pp2); else msg("لا يوجد عضو آخر في الغرفة.", true); }
     });
     var gb2 = $("voiceGiftBtn");
     if (gb2) gb2.addEventListener("click", function (e) { e.preventDefault(); giftSheet($("vrGiftSheet").classList.contains("hidden")); });
@@ -1077,14 +1342,40 @@
       sendGift(b.getAttribute("data-gift"));
       giftSheet(false);
     });
+    var thb = $("voiceThemeBtn");
+    if (thb) thb.addEventListener("click", function (e) {
+      e.preventDefault();
+      try { closeMenu(); } catch (eC) {}
+      themeSheet(true);
+    });
+    var ths = $("vrThemeSheet");
+    if (ths) ths.addEventListener("click", function (e) {
+      var b = e.target && e.target.closest ? e.target.closest("[data-theme]") : null;
+      if (!b) return;
+      themeSet(b.getAttribute("data-theme"));
+    });
+    var sp = $("vrSpeaker");
+    if (sp) sp.addEventListener("click", function (e) { e.preventDefault(); speakerToggle(); });
     var mb = $("vrMusicBtn");
-    if (mb) mb.addEventListener("click", function (e) { e.preventDefault(); playSong("assets/tones/calm.mp3", "مقطع هادي"); });
+    if (mb) mb.addEventListener("click", function (e) {
+      e.preventDefault();
+      if (!S.isOwner) { msg("الموسيقى يشغّلها صاحب الغرفة فقط.", true); return; }
+      if (S.music && S.music.on) { musicStop(true); return; }
+      var inp = $("vrMusicInput");
+      if (inp) inp.click();
+    });
+    var mi = $("vrMusicInput");
+    if (mi) mi.addEventListener("change", function () {
+      var f = this.files && this.files[0];
+      this.value = "";
+      if (f) musicPlayFile(f);
+    });
     var eb = $("vrEmojiBtn");
     if (eb) eb.addEventListener("click", function (e) { e.preventDefault(); giftSheet(true); });
     var msgb = $("vrMsgsBtn");
     if (msgb) msgb.addEventListener("click", function (e) { e.preventDefault(); var i2 = $("vrChatInput"); if (i2) { try { i2.focus(); } catch (e2) {} } });
     var gmb = $("vrGamesBtn");
-    if (gmb) gmb.addEventListener("click", function (e) { e.preventDefault(); msg("الألعاب جوه الغرفة جاية في تحديث بعد ده.", false); });
+    if (gmb) gmb.addEventListener("click", function (e) { e.preventDefault(); msg("ألعاب الغرفة ستتوفر في تحديث لاحق.", false); });
     var mb = $("voiceMenuBtn"); if (mb) mb.addEventListener("click", function () { openMenu(); });
     var mc = $("voiceMenuCancel"); if (mc) mc.addEventListener("click", function () { closeMenu(); });
     var kp = $("voiceKeep"); if (kp) kp.addEventListener("click", function () { keepRoom(); });
@@ -1092,7 +1383,7 @@
     var ne = $("voiceNameEdit"); if (ne) ne.addEventListener("click", function () { editName(); });
     var bb = $("voiceBgBtn");
     if (bb) bb.addEventListener("click", function () {
-      if (!S.isOwner) { msg("خلفية الغرفة يغيّرها صاحب الغرفة بس.", false); return; }
+      if (!S.isOwner) { msg("خلفية الغرفة يغيّرها صاحب الغرفة فقط.", false); return; }
       pickBg();
     });
     var wc = $("vrWarnClose"); if (wc) wc.addEventListener("click", function () { clearWarn(); });
@@ -1118,6 +1409,18 @@
     var s = $("voiceScreen");
     if (s && s.classList.contains("open")) closeScreen();
   });
+
+  try {
+    var gbEl = document.getElementById("giftBanner");
+    if (gbEl) gbEl.addEventListener("click", function () {
+      var code = gbEl.getAttribute("data-room") || "";
+      gbEl.classList.add("hidden");
+      if (!code) return;
+      try { openScreen(); } catch (e0) {}
+      setTimeout(function () { joinRoom(code); }, 400);
+    });
+  } catch (eGB) {}
+  try { announceStart(); } catch (eAS) {}
 
   window.WaneesVoice = { open: openScreen, close: closeScreen, forceClose: forceClose, leave: leave };
 })();
