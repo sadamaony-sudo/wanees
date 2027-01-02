@@ -262,7 +262,7 @@
  "المطوّر": "Developer",
  "سجل التحديثات": "Changelog",
  "التطبيق غير متاح الآن. راسلنا وسنعيده إليك في أقرب وقت.": "The app is unavailable right now. Message us and we'll bring it back.",
- "كلمنا على واتساب": "Message us on WhatsApp",
+ "راسلنا على واتساب": "Message us on WhatsApp",
  "عن Wanees": "About Wanees",
  "مكالمة": "Call",
  "صورة": "Image",
