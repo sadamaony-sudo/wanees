@@ -411,21 +411,27 @@
   function bannerShow(a) {
     var el = $("giftBanner"), txt = $("giftBannerTxt");
     if (!el || !txt) return;
-    txt.textContent = (a.sender_name || "عضو") + " أرسل " + (GIFTS[a.gift] || "هدية") + " في غرفة " + (a.room_id || "");
+    var gname = GIFTS[a.gift] || a.gift || "هدية";
+    var qty = Number(a.qty) > 1 ? " ×" + Number(a.qty) : "";
+    txt.textContent = (a.from_name || "عضو") + " أرسل " + gname + qty + (a.to_name ? " إلى " + a.to_name : "") + " في غرفة " + (a.room || a.room_id || "");
     el.classList.remove("hidden");
-    el.setAttribute("data-room", a.room_id || "");
+    el.setAttribute("data-room", a.room || a.room_id || "");
     clearTimeout(el._hide);
     el._hide = setTimeout(function () { el.classList.add("hidden"); }, 8000);
   }
 
   function announcePoll() {
     if (document.hidden) return;
-    apiGet("/api/voice/announcements?since=" + encodeURIComponent(announceSince))
+    var q = "/api/voice/announcements?room=" + encodeURIComponent(S.room || "") + "&limit=5";
+    if (announceSince) q += "&since=" + encodeURIComponent(announceSince);
+    apiGet(q)
       .then(function (j) {
-        var list = j.announcements || j.items || [];
+        var list = j.announcements || [];
         list.forEach(function (a) {
-          if (Number(a.ts) > announceSince) announceSince = Number(a.ts);
-          if (String(a.room_id) === String(S.room)) return;   /* غرفتي أنا — مش محتاج إعلان */
+          var ts = Number(a.ts) || 0;
+          if (ts > announceSince) announceSince = ts;
+          var rm = String(a.room || a.room_id || "");
+          if (rm && rm === String(S.room || "")) return;   /* غرفتي أنا — مش محتاج إعلان */
           bannerShow(a);
         });
       })
@@ -438,12 +444,14 @@
     announceTimer = setInterval(announcePoll, 10000);
   }
 
-  function announceSend(gift) {
+  function announceSend(gift, to) {
     var coins = GIFT_COINS[gift] || 0;
     if (!S.room || coins < announceMin()) return;
     apiPost("/api/voice/gift/announce", {
-      room_id: S.room, sender_name: name(), gift: gift, coins: coins
-    }).catch(function () {});
+      room: S.room, gift_id: gift, qty: 1, to: to || ""
+    }).catch(function (e) {
+      if (e && Number(e.status) === 429) logAdd("إعلان الهدايا مقيّد مؤقتًا، جرّب بعد قليل.");
+    });
   }
 
   function speakerToggle() {
