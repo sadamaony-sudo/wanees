@@ -30,19 +30,7 @@
     ping: null,
     retry: 0,
     isOwner: false,
-    closing: false,
-    /* ٢١٩ */
-    public: false,          /* الغرفة دي هي الغرفة العامة؟ */
-    publicRoom: "",         /* كود الغرفة العامة الشغالة دلوقتي */
-    beatTimer: null,
-    balance: 0,
-    giftPeer: "",           /* مين هياخد الهدية */
-    giftName: "",
-    anas: {},               /* مستويات الصوت لكل مقعد */
-    raf: null,
-    prog: null,             /* مسار صوت ونيس اللي بيتبعت للغرفة */
-    wnBusy: false,
-    wnWelcome: false
+    closing: false
   };
 
   function $(id) { return document.getElementById(id); }
@@ -143,7 +131,6 @@
     if ($("voiceCode")) $("voiceCode").textContent = "";
     S.logRoom = "";
     var box = $("voiceLog"); if (box) box.innerHTML = "";
-    listLoad();
   }
 
   function showRoom() {
@@ -201,21 +188,6 @@
       if (p.self) p = { id: p.id, name: "أنت", self: true, state: p.state };
       var el = tile(p);
       if (p.self) el.classList.add("self");
-      if (p.self) el.classList.remove("sel");
-      else {
-        if (S.giftPeer === p.id) el.classList.add("sel");
-        el.setAttribute("role", "button");
-        el.setAttribute("tabindex", "0");
-        el.setAttribute("title", "اختَر " + p.name + " للهدية");
-        (function (id, nm) {
-          el.addEventListener("click", function () {
-            S.giftPeer = (S.giftPeer === id) ? "" : id;
-            S.giftName = nm;
-            paint();
-            if (S.giftPeer) msg("الهدية هتكون لـ " + nm, false);
-          });
-        })(p.id, p.name);
-      }
       el.classList.add("live");   /* أي مقعد مشغول مايكه ذهبي — الحالة تتكتب تحته */
       var st = el.querySelector(".voice-state");
       st.textContent = p.self ? ((S.micReady && S.micOn) ? "أنت · المايك شغال" : "أنت · المايك مقفول")
@@ -431,7 +403,6 @@
       S.local = stream;
       S.micReady = true;
       S.local.getAudioTracks().forEach(function (t) { t.enabled = S.micOn; });
-      if (S.me) levelWatch(S.me.id, stream);
       msg("");                       /* الصوت بقى شغال: الرسالة تتشال */
       paint();
       return stream;
@@ -443,7 +414,6 @@
     var pc = new RTCPeerConnection({ iceServers: STUN });
     S.pcs[id] = pc;
     if (S.local) S.local.getTracks().forEach(function (t) { pc.addTrack(t, S.local); });
-    if (S.prog) addProgTo(id);
     pc.onicecandidate = function (e) {
       if (e.candidate) send({ t: "signal", to: id, data: { type: "candidate", candidate: e.candidate } });
     };
@@ -451,7 +421,6 @@
       var stream = e.streams && e.streams[0];
       if (!stream) return;
       S.streams[id] = stream;
-      levelWatch(id, stream);
       var a = document.getElementById("voiceAudio-" + id);
       if (!a) {
         a = document.createElement("audio");
@@ -514,7 +483,6 @@
   }
 
   function closePeer(id) {
-    if (S.anas[id]) delete S.anas[id];
     try { if (S.pcs[id]) S.pcs[id].close(); } catch (e) {}
     delete S.pcs[id];
     var a = document.getElementById("voiceAudio-" + id);
@@ -538,14 +506,6 @@
   function handleSignal(from, data) {
     if (!from || !data) return;
     if (data.type === "meta") { metaApply(data); return; }
-    if (data.type === "gift") { giftApply(data); return; }
-    if (data.type === "chat") {
-      bubble(String(data.from || "عضو"), String(data.text || ""));
-      logAdd(String(data.from || "عضو") + ": " + String(data.text || ""));
-      return;
-    }
-    if (data.type === "react") { reactFly(String(data.e || "❤️"), from); return; }
-    if (data.type === "wn") { S.wnCool = Date.now() + 20000; return; }
     var pc = pcFor(from);
     if (data.type === "offer") {
       pc.setRemoteDescription(new RTCSessionDescription(data.sdp))
@@ -598,7 +558,6 @@
           logAdd(String(m.peer.name || "عضو") + " انضم للغرفة.");
           offerTo(m.peer.id);
           if (S.isOwner) setTimeout(metaSend, 400);
-          if (S.isOwner && !S.wnWelcome) { S.wnWelcome = true; setTimeout(function () { wnAsk("hello"); }, 1400); }
         }
       } else if (m.t === "leave") {
         if (m.id) {
@@ -638,9 +597,6 @@
     showRoom();
     paint();
     connect(wsPath || ("/api/voice/ws?room=" + encodeURIComponent(S.room)));
-    beatStart();
-    levelsStart();
-    jewelsLoad();
     micStart().then(function () {
       attachLocalToPCs();
     }).catch(function (err) {
@@ -652,14 +608,12 @@
     });
   }
 
-  function createRoom(publicRoom) {
+  function createRoom() {
     msg("جارٍ إنشاء الغرفة…");
     apiPost("/api/voice/room/create", {}).then(function (j) {
       msg("");
       if (!j || !j.room_id) { msg("لم يُرجع الخادم كود غرفة.", true); return; }
       S.isOwner = true;
-      S.public = !!publicRoom;
-      if (S.public) store(NAME_KEY + String(j.room_id).toUpperCase(), "الغرفة العامة");
       enterRoom(j.room_id, j.ws_path);
     }).catch(function (err) { msg(errText(err), true); });
   }
@@ -682,25 +636,11 @@
   function leave(silent) {
     S.closing = true;
     if (S.room) send({ t: "bye" });
-    /* ٢١٩: نسيب الدليل ونوقف المؤثرات */
-    if (S.room && !Object.keys(S.peers).length) {
-      try {
-        apiPost("/api/voice/rooms/leave", {
-          room_id: S.room,
-          host: S.isOwner ? ((S.me && S.me.name) || name()) : ""
-        }).catch(function () {});
-      } catch (e) {}
-    }
-    beatStop();
-    levelsStop();
-    giftClose();
-    reactsToggle(false);
-    stopProgram();
     disconnectSocket();
     Object.keys(S.pcs).forEach(function (id) { closePeer(id); });
     if (S.local) { S.local.getTracks().forEach(function (t) { try { t.stop(); } catch (e) {} }); S.local = null; }
     S.micReady = false;
-    S.room = ""; S.me = null; S.peers = {}; S.retry = 0; S.giftPeer = ""; S.giftName = ""; S.public = false;
+    S.room = ""; S.me = null; S.peers = {}; S.retry = 0;
     clearWarn();
     store(KEEP_KEY, null);
     if (!silent) { showJoin(); msg(""); }
@@ -755,30 +695,10 @@
     var cb = $("voiceCodeBtn");
     if (cb) cb.addEventListener("click", function () { share(); });
     var gb = $("voiceGiftBtn");
-    if (gb) gb.addEventListener("click", function () { giftOpen(); });
-    var gx = $("vrGiftClose"); if (gx) gx.addEventListener("click", function () { giftClose(); });
-    var gs = $("vrGiftSheet");
-    if (gs) gs.addEventListener("click", function (e) { if (e.target === gs) giftClose(); });
-    var eb = $("vrEmojiBtn");
-    if (eb) eb.addEventListener("click", function () { reactsToggle(); });
-    var rb = $("vrReacts");
-    if (rb) {
-      rb.addEventListener("click", function (e) {
-        var b = e.target && e.target.closest ? e.target.closest("button[data-react]") : null;
-        if (b) reactSend(b.getAttribute("data-react"));
-      });
-    }
-    var ci = $("vrChatInput");
-    if (ci) ci.addEventListener("keydown", function (e) {
-      if (e.key === "Enter") { e.preventDefault(); chatSend(); }
-    });
-    var cs = $("vrChatSend"); if (cs) cs.addEventListener("click", function () { chatSend(); });
-    var wb = $("vrWaneesBtn");
-    if (wb) wb.addEventListener("click", function () { wnAsk("topic"); });
-    var rf = $("voiceRefresh"); if (rf) rf.addEventListener("click", function () { listLoad(); });
-    var pb = $("voicePublic"); if (pb) pb.addEventListener("click", function () { publicTap(); });
+    if (gb) gb.addEventListener("click", function () { msg("الهدايا قريبًا — بنجهزها.", false); });
     [
-      ["vrMsgsBtn", "الرسائل"], ["vrMusicBtn", "الموسيقى"], ["vrGamesBtn", "الألعاب"]
+      ["vrMsgsBtn", "الرسائل"], ["vrMusicBtn", "الموسيقى"],
+      ["vrGamesBtn", "الألعاب"], ["vrEmojiBtn", "الإيموجي"], ["vrChatSlot", "الكتابة في الغرفة"]
     ].forEach(function (p) {
       var el = $(p[0]);
       if (el) el.addEventListener("click", function () { msg(p[1] + " قريبًا.", false); });
@@ -798,506 +718,8 @@
     if (bi) bi.addEventListener("change", function () { bgFile(this.files && this.files[0]); this.value = ""; });
   }
 
-  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", function () { bind(); reactBuild(); });
-  else { bind(); reactBuild(); }
-
-
-  /* ==========================================================
-     ٢١٩: الغرف الشغالة + الجواهر والهدايا + حضور الغرفة
-     ========================================================== */
-
-  function apiGet(path) {
-    var base = backend();
-    if (!base) return Promise.reject({ status: 0, code: "no-backend" });
-    return fetch(base + path, { headers: { Authorization: "Bearer " + token() } })
-      .then(function (r) {
-        return r.text().then(function (t) {
-          var j = {};
-          try { j = JSON.parse(t) || {}; } catch (e) { j = {}; }
-          if (!r.ok) throw { status: r.status, code: String(j.error || ("HTTP" + r.status)) };
-          return j;
-        });
-      });
-  }
-
-  /* ---------- دليل الغرف: مين شغال دلوقتي ---------- */
-  function listLoad() {
-    var box = $("voiceList");
-    if (!box) return;
-    apiGet("/api/voice/rooms").then(function (j) {
-      listPaint((j && j.rooms) || []);
-    }).catch(function () {
-      listPaint(null);
-    });
-  }
-
-  function listPaint(rooms) {
-    var box = $("voiceList");
-    var pub = $("voicePublic");
-    S.publicRoom = "";
-    if (!box) return;
-    box.innerHTML = "";
-    if (rooms === null) {
-      var e = document.createElement("p");
-      e.className = "vr-list-empty";
-      e.textContent = "تعذّر تحميل الغرف. اكتب كود الغرفة أو أنشئ غرفة جديدة.";
-      box.appendChild(e);
-    } else if (!rooms.length) {
-      var e2 = document.createElement("p");
-      e2.className = "vr-list-empty";
-      e2.textContent = "مفيش غرفة شغالة دلوقتي. افتح الغرفة العامة وخلي حد يدخل معاك — أول واحد يفتحها بيبان للباقي.";
-      box.appendChild(e2);
-    } else {
-      rooms.forEach(function (r) {
-        if (r && r.is_public && !S.publicRoom) S.publicRoom = String(r.room_id || "");
-        box.appendChild(roomCard(r));
-      });
-    }
-    if (pub) pub.textContent = S.publicRoom ? "ادخل الغرفة العامة" : "افتح الغرفة العامة";
-  }
-
-  function roomCard(r) {
-    var b = document.createElement("button");
-    b.type = "button";
-    b.className = "vr-room-card" + (r && r.is_public ? " pub" : "");
-    var n = Math.max(1, Math.min(MAX, Number(r && r.count) || 1));
-    b.innerHTML = '<span class="vrc-dot" aria-hidden="true"></span>' +
-      '<span class="vrc-txt"><b></b><i></i></span>' +
-      '<span class="vrc-count"><b>' + n + '</b>/' + MAX + '</span>';
-    var nm = String((r && r.name) || "غرفة بدون اسم");
-    b.querySelector(".vrc-txt b").textContent = nm;
-    b.querySelector(".vrc-txt i").textContent = (r && r.is_public)
-      ? "الغرفة العامة" + (r.host ? " · " + String(r.host) : "")
-      : ((r && r.host) ? String(r.host) : "غرفة");
-    b.addEventListener("click", function () { joinRoom(String(r.room_id || "")); });
-    return b;
-  }
-
-  function publicTap() {
-    if (S.publicRoom) { joinRoom(S.publicRoom); return; }
-    createRoom(true);
-  }
-
-  /* نبضة كل ٢٠ ثانية: الغرفة بتبان في القائمة طول ما فيها حد */
-  function beatNow() {
-    if (!S.room) return;
-    apiPost("/api/voice/rooms/beat", {
-      room_id: S.room,
-      name: roomName(),
-      count: 1 + Object.keys(S.peers).length,
-      host: S.isOwner ? ((S.me && S.me.name) || name()) : "",
-      public: S.public ? 1 : 0
-    }).catch(function () {});
-  }
-  function beatStart() { beatStop(); beatNow(); S.beatTimer = setInterval(beatNow, 20000); }
-  function beatStop() { if (S.beatTimer) { clearInterval(S.beatTimer); S.beatTimer = null; } }
-
-  /* ---------- الجواهر والهدايا ---------- */
-  var GIFTS = [
-    { id: "rose",   n: "وردة",       p: 1,   tier: 1, svg: '<path d="M12 9.6c0-2 1.5-3.6 3.4-3.6s3.4 1.6 3.4 3.6-1.5 3.6-3.4 3.6"/><path d="M12 13c-1.9 0-3.4-1.6-3.4-3.6S10.1 5.8 12 5.8"/><path d="M12 13v7.2"/><path d="M12 16.2c-2.1 0-3.4-1.1-3.9-2.5"/><path d="M12 17.6c2.1 0 3.4-1.1 3.9-2.5"/>' },
-    { id: "heart",  n: "قلب",        p: 3,   tier: 1, svg: '<path d="M12 20.2s-7.2-4.4-7.2-9.2a4.1 4.1 0 0 1 7.2-2.7 4.1 4.1 0 0 1 7.2 2.7c0 4.8-7.2 9.2-7.2 9.2z"/>' },
-    { id: "star",   n: "نجمة",       p: 5,   tier: 1, svg: '<path d="M12 4.2l2.4 4.9 5.4.8-3.9 3.8.9 5.4-4.8-2.5-4.8 2.5.9-5.4L4.2 9.9l5.4-.8z"/>' },
-    { id: "coffee", n: "فنجان قهوة", p: 10,  tier: 2, svg: '<path d="M5 8.2h11v5a5 5 0 0 1-5 5h-1a5 5 0 0 1-5-5z"/><path d="M16 9.2h2.2a2.8 2.8 0 0 1 0 5.6H16"/><path d="M8.2 5.4c0-1 1-1.4 1-2.2M11.6 5.4c0-1 1-1.4 1-2.2"/>' },
-    { id: "crown",  n: "تاج",        p: 25,  tier: 2, svg: '<path d="M4 17.6h16"/><path d="M5 17.6 3.6 9.4l4.7 3.2L12 6.2l3.7 6.4 4.7-3.2L19 17.6z"/>' },
-    { id: "ring",   n: "خاتم",       p: 60,  tier: 3, svg: '<circle cx="12" cy="15" r="4.2"/><path d="M12 10.8 9.8 8.4 12 5.6l2.2 2.8z"/>' },
-    { id: "castle", n: "قصر",        p: 150, tier: 3, svg: '<path d="M4 20.2V9.4h3v2h3v-2h4v2h3v-2h3v10.8z"/><path d="M10 20.2v-4h4v4"/>' }
-  ];
-  function giftIcon(g, cls) {
-    return '<svg class="' + (cls || "g-svg") + '" viewBox="0 0 24 24" aria-hidden="true">' + g.svg + "</svg>";
-  }
-  function giftById(id) {
-    for (var i = 0; i < GIFTS.length; i++) if (GIFTS[i].id === id) return GIFTS[i];
-    return null;
-  }
-  function nonce() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
-
-  function paintJewels() {
-    var a = $("vrJewels") && $("vrJewels").querySelector("b");
-    if (a) a.textContent = String(S.balance);
-    var b = $("vrGiftBal") && $("vrGiftBal").querySelector("b");
-    if (b) b.textContent = String(S.balance);
-    var grid = $("vrGiftGrid");
-    if (grid) {
-      for (var i = 0; i < grid.children.length; i++) {
-        var cell = grid.children[i];
-        var g = giftById(cell.getAttribute("data-gift"));
-        if (!g) continue;
-        cell.disabled = S.balance < g.p;
-      }
-    }
-  }
-
-  function jewelsLoad() {
-    apiGet("/api/jewels").then(function (j) {
-      S.balance = Number(j && j.balance) || 0;
-      paintJewels();
-      if (j && j.daily && j.daily.available) claimDaily();
-    }).catch(function () {});
-  }
-  function claimDaily() {
-    apiPost("/api/jewels/daily", {}).then(function (j) {
-      if (!j) return;
-      S.balance = Number(j.balance) || 0;
-      paintJewels();
-      if (j.added) msg("+" + j.added + " جوهرة هدية اليوم.", false);
-    }).catch(function () {});
-  }
-
-  function giftTarget() {
-    if (S.giftPeer && S.peers[S.giftPeer]) return { id: S.giftPeer, name: S.peers[S.giftPeer].name };
-    var ids = Object.keys(S.peers);
-    if (ids.length) return { id: ids[0], name: S.peers[ids[0]].name };
-    return null;
-  }
-
-  function giftOpen() {
-    var sheet = $("vrGiftSheet");
-    if (!sheet) return;
-    var grid = $("vrGiftGrid");
-    if (grid && !grid.children.length) {
-      GIFTS.forEach(function (g) {
-        var b = document.createElement("button");
-        b.type = "button";
-        b.className = "vr-gift-cell t" + g.tier;
-        b.setAttribute("data-gift", g.id);
-        b.innerHTML = '<span class="g-e">' + giftIcon(g) + '</span><span class="g-n"></span><span class="g-p"></span>';
-        b.querySelector(".g-n").textContent = g.n;
-        b.querySelector(".g-p").textContent = g.p;
-        b.addEventListener("click", function () { giftSend(g); });
-        grid.appendChild(b);
-      });
-    }
-    var to = giftTarget();
-    var t = $("vrGiftTo");
-    if (t) t.textContent = to ? to.name : "الغرفة";
-    paintJewels();
-    if (!S.balance) jewelsLoad();
-    sheet.classList.remove("hidden");
-  }
-  function giftClose() { var s = $("vrGiftSheet"); if (s) s.classList.add("hidden"); }
-
-  function giftSend(g) {
-    if (!S.room || !g) return;
-    var to = giftTarget();
-    var me = (S.me && S.me.name) || name();
-    apiPost("/api/jewels/send", {
-      room: S.room, to: to ? to.name : "", gift_id: g.id, qty: 1, nonce: nonce()
-    }).then(function (j) {
-      if (j && typeof j.balance === "number") { S.balance = j.balance; paintJewels(); }
-      var d = { type: "gift", g: g.id, f: me, to: to ? to.name : "" };
-      giftClose();
-      giftApply(d);
-      Object.keys(S.peers).forEach(function (id) { send({ t: "signal", to: id, data: d }); });
-    }).catch(function (err) {
-      var c = String((err && err.code) || "");
-      if (c === "no_jewels") msg("الجواهر مش كفاية. جواهر اليوم بتتجدد كل يوم.", true);
-      else if (c === "no-backend" || (err && err.status === 0)) msg("تعذّر الوصول للخادم — الهدية مش هتتحسب.", true);
-      else msg(errText(err), true);
-    });
-  }
-
-  function giftApply(d) {
-    var g = giftById(d && d.g);
-    if (!g) return;
-    var from = String((d && d.f) || "عضو");
-    var to = String((d && d.to) || "");
-    giftAnim(g, from, to);
-    logAdd(from + " أهدى " + g.n + (to ? " إلى " + to : ""), "gift");
-  }
-
-  function giftAnim(g, from, to) {
-    var layer = $("vrFx");
-    if (!layer) return;
-    var i, node;
-    if (g.tier >= 3) {
-      node = document.createElement("div");
-      node.className = "vr-gift-full";
-      node.innerHTML = '<span class="vfg-emoji">' + giftIcon(g, "vfg-svg") + '</span><span class="vfg-line"></span><span class="vfg-sub"></span>';
-      node.querySelector(".vfg-line").textContent = from + " أهدى " + g.n + (to ? " إلى " + to : "");
-      node.querySelector(".vfg-sub").textContent = g.p + " جوهرة";
-      layer.appendChild(node);
-      setTimeout(function () { if (node.parentNode) node.parentNode.removeChild(node); }, 3300);
-    } else if (g.tier === 2) {
-      node = document.createElement("div");
-      node.className = "vr-gift-banner";
-      node.innerHTML = "<span>" + giftIcon(g, "vfg-svg sm") + "</span><b></b>";
-      node.querySelector("b").textContent = from + " أهدى " + g.n + (to ? " لـ " + to : "");
-      layer.appendChild(node);
-      setTimeout(function () { if (node.parentNode) node.parentNode.removeChild(node); }, 2500);
-    } else {
-      for (i = 0; i < 4; i++) {
-        (function (k) {
-          var s = document.createElement("span");
-          s.className = "vr-react";
-          s.innerHTML = giftIcon(g, "vfg-svg sm");
-          s.style.left = (30 + Math.random() * 40) + "vw";
-          s.style.top = "58vh";
-          s.style.animationDelay = (k * 130) + "ms";
-          layer.appendChild(s);
-          setTimeout(function () { if (s.parentNode) s.parentNode.removeChild(s); }, 2400);
-        })(i);
-      }
-    }
-  }
-
-  /* ---------- رسايل الغرفة والتفاعل ---------- */
-  function bubble(who, text) {
-    var box = $("vrBubbles");
-    if (!box || !text) return;
-    var d = document.createElement("div");
-    d.className = "vr-bubble" + (who === "ونيس" ? " ai" : "");
-    var b = document.createElement("b");
-    b.textContent = who;
-    var sp = document.createElement("span");
-    sp.textContent = text;
-    d.appendChild(b);
-    d.appendChild(sp);
-    box.appendChild(d);
-    while (box.children.length > 3) box.removeChild(box.firstChild);
-    setTimeout(function () { if (d.parentNode) d.parentNode.removeChild(d); }, 12000);
-    return d;
-  }
-
-  function chatSend() {
-    var i = $("vrChatInput");
-    if (!i || !S.room) return;
-    var t = String(i.value || "").replace(/\s+/g, " ").trim().slice(0, 140);
-    if (!t) return;
-    i.value = "";
-    var me = (S.me && S.me.name) || name();
-    bubble(me, t);
-    logAdd(me + ": " + t);
-    Object.keys(S.peers).forEach(function (id) {
-      send({ t: "signal", to: id, data: { type: "chat", from: me, text: t } });
-    });
-  }
-
-  function reactsToggle(force) {
-    var bar = $("vrReacts");
-    if (!bar) return;
-    var open = typeof force === "boolean" ? force : bar.classList.contains("hidden");
-    bar.classList.toggle("hidden", !open);
-    var eb = $("vrEmojiBtn");
-    if (eb) eb.setAttribute("aria-expanded", open ? "true" : "false");
-  }
-
-  var REACTS = [
-    { id: "love", svg: '<path d="M12 20.2s-7.2-4.4-7.2-9.2a4.1 4.1 0 0 1 7.2-2.7 4.1 4.1 0 0 1 7.2 2.7c0 4.8-7.2 9.2-7.2 9.2z"/>' },
-    { id: "fire", svg: '<path d="M12 3.4c3.1 3.3 4.7 5.7 4.7 8.3A4.7 4.7 0 0 1 12 16.4a4.7 4.7 0 0 1-4.7-4.7c0-2.6 1.6-5 4.7-8.3z"/><path d="M12 16.4c1.5 0 2.6-1 2.6-2.4 0-1.2-.9-2.4-2.6-3.9-1.7 1.5-2.6 2.7-2.6 3.9 0 1.4 1.1 2.4 2.6 2.4z"/>' },
-    { id: "clap", svg: '<path d="M7.6 13.4 5.2 11a1.7 1.7 0 0 1 2.4-2.4l2.1 2.1"/><path d="M16.4 13.4l2.4-2.4a1.7 1.7 0 0 0-2.4-2.4l-2.1 2.1"/><path d="M9.2 14.6l-1.7-1.7M14.8 14.6l1.7-1.7"/><path d="M12 18.6c-2.6 0-4.4-1.6-4.4-4M12 18.6c2.6 0 4.4-1.6 4.4-4"/>' },
-    { id: "laugh", svg: '<circle cx="12" cy="12" r="8.4"/><path d="M8.2 13.4h7.6a3.8 3.8 0 0 1-7.6 0z"/><path d="M9.2 9.6h.9M13.9 9.6h.9"/>' },
-    { id: "wow", svg: '<circle cx="12" cy="12" r="8.4"/><circle cx="12" cy="15.2" r="1.9"/><circle cx="9.4" cy="9.8" r=".9" fill="currentColor" stroke="none"/><circle cx="14.6" cy="9.8" r=".9" fill="currentColor" stroke="none"/>' }
-  ];
-  function reactSvg(id) {
-    for (var i = 0; i < REACTS.length; i++) {
-      if (REACTS[i].id === id) {
-        return '<svg class="vr-react-svg" viewBox="0 0 24 24" aria-hidden="true">' + REACTS[i].svg + "</svg>";
-      }
-    }
-    return "";
-  }
-  function reactBuild() {
-    var bar = $("vrReacts");
-    if (!bar || bar.children.length) return;
-    REACTS.forEach(function (r) {
-      var b = document.createElement("button");
-      b.type = "button";
-      b.setAttribute("data-react", r.id);
-      b.setAttribute("aria-label", r.id);
-      b.innerHTML = reactSvg(r.id);
-      bar.appendChild(b);
-    });
-  }
-
-  function reactSend(e) {
-    if (!S.room) return;
-    reactFly(e, S.me ? S.me.id : "");
-    reactsToggle(false);
-    var me = (S.me && S.me.name) || name();
-    Object.keys(S.peers).forEach(function (id) {
-      send({ t: "signal", to: id, data: { type: "react", e: e, from: me } });
-    });
-  }
-
-  function reactFly(e, peerId) {
-    var layer = $("vrFx");
-    if (!layer) return;
-    var seat = peerId ? document.querySelector('.voice-seat[data-peer="' + peerId + '"]') : null;
-    var r = seat ? seat.getBoundingClientRect() : null;
-    for (var i = 0; i < 3; i++) {
-      (function (k) {
-        var s = document.createElement("span");
-        s.className = "vr-react";
-        s.innerHTML = reactSvg(e);
-        if (r) {
-          s.style.left = (r.left + r.width / 2 - 12) + "px";
-          s.style.top = (r.top - 4) + "px";
-        } else {
-          s.style.left = "50vw";
-          s.style.top = "70vh";
-        }
-        s.style.animationDelay = (k * 110) + "ms";
-        layer.appendChild(s);
-        setTimeout(function () { if (s.parentNode) s.parentNode.removeChild(s); }, 2400);
-      })(i);
-    }
-  }
-
-  /* ---------- مين بيتكلم: مستوى الصوت لكل مقعد ---------- */
-  var AC = null;
-  function actx() {
-    if (AC) return AC;
-    var C = window.AudioContext || window.webkitAudioContext;
-    if (!C) return null;
-    try { AC = new C(); } catch (e) { AC = null; }
-    return AC;
-  }
-
-  function levelWatch(id, stream) {
-    if (!id || !stream || S.anas[id]) return;
-    var ctx = actx();
-    if (!ctx) return;
-    try {
-      var src = ctx.createMediaStreamSource(stream);
-      var an = ctx.createAnalyser();
-      an.fftSize = 512;
-      an.smoothingTimeConstant = 0.6;
-      src.connect(an);
-      S.anas[id] = { an: an, buf: new Uint8Array(an.fftSize), lvl: 0 };
-    } catch (e) {}
-  }
-
-  function levelTick() {
-    S.raf = null;
-    var ids = Object.keys(S.anas);
-    for (var k = 0; k < ids.length; k++) {
-      var a = S.anas[ids[k]];
-      try { a.an.getByteTimeDomainData(a.buf); } catch (e) { continue; }
-      var sum = 0;
-      for (var i = 0; i < a.buf.length; i++) { var v = (a.buf[i] - 128) / 128; sum += v * v; }
-      a.lvl = a.lvl * 0.65 + Math.sqrt(sum / a.buf.length) * 0.35;
-      var el = document.querySelector('.voice-seat[data-peer="' + ids[k] + '"]');
-      if (el) el.classList.toggle("speaking", a.lvl > 0.04);
-    }
-    if (ids.length) S.raf = requestAnimationFrame(levelTick);
-  }
-  function levelsStart() {
-    if (!S.raf) S.raf = requestAnimationFrame(levelTick);
-    try { if (AC && AC.state === "suspended") AC.resume(); } catch (e) {}
-  }
-  function levelsStop() {
-    if (S.raf) { try { cancelAnimationFrame(S.raf); } catch (e) {} S.raf = null; }
-    S.anas = {};
-  }
-
-  /* ---------- ونيس في الغرفة ---------- */
-  var WN_PROMPTS = {
-    hello: "عرّف نفسك للغرفة في جملتين قصيرتين، وقل إنك ونيس وإنك موجود تسمعهم وتساعدهم.",
-    topic: "اقترح موضوع كلام واحد للغرفة الليلة في جملتين قصيرتين، ويكون قريب من ناس في مصر.",
-    q: "اسأل الغرفة سؤال واحد بسيط يخلي اللي جوّا يردوا عليه، في جملة واحدة.",
-    joke: "قول حاجة خفيفة تضحك من غير إسفاف، في جملة واحدة."
-  };
-
-  function wnAsk(kind) {
-    if (!S.room) return;
-    if (S.wnBusy || (S.wnCool && Date.now() < S.wnCool)) {
-      msg("ونيس بيتكلم دلوقتي — استنى ثانية.", false);
-      return;
-    }
-    var keys = Object.keys(WN_PROMPTS);
-    var pick = kind && WN_PROMPTS[kind] ? kind : keys[Math.floor(Math.random() * keys.length)];
-    S.wnBusy = true;
-    S.wnCool = Date.now() + 20000;
-    Object.keys(S.peers).forEach(function (id) { send({ t: "signal", to: id, data: { type: "wn" } }); });
-    var wait = bubble("ونيس", "لحظة…", false);
-    Promise.resolve().then(function () {
-      var T = window.SadiqTransport;
-      if (!T || !T.chat) throw new Error("no-chat");
-      return T.chat({
-        messages: [
-          { role: "system", content: "أنت ونيس، رفيق عربي بيتكلم مصري. إنت في غرفة صوتية مع ناس. رد بجملتين قصيرتين (٢٥ كلمة بالكتير)، من غير إيموجي ولا ماركداون ولا رموز، لأن الرد هيتقرا بصوت عالي." },
-          { role: "user", content: WN_PROMPTS[pick] }
-        ],
-        call: true,
-        search: false,
-        maxTokens: 160
-      });
-    }).then(function (r) {
-      var t = typeof r === "string" ? r : ((r && (r.text || r.content)) || "");
-      t = String(t).replace(/[*_`#>•\-]/g, " ").replace(/\s+/g, " ").trim().slice(0, 240);
-      if (!t) throw new Error("empty");
-      if (wait && wait.parentNode) wait.parentNode.removeChild(wait);
-      bubble("ونيس", t);
-      logAdd("ونيس: " + t);
-      return speakIntoRoom(t);
-    }).catch(function () {
-      if (wait && wait.parentNode) wait.parentNode.removeChild(wait);
-      bubble("ونيس", "مش قادر أتكلم دلوقتي — جرّب تاني بعد شوية.");
-    }).then(function () { S.wnBusy = false; });
-  }
-
-  /* صوت ونيس بيدخل الغرفة كمسار زيادة على نفس الاتصال — كل اللي في الغرفة بيسمعه */
-  function speakIntoRoom(text) {
-    var base = backend();
-    if (!base) return Promise.reject(new Error("no-backend"));
-    return fetch(base + "/api/tts", {
-      method: "POST",
-      headers: { "Content-Type": "application/json", Authorization: "Bearer " + token() },
-      body: JSON.stringify({ text: text, voiceGender: "male", dialect: "eg" })
-    }).then(function (r) {
-      var ct = String(r.headers.get("content-type") || "").toLowerCase();
-      if (!r.ok || ct.indexOf("audio/") !== 0) throw new Error("tts");
-      return r.blob();
-    }).then(function (b) { return programPlay(b); });
-  }
-
-  function programTrack() {
-    var ctx = actx();
-    if (!ctx) return null;
-    if (S.prog) return S.prog.track;
-    try {
-      var dest = ctx.createMediaStreamDestination();
-      S.prog = { dest: dest, track: dest.stream.getAudioTracks()[0], els: [] };
-    } catch (e) { return null; }
-    Object.keys(S.pcs).forEach(function (id) { addProgTo(id); });
-    return S.prog.track;
-  }
-
-  function addProgTo(id) {
-    if (!S.prog || !S.pcs[id]) return;
-    try {
-      var have = S.pcs[id].getSenders().map(function (s) { return s.track; });
-      if (have.indexOf(S.prog.track) >= 0) return;
-      S.pcs[id].addTrack(S.prog.track, S.local || S.prog.dest.stream);
-    } catch (e) {}
-  }
-
-  function programPlay(blob) {
-    var ctx = actx();
-    if (!ctx) return Promise.resolve(false);
-    try { if (ctx.state === "suspended") ctx.resume(); } catch (e) {}
-    programTrack();
-    var url = URL.createObjectURL(blob);
-    var el = new Audio();
-    el.src = url;
-    el.setAttribute("playsinline", "");
-    var src = ctx.createMediaElementSource(el);
-    src.connect(ctx.destination);
-    if (S.prog) src.connect(S.prog.dest);
-    if (S.prog) S.prog.els.push(el);
-    el.onended = function () { try { URL.revokeObjectURL(url); } catch (e) {} };
-    var p = el.play();
-    if (p && p.catch) p.catch(function () {});
-    return Promise.resolve(true);
-  }
-
-  function stopProgram() {
-    if (S.prog && S.prog.els) {
-      S.prog.els.forEach(function (el) { try { el.pause(); } catch (e) {} });
-      S.prog.els = [];
-    }
-    S.wnBusy = false;
-  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", bind);
+  else bind();
 
   window.WaneesVoice = { open: openScreen, close: closeScreen, leave: leave };
 })();
