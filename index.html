@@ -95,9 +95,9 @@
 .prof-id-v{font-family:ui-monospace,Menlo,monospace;font-size:13px;font-weight:800;letter-spacing:.8px;background:rgba(243,173,84,.14);border:1px solid rgba(243,173,84,.38);color:var(--amber-2,#F3AD54);border-radius:8px;padding:2px 9px}
 .prof-id-c{padding:5px 10px;font-size:11.5px;border-radius:9px;background:transparent;border:1px solid rgba(243,173,84,.4);color:var(--amber-2,#F3AD54);font-family:inherit;font-weight:700}
 </style>
-<link rel="stylesheet" href="assets/styles.css?v=229">
-<link rel="stylesheet" href="assets/home3.css?v=229">
-<link rel="stylesheet" href="assets/ludo.css?v=229">
+<link rel="stylesheet" href="assets/styles.css?v=230">
+<link rel="stylesheet" href="assets/home3.css?v=230">
+<link rel="stylesheet" href="assets/ludo.css?v=230">
 <style>
 /* ==========================================================
    ٢١٩: صفحة الحساب — أسود وذهبي بعمق معدني
@@ -877,6 +877,9 @@
 .voice-room{display:flex;flex-direction:column;flex:1 1 auto;min-height:0}
 </style>
 <style id="desk-fix">@media (min-width:620px){.home-nav{position:relative!important;bottom:auto!important;z-index:5}.composer{position:relative;z-index:20;margin-bottom:74px}}</style>
+
+<style>
+/* 
 </head>
 <body>
 
@@ -1084,11 +1087,24 @@
     <div class="voice-join" id="voiceJoin">
       <div class="voice-card">
         <p class="voice-note">غرفة صوتية لستة أشخاص كحد أقصى. الصوت يمرّ بين الأجهزة مباشرة.</p>
-        <label class="voice-label" for="voiceJoinInput">كود الغرفة</label>
+
+        <div class="vr-live-head">
+          <b>الغرف الشغالة دلوقتي</b>
+          <button class="vr-refresh" id="voiceRefresh" type="button" aria-label="تحديث قائمة الغرف">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4.2V11h-6.8"/></svg>
+          </button>
+        </div>
+        <div class="vr-list" id="voiceList" aria-live="polite">
+          <p class="vr-list-empty">جارٍ التحميل…</p>
+        </div>
+
+        <button class="gold vr-public" id="voicePublic" type="button">افتح الغرفة العامة</button>
+
+        <div class="vr-or"><span>أو بكود غرفة</span></div>
         <input class="voice-input" id="voiceJoinInput" type="text" dir="ltr" maxlength="6" autocomplete="off"
                autocapitalize="characters" spellcheck="false" placeholder="K7M2QP">
         <div class="voice-actions">
-          <button class="gold" id="voiceCreate" type="button">أنشئ غرفة</button>
+          <button class="ghost-btn" id="voiceCreate" type="button">أنشئ غرفة</button>
           <button class="ghost-btn" id="voiceJoinBtn" type="button">انضم بالكود</button>
         </div>
       </div>
@@ -1105,6 +1121,10 @@
             </span>
           </div>
           <div class="vr-top-right">
+            <span class="vr-jewels" id="vrJewels" role="status" aria-live="polite" title="جواهرك">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.6 19 9l-7 11.4L5 9z"/><path d="M5 9h14"/><path d="M12 3.6 9 9l3 11.4L15 9z"/></svg>
+              <b>0</b>
+            </span>
             <button class="vr-round" id="voiceMenuBtn" type="button" aria-label="خيارات الغرفة">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v8"/><path d="M6.6 6.6a7.6 7.6 0 1 0 10.8 0"/></svg>
             </button>
@@ -1139,6 +1159,10 @@
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.6"/><circle cx="16.5" cy="16" r="2.6"/></svg>
               <span>الموسيقى</span>
             </button>
+            <button class="vr-side-btn" id="vrWaneesBtn" type="button" aria-label="ونيس في الغرفة">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.4"/><path d="M8.6 14a3.7 3.7 0 0 0 6.8 0"/><circle cx="9.6" cy="10" r=".9" fill="currentColor" stroke="none"/><circle cx="14.4" cy="10" r=".9" fill="currentColor" stroke="none"/></svg>
+              <span>ونيس</span>
+            </button>
             <button class="vr-side-btn" id="voiceBgBtn" type="button" aria-label="خلفية الغرفة">
               <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="18" height="14" rx="3"/><circle cx="12" cy="13" r="3.4"/><path d="M8.5 6 10 3.6h4L15.5 6"/></svg>
               <span>الخلفية</span>
@@ -1148,22 +1172,29 @@
           <div class="vr-log" id="voiceLog" aria-live="polite"></div>
         </div>
 
+        <div class="vr-bubbles" id="vrBubbles" aria-live="polite"></div>
+
+        <div class="vr-fx" id="vrFx" aria-hidden="true"></div>
+
         <div class="vr-warn hidden" id="vrWarn" role="alert">
           <span id="vrWarnText"></span>
           <button type="button" id="vrWarnClose" aria-label="إغلاق">✕</button>
         </div>
 
         <div class="vr-bar">
-          <button class="vr-bar-btn soon" id="vrEmojiBtn" type="button" aria-label="إيموجي">
+          <button class="vr-bar-btn" id="vrEmojiBtn" type="button" aria-label="تفاعل سريع" aria-expanded="false">
             <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.4"/><path d="M8.8 14.2a3.6 3.6 0 0 0 6.4 0"/><circle cx="9.6" cy="10" r=".9" fill="currentColor" stroke="none"/><circle cx="14.4" cy="10" r=".9" fill="currentColor" stroke="none"/></svg>
-            <i>إيموجي</i>
+            <i>تفاعل</i>
           </button>
           <button class="vr-bar-btn vr-mic on" id="voiceMic" type="button" aria-label="المايك">
             <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="10" rx="3"/><path d="M6.5 11a5.5 5.5 0 0 0 11 0"/><path d="M12 16.6V21"/><path d="M8.6 21h6.8"/></svg>
           </button>
-          <div class="vr-input soon" id="vrChatSlot" role="textbox" aria-disabled="true" aria-label="خانة الكتابة">
-            <span>قل شيئًا…</span>
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg>
+          <div class="vr-input" id="vrChatSlot">
+            <input id="vrChatInput" type="text" maxlength="140" autocomplete="off" enterkeyhint="send"
+                   placeholder="قل شيئًا…" aria-label="رسالة في الغرفة">
+            <button id="vrChatSend" type="button" aria-label="إرسال">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg>
+            </button>
           </div>
           <button class="vr-bar-btn soon" id="vrGamesBtn" type="button" aria-label="الألعاب">
             <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="7" width="18" height="11" rx="4"/><path d="M8.2 11.2v3.6M6.4 13h3.6"/><circle cx="15.6" cy="12" r="1"/><circle cx="17.8" cy="14.2" r="1"/></svg>
@@ -1188,6 +1219,23 @@
         <span><b>خروج من الغرفة</b><i>تقفل الغرفة وتخرج منها فعلًا</i></span>
       </button>
       <button class="voice-menu-cancel" id="voiceMenuCancel" type="button">رجوع</button>
+    </div>
+
+    <div class="vr-reacts hidden" id="vrReacts" role="group" aria-label="تفاعل سريع"></div>
+
+    <div class="vr-sheet hidden" id="vrGiftSheet" role="dialog" aria-modal="true" aria-labelledby="vrGiftTitle">
+      <div class="vr-sheet-in">
+        <div class="vr-sheet-head">
+          <b id="vrGiftTitle">هدية لـ <em id="vrGiftTo">الغرفة</em></b>
+          <span class="vr-jewels sm" id="vrGiftBal">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.6 19 9l-7 11.4L5 9z"/><path d="M5 9h14"/><path d="M12 3.6 9 9l3 11.4L15 9z"/></svg>
+            <b>0</b>
+          </span>
+          <button class="vr-sheet-x" id="vrGiftClose" type="button" aria-label="إغلاق">✕</button>
+        </div>
+        <div class="vr-gift-grid" id="vrGiftGrid"></div>
+        <p class="vr-sheet-note" id="vrGiftNote">دوس على المقعد الأول لو عايز تهدي حد معيّن. الهدية بتظهر لكل اللي في الغرفة.</p>
+      </div>
     </div>
 
     <p class="voice-msg hidden" id="voiceMsg" role="status" aria-live="polite"></p>
@@ -2557,21 +2605,21 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<script src="assets/config.js?v=229"></script>
-<script src="assets/i18n.js?v=229"></script>
-<script src="assets/data.js?v=229"></script>
-<script src="assets/serverprompt.js?v=229"></script>
-<script src="assets/providers.js?v=229"></script>
-<script src="assets/stickers.js?v=229"></script>
-<script src="assets/prompt.js?v=229"></script>
-<script src="assets/convo.js?v=229"></script>
-<script src="assets/live.js?v=229"></script>
-<script src="assets/livecall.js?v=229"></script>
-<script src="assets/stranger.js?v=229"></script>
-<script src="assets/frames.js?v=229"></script>
-<script src="assets/app.js?v=229"></script>
-<script src="assets/ludo.js?v=229"></script>
-<script src="assets/voice.js?v=229"></script>
+<script src="assets/config.js?v=230"></script>
+<script src="assets/i18n.js?v=230"></script>
+<script src="assets/data.js?v=230"></script>
+<script src="assets/serverprompt.js?v=230"></script>
+<script src="assets/providers.js?v=230"></script>
+<script src="assets/stickers.js?v=230"></script>
+<script src="assets/prompt.js?v=230"></script>
+<script src="assets/convo.js?v=230"></script>
+<script src="assets/live.js?v=230"></script>
+<script src="assets/livecall.js?v=230"></script>
+<script src="assets/stranger.js?v=230"></script>
+<script src="assets/frames.js?v=230"></script>
+<script src="assets/app.js?v=230"></script>
+<script src="assets/ludo.js?v=230"></script>
+<script src="assets/voice.js?v=230"></script>
 
 <!-- اختيار البلد -->
 <div class="country-sheet hidden" id="countrySheet" aria-hidden="true">
@@ -2597,6 +2645,6 @@
             <ul class="phone-cc-list" id="phoneCountryList" role="listbox" aria-label="قائمة الدول" data-no-i18n></ul>
           </div>
         </div>
-<script src="assets/sections.js?v=229"></script>
+<script src="assets/sections.js?v=230"></script>
 </body>
 </html>
