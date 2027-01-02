@@ -672,3 +672,24 @@
   .sec.hero{min-height:170px !important}
   .sec.hero .sec-logo{max-height:120px !important}
 }
+
+
+/* ===== ٢٢٩: سطر «أكمل من حيث توقفت» ===== */
+.home-continue{
+  display:flex; align-items:center; gap:10px; width:100%;
+  margin:12px 0 0; padding:10px 14px; border-radius:18px;
+  background:linear-gradient(180deg, rgba(38,32,22,.92), rgba(16,14,10,.94));
+  border:1px solid rgba(239,199,120,.28);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.10), 0 10px 22px -18px rgba(0,0,0,.95);
+  color:#F7EEDC; font-family:inherit; text-align:right; cursor:pointer;
+  -webkit-tap-highlight-color:transparent;
+}
+.home-continue.hidden{display:none !important}
+.home-continue:active{transform:scale(.985)}
+.home-continue .hc-ic{flex:0 0 auto; width:34px; height:34px; border-radius:12px; display:grid; place-items:center;
+  background:rgba(239,199,120,.12); border:1px solid rgba(239,199,120,.22)}
+.home-continue .hc-ic svg{width:18px; height:18px; fill:none; stroke:#EFC778; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round}
+.home-continue .hc-txt{flex:1 1 auto; min-width:0; display:flex; flex-direction:column; gap:2px}
+.home-continue .hc-k{font-size:10.5px; font-weight:700; letter-spacing:.02em; color:rgba(239,199,120,.85)}
+.home-continue .hc-t{font-size:13.5px; font-weight:800; color:#F7EEDC; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.home-continue .hc-chev{flex:0 0 auto; width:16px; height:16px; fill:none; stroke:rgba(247,238,220,.45); stroke-width:2; stroke-linecap:round; stroke-linejoin:round}

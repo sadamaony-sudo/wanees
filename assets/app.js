@@ -168,7 +168,7 @@
      ========================================================== */
 
   var APP_VERSION = "1.0";
-  var BUILD = 228;                    /* بيتزوّد مع كل زيب */
+  var BUILD = 229;                    /* بيتزوّد مع كل زيب */
 
   /* سجل التحديثات: الأحدث فوق. زوّد سطر واحد في الأول لكل تحديث. */
   /* سجل التحديثات: إدخال واحد نضيف — التطبيق لسه بيتعرض لأول مرة،
@@ -3573,6 +3573,42 @@
     });
   }
 
+  /* ٢٢٩: سطر «أكمل من حيث توقفت» — بيظهر بس لو فيه محادثة حقيقية فيها رسايل */
+  function homeContinuePick() {
+    var rows = (state.conversations || []).filter(function (c) { return c && c.id && (c.count || 0) > 0; });
+    if (!rows.length) return null;
+    var want = (state.settings && state.settings.lastConv) || "";
+    var pick = null;
+    rows.forEach(function (c) { if (!pick && c.id === want) pick = c; });
+    if (pick) return pick;
+    return rows.slice().sort(function (a, b) { return (b.updated_at || 0) - (a.updated_at || 0); })[0] || null;
+  }
+  var homeContinueConv = null;
+  function paintHomeContinue() {
+    var btn = $("homeContinue");
+    if (!btn) return;
+    var c = homeContinueConv || homeContinuePick();
+    if (!c) { btn.classList.add("hidden"); btn.removeAttribute("data-conv"); return; }
+    var title = String(c.title || "").trim();
+    if (!title) title = "محادثتك السابقة";
+    if (title.length > 60) title = title.slice(0, 58) + "…";
+    var el = $("homeContinueTitle");
+    if (el) el.textContent = title;
+    btn.setAttribute("data-conv", c.id);
+    btn.classList.remove("hidden");
+  }
+  function bindHomeContinue() {
+    var btn = $("homeContinue");
+    if (!btn || btn.getAttribute("data-bound") === "1") return;
+    btn.setAttribute("data-bound", "1");
+    btn.addEventListener("click", function () {
+      var id = btn.getAttribute("data-conv") || "";
+      if (!id) return;
+      homeGo("chat");
+      openConversation(id).catch(function () {});
+    });
+  }
+
   function openLatestOrNew() {
     return C.list({ limit: 30 }).then(function (res) {
       state.conversations = keepCounted(res.rows);
@@ -3588,6 +3624,8 @@
           return (b.updated_at || 0) - (a.updated_at || 0);
         })[0] || null;
       }
+      if (pick) homeContinueConv = pick;
+      try { paintHomeContinue(); } catch (eHC2) {}
       if (pick && pick.id && pick.id !== state.convId) {
         return openConversation(pick.id).then(function () {
           /* المحادثة فاضية فعلًا؟ نبدأ واحدة جديدة */
@@ -3889,6 +3927,7 @@
     return C.local.list().then(function (res) {
       state.conversations = keepCounted(res.rows);
       if (drawer.open) renderConversations();
+      try { paintHomeContinue(); } catch (eHC) {}
       return state.conversations;
     }).catch(function () { return state.conversations; });
   }
@@ -9948,6 +9987,8 @@
 
     /* ١٨٩: شاشة المواد */
     subjWire();
+    /* ٢٢٩: سطر «أكمل من حيث توقفت» في الرئيسية */
+    try { bindHomeContinue(); paintHomeContinue(); } catch (eHCB) {}
     /* ١٩١: احتياطي أيقونة شاشة الدخول */
     try { authLogoGuard(); } catch (e0) {}
 
