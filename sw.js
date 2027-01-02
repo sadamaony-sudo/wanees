@@ -6,7 +6,7 @@
      أكتر من ٤ ثواني بنعرض النسخة المحفوظة (فالتطبيق بيفتح أوفلاين عادي).
    - الأيقونات والصور والخطوط: من الكاش الأول (أسرع ومش بتتغير). */
 
-var CACHE = "wanees-v244";
+var CACHE = "wanees-v245";
 var NET_TIMEOUT = 4000;   /* لو النت اتأخر أكتر من كده بنعرض المحفوظ */
 
 /* ١٠٦: سجل آخر push — الـSW مالوش localStorage، فبنسجّل في Cache Storage
@@ -51,7 +51,8 @@ var SHELL = [
   "./icons/icon-192.png",
   "./icons/icon-512.png",
   "./icons/maskable-512x512.png",
-  "./icons/apple-touch-icon-180.png"
+  "./icons/apple-touch-icon-180.png",
+  "./favicon.ico"
 ];
 
 /* الستيكرات: ملف لكل id في العيلتين.
