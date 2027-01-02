@@ -706,3 +706,7 @@
     margin-top:6px !important; padding:0 !important}
   .sec:not(.wide) .sec-t{font-size:14.5px !important}
 }
+
+
+/* ===== ٢٣٤: صف «يلا لودو» في الإعدادات مخفي دايمًا — لودو مكانه «الترفيه» ===== */
+#ludoEntryBtn{display:none !important}
