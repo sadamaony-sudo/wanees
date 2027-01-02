@@ -168,7 +168,7 @@
      ========================================================== */
 
   var APP_VERSION = "1.0";
-  var BUILD = 236;                    /* بيتزوّد مع كل زيب */
+  var BUILD = 237;                    /* بيتزوّد مع كل زيب */
 
   /* سجل التحديثات: الأحدث فوق. زوّد سطر واحد في الأول لكل تحديث. */
   /* سجل التحديثات: إدخال واحد نضيف — التطبيق لسه بيتعرض لأول مرة،
@@ -11384,6 +11384,9 @@
     if (title) title.textContent = phoneAuthMode === "signup" ? T18("إنشاء حساب") : T18("تسجيل الدخول برقم الهاتف");
     var extra = $("signupExtra");
     if (extra) extra.hidden = phoneAuthMode !== "signup";
+    /* ٢٣٧: تنسيق تاريخ الميلاد يتفعّل أول ما الشاشة تفتح (مش مع الإعدادات) */
+    try { maskDateInput($("signupBirth")); } catch (eDM0) {}
+    try { maskDateInput($("birthGateInput")); } catch (eDM1) {}
     if (phoneAuthMode === "signup") {
       var nmEl = $("signupName"), bdEl = $("signupBirth");
       if (nmEl) nmEl.value = "";
