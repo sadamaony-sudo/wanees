@@ -329,25 +329,44 @@
   /* ٢٣٩: شكل الغرفة — إعداد لكل مستخدم، والتاني والتالت يتفتحوا لاحقًا */
   var THEME_KEY = "wanees_room_theme";
   var THEMES = [
-    { id: "nebula", name: "سديم", unlocked: true },
-    { id: "emerald", name: "زمردي", unlocked: false },
-    { id: "royal", name: "ملكي", unlocked: false }
+    { id: "nebula", name: "سديم", minLevel: 1 },
+    { id: "emerald", name: "زمردي", minLevel: 5 },
+    { id: "royal", name: "ملكي", minLevel: 10 }
   ];
+  var THEME_ROOM_KEY = "wanees_room_theme_for:";
+
+  function myLevel() {
+    try {
+      var st = JSON.parse(localStorage.getItem("wanees_server_stats") || "null") || {};
+      var lv = Number(st.level);
+      return isFinite(lv) && lv > 0 ? lv : 1;
+    } catch (e) { return 1; }
+  }
+  function themeUnlocked(t) { return myLevel() >= (t.minLevel || 1); }
 
   function themeGet() {
     var v = "";
     try { v = localStorage.getItem(THEME_KEY) || ""; } catch (e) {}
-    var t = THEMES.filter(function (x) { return x.id === v && x.unlocked; })[0];
+    var t = THEMES.filter(function (x) { return x.id === v && themeUnlocked(x); })[0];
+    return (t && t.id) || "nebula";
+  }
+
+  /* ٢٣٩: شكل الغرفة بتاع صاحبها — الزائر بيشوف شكل صاحب الغرفة */
+  function themeActive() {
+    if (S.isOwner) return themeGet();
+    var v = "";
+    try { v = S.room ? (localStorage.getItem(THEME_ROOM_KEY + S.room) || "") : ""; } catch (e) {}
+    var t = THEMES.filter(function (x) { return x.id === v; })[0];
     return (t && t.id) || "nebula";
   }
 
   function themeApply() {
     var vr = document.querySelector("#voiceRoom .vr");
-    if (vr) vr.setAttribute("data-theme", themeGet());
+    if (vr) vr.setAttribute("data-theme", themeActive());
     var box = $("vrThemes");
     if (box) {
       [].slice.call(box.querySelectorAll(".vr-theme")).forEach(function (b) {
-        b.classList.toggle("on", b.getAttribute("data-theme") === themeGet());
+        b.classList.toggle("on", b.getAttribute("data-theme") === themeActive());
       });
     }
   }
@@ -355,7 +374,8 @@
   function themeSet(id) {
     var t = THEMES.filter(function (x) { return x.id === id; })[0];
     if (!t) return;
-    if (!t.unlocked) { msg("هذا الشكل يُفتح لاحقًا.", false); return; }
+    if (!S.isOwner) { msg("شكل الغرفة يختاره صاحب الغرفة.", false); return; }
+    if (!themeUnlocked(t)) { msg("هذا الشكل يُفتح عند المستوى " + t.minLevel + ".", false); return; }
     try { localStorage.setItem(THEME_KEY, id); } catch (e) {}
     themeApply();
     themeSheet(false);
@@ -368,9 +388,10 @@
     THEMES.forEach(function (t) {
       var b = document.createElement("button");
       b.type = "button";
-      b.className = "vr-theme" + (t.unlocked ? "" : " locked");
+      var un = themeUnlocked(t);
+      b.className = "vr-theme" + (un ? "" : " locked");
       b.setAttribute("data-theme", t.id);
-      b.innerHTML = '<span class="sw"></span>' + (t.unlocked ? t.name : t.name + " 🔒");
+      b.innerHTML = '<span class="sw"></span>' + (un ? t.name : t.name + " 🔒 المستوى " + t.minLevel);
       box.appendChild(b);
     });
   }
@@ -583,11 +604,12 @@
   /* اسم الغرفة والخلفية بيمشوا مع الإشارة نفسها (data) — مفيش عقود جديدة على السيرفر */
   function metaSend() {
     if (!S.ws) return;
-    var payload = { type: "meta", name: roomName(), bg: S.room ? read(BG_KEY + S.room) : "", pname: name(), photo: myPhoto() };
+    var payload = { type: "meta", name: roomName(), bg: S.room ? read(BG_KEY + S.room) : "", pname: name(), photo: myPhoto(), theme: themeGet() };
     Object.keys(S.peers).forEach(function (id) { send({ t: "signal", to: id, data: payload }); });
   }
   function metaApply(d) {
     if (!S.room || S.isOwner) return;
+    if (d.theme) { try { localStorage.setItem(THEME_ROOM_KEY + S.room, String(d.theme)); } catch (eTH) {} try { themeApply(); } catch (eTH2) {} }
     if (d.name) store(NAME_KEY + S.room, String(d.name).slice(0, 32));
     if (d.bg) store(BG_KEY + S.room, String(d.bg));
     paintName(); paintBg();
@@ -1384,7 +1406,30 @@
     var bb = $("voiceBgBtn");
     if (bb) bb.addEventListener("click", function () {
       if (!S.isOwner) { msg("خلفية الغرفة يغيّرها صاحب الغرفة فقط.", false); return; }
+      /* ٢٣٩: القواعد أولًا، وبعدها التغيير المجاني مرة كل أسبوع */
+      var last = 0;
+      try { last = Number(localStorage.getItem("wanees_bg_last") || 0); } catch (eBL) {}
+      var week = 7 * 24 * 60 * 60 * 1000;
+      if (last && (Date.now() - last) < week) {
+        var left = Math.ceil((week - (Date.now() - last)) / (24 * 60 * 60 * 1000));
+        msg("التغيير المجاني مرة كل أسبوع. التغيير الإضافي يكلّف مسات أو ذهبًا — باقي " + left + " يومًا.", false);
+        return;
+      }
+      var rules = $("vrBgRules");
+      if (rules) { rules.classList.remove("hidden"); return; }
       pickBg();
+    });
+    var ag = $("vrBgAgree");
+    if (ag) ag.addEventListener("click", function () {
+      var rules = $("vrBgRules");
+      if (rules) rules.classList.add("hidden");
+      try { localStorage.setItem("wanees_bg_last", String(Date.now())); } catch (eBS) {}
+      pickBg();
+    });
+    var bc = $("vrBgCancel");
+    if (bc) bc.addEventListener("click", function () {
+      var rules = $("vrBgRules");
+      if (rules) rules.classList.add("hidden");
     });
     var wc = $("vrWarnClose"); if (wc) wc.addEventListener("click", function () { clearWarn(); });
     var bi = $("voiceBgInput");
