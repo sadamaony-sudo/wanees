@@ -856,6 +856,7 @@
     els.chatTitle = sec.querySelector("#ludoChatTitle");
     els.sendBtn = sec.querySelector("#ludoSendBtn");
     els.modeBtn = sec.querySelector("#ludoModeBtn");
+    if (els.modeBtn) { els.modeBtn.hidden = true; els.modeBtn.style.display = "none"; }
     els.speed = sec.querySelector("#ludoSpeed");
     els.speedTitle = sec.querySelector("#ludoSpeedTitle");
     els.pingBtn = sec.querySelector("#ludoPingBtn");
@@ -1121,6 +1122,18 @@
     lastRot[who] = [tx, ty];
     cube.setAttribute("data-v", String(v || 1));
     die.classList.toggle("empty", !v);
+    /* ٢٣٤: الرقم نفسه ظاهر وكبير — مش نقط صغيرة بس */
+    try {
+      var badge = die.querySelector(".ludo-dice-num");
+      if (!badge) {
+        badge = document.createElement("span");
+        badge.className = "ludo-dice-num";
+        badge.setAttribute("aria-hidden", "true");
+        die.appendChild(badge);
+      }
+      badge.textContent = v ? String(num(v)) : "";
+      badge.classList.toggle("on", !!v);
+    } catch (eDN) {}
   }
 
   function renderScores() {
@@ -1758,12 +1771,21 @@
   /* ---------- وضع الرد: صوت أو كتابة ---------- */
   var MODE_KEY = "wanees_ludo_mode";
 
+  /* ٢٣٥: صوت لودو متوقف افتراضيًا. اللاعب يتكلم، وونيس يرد كتابة.
+     القدرة الصوتية كلها موجودة في الكود وترجع بتغيير هذا المفتاح فقط. */
+  var LUDO_VOICE = false;
+
   function replyMode() {
+    if (!LUDO_VOICE) return "text";
     try { return localStorage.getItem(MODE_KEY) === "text" ? "text" : "voice"; } catch (e) { return "voice"; }
   }
 
   function paintMode() {
     if (!els.modeBtn) return;
+    /* ٢٣٥: زرار «يكتب / يتكلم» اتشال من الواجهة. التبديل نفسه لسه موجود في الكود. */
+    els.modeBtn.hidden = true;
+    els.modeBtn.style.display = "none";
+    els.modeBtn.setAttribute("aria-hidden", "true");
     var text = replyMode() === "text";
     els.modeBtn.textContent = text ? T("modeText") : T("modeVoice");
     els.modeBtn.classList.toggle("text", text);
@@ -2049,26 +2071,54 @@
     var targetWho = fromWho === "c" ? "p" : "c";
 
     var from = fromEl.getBoundingClientRect();
-    /* الهدف = مقعد اللي بترمي عليه (البانل نفسه) — مضمون إنه موجود
-       حتى لو صورته لسه ماحمّلتش */
-    var to = (panelTo || toEl).getBoundingClientRect();
     var sx = from.x + from.width / 2, sy = from.y + from.height / 2;
-    /* التفاعل بيتقذف لنص البورد — مكان مكشوف، مش فوق دماغ حد */
-    /* الهدف: مقعد اللي بترمي عليه — دماغه بالظبط */
-    var tx = to.x + to.width / 2;
-    var ty = to.y + to.height / 2;
+    /* ٢٣٥: التفاعل بيطلع من أفاتار صاحبه ويفضل قريب منه — مش ينزل في نص البورد.
+       اللي بيبعت لازم يشوف إنه هو اللي بعت. */
+    var boardEl = els.board || els.sec;
+    var boardRect = boardEl ? boardEl.getBoundingClientRect() : null;
+    var up = 130, sideK = 0.16;
+    if (boardRect) {
+      /* نرفع لفوق لحد ما نوصل لحدود البورد العلوي من ناحية صاحب التفاعل */
+      var room = Math.max(70, Math.min(120, Math.abs(sy - boardRect.top) - 10));
+      up = room;
+    }
+    var tx = sx + (fromWho === "p" ? -1 : 1) * sideK * 60;
+    var ty = sy - up;
     var dx = tx - sx, dy = ty - sy;
     var cfg = IMPACTS[id] || {};
     var spin = cfg.spin || 0;
 
-    var fly = el("span", "ludo-3d");
+    var fly = el("span", "ludo-3d ludo-react-big");
     fly.innerHTML = prop.svg;
-    var fs = Math.max(40, Math.round((cfg.size || 38) * 1.18));
+    /* ٢٣٥: التفاعل بقى أكبر بمرتين تقريبًا وواضح من أول نظرة */
+    var fs = Math.max(76, Math.round((cfg.size || 38) * 2.1));
     fly.style.width = fs + "px";
     fly.style.height = fs + "px";
     fly.style.left = sx + "px";
     fly.style.top = sy + "px";
     els.sec.appendChild(fly);
+
+    /* ٢٣٥: أفاتار اللاعب بيتفاعل — نبضة + تعبير + حلقة ذهبية من مكانه */
+    try {
+      var srcPanel = fromWho === "c" ? els.panelC : els.panelP;
+      if (fromEl) {
+        fromEl.classList.remove("react-face");
+        void fromEl.offsetWidth;
+        fromEl.classList.add("react-face");
+        setTimeout(function () { try { fromEl.classList.remove("react-face"); } catch (eRF) {} }, 1100);
+      }
+      if (srcPanel) {
+        srcPanel.classList.remove("react-src");
+        void srcPanel.offsetWidth;
+        srcPanel.classList.add("react-src");
+        setTimeout(function () { try { srcPanel.classList.remove("react-src"); } catch (eRS) {} }, 1100);
+      }
+      var ring = el("span", "ludo-react-ring");
+      ring.style.left = sx + "px";
+      ring.style.top = sy + "px";
+      els.sec.appendChild(ring);
+      setTimeout(function () { try { ring.remove(); } catch (eRR) {} }, 750);
+    } catch (eAV) {}
 
     var at = function (x, y, s, rot) {
       return "translate(calc(-50% + " + x + "px), calc(-50% + " + y + "px)) scale(" + s + ") rotate(" + rot + "deg)";
@@ -2668,6 +2718,9 @@
 
   /* نطق مقطع واحد، ويرجّع وعد بيخلص لما الصوت يخلص */
   function speakOnce(text) {
+    /* ٢٣٥: المنطق زي ما هو. الصوت متوقف افتراضيًا بمفتاح LUDO_VOICE،
+       وبيرجع بأمر واحد لما نقرر نشغّله. */
+    if (!LUDO_VOICE) return Promise.resolve();
     var tr = transport();
     if (!tr || !tr.speak || !text) return Promise.resolve();
     var opts = voiceOpts();
@@ -3434,6 +3487,10 @@
   /* الواجهة العامة (للاختبار وللاستخدام من برّه لو احتاجنا) */
   if (root && typeof root === "object") {
     root.WaneesLudo = {
+      /* ٢٣٤: نفس دالة رسم النرد — للتشخيص والاختبار */
+      _renderDiceFor: function (who, v) { try { renderDiceFor(who, v); } catch (e) {} },
+      /* ٢٣٥: تشخيص التفاعل — نفس دالة الإرسال */
+      _react: function (id) { try { throwReaction(id); return true; } catch (e) { return String(e); } },
       open: open,
       close: close,
       startNew: startNew,

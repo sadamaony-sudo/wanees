@@ -168,7 +168,7 @@
      ========================================================== */
 
   var APP_VERSION = "1.0";
-  var BUILD = 234;                    /* بيتزوّد مع كل زيب */
+  var BUILD = 235;                    /* بيتزوّد مع كل زيب */
 
   /* سجل التحديثات: الأحدث فوق. زوّد سطر واحد في الأول لكل تحديث. */
   /* سجل التحديثات: إدخال واحد نضيف — التطبيق لسه بيتعرض لأول مرة،
@@ -667,7 +667,7 @@
           toast(imsg);
         }
       } catch (e11) {}
-      maybeProfileGate();
+      if (!signupGatesDone) maybeProfileGate();
       /* ٢١٩: الدخول بجوجل كان بيتخطى بوابة السن — بقت بتتنادى هنا كمان */
       try { birthGateMaybe(); } catch (eBG) {}
       var wasLinking = false;
@@ -6571,15 +6571,17 @@
     if (navItem) {
       var nav = navItem.getAttribute("data-nav") || "";
       if (nav && nav !== "chat") {
-        setTimeout(function () {
-          var opened = false;
-          try {
-            if (nav === "fun") opened = !!($("funScreen") && $("funScreen").classList.contains("open"));
-            else if (nav === "home") opened = !!($("homeScreen") && $("homeScreen").classList.contains("open"));
-            else if (nav === "study") opened = !!($("subjectsScreen") && $("subjectsScreen").classList.contains("open"));
-          } catch (eN) { opened = true; }
-          if (!opened) { try { homeGo(nav); } catch (eG) {} }
-        }, 45);
+        [45, 200, 500, 900, 1400, 2000, 2600].forEach(function (delay) {
+          setTimeout(function () {
+            var opened = false;
+            try {
+              if (nav === "fun") opened = !!($("funScreen") && $("funScreen").classList.contains("open"));
+              else if (nav === "home") opened = !!($("homeScreen") && $("homeScreen").classList.contains("open"));
+              else if (nav === "study") opened = !!($("subjectsScreen") && $("subjectsScreen").classList.contains("open"));
+            } catch (eN) { opened = true; }
+            if (!opened) { try { homeGo(nav); } catch (eG) {} }
+          }, delay);
+        });
       }
     }
   }, true);
@@ -7008,8 +7010,7 @@
   }
 
   function linkAccount() {
-    if (!googleClientId()) { toast("الربط بجوجل لم يُضبط بعد. حاول مرة أخرى بعد قليل."); return; }
-    startGoogleSignIn();
+    googleLinkThenSignIn();
   }
 
   function fillSettingsForm() {
@@ -7188,6 +7189,35 @@
     if (phoneVerifyForm) phoneVerifyForm.addEventListener("submit", phoneAuthVerify);
     var phoneLoginButton = $("phoneLoginBtn");
     if (phoneLoginButton) phoneLoginButton.addEventListener("click", phoneAuthOpen);
+    /* ٢٣٤: شاشة الدخول بحالتين — دخول / حساب جديد */
+    var toSignup = $("toSignup");
+    if (toSignup) toSignup.addEventListener("click", function () { try { phoneAuthOpen("signup"); } catch (eS1) {} });
+    var toLogin = $("toLogin");
+    if (toLogin) toLogin.addEventListener("click", function () {
+      try {
+        phoneAuthReset();
+        var m = $("authMethods"), p = $("phoneAuthPanel"), t = $("authTitle"), sb = $("authSub");
+        if (m) m.hidden = false;
+        if (p) p.hidden = true;
+        if (t) t.textContent = T18("أهلًا بك");
+        if (sb) sb.textContent = T18("سجّل الدخول للمتابعة.");
+      } catch (eS2) {}
+    });
+    var forgotBtn = $("forgotBtn");
+    if (forgotBtn) forgotBtn.addEventListener("click", function () {
+      var ph = $("pwPhone");
+      var val = ph ? String(ph.value || "").trim() : "";
+      pwMsg("pwMsg", "", false);
+      if (!val) {
+        pwMsg("pwMsg", T18("لو حسابك بجوجل، ادخل بزرار جوجل. ولو حسابك برقم هاتف، اكتب رقمك هنا واضغط «نسيت كلمة السر» تاني وهنبعتلك كود واتساب."), false);
+        if (ph) { try { ph.focus(); } catch (eF1) {} }
+        return;
+      }
+      try { phoneAuthState.phone = normalizePhoneWithCountry(val, phoneCCState.iso) || val; } catch (eF2) {}
+      try { phoneAuthOpen(); } catch (eF3) {}
+      pwMsg("pwMsg", T18("هنبعتلك كود واتساب على رقمك، وبعد ما تدخل هتقدر تحط كلمة سر جديدة."), false);
+    });
+
     var pwLoginButton = $("pwLoginBtn");
     if (pwLoginButton) pwLoginButton.addEventListener("click", pwOpen);
     var pwBackButton = $("pwBack");
@@ -7859,9 +7889,20 @@
     strangerPanels("link");
   }
 
-  function linkFromStranger() {
+  /* ٢٣٥: الربط لازم يبدأ بـ /api/auth/link/start زي شاشة الحساب.
+     من غيرها جوجل كان بيعمل دخول لحساب تاني بدل ما يربط الحساب الحالي،
+     فالسيرفر يفضل يطلب ربط تاني كل مرة (لوب «غريب»). */
+  function googleLinkThenSignIn() {
     if (!googleClientId()) { toast("الربط بجوجل لم يُضبط بعد. حاول مرة أخرى بعد قليل."); return; }
-    startGoogleSignIn();
+    strangerApi("POST", "/api/auth/link/start", { type: "google" }).then(function () {
+      startGoogleSignIn();
+    }).catch(function (err) {
+      try { toast(accErr(err)); } catch (e) { try { toast("تعذر بدء ربط الحساب. حاول مرة أخرى."); } catch (e2) {} }
+    });
+  }
+
+  function linkFromStranger() {
+    googleLinkThenSignIn();
   }
 
   /* مش مستخدمة: مفيش طريق للطابور قبل الربط. سايبينها لو احتجناها بعدين */
@@ -11128,12 +11169,22 @@
     return PHONE_CC[iso] ? iso : "EG";
   }
 
+  /* ٢٣٥: علم مصر كـ SVG بدل الإيموجي (الإيموجي بيطلع مربعات فاضية على أجهزة ناقصة الخط) */
+  function phoneCCFlagSvg(iso) {
+    if (iso !== "EG") return "";
+    return '<svg viewBox="0 0 30 20" width="22" height="15" aria-hidden="true" focusable="false">' +
+      '<rect width="30" height="20" fill="#ffffff"/>' +
+      '<rect width="30" height="6.6667" fill="#ce1126"/>' +
+      '<rect y="13.3333" width="30" height="6.6667" fill="#000000"/>' +
+      '</svg>';
+  }
+
   function phoneCCSave(iso) { try { localStorage.setItem(PHONE_CC_KEY, iso); } catch (e) {} }
 
   function phoneCCSync() {
     var iso = phoneCCState.iso;
     var flag = $("phoneCountryFlag"), dial = $("phoneCountryDial"), btn = $("phoneCountryBtn");
-    if (flag) flag.textContent = phoneCCFlag(iso);
+    if (flag) flag.innerHTML = phoneCCFlagSvg(iso);
     if (dial) dial.textContent = "+" + phoneCCDial(iso);
     if (btn) btn.setAttribute("aria-label", T18("اختيار الدولة") + " " + phoneCCName(iso));
     var input = $("phoneNumber"), hint = $("phoneAuthHint");
@@ -11277,6 +11328,12 @@
     return "";
   }
 
+  var phoneAuthMode = "login";
+  var signupGatesDone = false;
+
+  function phoneAuthStartLabel() { return phoneAuthMode === "signup" ? T18("إنشاء حساب") : T18("إرسال كود"); }
+
+
   function phoneAuthMessage(text, error) {
     var el = $("phoneAuthMsg");
     if (!el) return;
@@ -11289,23 +11346,35 @@
     $("phoneCodeStep").hidden = step !== "code";
     var sub = $("authSub");
     if (sub) sub.textContent = step === "code"
-      ? T18("اكتب الكود اللي وصلك على واتساب. لو الكود ماجاش، اضغط تاني.")
+      ? T18("اكتب الرمز الذي وصلك على واتساب. إن لم يصلك الرمز، اضغط مرة أخرى.")
       : T18("أدخل رقم هاتفك لإرسال رمز التحقق عبر واتساب.");
     phoneAuthMessage("", false);
   }
 
-  function phoneAuthOpen() {
+  function phoneAuthOpen(mode) {
     phoneAuthReset();
     var methods = $("authMethods"), panel = $("phoneAuthPanel"), title = $("authTitle");
     if (methods) methods.hidden = true;
     if (panel) panel.hidden = false;
-    if (title) title.textContent = T18("تسجيل الدخول برقم الهاتف");
+    /* ٢٣٥: العنوان يتبع الحالة اللي المستخدم دخل منها */
+    phoneAuthMode = (mode === "signup") ? "signup" : "login";
+    if (title) title.textContent = phoneAuthMode === "signup" ? T18("إنشاء حساب") : T18("تسجيل الدخول برقم الهاتف");
+    var extra = $("signupExtra");
+    if (extra) extra.hidden = phoneAuthMode !== "signup";
+    if (phoneAuthMode === "signup") {
+      var nmEl = $("signupName"), bdEl = $("signupBirth");
+      if (nmEl) nmEl.value = "";
+      if (bdEl) bdEl.value = "";
+      phoneAuthState.pendingSignup = null;
+    }
+    var startBtn0 = $("phoneStartButton");
+    if (startBtn0) startBtn0.textContent = phoneAuthStartLabel();
     phoneAuthState.phone = "";
     phoneAuthState.busy = false;
     phoneAuthState.requestId += 1;
     phoneAuthSetStep("phone");
     var start = $("phoneStartButton");
-    if (start) { start.disabled = false; start.textContent = T18("إرسال كود"); }
+    if (start) { start.disabled = false; start.textContent = phoneAuthStartLabel(); }
     var input = $("phoneNumber");
     if (input) { input.value = ""; setTimeout(function () { try { input.focus(); } catch (e) {} }, 120); }
   }
@@ -11336,7 +11405,7 @@
     var resend = $("phoneResendButton");
     if (resend) { resend.disabled = true; resend.textContent = T18("إعادة إرسال الرمز"); }
     var startBtn = $("phoneStartButton");
-    if (startBtn) { startBtn.disabled = false; startBtn.textContent = T18("إرسال كود"); }
+    if (startBtn) { startBtn.disabled = false; startBtn.textContent = phoneAuthStartLabel(); }
     var verifyBtn = $("phoneVerifyButton");
     if (verifyBtn) { verifyBtn.disabled = false; verifyBtn.textContent = T18("تأكيد الرمز"); }
     ["phoneAuthBack", "phoneChangeNumber"].forEach(function (id) { var el = $(id); if (el) el.disabled = false; });
@@ -11408,7 +11477,7 @@
     var cd = $("phoneWaCode");
     if (cd) cd.textContent = code ? String(code) : "—";
     var wait = $("phoneWaWait");
-    if (wait) wait.textContent = T18("لو الرمز ماجاش، اضغط تاني.");
+    if (wait) wait.textContent = T18("إن لم يصلك الرمز، اضغط مرة أخرى.");
     return true;
   }
 
@@ -11456,6 +11525,15 @@
     if (event) event.preventDefault();
     if (phoneAuthState.busy) return;
     var codeStep = !$('phoneCodeStep').hidden;
+    if (!codeStep && phoneAuthMode === "signup") {
+      var nm0 = (($("signupName") && $("signupName").value) || "").trim();
+      var bdRaw0 = (($("signupBirth") && $("signupBirth").value) || "").trim();
+      var bd0 = ageParse(bdRaw0);
+      if (nm0.length < 2) { phoneAuthMessage(T18("اكتب اسمك أولًا."), true); return; }
+      if (!bd0) { phoneAuthMessage(T18("اكتب تاريخ ميلادك بالصيغة يوم/شهر/سنة."), true); return; }
+      if (!(ageYears(bd0.iso) >= 13)) { phoneAuthMessage(T18("راجع تاريخ الميلاد."), true); return; }
+      phoneAuthState.pendingSignup = { name: nm0, birth: bd0.iso };
+    }
     var phone = codeStep ? phoneAuthState.phone : normalizePhoneWithCountry($("phoneNumber").value, phoneCCState.iso);
     if (!phone) { phoneAuthMessage(T18(phoneCCState.iso === "EG" ? "أدخل رقم هاتف مصريًا صحيحًا." : "أدخل رقم هاتف صحيح."), true); return; }
     phoneAuthState.phone = phone;
@@ -11510,7 +11588,7 @@
     }).then(function () {
       if (requestId !== phoneAuthState.requestId) return;
       phoneAuthLock(false);
-      if (btn) { btn.disabled = false; btn.textContent = T18("إرسال كود"); }
+      if (btn) { btn.disabled = false; btn.textContent = phoneAuthStartLabel(); }
     });
   }
 
@@ -11598,7 +11676,7 @@
     var p1 = a ? String(a.value || "") : "";
     var p2 = b ? String(b.value || "") : "";
     if (p1.length < 8) { pwMsg("pwSetMsg", T18("كلمة السر لازم ٨ حروف على الأقل."), true); return; }
-    if (p1 !== p2) { pwMsg("pwSetMsg", T18("الكلمتين مش متطابقتين."), true); return; }
+    if (p1 !== p2) { pwMsg("pwSetMsg", T18("كلمتا السر غير متطابقتين."), true); return; }
     var btn = $("pwSaveBtn");
     if (btn) { btn.disabled = true; btn.textContent = T18("جارٍ الحفظ…"); }
     pwMsg("pwSetMsg", "", false);
@@ -11680,18 +11758,40 @@
       return;
     }
     hideAuth();
-    try { birthGateMaybe(); } catch (eBG) {}
+    var sg0 = phoneAuthState.pendingSignup;
+    if (sg0) {
+      phoneAuthState.pendingSignup = null;
+      signupGatesDone = true;
+      try {
+        var prof0 = loadProfile() || {};
+        prof0.name = sg0.name;
+        prof0.at = Date.now();
+        saveProfileLocal(prof0);
+        try {
+          var pp0 = JSON.parse(localStorage.getItem(PEOPLE_KEY) || "null") || { me: {}, bot: {} };
+          pp0.me = pp0.me || {};
+          pp0.me.name = sg0.name;
+          pp0.updated_at = Date.now();
+          localStorage.setItem(PEOPLE_KEY, JSON.stringify(pp0));
+        } catch (ePP) {}
+      } catch (ePR) {}
+      try { saveBirthDate(sg0.birth); } catch (eBD) {}
+      try {
+        strangerApi("POST", "/api/stranger/birthdate", { birth_date: sg0.birth }).then(function () {}, function () {});
+      } catch (eBI) {}
+    }
+    if (!signupGatesDone) { try { birthGateMaybe(); } catch (eBG) {} }
     state.settings.onboarded = true;
     saveSettings();
     $("guestNudge").classList.add("hidden");
     openLatestOrNew().then(function () {
       fillSettingsForm();
       refreshConversations();
-      maybeProfileGate();
+      if (!signupGatesDone) maybeProfileGate();
       toast(T18("تم تسجيل الدخول."));
     }).catch(function () {
       fillSettingsForm();
-      maybeProfileGate();
+      if (!signupGatesDone) maybeProfileGate();
       toast(T18("تم تسجيل الدخول."));
     }).then(function () {
       /* ٢٨٣: شاشة كلمة السر بعد أول دخول بواتساب فقط */
@@ -11925,7 +12025,7 @@
     setTimeout(function () {
       try {
         var a = $("authScreen");
-        if (a && !a.classList.contains("open")) homeOpen();
+        if (a && !a.classList.contains("open")) homeOpenIfIdle();
       } catch (eBoot) {}
       try { birthGateMaybe(); } catch (eBG) {}
     }, 80);
@@ -12157,7 +12257,7 @@
           $("welcomeSheet").setAttribute("aria-hidden", "false");
         }
         maybeNudgeGuest();
-        maybeProfileGate();
+        if (!signupGatesDone) maybeProfileGate();
         handleUrlParams();
         /* ١٩٤: بعد الدخول بنفتح الرئيسية — إلا لو جاي بلينك دعوة */
         try {
@@ -12341,6 +12441,79 @@
       key: PEOPLE_KEY
     };
   } catch (e) {}
+
+  /* ===== ٢٣٥: زرار الرجوع — يقفل الشاشة المفتوحة، أو يسأل قبل الخروج ===== */
+  var exitAllowed = false;
+  var backGuardArmed = false;
+  function armBackGuard() {
+    if (backGuardArmed) return;
+    backGuardArmed = true;
+    try { history.pushState({ waneesGuard: 1 }, "", location.href); } catch (e) {}
+  }
+  function topScreenToClose() {
+    var ids = ["settingsScreen", "profScreen", "subjectsScreen", "voiceScreen", "funScreen", "aboutScreen", "vipScreen", "liveScreen"];
+    for (var i = 0; i < ids.length; i++) {
+      var el = document.getElementById(ids[i]);
+      if (el && el.classList.contains("open")) return ids[i];
+    }
+    var d = document.getElementById("drawer");
+    if (d && d.classList.contains("open")) return "drawer";
+    var ban = document.getElementById("banScreen");
+    if (ban && ban.classList.contains("open")) return "banScreen";
+    return "";
+  }
+  function closeTopScreen(id) {
+    if (id === "voiceScreen") {
+      try { if (window.WaneesVoice && window.WaneesVoice.close) { window.WaneesVoice.close(); return true; } } catch (e0) {}
+    }
+    var el = document.getElementById(id);
+    if (!el) return false;
+    el.classList.remove("open");
+    el.setAttribute("aria-hidden", "true");
+    if (id === "drawer") {
+      try { var sc = document.getElementById("drawerScrim"); if (sc) sc.classList.remove("open"); } catch (e1) {}
+    }
+    if (id === "funScreen") {
+      try { var h = document.getElementById("homeScreen"); if (h) { h.classList.add("open"); h.setAttribute("aria-hidden", "false"); } } catch (e2) {}
+    }
+    return true;
+  }
+  function showExitDialog() {
+    var d = document.getElementById("exitDlg");
+    if (!d) return;
+    d.classList.add("open");
+    setTimeout(function () { var b = document.getElementById("exitNo"); if (b) { try { b.focus(); } catch (e) {} } }, 60);
+  }
+  function hideExitDialog() {
+    var d = document.getElementById("exitDlg");
+    if (d) d.classList.remove("open");
+  }
+  window.addEventListener("popstate", function () {
+    if (exitAllowed) return;
+    backGuardArmed = false;
+    var open = topScreenToClose();
+    if (open) { closeTopScreen(open); armBackGuard(); return; }
+    var d = document.getElementById("exitDlg");
+    if (d && d.classList.contains("open")) { hideExitDialog(); armBackGuard(); return; }
+    showExitDialog();
+    armBackGuard();
+  });
+  document.addEventListener("click", function (e) {
+    var t = e.target;
+    if (!t || !t.closest) return;
+    if (t.closest("#exitNo")) { hideExitDialog(); }
+    if (t.closest("#exitYes")) {
+      hideExitDialog();
+      exitAllowed = true;
+      try { history.back(); } catch (e) {}
+    }
+  }, true);
+  document.addEventListener("keydown", function (e) {
+    if (e.key !== "Escape") return;
+    var d = document.getElementById("exitDlg");
+    if (d && d.classList.contains("open")) hideExitDialog();
+  });
+  armBackGuard();
 
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", boot);

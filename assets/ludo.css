@@ -1571,3 +1571,53 @@
   min-width:46px;
   min-height:46px;
 }
+
+
+/* ===== ٢٣٤: رقم النرد ظاهر وكبير فوق المكعب ===== */
+.ludo-dice{position:relative}
+.ludo-dice-num{position:absolute;right:-4px;bottom:-6px;z-index:6;
+  min-width:26px;height:26px;padding:0 5px;border-radius:9px;
+  display:none;align-items:center;justify-content:center;
+  font-family:inherit;font-size:16px;font-weight:900;line-height:1;
+  color:#1A1409;background:linear-gradient(180deg,#FFE6A8,#EFC778);
+  border:1px solid rgba(255,255,255,.6);
+  box-shadow:0 4px 10px -4px rgba(0,0,0,.8), inset 0 1px 0 rgba(255,255,255,.7)}
+.ludo-dice-num.on{display:flex}
+
+/* ===== ٢٣٥: رقم النرد كبير في نص الوش — بدل النقط الصغيرة ===== */
+.ludo-dice{position:relative}
+.ludo-dice-num{
+  position:absolute!important;left:50%!important;top:50%!important;right:auto!important;bottom:auto!important;
+  transform:translate(-50%,-50%);
+  width:46px!important;height:46px!important;min-width:0!important;padding:0!important;
+  display:none;align-items:center;justify-content:center;
+  border-radius:50%;
+  font-family:inherit;font-size:32px!important;font-weight:900!important;line-height:1;
+  color:#FFE6A8;
+  background:radial-gradient(circle,rgba(10,8,6,.9) 52%,rgba(10,8,6,.62) 72%,rgba(10,8,6,0) 78%);
+  border:0!important;box-shadow:none!important;
+  text-shadow:0 2px 6px rgba(0,0,0,.9),0 0 14px rgba(239,199,120,.5);
+  pointer-events:none;z-index:9;
+}
+.ludo-dice-num.on{display:flex}
+
+/* ===== ٢٣٥: التفاعلات — كبيرة، متحركة، من أفاتار اللاعب، بهوية ونيس ===== */
+.ludo-react-big{filter:drop-shadow(0 12px 20px rgba(0,0,0,.78)) drop-shadow(0 0 18px rgba(239,199,120,.7))}
+.ludo-face.react-face{animation:ludoReactFace .95s cubic-bezier(.3,.8,.3,1)}
+@keyframes ludoReactFace{
+  0%{transform:scale(1)}
+  28%{transform:scale(1.18) rotate(-3deg)}
+  58%{transform:scale(.97) rotate(2deg)}
+  100%{transform:scale(1)}
+}
+.ludo-panel.react-src{box-shadow:0 0 0 2px rgba(239,199,120,.6),0 0 30px rgba(239,199,120,.4)}
+.ludo-react-ring{
+  position:absolute;left:0;top:0;width:28px;height:28px;border-radius:50%;
+  border:2px solid rgba(239,199,120,.92);
+  box-shadow:0 0 18px rgba(239,199,120,.6),inset 0 0 12px rgba(239,199,120,.35);
+  transform:translate(-50%,-50%);pointer-events:none;z-index:8;
+  animation:ludoReactRing .72s ease-out forwards}
+@keyframes ludoReactRing{
+  0%{opacity:.95;transform:translate(-50%,-50%) scale(.35)}
+  100%{opacity:0;transform:translate(-50%,-50%) scale(4.4)}
+}
