@@ -30,6 +30,10 @@
       appealResolve: "/api/admin/appeals/:id/resolve", /* POST {action:"unban"|"reject"} */
       /* ١٨٦: الاشتراكات والدفعات */
       vipStats: "/api/admin/vip",                /* GET → عدادات active / expiring7 / expired */
+      giftSummary: "/api/admin/gifts/summary",
+      giftReceived: "/api/admin/gifts/received?limit=50",
+      giftLog: "/api/admin/gifts/log?limit=50",
+      giftSplit: "/api/admin/gifts/split",
       payments: "/api/admin/payments",           /* GET ?status=&q=&limit=&offset= · POST {user_id|phone|email, amount, method, note, plan_days} */
       paymentsCount: "/api/admin/payments/count",/* GET → {total, pending, confirmed_sum} */
       payment: "/api/admin/payments/:id",        /* POST {status, note} */
@@ -62,7 +66,7 @@
     appPath: "./"
   };
 
-  var BUILD = "244";
+  var BUILD = "245";
   var users = [];            /* آخر قايمة اتجابت */
   var filter = "all";
   var query = "";
@@ -668,16 +672,63 @@
       setUserSub(which);
       which = "users";
     }
-    var tabs = { tabWa: "wa", tabSuggest: "suggest", tabUsers: "users", tabVip: "vip", tabSettings: "settings" };
+    var tabs = { tabWa: "wa", tabSuggest: "suggest", tabUsers: "users", tabVip: "vip", tabGifts: "gifts", tabSettings: "settings" };
     Object.keys(tabs).forEach(function (id) {
       if ($(id)) $(id).classList.toggle("on", tabs[id] === which);
     });
-    var panes = { paneWa: "wa", paneSuggest: "suggest", paneUsers: "users", paneVip: "vip", paneSettings: "settings" };
+    var panes = { paneWa: "wa", paneSuggest: "suggest", paneUsers: "users", paneVip: "vip", paneGifts: "gifts", paneSettings: "settings" };
     Object.keys(panes).forEach(function (id) {
       if ($(id)) $(id).classList.toggle("hidden", panes[id] !== which);
     });
     if (which === "users") setUserSub(userSub);
     if (which === "vip") { loadVip(); loadPayments(true); }
+    if (which === "gifts") loadGifts();
+  }
+
+  /* ---------- الهدايا ---------- */
+  function loadGifts() {
+    api(CFG.api.giftSummary).then(function (j) {
+      var g = (j && (j.summary || j)) || {};
+      var set = function (id, v) { var e = $(id); if (e) e.textContent = (v == null ? "—" : statNum(v)); };
+      set("giftTotal", g.total_coins != null ? g.total_coins : g.total);
+      set("giftCount", g.gifts_count != null ? g.gifts_count : g.count);
+      set("giftToRecipients", g.recipient_total != null ? g.recipient_total : g.to_recipients);
+      set("giftToPlatform", g.platform_total != null ? g.platform_total : g.to_platform);
+    }).catch(function () {});
+    api("/api/admin/gifts/split").then(function (j) {
+      var i = $("giftPct");
+      if (i && j && j.pct != null) i.value = j.pct;
+    }).catch(function () {});
+    api(CFG.api.giftReceived).then(function (j) {
+      var box = $("giftList");
+      if (!box) return;
+      var rows = (j && (j.received || j.rows || j.gifts)) || [];
+      box.innerHTML = "";
+      if (!rows.length) { box.innerHTML = '<p class="ad-note">لا توجد هدايا بعد.</p>'; return; }
+      rows.forEach(function (r) {
+        var d = document.createElement("div");
+        d.className = "ad-row";
+        var when = r.ts ? new Date(Number(r.ts)).toLocaleString("ar-EG") : "";
+        d.innerHTML = '<b>' + (r.from_name || r.sender || "—") + ' → ' + (r.to_name || r.recipient || "—") + '</b>' +
+                      '<span>' + (r.gift || r.gift_id || "") + ' · ' + (r.total != null ? r.total : "") + ' مسة</span>' +
+                      '<i>' + when + '</i>';
+        box.appendChild(d);
+      });
+    }).catch(function () {});
+  }
+  function bindGifts() {
+    var b = $("giftPctSave");
+    if (!b || b.getAttribute("data-bound") === "1") return;
+    b.setAttribute("data-bound", "1");
+    b.addEventListener("click", function () {
+      var i = $("giftPct"), m = $("giftPctMsg");
+      var pct = i ? Number(i.value) : NaN;
+      if (!isFinite(pct) || pct < 0 || pct > 100) { if (m) m.textContent = "أدخل نسبة بين ٠ و١٠٠."; return; }
+      api(CFG.api.giftSplit, { pct: pct }).then(function () {
+        if (m) m.textContent = "تم حفظ النسبة.";
+        loadGifts();
+      }).catch(function () { if (m) m.textContent = "تعذّر الحفظ."; });
+    });
   }
 
   /* ---------- الأرقام ---------- */
@@ -1787,6 +1838,7 @@
     if ($("tabSuggest")) $("tabSuggest").addEventListener("click", function () { showTab("suggest"); loadSuggestions(); });
     if ($("tabUsers")) $("tabUsers").addEventListener("click", function () { showTab("users"); });
     if ($("tabVip")) $("tabVip").addEventListener("click", function () { showTab("vip"); });
+    if ($("tabGifts")) $("tabGifts").addEventListener("click", function () { showTab("gifts"); bindGifts(); });
     if ($("tabSettings")) $("tabSettings").addEventListener("click", function () { showTab("settings"); });
     if ($("usersSeg")) $("usersSeg").addEventListener("click", function (e) {
       var b = e.target.closest ? e.target.closest(".ad-seg-btn") : null;
@@ -2140,7 +2192,7 @@
     } else if (st === "sent" || sentAt) {
       glyph = "\u2713"; label = "اتبعتت"; when = at || sentAt; color = "rgba(255,255,255,.5)";
     } else {
-      glyph = "\u2026"; label = "لسه"; when = 0; color = "rgba(255,255,255,.45)";
+      glyph = "\u2026"; label = "قيد الانتظار"; when = 0; color = "rgba(255,255,255,.45)";
     }
     var t = when ? timeText(when) : "";
     var code = "";
