@@ -95,9 +95,9 @@
 .prof-id-v{font-family:ui-monospace,Menlo,monospace;font-size:13px;font-weight:800;letter-spacing:.8px;background:rgba(243,173,84,.14);border:1px solid rgba(243,173,84,.38);color:var(--amber-2,#F3AD54);border-radius:8px;padding:2px 9px}
 .prof-id-c{padding:5px 10px;font-size:11.5px;border-radius:9px;background:transparent;border:1px solid rgba(243,173,84,.4);color:var(--amber-2,#F3AD54);font-family:inherit;font-weight:700}
 </style>
-<link rel="stylesheet" href="assets/styles.css?v=228">
-<link rel="stylesheet" href="assets/home3.css?v=228">
-<link rel="stylesheet" href="assets/ludo.css?v=228">
+<link rel="stylesheet" href="assets/styles.css?v=229">
+<link rel="stylesheet" href="assets/home3.css?v=229">
+<link rel="stylesheet" href="assets/ludo.css?v=229">
 <style>
 /* ==========================================================
    ٢١٩: صفحة الحساب — أسود وذهبي بعمق معدني
@@ -992,6 +992,17 @@
 
     <div class="home-stage">
       <div class="sec-hero-slot" id="secHero"></div>
+      <!-- ٢٢٩: أكمل من حيث توقفت — من بيانات حقيقية، ويختفي لو مفيش محادثة -->
+      <button class="home-continue hidden" id="homeContinue" type="button">
+        <span class="hc-ic" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H19v18H6.5A2.5 2.5 0 0 1 4 18.5z"/><path d="M8 8h7M8 12h5"/></svg>
+        </span>
+        <span class="hc-txt">
+          <span class="hc-k">أكمل من حيث توقفت</span>
+          <span class="hc-t" id="homeContinueTitle"></span>
+        </span>
+        <svg class="hc-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m14 6-6 6 6 6"/></svg>
+      </button>
       <div class="sec-grid" id="secGrid"></div>
     </div>
 
@@ -2546,21 +2557,21 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<script src="assets/config.js?v=228"></script>
-<script src="assets/i18n.js?v=228"></script>
-<script src="assets/data.js?v=228"></script>
-<script src="assets/serverprompt.js?v=228"></script>
-<script src="assets/providers.js?v=228"></script>
-<script src="assets/stickers.js?v=228"></script>
-<script src="assets/prompt.js?v=228"></script>
-<script src="assets/convo.js?v=228"></script>
-<script src="assets/live.js?v=228"></script>
-<script src="assets/livecall.js?v=228"></script>
-<script src="assets/stranger.js?v=228"></script>
-<script src="assets/frames.js?v=228"></script>
-<script src="assets/app.js?v=228"></script>
-<script src="assets/ludo.js?v=228"></script>
-<script src="assets/voice.js?v=228"></script>
+<script src="assets/config.js?v=229"></script>
+<script src="assets/i18n.js?v=229"></script>
+<script src="assets/data.js?v=229"></script>
+<script src="assets/serverprompt.js?v=229"></script>
+<script src="assets/providers.js?v=229"></script>
+<script src="assets/stickers.js?v=229"></script>
+<script src="assets/prompt.js?v=229"></script>
+<script src="assets/convo.js?v=229"></script>
+<script src="assets/live.js?v=229"></script>
+<script src="assets/livecall.js?v=229"></script>
+<script src="assets/stranger.js?v=229"></script>
+<script src="assets/frames.js?v=229"></script>
+<script src="assets/app.js?v=229"></script>
+<script src="assets/ludo.js?v=229"></script>
+<script src="assets/voice.js?v=229"></script>
 
 <!-- اختيار البلد -->
 <div class="country-sheet hidden" id="countrySheet" aria-hidden="true">
@@ -2586,6 +2597,6 @@
             <ul class="phone-cc-list" id="phoneCountryList" role="listbox" aria-label="قائمة الدول" data-no-i18n></ul>
           </div>
         </div>
-<script src="assets/sections.js?v=228"></script>
+<script src="assets/sections.js?v=229"></script>
 </body>
 </html>
