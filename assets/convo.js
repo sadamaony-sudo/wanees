@@ -452,11 +452,34 @@ window.WaneesConvo = (function () {
       };
     }
 
+    /* ٢٣٤: محتوى الرسالة ممكن يرجع مصفوفة أجزاء — بنحوّله نص قبل التخزين */
+    function flatContent(v) {
+      if (v == null) return "";
+      if (typeof v === "string") return v;
+      if (Array.isArray(v)) {
+        var out = [];
+        for (var i = 0; i < v.length; i++) {
+          var p = v[i];
+          if (typeof p === "string") out.push(p);
+          else if (p && typeof p === "object") {
+            var t = p.text != null ? p.text : (p.content != null ? p.content : "");
+            if (typeof t === "string" && t) out.push(t);
+          }
+        }
+        return out.join(" ").trim();
+      }
+      if (typeof v === "object") {
+        var q = v.text != null ? v.text : (v.content != null ? v.content : "");
+        return typeof q === "string" ? q : "";
+      }
+      return String(v);
+    }
+
     function mapMsg(m) {
       return {
         id: m.id,
         role: m.role === "assistant" || m.role === "bot" ? "bot" : "user",
-        text: m.content || "",
+        text: flatContent(m.content),
         ts: m.created_at || Date.now(),
         kind: "text"
       };

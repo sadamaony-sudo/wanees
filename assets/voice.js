@@ -103,6 +103,8 @@
   function openScreen() {
     var s = $("voiceScreen");
     if (!s) return;
+    /* ٢٣٤: نتذكر إن الغرفة اتفتحت من «الترفيه» عشان نرجع له عند الخروج */
+    try { S.fromFun = !!($("funScreen") && $("funScreen").classList.contains("open")); } catch (eF) { S.fromFun = false; }
     try { if (window.homeClose) window.homeClose(); } catch (e) {}
     var others = document.querySelectorAll(".screen.open");
     for (var i = 0; i < others.length; i++) { others[i].classList.remove("open"); others[i].setAttribute("aria-hidden", "true"); }
@@ -119,6 +121,8 @@
   /* ٢٣٣: إغلاق مضمون — بنشيل كل حاجة ممكن تسيب الشاشة معلّقة فوق الرئيسية */
   function forceClose() {
     var s = $("voiceScreen");
+    var backToFun = false;
+    try { backToFun = !!S.fromFun; } catch (eF2) {}
     if (s) {
       s.classList.remove("open");
       s.classList.remove("in-room");
@@ -128,6 +132,15 @@
     var j = $("voiceJoin"), r = $("voiceRoom");
     if (j) j.classList.add("hidden");
     if (r) r.classList.add("hidden");
+    /* ٢٣٤: خرج من الغرفة اللي اتفتحت من «الترفيه»؟ يرجع للترفيه مش لونيس */
+    if (backToFun) {
+      S.fromFun = false;
+      try {
+        var f = $("funScreen"), h = $("homeScreen");
+        if (h) { h.classList.remove("open"); h.setAttribute("aria-hidden", "true"); }
+        if (f) { f.classList.add("open"); f.setAttribute("aria-hidden", "false"); }
+      } catch (eBF) {}
+    }
   }
 
   function closeScreen() {

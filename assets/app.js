@@ -168,7 +168,7 @@
      ========================================================== */
 
   var APP_VERSION = "1.0";
-  var BUILD = 233;                    /* بيتزوّد مع كل زيب */
+  var BUILD = 234;                    /* بيتزوّد مع كل زيب */
 
   /* سجل التحديثات: الأحدث فوق. زوّد سطر واحد في الأول لكل تحديث. */
   /* سجل التحديثات: إدخال واحد نضيف — التطبيق لسه بيتعرض لأول مرة،
@@ -205,6 +205,32 @@
     return String(s == null ? "" : s)
       .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
       .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+  }
+
+  /* ٢٣٤: نص الرسالة ممكن يوصل مصفوفة أجزاء أو كائن — بنحوّله نص مقروء
+     بدل ما الفقاعة تطبع [object Object] */
+  function msgText(v) {
+    if (v == null) return "";
+    if (typeof v === "string") return v;
+    if (typeof v === "number" || typeof v === "boolean") return String(v);
+    if (Array.isArray(v)) {
+      var out = [];
+      for (var i = 0; i < v.length; i++) {
+        var p = v[i];
+        if (p == null) continue;
+        if (typeof p === "string") { out.push(p); continue; }
+        if (typeof p === "object") {
+          var t = p.text != null ? p.text : (p.content != null ? p.content : (p.value != null ? p.value : ""));
+          if (typeof t === "string" && t) out.push(t);
+        }
+      }
+      return out.join(" ").trim();
+    }
+    if (typeof v === "object") {
+      var q = v.text != null ? v.text : (v.content != null ? v.content : (v.value != null ? v.value : ""));
+      return typeof q === "string" ? q : "";
+    }
+    return String(v);
   }
 
   function mdLite(text) {
@@ -1006,7 +1032,7 @@
   function bubbleInner(msg) {
     var html = "";
     /* ستيكر: لو النص هو العلامة بس، بنرسم الستيكر من غير أي كلام */
-    var sText = msg.text || "";
+    var sText = msgText(msg.text);
     var sOnly = STICKER_ONLY.exec(sText);
     var sId = msg.stickerId || "";
     if (sOnly) { sId = sOnly[1].toLowerCase(); sText = ""; }
@@ -1081,7 +1107,7 @@
 
   function renderMessage(msg) {
     var wrap = document.createElement("div");
-    var onlySticker = STICKER_ONLY.test(msg.text || "") || (!!msg.stickerId && !(msg.text || "").trim());
+    var onlySticker = STICKER_ONLY.test(msgText(msg.text)) || (!!msg.stickerId && !msgText(msg.text).trim());
     wrap.className = "msg " + (msg.role === "user" ? "user" : "bot") + (onlySticker ? " sticker-only" : "");
     if (msg.id) wrap.setAttribute("data-id", msg.id);
     /* كلام الشات محتوى مش واجهة: ميتترجمش مهما كانت اللغة.
@@ -6467,6 +6493,23 @@
     }
   }
 
+  /* ٢٣٤: هل المستخدم فتح قسم بنفسه؟ لو أيوه، مسارات الإقلاع في الخلفية
+     مايلمسش الشاشة اللي هو واقف عليها */
+  var userPickedSection = false;
+  function sectionOpenNow() {
+    try {
+      if ($("funScreen") && $("funScreen").classList.contains("open")) return true;
+      if ($("voiceScreen") && $("voiceScreen").classList.contains("open")) return true;
+      if ($("subjectsScreen") && $("subjectsScreen").classList.contains("open")) return true;
+      if (els && els.settingsScreen && els.settingsScreen.classList.contains("open")) return true;
+    } catch (e) {}
+    return false;
+  }
+  function homeOpenIfIdle() {
+    if (userPickedSection || sectionOpenNow()) return;
+    homeOpen();
+  }
+
   function homeOpen() {
     var s = $("homeScreen");
     if (!s) return;
@@ -6514,11 +6557,39 @@
     } catch (e) {}
   }
 
+  document.addEventListener("click", function (e) {
+    var t = e.target;
+    if (!t || !t.closest) return;
+    if (t.closest(".hn-item") || t.closest("#secGrid") || t.closest("#secHero") ||
+        t.closest("#funVoice") || t.closest("#funLudo") || t.closest("#funStranger") ||
+        t.closest("#home-side-study") || t.closest(".home-continue")) {
+      userPickedSection = true;
+    }
+    /* ٢٣٤: أول ثانية في التطبيق قبل ما الأزرار تتوصّل — الضغطة تتضيّع.
+       بنتأكد بعد لحظة إن الشاشة المطلوبة فتحت فعلًا، ولو لأ بنفتحها بنفسنا. */
+    var navItem = t.closest(".hn-item");
+    if (navItem) {
+      var nav = navItem.getAttribute("data-nav") || "";
+      if (nav && nav !== "chat") {
+        setTimeout(function () {
+          var opened = false;
+          try {
+            if (nav === "fun") opened = !!($("funScreen") && $("funScreen").classList.contains("open"));
+            else if (nav === "home") opened = !!($("homeScreen") && $("homeScreen").classList.contains("open"));
+            else if (nav === "study") opened = !!($("subjectsScreen") && $("subjectsScreen").classList.contains("open"));
+          } catch (eN) { opened = true; }
+          if (!opened) { try { homeGo(nav); } catch (eG) {} }
+        }, 45);
+      }
+    }
+  }, true);
+
   function bindHome() {
     var hs = $("homeSettings");
     if (hs) hs.addEventListener("click", function () { try { openSettings(); } catch (e) {} });
     var ha = $("homeAvatar");
-    if (ha) ha.addEventListener("click", function () { try { openAccountScreen(); } catch (e) {} });
+    /* ٢٣٤: الدايرة فوق بتفتح تعديل الملف الشخصي على طول */
+    if (ha) ha.addEventListener("click", function () { try { openProfScreen(); } catch (e) {} });
     var hb = $("homeBtn");
     if (hb) hb.addEventListener("click", function () { homeOpen(); });
     var fb = $("funBack");
@@ -6586,6 +6657,9 @@
     } catch (e) {}
     els.settingsScreen.classList.add("open");
     els.settingsScreen.setAttribute("aria-hidden", "false");
+    /* ٢٣٤: صف «يلا لودو» ميتشالش مرة واحدة بس — ludo.js بيحقنه تاني */
+    try { dropLudoSettingsRow(); } catch (eL1) {}
+    setTimeout(function () { try { dropLudoSettingsRow(); } catch (eL2) {} }, 90);
   }
 
   function closeSettings() {
@@ -11543,7 +11617,8 @@
 
   function pwOpen() {
     var methods = $("authMethods"), panel = $("pwPanel"), title = $("authTitle"), sub = $("authSub");
-    if (methods) methods.hidden = true;
+    /* ٢٣٤: مفيش لوحة منفصلة لكلمة السر — النموذج جوه حالة الدخول نفسها */
+    if (panel && methods) methods.hidden = true;
     if (panel) panel.hidden = false;
     if (title) title.textContent = T18("تسجيل الدخول بكلمة السر");
     if (sub) sub.textContent = T18("رقم هاتفك وكلمة السر.");
@@ -12086,7 +12161,7 @@
         handleUrlParams();
         /* ١٩٤: بعد الدخول بنفتح الرئيسية — إلا لو جاي بلينك دعوة */
         try {
-          if (T.getSession && T.getSession() && !pendingInviteCode) homeOpen();
+          if (T.getSession && T.getSession() && !pendingInviteCode) homeOpenIfIdle();
         } catch (eHome) {}
         registerSW();
         /* بعد ما الاتصال بالسيرفر بقى شغال، بنجيب قايمة المحادثات منه بس.
@@ -12106,8 +12181,8 @@
           /* السيرفر رد: بنبعت أي رسايل كانت مستنية */
           replayOutbox();
           /* ٢٢٦: التطبيق بيفتح على الرئيسية، والمحادثة بتتحمّل في الخلفية
-             عشان تكون جاهزة أول ما يدوس «ونيس» */
-          try { homeOpen(); } catch (eHO) {}
+             ٢٣٤: بس لو المستخدم لسه مفتحش قسم بنفسه */
+          try { homeOpenIfIdle(); } catch (eHO) {}
         }).catch(function () {
           registerSW();
         });
