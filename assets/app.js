@@ -168,7 +168,7 @@
      ========================================================== */
 
   var APP_VERSION = "1.0";
-  var BUILD = 244;                    /* بيتزوّد مع كل زيب */
+  var BUILD = 245;                    /* بيتزوّد مع كل زيب */
 
   /* سجل التحديثات: الأحدث فوق. زوّد سطر واحد في الأول لكل تحديث. */
   /* سجل التحديثات: إدخال واحد نضيف — التطبيق لسه بيتعرض لأول مرة،
@@ -6550,6 +6550,12 @@
   }
 
   function homeGo(where) {
+    /* ٢٤٥: الغرفة الصوتية مستقلة — مفيش تنقّل لأي شاشة تانية وهي مفتوحة.
+       الخروج منها بس من زرار الرجوع أو «خروج من الغرفة» جوه الغرفة. */
+    try {
+      var vsG = document.getElementById("voiceScreen");
+      if (vsG && vsG.classList.contains("open")) return;
+    } catch (eVg) {}
     /* ٢٣٣: أي انتقال بين الشاشات بيقفل غرفة الصوت لو كانت مفتوحة */
     try { if (window.WaneesVoice && window.WaneesVoice.close) window.WaneesVoice.close(); } catch (eV) {}
     if (where === "home") { homeOpen(); return; }
@@ -6566,6 +6572,14 @@
   document.addEventListener("click", function (e) {
     var t = e.target;
     if (!t || !t.closest) return;
+    /* ٢٤٥: أي ضغطة جوه الغرفة الصوتية ماتوصلش لتابات التنقّل اللي تحتها */
+    try {
+      var vsO = document.getElementById("voiceScreen");
+      if (vsO && vsO.classList.contains("open") &&
+          (t.closest(".hn-item") || t.closest(".home-card") || t.closest(".sec[data-go]"))) {
+        e.preventDefault(); e.stopPropagation(); return;
+      }
+    } catch (eV0) {}
     if (t.closest(".hn-item") || t.closest("#secGrid") || t.closest("#secHero") ||
         t.closest("#funVoice") || t.closest("#funLudo") || t.closest("#funStranger") ||
         t.closest("#home-side-study") || t.closest(".home-continue")) {
@@ -6592,7 +6606,41 @@
     }
   }, true);
 
+  function bindDeleteAccount() {
+    var sd = document.getElementById("setDelete");
+    if (!sd || sd.getAttribute("data-bound") === "1") return;
+    sd.setAttribute("data-bound", "1");
+    sd.addEventListener("click", function () {
+      var ok = window.confirm("حذف الحساب نهائيًا؟\nسيُحذف حسابك وبياناتك ولا يمكن التراجع. هل تريد المتابعة؟");
+      if (!ok) return;
+      var base = "";
+      try { base = String((window.WANEES_CONFIG && window.WANEES_CONFIG.backend) || "").replace(/\/+$/, ""); } catch (e0) { base = ""; }
+      var tok = "";
+      try {
+        var ss = (window.SadiqTransport && window.SadiqTransport.getSession && window.SadiqTransport.getSession()) || {};
+        tok = ss.token || "";
+        if (!tok) tok = (JSON.parse(localStorage.getItem("wanees_session") || "null") || {}).token || "";
+      } catch (e1) { tok = ""; }
+      if (!tok) { window.alert("سجّل الدخول أولًا لحذف الحساب."); return; }
+      var hdr = { "Content-Type": "application/json", Authorization: "Bearer " + tok };
+      fetch(base + "/api/account/delete/request", { method: "POST", headers: hdr, body: "{}" })
+        .then(function (r) { return r.json().then(function (j) { if (!r.ok) throw j; return j; }); })
+        .then(function (j) {
+          if (!window.confirm("تأكيد أخير: سيُحذف حسابك الآن نهائيًا.")) return;
+          return fetch(base + "/api/account", { method: "DELETE", headers: hdr, body: JSON.stringify({ confirm_token: j.confirm_token }) })
+            .then(function (r2) { return r2.json().then(function (j2) { if (!r2.ok) throw j2; return j2; }); })
+            .then(function () {
+              try { localStorage.clear(); } catch (e2) {}
+              window.alert("تم حذف حسابك. سنودّعك.");
+              try { location.reload(); } catch (e3) {}
+            });
+        })
+        .catch(function (e) { window.alert("تعذّر إتمام حذف الحساب الآن. حاول بعد قليل."); });
+    });
+  }
+
   function bindHome() {
+    try { bindDeleteAccount(); } catch (eBD) {}
     var hs = $("homeSettings");
     if (hs) hs.addEventListener("click", function () { try { openSettings(); } catch (e) {} });
     var ha = $("homeAvatar");
