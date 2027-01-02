@@ -103,6 +103,8 @@
   function openScreen() {
     var s = $("voiceScreen");
     if (!s) return;
+    /* ٢٣٦: لو الدخول اتعمل من جوّه الغرفة، نرجع للغرفة بعد الدخول مش للشات */
+    try { sessionStorage.setItem("wanees_auth_return", "voice"); } catch (eAR) {}
     /* ٢٣٤: نتذكر إن الغرفة اتفتحت من «الترفيه» عشان نرجع له عند الخروج */
     try { S.fromFun = !!($("funScreen") && $("funScreen").classList.contains("open")); } catch (eF) { S.fromFun = false; }
     try { if (window.homeClose) window.homeClose(); } catch (e) {}
@@ -121,6 +123,7 @@
   /* ٢٣٣: إغلاق مضمون — بنشيل كل حاجة ممكن تسيب الشاشة معلّقة فوق الرئيسية */
   function forceClose() {
     var s = $("voiceScreen");
+    try { if (sessionStorage.getItem("wanees_auth_return") === "voice") sessionStorage.removeItem("wanees_auth_return"); } catch (eAR2) {}
     var backToFun = false;
     try { backToFun = !!S.fromFun; } catch (eF2) {}
     if (s) {
@@ -634,14 +637,29 @@
     });
   }
 
+  function askSignIn(text) {
+    try { if (window.waneesAskSignIn) { window.waneesAskSignIn(text); return true; } } catch (e) {}
+    return false;
+  }
+
   function createRoom() {
+    if (window.waneesIsSignedIn && !window.waneesIsSignedIn()) {
+      msg("سجّل الدخول أولًا لإنشاء غرفة.", true);
+      askSignIn("سجّل الدخول لإنشاء غرفة صوتية.");
+      return;
+    }
     msg("جارٍ إنشاء الغرفة…");
     apiPost("/api/voice/room/create", {}).then(function (j) {
       msg("");
       if (!j || !j.room_id) { msg("لم يُرجع الخادم كود غرفة.", true); return; }
       S.isOwner = true;
       enterRoom(j.room_id, j.ws_path);
-    }).catch(function (err) { msg(errText(err), true); });
+    }).catch(function (err) {
+      msg(errText(err), true);
+      if (err && (Number(err.status) === 401 || String(err.code || "").indexOf("session") > -1)) {
+        askSignIn("سجّل الدخول لإنشاء غرفة صوتية.");
+      }
+    });
   }
 
   function joinRoom(code, silent) {
@@ -656,6 +674,9 @@
       if (silent) return;
       msg(errText(err), true);
       showJoin();
+      if (err && (Number(err.status) === 401 || String(err.code || "").indexOf("session") > -1)) {
+        askSignIn("سجّل الدخول للانضمام إلى غرفة صوتية.");
+      }
     });
   }
 

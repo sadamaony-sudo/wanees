@@ -168,7 +168,7 @@
      ========================================================== */
 
   var APP_VERSION = "1.0";
-  var BUILD = 235;                    /* بيتزوّد مع كل زيب */
+  var BUILD = 236;                    /* بيتزوّد مع كل زيب */
 
   /* سجل التحديثات: الأحدث فوق. زوّد سطر واحد في الأول لكل تحديث. */
   /* سجل التحديثات: إدخال واحد نضيف — التطبيق لسه بيتعرض لأول مرة،
@@ -3652,6 +3652,12 @@
       }
       if (pick) homeContinueConv = pick;
       try { paintHomeContinue(); } catch (eHC2) {}
+      /* ٢٣٦: المستخدم واقف في قسم (الغرفة الصوتية / الترفيه / الدروس / الإعدادات)؟
+         مانفتحش الشات فوقه — ده كان سبب إن الغرفة تفتح والشات يطلع مكانها. */
+      if (sectionOpenNow() || userPickedSection) {
+        try { refreshConversationsLocal(); } catch (eGS) {}
+        return;
+      }
       if (pick && pick.id && pick.id !== state.convId) {
         return openConversation(pick.id).then(function () {
           /* المحادثة فاضية فعلًا؟ نبدأ واحدة جديدة */
@@ -7237,6 +7243,11 @@
       var input = $("phoneNumber");
       if (input) { input.value = ""; setTimeout(function () { try { input.focus(); } catch (e) {} }, 80); }
     });
+    /* ٢٣٦: تنسيق تاريخ الميلاد وهو بيكتب */
+    try { maskDateInput($("signupBirth")); } catch (eDM1) {}
+    try { maskDateInput($("birthGateInput")); } catch (eDM2) {}
+    /* ٢٣٦: لو رجع من واتساب والصفحة اتعاد تحميلها، نرجّعه لخطوة الكود فورًا */
+    try { phoneAuthRestoreWa(); } catch (eRW) {}
     var phoneResendButton = $("phoneResendButton");
     if (phoneResendButton) phoneResendButton.addEventListener("click", function () {
       if (!phoneResendButton.disabled) phoneAuthSendCode();
@@ -11082,6 +11093,18 @@
     $("welcomeSheet").classList.add("hidden");
   }
 
+  /* ٢٣٦: أي شاشة محتاجة تسجيل دخول (زي الغرفة الصوتية) تنادي الدالة دي
+     فيفتح الدخول فوق الشاشة نفسها، وبعد الدخول يرجع لنفس المكان. */
+  try {
+    window.waneesAskSignIn = function (reason) {
+      try { sessionStorage.setItem("wanees_auth_return", sessionStorage.getItem("wanees_auth_return") || "voice"); } catch (e) {}
+      showAuth(reason || T18("سجّل الدخول للمتابعة."));
+    };
+    window.waneesIsSignedIn = function () {
+      try { var s = T.getSession && T.getSession(); return !!(s && s.token); } catch (e) { return false; }
+    };
+  } catch (eBridge) {}
+
   function hideAuth() {
     pendingAuthMsg = "";
     phoneAuthReset();
@@ -11420,7 +11443,7 @@
       var left = Math.max(0, Math.ceil((phoneAuthState.resendUntil - Date.now()) / 1000));
       if (btn) {
         btn.disabled = left > 0 || phoneAuthState.busy;
-        btn.textContent = T18("إعادة إرسال الرمز");
+        btn.textContent = left > 0 ? T18("إعادة إرسال الرمز") : T18("إرسال الرمز");
       }
       if (label) {
         var time = ("0" + Math.floor(left / 60)).slice(-2) + ":" + ("0" + (left % 60)).slice(-2);
@@ -11431,6 +11454,104 @@
     }
     tick();
     if (total) phoneAuthState.timer = setInterval(tick, 1000);
+  }
+
+  /* ٢٣٦: رجوع المستخدم من واتساب — زر إرسال الرمز يبقى متاح على طول
+     ويطلب الرمز من جديد، والرسالة توصل تلقائيًا. */
+  function phoneAuthReturnedFromWa() {
+    var codeStep = $("phoneCodeStep");
+    if (!codeStep || codeStep.hidden) return;
+    try { phoneAuthCountdown(0); } catch (eC) {}
+    var btn = $("phoneResendButton");
+    if (btn) { btn.disabled = !!phoneAuthState.busy; btn.textContent = T18("إرسال الرمز"); }
+    var label = $("phoneResendCountdown");
+    if (label) label.textContent = "";
+  }
+  document.addEventListener("visibilitychange", function () {
+    if (document.visibilityState !== "visible") return;
+    try { phoneAuthReturnedFromWa(); } catch (e) {}
+  });
+  window.addEventListener("focus", function () { try { phoneAuthReturnedFromWa(); } catch (e) {} });
+  window.addEventListener("pageshow", function () { try { phoneAuthReturnedFromWa(); } catch (e) {} });
+
+  /* ٢٣٦: تاريخ الميلاد بيتنسّق وهو بيكتب — ١٢/٠٣/١٩٩٩، أرقام بس، والمسح مريح */
+  function arDigitsToAscii(v) {
+    return String(v || "").replace(/[\u0660-\u0669]/g, function (d) {
+      return String(d.charCodeAt(0) - 0x0660);
+    }).replace(/[\u06F0-\u06F9]/g, function (d) {
+      return String(d.charCodeAt(0) - 0x06F0);
+    });
+  }
+
+  function maskDateInput(el) {
+    if (!el || el.__dateMask) return;
+    el.__dateMask = true;
+    el.addEventListener("input", function () {
+      var digits = arDigitsToAscii(el.value).replace(/\D/g, "").slice(0, 8);
+      var out = digits;
+      if (digits.length > 4) out = digits.slice(0, 2) + "/" + digits.slice(2, 4) + "/" + digits.slice(4);
+      else if (digits.length > 2) out = digits.slice(0, 2) + "/" + digits.slice(2);
+      if (el.value !== out) {
+        el.value = out;
+        try { el.setSelectionRange(out.length, out.length); } catch (e) {}
+      }
+    });
+    el.addEventListener("blur", function () {
+      var digits = arDigitsToAscii(el.value).replace(/\D/g, "");
+      if (digits.length === 8) {
+        var out = digits.slice(0, 2) + "/" + digits.slice(2, 4) + "/" + digits.slice(4);
+        if (el.value !== out) el.value = out;
+      }
+    });
+  }
+
+  /* ٢٣٦: فتح واتساب تلقائيًا من نفس الضغطة.
+     - بنحفظ حالة الخطوة عشان لو الصفحة اتعاد تحميلها (متصفح، مش WebView) نرجعها.
+     - بنتنقل بنفس النافذة: WebView بتاع التطبيق بيعترض wa.me ويفتح واتساب،
+       والصفحة بتفضل زي ما هي فلما يرجع يلاقي زر «إرسال الرمز». */
+  var WA_PENDING_KEY = "wanees_wa_pending";
+
+  function phoneAuthOpenWhatsApp(link) {
+    if (!link) return false;
+    try {
+      sessionStorage.setItem(WA_PENDING_KEY, JSON.stringify({
+        phone: phoneAuthState.phone || "", link_id: phoneAuthState.waLinkId || "", at: Date.now()
+      }));
+    } catch (e) {}
+    try { location.href = link; } catch (e2) {}
+    /* لو لسه واقفين على الصفحة بعد ثانيتين، يعني مفيش فتح تلقائي — نظهر زر بديل */
+    setTimeout(function () {
+      try {
+        if (document.visibilityState !== "visible") return;
+        var a = $("phoneWaLink");
+        if (a) a.hidden = false;
+      } catch (e3) {}
+    }, 2200);
+    return true;
+  }
+
+  function phoneAuthRestoreWa() {
+    var raw = "";
+    try { raw = sessionStorage.getItem(WA_PENDING_KEY) || ""; } catch (e) { raw = ""; }
+    if (!raw) return;
+    var st = null;
+    try { st = JSON.parse(raw); } catch (e2) { st = null; }
+    if (!st || !st.phone) return;
+    if (Date.now() - Number(st.at || 0) > 15 * 60 * 1000) { try { sessionStorage.removeItem(WA_PENDING_KEY); } catch (e3) {} return; }
+    try {
+      var s = $("authScreen");
+      if (s) { s.classList.add("open"); s.setAttribute("aria-hidden", "false"); }
+      var methods = $("authMethods"), panel = $("phoneAuthPanel"), title = $("authTitle");
+      if (methods) methods.hidden = true;
+      if (panel) panel.hidden = false;
+      if (title) title.textContent = T18("تسجيل الدخول برقم الهاتف");
+      phoneAuthState.phone = st.phone;
+      phoneAuthState.waLinkId = String(st.link_id || "");
+      phoneAuthSetStep("code");
+      phoneAuthCountdown(0);
+      var rs = $("phoneResendButton");
+      if (rs) { rs.disabled = false; rs.textContent = T18("إرسال الرمز"); }
+    } catch (e4) {}
   }
 
   function phoneAuthRequest(path, body) {
@@ -11464,6 +11585,7 @@
      ومفيش أي استعلام عن توكن — السيرفر مش بيصدر توكن على المسار ده */
   /* ٢٩١: الرابط بييجي من السيرفر جاهز — مفيش أي كود بنقراه أو بنخزنه أو بنعرضه هنا */
   function phoneAuthWaSend(waLink, linkId) {
+    /* ٢٣٦: زر «إرسال الرمز» متاح على طول بعد الطلب — العدّاد بيتحسب بعد التأكيد بس */
     if (!waLink) return false;
     var code = linkId;
     var box = $("phoneWaSend"), form = $("phoneVerifyForm"), resend = $("phoneResendButton");
@@ -11472,7 +11594,7 @@
     if (resend) resend.hidden = false;
     if (box) box.hidden = false;
     var a = $("phoneWaLink");
-    if (a) a.setAttribute("href", waLink);
+    if (a) { a.setAttribute("href", waLink); a.hidden = true; }
     phoneAuthState.waLinkId = String(linkId || "");
     var cd = $("phoneWaCode");
     if (cd) cd.textContent = code ? String(code) : "—";
@@ -11543,22 +11665,22 @@
     phoneAuthMessage("", false);
     phoneAuthLock(true);
 
-    /* نافذة فاضية في نفس الضغطة — لو فتحناها بعد الرد المتصفح هيعتبرها popup */
-    var win = null;
-    try { win = window.open("", "_blank"); } catch (eW) { win = null; }
+    /* ٢٣٦: مفيش popup — الـWebView بيبلعه. بنتنقل بنفس الصفحة بعد ما الرد يوصل،
+       والـshell بيعترض روابط wa.me ويفتح واتساب على طول. */
 
     phoneAuthRequest("/api/auth/wa/link", { phone: phone }).then(function (r) {
       if (requestId !== phoneAuthState.requestId) return;
       if (!r || !r.link_id) throw { status: 0, code: "no_link" };
       phoneAuthSetStep("code");
       phoneAuthWaSend(r.wa_link, r.link_id);
-      if (win && !win.closed && r.wa_link) {
-        try { win.location.href = r.wa_link; } catch (eL) { try { win.close(); } catch (eC) {} }
-      }
+      phoneAuthOpenWhatsApp(r.wa_link);
       var c1 = $("phoneCode"); if (c1) { c1.value = ""; setTimeout(function () { try { c1.focus(); } catch (e) {} }, 150); }
-      phoneAuthCountdown(Number(r.expires_in) || 900);
+      /* ٢٣٦: العدّاد ما يبدأش غير لما السيرفر يأكد إن الرمز اتبعت فعلًا.
+         لو مفيش تأكيد، الزر يفضل مفتوح من غير عدّاد. */
+      var waSent = !!(r && (r.sent === true || r.wa_sent === true || r.code_sent === true || r.delivered === true));
+      phoneAuthCountdown(waSent ? 30 : 0);
     }).catch(function (err) {
-      try { if (win && !win.closed) win.close(); } catch (eC2) {}
+
       /* سيرفر أقدم: نرجع للمسار القديم بدل ما الشاشة تتكسر */
       if (err && (err.status === 404 || err.code === "no_link")) {
         return phoneAuthRequest("/api/auth/wa/otp/start", { phone: phone }).then(function (result) {
@@ -11568,14 +11690,15 @@
           if (pl.wa_link) phoneAuthWaSend(pl.wa_link);
           var code = $("phoneCode");
           if (code) { code.value = ""; setTimeout(function () { try { code.focus(); } catch (e) {} }, 100); }
-          phoneAuthCountdown(Number(pl.expires_in) || 300);
+          /* ٢٣٦: مسار احتياطي — من غير تأكيد إرسال، من غير عدّاد */
+          phoneAuthCountdown(0);
         }).catch(function (e3) {
           var pl3 = (e3 && e3.payload) || {};
           if (pl3.wa_link) {
             phoneAuthSetStep("code");
             phoneAuthWaSend(pl3.wa_link);
             var c3 = $("phoneCode"); if (c3) { c3.value = ""; }
-            phoneAuthCountdown(Number(pl3.expires_in) || 900);
+            phoneAuthCountdown(0);
             return;
           }
           throw e3;
@@ -11589,6 +11712,9 @@
       if (requestId !== phoneAuthState.requestId) return;
       phoneAuthLock(false);
       if (btn) { btn.disabled = false; btn.textContent = phoneAuthStartLabel(); }
+      /* ٢٣٦: زر إرسال الرمز يفضل متاح بعد الطلب */
+      var rs = $("phoneResendButton");
+      if (rs && !$("phoneCodeStep").hidden && !phoneAuthState.resendUntil) { rs.disabled = false; rs.textContent = T18("إرسال الرمز"); }
     });
   }
 
@@ -11758,6 +11884,14 @@
       return;
     }
     hideAuth();
+    /* ٢٣٦: الدخول اللي بدأ من الغرفة الصوتية يرجع للغرفة، مش لشات ونيس */
+    var authReturn = "";
+    try { authReturn = sessionStorage.getItem("wanees_auth_return") || ""; } catch (eAR0) {}
+    if (authReturn === "voice") {
+      try { sessionStorage.removeItem("wanees_auth_return"); } catch (eAR1) {}
+      try { birthGateMaybe(); } catch (eBG0) {}
+      try { if (window.WaneesVoice && window.WaneesVoice.open) { window.WaneesVoice.open(); return; } } catch (eAR2) {}
+    }
     var sg0 = phoneAuthState.pendingSignup;
     if (sg0) {
       phoneAuthState.pendingSignup = null;
