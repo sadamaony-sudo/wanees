@@ -82,6 +82,7 @@
 <meta name="apple-mobile-web-app-title" content="ونيس">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="favicon.ico" sizes="any">
 <link rel="icon" href="icons/icon-192.png" sizes="192x192">
 <link rel="icon" href="icons/icon-32.png" sizes="32x32">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon-180.png">
@@ -135,6 +136,7 @@
 .vr-mem-sheet input[type=text]::placeholder{color:rgba(246,238,220,.45)}
 .vr-mem-sheet input:disabled,.vr-mem-sheet textarea:disabled{opacity:.55}
 .vr-owner-only{font-size:10.5px;color:rgba(246,238,220,.55);margin:6px 0 10px}
+.vr-mem-count{margin:0 0 10px;font-size:12px;color:#EFC778;font-weight:700}
 .vr-mem-list{display:flex;flex-direction:column;gap:6px;margin-bottom:12px}
 .vr-mem-row{display:flex;align-items:center;gap:9px;padding:7px 9px;border-radius:12px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.06)}
 .vr-mem-row img,.vr-mem-row .vr-mem-ph{width:32px;height:32px;border-radius:50%;object-fit:cover;flex:0 0 auto;background:#1A1620;display:grid;place-items:center;color:#EFC778;font-size:12px}
@@ -148,7 +150,8 @@
   background:rgba(255,255,255,.05);color:#F6EEDC;font-family:inherit;font-size:12px}
 .vr-mem-save{width:100%;margin-top:10px;padding:12px;border-radius:12px;border:0;
   background:linear-gradient(180deg,#FFE6A8,#EFC778);color:#1A1409;font-family:inherit;font-weight:800;font-size:13px}
-.vr-mic-menu{position:absolute;left:14px;right:14px;bottom:96px;z-index:95;display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:8px;border-radius:16px;max-height:38vh;overflow:auto;background:rgba(12,10,8,.96);border:1px solid rgba(239,199,120,.35);box-shadow:0 18px 40px -18px #000}
+.vr-mic-menu{position:absolute;left:14px;right:14px;bottom:calc(128px + env(safe-area-inset-bottom,0px));z-index:95;display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:8px;border-radius:16px;max-height:38vh;overflow:auto;background:rgba(12,10,8,.96);border:1px solid rgba(239,199,120,.35);box-shadow:0 18px 40px -18px #000}
+.vr-mic-who{grid-column:1/-1;font-size:12px;color:#EFC778;padding:2px 4px 6px;border-bottom:1px solid rgba(239,199,120,.22);margin-bottom:2px}
 .vr-mic-menu button{padding:9px 10px;border-radius:12px;border:1px solid rgba(255,255,255,.08);background:rgba(255,255,255,.04);color:#F6EEDC;font-family:inherit;font-size:14px;text-align:right}
 .vr-mic-menu button[data-act="ban"]{color:#FFB4A8}
 .vr-gift-sheet{position:absolute;left:14px;right:14px;bottom:88px;z-index:95;padding:14px;border-radius:20px;background:rgba(12,10,8,.97);border:1px solid rgba(239,199,120,.35);box-shadow:0 18px 40px -18px #000}
@@ -202,6 +205,13 @@
 .vr-host{max-width:none;flex:1 1 auto;padding:4px 12px 4px 6px;gap:10px;position:relative}
 .vr-host-photo{width:38px;height:38px;border-radius:50%;object-fit:cover;border:1px solid rgba(239,199,120,.5)}
 .vr-host-photo.hidden{display:none}
+.vr-count{display:inline-flex;align-items:center;gap:4px;margin-inline-start:8px;padding:3px 8px;border-radius:999px;background:rgba(239,199,120,.12);border:1px solid rgba(239,199,120,.34)}
+.vr-count svg{width:13px;height:13px;fill:none;stroke:#EFC778;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.vr-count em{font-style:normal;font-size:11px;font-weight:800;color:#EFC778}
+.vr-mod{display:none;align-items:center;gap:3px;margin-inline-start:5px;padding:1px 6px;border-radius:999px;background:linear-gradient(180deg,#FFE6A8,#EFC778);color:#241804;font-size:9px;font-weight:800;font-style:normal;vertical-align:middle}
+.voice-seat.is-mod .voice-mod,.vr-mem-row .vr-mod{display:inline-flex}
+.vr-mem-row .vr-modbtn{margin-inline-start:auto;padding:4px 8px;border-radius:9px;border:1px solid rgba(239,199,120,.4);background:rgba(239,199,120,.1);color:#EFC778;font-family:inherit;font-size:10.5px}
+.vr-mem-row .vr-modbtn.on{background:linear-gradient(180deg,#FFE6A8,#EFC778);color:#241804;border-color:transparent}
 .vr-trophy{display:flex;align-items:center;gap:3px;padding:3px 8px;border-radius:999px;background:rgba(239,199,120,.12);border:1px solid rgba(239,199,120,.3)}
 .vr-trophy svg{width:14px;height:14px;fill:none;stroke:#EFC778;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 .vr-trophy em{font-style:normal;font-size:12px;font-weight:800;color:#EFC778}
@@ -227,7 +237,7 @@
 .vr-bar-btn{min-width:52px}
 .vr-input{flex:1 1 auto}
 /* شارة المستوى العائمة */
-.vr-level{position:absolute;left:14px;bottom:86px;z-index:6;display:flex;align-items:center;gap:4px;
+.vr-level{position:static;display:inline-flex;align-items:center;gap:4px;margin-inline-start:6px;padding:3px 7px;border-radius:999px;background:rgba(239,199,120,.1);border:1px solid rgba(239,199,120,.3);
   padding:5px 10px;border-radius:999px;background:linear-gradient(180deg,rgba(28,26,22,.96),rgba(10,10,14,.98));
   border:1px solid rgba(239,199,120,.45);box-shadow:0 10px 22px -14px #000}
 .vr-level svg{width:13px;height:13px;fill:none;stroke:#EFC778;stroke-width:1.7}
@@ -336,9 +346,9 @@ body.gb-on #voiceRoom .vr{padding-top:64px}
 .prof-id-v{font-family:ui-monospace,Menlo,monospace;font-size:13px;font-weight:800;letter-spacing:.8px;background:rgba(243,173,84,.14);border:1px solid rgba(243,173,84,.38);color:var(--amber-2,#F3AD54);border-radius:8px;padding:2px 9px}
 .prof-id-c{padding:5px 10px;font-size:11.5px;border-radius:9px;background:transparent;border:1px solid rgba(243,173,84,.4);color:var(--amber-2,#F3AD54);font-family:inherit;font-weight:700}
 </style>
-<link rel="stylesheet" href="assets/styles.css?v=244">
-<link rel="stylesheet" href="assets/home3.css?v=244">
-<link rel="stylesheet" href="assets/ludo.css?v=244">
+<link rel="stylesheet" href="assets/styles.css?v=245">
+<link rel="stylesheet" href="assets/home3.css?v=245">
+<link rel="stylesheet" href="assets/ludo.css?v=245">
 <style>
 /* ==========================================================
    ٢١٩: صفحة الحساب — أسود وذهبي بعمق معدني
@@ -1091,7 +1101,14 @@ body.gb-on #voiceRoom .vr{padding-top:64px}
 .vr-log{left:104px}
 
 /* ---------- الشريط السفلي ---------- */
-.vr-bar{display:flex;align-items:center;gap:7px;flex:0 0 auto;padding:2px}
+.vr-bar{display:flex;flex-direction:column;align-items:stretch;gap:7px;flex:0 0 auto;padding:6px 6px calc(14px + env(safe-area-inset-bottom,0px));margin-bottom:2px}
+.vr-compose{display:flex;align-items:center;gap:8px;width:100%}
+.vr-compose input{flex:1 1 auto;min-width:0;height:48px;border-radius:16px;padding:0 14px;font-family:inherit;font-size:14px;color:#FBF3DF;caret-color:#EFC778;background:linear-gradient(180deg,#191922,#0B0B11);border:1px solid rgba(239,199,120,.45);box-shadow:inset 0 1px 0 rgba(255,255,255,.08),0 8px 18px -14px #000}
+.vr-compose input::placeholder{color:rgba(246,238,220,.6)}
+.vr-compose input:focus{outline:none;border-color:rgba(239,199,120,.9);box-shadow:inset 0 1px 0 rgba(255,255,255,.1),0 0 0 3px rgba(239,199,120,.16)}
+.vr-send{flex:0 0 auto;width:52px;height:48px;border-radius:16px;border:0;display:grid;place-items:center;background:linear-gradient(180deg,#FFE6A8,#EFC778 60%,#C79A44);box-shadow:0 10px 20px -12px rgba(239,199,120,.8),inset 0 1px 0 rgba(255,255,255,.8)}
+.vr-send svg{width:20px;height:20px;fill:none;stroke:#2A1D06;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.vr-bar-row{display:flex;align-items:center;justify-content:space-between;gap:6px;width:100%}
 .vr-bar-btn{flex:0 0 auto;width:46px;height:46px;border-radius:14px;display:flex;flex-direction:column;align-items:center;
   justify-content:center;gap:2px;color:#F3E7C8;padding:0;
   background:linear-gradient(180deg,#1E1E25,#101015);border:1px solid rgba(255,255,255,.1);
@@ -1110,6 +1127,102 @@ body.gb-on #voiceRoom .vr{padding-top:64px}
   background:linear-gradient(180deg,#14141A,#0A0A0F);border:1px solid rgba(255,255,255,.09)}
 .vr-input svg{width:16px;height:16px;fill:none;stroke:rgba(239,199,120,.55);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .vr-input.soon{opacity:.75}
+</style>
+<style>.vr-wait{position:absolute;left:14px;right:14px;top:50%;transform:translateY(-50%);z-index:115;display:flex;flex-direction:column;align-items:center;gap:8px;
+  padding:20px 18px;border-radius:22px;text-align:center;background:linear-gradient(180deg,#1A1409,#0B0906);
+  border:1px solid rgba(239,199,120,.5);box-shadow:0 24px 50px -24px #000}
+.vr-wait.hidden{display:none}
+.vr-wait b{font-size:15px;color:#FFE6A8}
+.vr-wait p{margin:0;font-size:12px;line-height:1.7;color:rgba(246,238,220,.8)}
+.vr-wait p span{color:#EFC778;font-weight:800}
+.vr-wait-who{font-size:12.5px!important;color:#FFE6A8!important;font-weight:800}
+.vr-wait button{margin-top:6px;padding:10px 18px;border-radius:14px;border:1px solid rgba(239,199,120,.4);background:rgba(239,199,120,.1);color:#EFC778;font-family:inherit;font-size:12.5px}
+.vr-joinask{position:absolute;left:14px;right:14px;top:76px;z-index:116;display:flex;flex-direction:column;gap:8px;padding:14px;
+  border-radius:18px;background:rgba(10,9,8,.98);border:1px solid rgba(239,199,120,.55);box-shadow:0 20px 44px -20px #000;color:#F6EEDC}
+.vr-joinask.hidden{display:none}
+.vr-joinask b{font-size:13.5px;color:#EFC778}
+.vr-joinask p{margin:0;font-size:12.5px}
+.vr-joinask-actions{display:flex;gap:8px;margin-top:4px}
+.vr-joinask-actions button{flex:1 1 0;padding:10px;border-radius:12px;border:0;font-family:inherit;font-size:12.5px;font-weight:800;
+  background:linear-gradient(180deg,#FFE6A8,#EFC778);color:#241804}
+.vr-joinask-actions button.ghost{background:rgba(255,255,255,.06);color:#F6EEDC;border:1px solid rgba(255,255,255,.12)}
+</style>
+<style>.vr-invites{display:flex;flex-direction:column;gap:8px;margin-bottom:12px}
+.vr-invites.hidden{display:none}
+.vr-invite-card{display:flex;align-items:center;gap:9px;padding:10px 12px;border-radius:14px;background:linear-gradient(180deg,#1A1409,#0D0A07);border:1px solid rgba(239,199,120,.45)}
+.vr-invite-card img{width:34px;height:34px;border-radius:50%;object-fit:cover}
+.vr-invite-card .t{flex:1 1 auto;min-width:0;font-size:12px;color:#F6EEDC}
+.vr-invite-card .t b{display:block;color:#FFE6A8;font-size:12.5px}
+.vr-invite-card button{padding:7px 10px;border-radius:10px;border:0;font-family:inherit;font-size:11px;font-weight:800;background:linear-gradient(180deg,#FFE6A8,#EFC778);color:#241804}
+.vr-invite-card button.ghost{background:rgba(255,255,255,.07);color:#F6EEDC;border:1px solid rgba(255,255,255,.14)}
+.vr-reqs{margin:6px 0 12px}
+.vr-reqs.hidden{display:none}
+.vr-reqs-h{display:block;font-size:12px;color:#EFC778;margin-bottom:6px}
+.vr-req-row{display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:12px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.08);margin-bottom:6px}
+.vr-req-row img{width:30px;height:30px;border-radius:50%;object-fit:cover}
+.vr-req-row b{font-size:12px;color:#FBF3DF;flex:1 1 auto;min-width:0}
+.vr-req-row button{padding:6px 9px;border-radius:9px;border:0;font-family:inherit;font-size:10.5px;font-weight:800;background:linear-gradient(180deg,#FFE6A8,#EFC778);color:#241804}
+.vr-req-row button.no{background:rgba(255,255,255,.08);color:#F6EEDC;border:1px solid rgba(255,255,255,.14)}
+.vr-invite-row{margin:4px 0 10px}
+.vr-invite-row.hidden{display:none}
+.vr-invite-row label{display:block;font-size:11px;color:rgba(246,238,220,.6);margin-bottom:5px}
+.vr-invite-box{display:flex;gap:8px}
+.vr-invite-box input{flex:1 1 auto;min-width:0;height:40px;border-radius:12px;padding:0 12px;border:1px solid rgba(239,199,120,.3);background:rgba(255,255,255,.06);color:#FBF3DF;font-family:inherit;font-size:13px}
+.vr-invite-box button{flex:0 0 auto;padding:0 14px;height:40px;border-radius:12px;border:0;font-family:inherit;font-weight:800;font-size:12px;background:linear-gradient(180deg,#FFE6A8,#EFC778);color:#241804}
+</style>
+<style>#settingsScreen .screen-body{display:flex;flex-direction:column;gap:10px;padding:14px 14px 28px}
+.set-h{margin:8px 2px 0;font-size:11.5px;font-weight:800;letter-spacing:.2px;color:rgba(239,199,120,.85)}
+#settingsScreen .card.row-link{display:flex;align-items:center;gap:10px;padding:14px 14px;border-radius:16px;
+  background:linear-gradient(180deg,rgba(30,26,20,.92),rgba(12,10,8,.96));border:1px solid rgba(239,199,120,.22);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.06),0 10px 22px -18px #000;color:#F6EEDC;font-family:inherit;font-size:13.5px;text-align:start}
+#settingsScreen .card.row-link::before{content:"";flex:0 0 auto;width:30px;height:30px;border-radius:10px;
+  background:radial-gradient(circle at 30% 25%,rgba(255,230,168,.35),rgba(239,199,120,.08) 70%);
+  border:1px solid rgba(239,199,120,.35)}
+#settingsScreen .card.row-link .ic-fwd{margin-inline-start:auto;width:16px;height:16px;fill:none;stroke:rgba(239,199,120,.75);stroke-width:2}
+#settingsScreen #quickRow .quick-btn{background:linear-gradient(180deg,rgba(30,26,20,.92),rgba(12,10,8,.96))!important;
+  border:1px solid rgba(239,199,120,.22)!important;color:#F6EEDC!important}
+#settingsScreen #quickRow .quick-btn svg{stroke:#EFC778!important}
+#setDelete{color:#F0B4A8!important;border-color:rgba(240,180,168,.32)!important}
+</style>
+<style>#voiceRoom .vr-top{gap:6px}
+#voiceRoom .vr-host{min-width:0;flex:1 1 auto}
+#voiceRoom .vr-host-txt{min-width:0}
+#voiceRoom .vr-host-txt b{display:block;max-width:96px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#voiceRoom .vr-host-txt i{font-size:10px;white-space:nowrap}
+#voiceRoom .vr-count,#voiceRoom .vr-level,#voiceRoom .vr-trophy{padding:2px 6px;font-size:10px}
+#voiceRoom .vr-count svg,#voiceRoom .vr-level svg{width:12px;height:12px}
+#voiceRoom .vr-count em,#voiceRoom .vr-level b,#voiceRoom .vr-trophy em{font-size:10px}
+#voiceRoom .vr-host-ava,#voiceRoom .vr-host-photo{width:36px;height:36px;flex:0 0 auto}
+</style>
+<style>#voiceRoom .vr-level{display:none}
+#voiceRoom .vr-host-txt b{max-width:132px}
+</style>
+<style>.vr-gift-stage{position:fixed;inset:0;z-index:100;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;
+  pointer-events:none;opacity:0;transition:opacity .35s ease;background:radial-gradient(58% 46% at 50% 42%,rgba(239,199,120,.22),rgba(6,5,4,.9) 74%),rgba(4,3,2,.55)}
+.vr-gift-stage.hidden{display:none}
+.vr-gift-stage.on{opacity:1}
+.gs-glow{position:absolute;width:min(70vw,300px);aspect-ratio:1;border-radius:50%;z-index:1;opacity:.5;
+  background:radial-gradient(circle,rgba(255,230,168,.5),rgba(239,199,120,0) 66%);filter:blur(2px);animation:gsGlow 3.4s ease-in-out both}
+.gs-media{position:relative;z-index:3;width:min(52vw,215px);aspect-ratio:1;display:grid;place-items:center;animation:gsPop 3.4s cubic-bezier(.2,.9,.2,1) both}
+.gs-media svg{width:100%;height:100%;fill:rgba(255,214,120,.92);stroke:#FFF3D2;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;
+  filter:drop-shadow(0 0 14px rgba(255,214,120,.95)) drop-shadow(0 0 30px rgba(239,199,120,.45)) drop-shadow(0 6px 16px rgba(0,0,0,.6))}
+.gs-media img,.gs-media video{width:100%;height:100%;object-fit:contain;border-radius:18px}
+.gs-names{position:relative;z-index:4;font-size:15px;font-weight:800;color:#FFE6A8;text-shadow:0 2px 12px rgba(0,0,0,.95);text-align:center;padding:7px 16px;border-radius:14px;background:rgba(6,5,4,.72);border:1px solid rgba(239,199,120,.28);animation:gsTxt 3.4s ease both}
+.gs-amount{position:relative;z-index:4;font-size:12px;color:rgba(246,238,220,.92);padding:5px 12px;border-radius:12px;background:rgba(6,5,4,.72);animation:gsTxt 3.4s ease both}
+@keyframes gsPop{0%{transform:scale(.4) rotate(-6deg);opacity:0}16%{transform:scale(1.02) rotate(1.5deg);opacity:1}55%{transform:scale(1.1) rotate(0)}85%{transform:scale(1.16)}100%{transform:scale(1.22);opacity:0}}
+@keyframes gsGlow{0%{transform:scale(.4);opacity:0}25%{opacity:1}100%{transform:scale(1.35);opacity:0}}
+@keyframes gsTxt{0%{opacity:0;transform:translateY(8px)}20%{opacity:1;transform:none}80%{opacity:1}100%{opacity:0}}
+.vr-gift-split{margin:10px 0 0;font-size:11px;line-height:1.7;color:rgba(246,238,220,.65);text-align:center}
+.vr-gift-price{display:block;margin-top:2px;font-size:10px;color:rgba(239,199,120,.85)}
+</style>
+<style>.vr-micgate{position:absolute;left:14px;right:14px;top:50%;transform:translateY(-50%);z-index:117;display:flex;flex-direction:column;gap:8px;
+  padding:16px;border-radius:18px;text-align:center;background:rgba(10,9,8,.98);border:1px solid rgba(239,199,120,.55);box-shadow:0 22px 46px -22px #000;color:#F6EEDC}
+.vr-micgate.hidden{display:none}
+.vr-micgate b{font-size:14px;color:#FFE6A8}
+.vr-micgate p{margin:0;font-size:12.5px;line-height:1.7;color:rgba(246,238,220,.85)}
+.vr-micgate-actions{display:flex;flex-direction:column;gap:8px;margin-top:4px}
+.vr-micgate-actions button{padding:11px;border-radius:13px;border:0;font-family:inherit;font-size:12.5px;font-weight:800;background:linear-gradient(180deg,#FFE6A8,#EFC778);color:#241804}
+.vr-micgate-actions button.ghost{background:rgba(255,255,255,.07);color:#F6EEDC;border:1px solid rgba(255,255,255,.14)}
 </style>
 <style>html,body{margin:0;background:#05050A;height:100%}
 .app{max-width:430px;margin:0 auto;min-height:100vh;height:100vh;background:radial-gradient(120% 80% at 50% 0%,#141018,#05050A 60%);display:flex;flex-direction:column}
@@ -1366,7 +1479,8 @@ body.gb-on #voiceRoom .vr{padding-top:64px}
   <div class="voice-body">
     <div class="voice-join" id="voiceJoin">
       <div class="voice-card">
-        <p class="voice-note">غرفة صوتية لعشرة أشخاص كحد أقصى. جودة الصوت تعتمد على سرعة الاتصال، وقد لا يتصل على بعض الشبكات.</p>
+        <div class="vr-invites hidden" id="vrInvites"></div>
+        
         <div class="vr-tabs" id="vrTabs">
           <button type="button" data-tab="code" class="on">بالكود</button>
           <button type="button" data-tab="popular">الشائعة</button>
@@ -1379,7 +1493,7 @@ body.gb-on #voiceRoom .vr{padding-top:64px}
         <div class="vr-list hidden" id="vrList"></div>
         <label class="voice-label" for="voiceJoinInput">كود الغرفة</label>
         <input class="voice-input" id="voiceJoinInput" type="text" dir="ltr" maxlength="6" autocomplete="off"
-               autocapitalize="characters" spellcheck="false" placeholder="K7M2QP">
+               autocapitalize="characters" spellcheck="false" placeholder="أدخل كود الغرفة">
         <div class="voice-actions">
           <button class="gold" id="voiceCreate" type="button">أنشئ غرفة</button>
           <button class="ghost-btn" id="voiceJoinBtn" type="button">انضم بالكود</button>
@@ -1397,6 +1511,14 @@ body.gb-on #voiceRoom .vr{padding-top:64px}
               <b id="voiceHostName">صاحب الغرفة</b>
               <i dir="ltr">ID <em id="voiceIdVal">—</em></i>
             </span>
+            <span class="vr-count" id="vrCount" title="عدد الأعضاء في الغرفة">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3.6 19.5v-1.2a4.6 4.6 0 0 1 4.6-4.6h1.6a4.6 4.6 0 0 1 4.6 4.6v1.2"/><path d="M16 5.6a3 3 0 0 1 0 5.6"/><path d="M17.6 13.9a4.2 4.2 0 0 1 3 4v1.6"/></svg>
+              <em id="vrCountNum">١</em>
+            </span>
+            <div class="vr-level" id="vrLevel" title="مستواك">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.6 5.4 5.9.8-4.3 4.1 1.1 5.9L12 16.4 6.7 19.2l1.1-5.9L3.5 9.2l5.9-.8L12 3z"/></svg>
+          <b id="vrLevelNum">١</b>
+        </div>
             <span class="vr-trophy" id="voiceTrophy" title="الكؤوس">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h10v4a5 5 0 0 1-10 0V4z"/><path d="M7 6H4.5a3.5 3.5 0 0 0 3.5 3.5M17 6h2.5A3.5 3.5 0 0 1 16 9.5"/><path d="M12 13v4M9 21h6M10 21v-2.5h4V21"/></svg>
               <em id="voiceTrophyNum">٠</em>
@@ -1413,6 +1535,34 @@ body.gb-on #voiceRoom .vr{padding-top:64px}
         </div>
 
         <div class="voice-grid" id="voiceGrid"></div>
+        <div class="vr-wait hidden" id="vrWait" role="status">
+          <b>بانتظار موافقة صاحب الغرفة</b>
+          <p class="vr-wait-who">الغرفة <span id="vrWaitCode" dir="ltr">—</span> · صاحبها <span id="vrWaitOwner">—</span></p>
+          <p>أرسلنا طلب انضمامك. <b>لا تحتاج أن تفعل شيئًا الآن</b> — ستُدخَل تلقائيًا بمجرد الموافقة.</p>
+          <button type="button" id="vrWaitCancel">إلغاء الطلب</button>
+        </div>
+        <div class="vr-micgate hidden" id="vrMicGate" role="dialog" aria-label="المايك مقفول">
+          <b>المايك مقفول</b>
+          <p id="vrMicGateTxt">لم يوافق صاحب الغرفة على انضمامك بعد. تقدر تفتح المايك فورًا بالدفع، أو تنتظر موافقته.</p>
+          <div class="vr-micgate-actions">
+            <button type="button" id="vrMicGatePay">ادخل فورًا بـ<span id="vrMicGatePrice">٥٠</span> مسة</button>
+            <button type="button" id="vrMicGateWait" class="ghost">انتظر موافقة صاحب الغرفة</button>
+          </div>
+        </div>
+        <div class="vr-joinask hidden" id="vrJoinAsk" role="dialog" aria-label="طلب انضمام">
+          <b>طلب انضمام</b>
+          <p id="vrJoinAskTxt">—</p>
+          <div class="vr-joinask-actions">
+            <button type="button" id="vrJoinYes">موافقة</button>
+            <button type="button" id="vrJoinNo" class="ghost">رفض</button>
+          </div>
+        </div>
+        <div class="vr-gift-stage hidden" id="vrGiftStage" aria-live="polite">
+          <div class="gs-glow"></div>
+          <div class="gs-media" id="gsMedia"></div>
+          <div class="gs-names" id="gsNames"></div>
+          <div class="gs-amount" id="gsAmount"></div>
+        </div>
         <div class="vr-ticker" id="vrTicker" aria-live="polite">
           <span class="vr-ticker-num" id="vrTickerNum" dir="ltr">—</span>
           <span class="vr-ticker-roll" id="vrTickerRoll">أهلًا بك في غرفة ونيس الصوتية. تحدّث بلطف، وأفسح المجال لغيرك، واستمتع بوقتك.</span>
@@ -1434,6 +1584,10 @@ body.gb-on #voiceRoom .vr{padding-top:64px}
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.6"/><circle cx="16.5" cy="16" r="2.6"/></svg>
               <span>الموسيقى</span>
             </button>
+            <button class="vr-side-btn" id="vrNahbBtn" type="button" onclick="NahbOpen()" aria-label="النهب">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 4v6c0 4-3 6.6-7 8-4-1.4-7-4-7-8V7l7-4z"/><path d="M9.5 12.5 12 15l3-3.5"/></svg>
+              <span>النهب</span>
+            </button>
             <button class="vr-side-btn" id="voiceBgBtn" type="button" aria-label="خلفية الغرفة">
               <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="18" height="14" rx="3"/><circle cx="12" cy="13" r="3.4"/><path d="M8.5 6 10 3.6h4L15.5 6"/></svg>
               <span>الخلفية</span>
@@ -1454,6 +1608,13 @@ body.gb-on #voiceRoom .vr{padding-top:64px}
         </div>
 
         <div class="vr-bar">
+          <div class="vr-compose">
+            <input id="vrChatInput" type="text" maxlength="200" placeholder="اكتب رسالة…" aria-label="اكتب رسالة" autocomplete="off" enterkeyhint="send">
+            <button type="button" class="vr-send" id="vrChatSend" aria-label="إرسال">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H7"/><path d="M13 5.5 6 12l7 6.5"/></svg>
+            </button>
+          </div>
+          <div class="vr-bar-row">
           <button class="vr-bar-btn" id="vrEmojiBtn" type="button" aria-label="إيموجي">
             <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.4"/><path d="M8.8 14.2a3.6 3.6 0 0 0 6.4 0"/><circle cx="9.6" cy="10" r=".9" fill="currentColor" stroke="none"/><circle cx="14.4" cy="10" r=".9" fill="currentColor" stroke="none"/></svg>
             <i>إيموجي</i>
@@ -1461,11 +1622,6 @@ body.gb-on #voiceRoom .vr{padding-top:64px}
           <button class="vr-bar-btn vr-mic on" id="voiceMic" type="button" aria-label="المايك">
             <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="10" rx="3"/><path d="M6.5 11a5.5 5.5 0 0 0 11 0"/><path d="M12 16.6V21"/><path d="M8.6 21h6.8"/></svg>
           </button>
-          <div class="vr-input" id="vrChatSlot">
-            <input id="vrChatInput" type="text" maxlength="200" placeholder="قل شيئًا…" aria-label="خانة الكتابة">
-            <button type="button" id="vrChatSend" aria-label="إرسال">▲</button>
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg>
-          </div>
           <button class="vr-bar-btn" id="vrGamesBtn" type="button" aria-label="الألعاب">
             <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="7" width="18" height="11" rx="4"/><path d="M8.2 11.2v3.6M6.4 13h3.6"/><circle cx="15.6" cy="12" r="1"/><circle cx="17.8" cy="14.2" r="1"/></svg>
             <i>ألعاب</i>
@@ -1478,19 +1634,22 @@ body.gb-on #voiceRoom .vr{padding-top:64px}
             <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="8" width="18" height="4" rx="1.2"/><path d="M5 12v8h14v-8M12 8v12"/><path d="M12 8c-2.4 0-4-.9-4-2.5C8 4.1 9.4 3 10.7 3 12.3 3 12 5.5 12 8c0-2.5-.3-5 1.3-5C14.6 3 16 4.1 16 5.5 16 7.1 14.4 8 12 8z"/></svg>
             <i>هدايا</i>
           </button>
+          </div>
         </div>
 
         <div class="vr-mic-menu hidden" id="vrMicMenu" role="menu" aria-label="خيارات المايك">
+          <b class="vr-mic-who" id="vrMicMenuWho">خيارات المايك</b>
           <button type="button" data-act="open">فتح المايك</button>
           <button type="button" data-act="close">إغلاق المايك</button>
           <button type="button" data-act="down">نزول من المايك</button>
           <button type="button" data-act="ban">حظر المستخدم</button>
           <button type="button" data-act="pin">تثبيت المستخدم</button>
+          <button type="button" data-act="gift">إرسال هدية</button>
           <button type="button" data-act="details">تفاصيل</button>
         </div>
         <div class="vr-bg-pay hidden" id="vrBgPay" role="dialog" aria-label="تأكيد تكلفة تغيير الخلفية">
           <b>تغيير إضافي هذا الأسبوع</b>
-          <p>التغيير المجاني استُخدم. التغيير الإضافي يكلّف <b>٥٠ مسة</b> (أو ما يعادلها ذهبًا).</p>
+          <p>التغيير المجاني استُخدم. التغيير الإضافي يكلّف <b>٥٠ مسة</b> من رصيدك.</p>
           <p id="vrBgPayNote" class="vr-bg-pay-note"></p>
           <div class="vr-bg-rules-actions">
             <button type="button" id="vrBgPayYes">أوافق، اخصم ٥٠ مسة</button>
@@ -1528,10 +1687,7 @@ body.gb-on #voiceRoom .vr{padding-top:64px}
             <button type="button" data-gift="ring">خاتم</button>
             <button type="button" data-gift="palace">قصر</button>
           </div>
-        </div>
-        <div class="vr-level" id="vrLevel" title="مستواك">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.6 5.4 5.9.8-4.3 4.1 1.1 5.9L12 16.4 6.7 19.2l1.1-5.9L3.5 9.2l5.9-.8L12 3z"/></svg>
-          <b id="vrLevelNum">١</b>
+          <p class="vr-gift-split">المستلم يحصل على ٧٠٪ من قيمة الهدية، والمنصة تحتفظ بـ٣٠٪.</p>
         </div>
         <input type="file" id="voiceBgInput" class="voice-hidden-input" accept="image/*">
         <input type="file" id="vrMusicInput" class="voice-hidden-input" accept="audio/*">
@@ -1565,6 +1721,7 @@ body.gb-on #voiceRoom .vr{padding-top:64px}
             <b>معلومات الغرفة</b>
             <button type="button" class="vr-mem-x" id="vrMemClose" aria-label="إغلاق">✕</button>
           </div>
+          <p class="vr-mem-count" id="vrMemCount">الأعضاء في الغرفة: ١</p>
           <div class="vr-room-info">
             <img class="vr-room-photo hidden" id="vrRoomPhoto" alt="">
             <span class="vr-room-txt">
@@ -1586,6 +1743,24 @@ body.gb-on #voiceRoom .vr{padding-top:64px}
           </div>
           <input id="vrMePhotoFile" type="file" accept="image/*" hidden>
           <input id="vrRoomPhotoFile" type="file" accept="image/*" hidden>
+          <div class="vr-reqs hidden" id="vrReqs">
+            <b class="vr-reqs-h">طلبات الانضمام</b>
+            <div id="vrReqList"></div>
+          </div>
+          <div class="vr-invite-row hidden" id="vrPriceRow">
+            <label for="vrJoinPrice">سعر الانضمام الفوري (مسة)</label>
+            <div class="vr-invite-box">
+              <input id="vrJoinPrice" type="number" min="0" max="100000" dir="ltr" placeholder="50">
+              <button type="button" id="vrJoinPriceBtn">حفظ</button>
+            </div>
+          </div>
+          <div class="vr-invite-row hidden" id="vrInviteRow">
+            <label for="vrInviteId">دعوة بالمعرّف (ID)</label>
+            <div class="vr-invite-box">
+              <input id="vrInviteId" type="text" dir="ltr" maxlength="12" placeholder="10000109" autocomplete="off">
+              <button type="button" id="vrInviteBtn">دعوة</button>
+            </div>
+          </div>
           <button type="button" id="vrMemSave" class="vr-mem-save">حفظ</button>
         </div>
     <p class="voice-msg hidden" id="voiceRoomMsg" role="status" aria-live="polite"></p>
@@ -1891,6 +2066,7 @@ body.gb-on #voiceRoom .vr{padding-top:64px}
       
     </div>
 
+    <h3 class="set-h">الحساب</h3>
     <button class="card row-link" id="settingsSignIn" type="button" hidden>
       <span>تسجيل الدخول</span>
       <svg class="ic-fwd" viewBox="0 0 24 24" aria-hidden="true"><path d="m14 6-6 6 6 6"/></svg>
@@ -1903,13 +2079,20 @@ body.gb-on #voiceRoom .vr{padding-top:64px}
     </div>
 
     <!-- ١٣١: الحساب بقى شاشة مستقلة -->
+    <h3 class="set-h">عن التطبيق</h3>
     <button class="card row-link" id="appInfoBtn" type="button">
       <span>حول التطبيق</span>
       <svg class="ic-fwd" viewBox="0 0 24 24" aria-hidden="true"><path d="m14 6-6 6 6 6"/></svg>
     </button>
 
+    <h3 class="set-h">الخصوصية</h3>
     <button class="card row-link" id="privacyBtn" type="button">
       <span>الخصوصيات</span>
+      <svg class="ic-fwd" viewBox="0 0 24 24" aria-hidden="true"><path d="m14 6-6 6 6 6"/></svg>
+    </button>
+    <h3 class="set-h">حذف الحساب</h3>
+    <button class="card row-link" id="setDelete" type="button">
+      <span>حذف حسابي نهائيًا</span>
       <svg class="ic-fwd" viewBox="0 0 24 24" aria-hidden="true"><path d="m14 6-6 6 6 6"/></svg>
     </button>
 
@@ -2963,21 +3146,23 @@ body.gb-on #voiceRoom .vr{padding-top:64px}
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<script src="assets/config.js?v=244"></script>
-<script src="assets/i18n.js?v=244"></script>
-<script src="assets/data.js?v=244"></script>
-<script src="assets/serverprompt.js?v=244"></script>
-<script src="assets/providers.js?v=244"></script>
-<script src="assets/stickers.js?v=244"></script>
-<script src="assets/prompt.js?v=244"></script>
-<script src="assets/convo.js?v=244"></script>
-<script src="assets/live.js?v=244"></script>
-<script src="assets/livecall.js?v=244"></script>
-<script src="assets/stranger.js?v=244"></script>
-<script src="assets/frames.js?v=244"></script>
-<script src="assets/app.js?v=244"></script>
-<script src="assets/ludo.js?v=244"></script>
-<script src="assets/voice.js?v=244"></script>
+<script src="assets/config.js?v=245"></script>
+<script src="assets/i18n.js?v=245"></script>
+<script src="assets/data.js?v=245"></script>
+<script src="assets/serverprompt.js?v=245"></script>
+<script src="assets/providers.js?v=245"></script>
+<script src="assets/stickers.js?v=245"></script>
+<script src="assets/prompt.js?v=245"></script>
+<script src="assets/convo.js?v=245"></script>
+<script src="assets/live.js?v=245"></script>
+<script src="assets/livecall.js?v=245"></script>
+<script src="assets/stranger.js?v=245"></script>
+<script src="assets/frames.js?v=245"></script>
+<script src="assets/app.js?v=245"></script>
+<script src="assets/ludo.js?v=245"></script>
+<script src="assets/voice.js?v=245"></script>
+<script>window.NAHB_URL = 'nahb/index.html';</script>
+<script src="nahb-room.js" defer></script>
 
 <!-- اختيار البلد -->
 <div class="country-sheet hidden" id="countrySheet" aria-hidden="true">
@@ -3003,7 +3188,7 @@ body.gb-on #voiceRoom .vr{padding-top:64px}
             <ul class="phone-cc-list" id="phoneCountryList" role="listbox" aria-label="قائمة الدول" data-no-i18n></ul>
           </div>
         </div>
-<script src="assets/sections.js?v=244"></script>
+<script src="assets/sections.js?v=245"></script>
 
 <!-- ٢٣٤: تأكيد الخروج -->
 <div class="exit-dlg" id="exitDlg" role="dialog" aria-modal="true" aria-labelledby="exitTitle">
