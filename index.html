@@ -95,9 +95,9 @@
 .prof-id-v{font-family:ui-monospace,Menlo,monospace;font-size:13px;font-weight:800;letter-spacing:.8px;background:rgba(243,173,84,.14);border:1px solid rgba(243,173,84,.38);color:var(--amber-2,#F3AD54);border-radius:8px;padding:2px 9px}
 .prof-id-c{padding:5px 10px;font-size:11.5px;border-radius:9px;background:transparent;border:1px solid rgba(243,173,84,.4);color:var(--amber-2,#F3AD54);font-family:inherit;font-weight:700}
 </style>
-<link rel="stylesheet" href="assets/styles.css?v=226">
-<link rel="stylesheet" href="assets/home3.css?v=226">
-<link rel="stylesheet" href="assets/ludo.css?v=226">
+<link rel="stylesheet" href="assets/styles.css?v=227">
+<link rel="stylesheet" href="assets/home3.css?v=227">
+<link rel="stylesheet" href="assets/ludo.css?v=227">
 <style>
 /* ==========================================================
    ٢١٩: صفحة الحساب — أسود وذهبي بعمق معدني
@@ -947,20 +947,6 @@
   </div>
 
   <div class="quota-note hidden" id="quotaNote"></div>
-  <!-- ١٨٩: شاشة المواد -->
-  <button class="subjects-bar" id="subjectsBtn" type="button" aria-label="المواد">
-    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H19v18H6.5A2.5 2.5 0 0 1 4 18.5z"/><path d="M8 7.5h7M8 11.5h7"/></svg>
-    <span>المواد</span>
-    <svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m14 6-6 6 6 6"/></svg>
-  </button>
-
-  <!-- ١٨٧: أزرار المذاكرة السريعة -->
-  <div class="study-row" id="studyRow" role="group" aria-label="ابدأ المذاكرة">
-    <button class="study-btn" type="button" data-prompt="اشرح لي درسًا">اشرح لي درسًا</button>
-    <button class="study-btn" type="button" data-prompt="حل معي">حل معي</button>
-    <button class="study-btn" type="button" data-prompt="اختبرني">اختبرني</button>
-  </div>
-
   <form class="composer" id="composer" autocomplete="off">
     <button class="round-btn" id="attachBtn" type="button" aria-label="صورة">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6.5A2.5 2.5 0 0 1 6.5 4h11A2.5 2.5 0 0 1 20 6.5v11a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 17.5z"/><circle cx="9" cy="10" r="1.6"/><path d="m5 17 4.5-4.5 3 3L16 12l4 4"/></svg>
@@ -2508,6 +2494,12 @@
     <span class="head-spacer"></span>
   </header>
   <div class="screen-body">
+    <!-- ٢٢٧: أزرار المذاكرة السريعة انتقلت هنا من شاشة المحادثة -->
+    <div class="study-row study-row-in-sec" id="studyRow" role="group" aria-label="ابدأ المذاكرة">
+      <button class="study-btn" type="button" data-prompt="اشرح لي درسًا">اشرح لي درسًا</button>
+      <button class="study-btn" type="button" data-prompt="حل معي">حل معي</button>
+      <button class="study-btn" type="button" data-prompt="اختبرني">اختبرني</button>
+    </div>
     <p class="hint" id="subjectsHint">اختر المرحلة الدراسية.</p>
     <div class="subj-grid" id="subjGrid"></div>
     <div class="lessons-list hidden" id="lessonsList"></div>
@@ -2554,21 +2546,21 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<script src="assets/config.js?v=226"></script>
-<script src="assets/i18n.js?v=226"></script>
-<script src="assets/data.js?v=226"></script>
-<script src="assets/serverprompt.js?v=226"></script>
-<script src="assets/providers.js?v=226"></script>
-<script src="assets/stickers.js?v=226"></script>
-<script src="assets/prompt.js?v=226"></script>
-<script src="assets/convo.js?v=226"></script>
-<script src="assets/live.js?v=226"></script>
-<script src="assets/livecall.js?v=226"></script>
-<script src="assets/stranger.js?v=226"></script>
-<script src="assets/frames.js?v=226"></script>
-<script src="assets/app.js?v=226"></script>
-<script src="assets/ludo.js?v=226"></script>
-<script src="assets/voice.js?v=226"></script>
+<script src="assets/config.js?v=227"></script>
+<script src="assets/i18n.js?v=227"></script>
+<script src="assets/data.js?v=227"></script>
+<script src="assets/serverprompt.js?v=227"></script>
+<script src="assets/providers.js?v=227"></script>
+<script src="assets/stickers.js?v=227"></script>
+<script src="assets/prompt.js?v=227"></script>
+<script src="assets/convo.js?v=227"></script>
+<script src="assets/live.js?v=227"></script>
+<script src="assets/livecall.js?v=227"></script>
+<script src="assets/stranger.js?v=227"></script>
+<script src="assets/frames.js?v=227"></script>
+<script src="assets/app.js?v=227"></script>
+<script src="assets/ludo.js?v=227"></script>
+<script src="assets/voice.js?v=227"></script>
 
 <!-- اختيار البلد -->
 <div class="country-sheet hidden" id="countrySheet" aria-hidden="true">
@@ -2594,6 +2586,6 @@
             <ul class="phone-cc-list" id="phoneCountryList" role="listbox" aria-label="قائمة الدول" data-no-i18n></ul>
           </div>
         </div>
-<script src="assets/sections.js?v=226"></script>
+<script src="assets/sections.js?v=227"></script>
 </body>
 </html>
