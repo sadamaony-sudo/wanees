@@ -116,10 +116,23 @@
     } else { paintName(); paintBg(); paintId(); }
   }
 
-  function closeScreen() {
+  /* ٢٣٣: إغلاق مضمون — بنشيل كل حاجة ممكن تسيب الشاشة معلّقة فوق الرئيسية */
+  function forceClose() {
     var s = $("voiceScreen");
-    if (s) { s.classList.remove("open"); s.setAttribute("aria-hidden", "true"); }
-    leave(true);
+    if (s) {
+      s.classList.remove("open");
+      s.classList.remove("in-room");
+      s.setAttribute("aria-hidden", "true");
+    }
+    try { closeMenu(); } catch (e1) {}
+    var j = $("voiceJoin"), r = $("voiceRoom");
+    if (j) j.classList.add("hidden");
+    if (r) r.classList.add("hidden");
+  }
+
+  function closeScreen() {
+    forceClose();
+    try { leave(true); } catch (e2) {}
   }
 
   function showJoin() {
@@ -721,5 +734,21 @@
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", bind);
   else bind();
 
-  window.WaneesVoice = { open: openScreen, close: closeScreen, leave: leave };
+  /* ٢٣٣: أي ضغطة على زر الرجوع جوّه الغرفة بتقفلها، وأي خروج من الشاشة بيقفلها،
+     والـEscape كمان — عشان ما تعلقش فوق الرئيسية أو الترفيه */
+  document.addEventListener("click", function (e) {
+    var t = e.target;
+    if (!t || !t.closest) return;
+    if (t.closest("#voiceBack") || t.closest("#voiceBackRoom")) {
+      e.preventDefault();
+      closeScreen();
+    }
+  }, true);
+  document.addEventListener("keydown", function (e) {
+    if (e.key !== "Escape") return;
+    var s = $("voiceScreen");
+    if (s && s.classList.contains("open")) closeScreen();
+  });
+
+  window.WaneesVoice = { open: openScreen, close: closeScreen, forceClose: forceClose, leave: leave };
 })();

@@ -168,7 +168,7 @@
      ========================================================== */
 
   var APP_VERSION = "1.0";
-  var BUILD = 232;                    /* بيتزوّد مع كل زيب */
+  var BUILD = 233;                    /* بيتزوّد مع كل زيب */
 
   /* سجل التحديثات: الأحدث فوق. زوّد سطر واحد في الأول لكل تحديث. */
   /* سجل التحديثات: إدخال واحد نضيف — التطبيق لسه بيتعرض لأول مرة،
@@ -6501,6 +6501,8 @@
   }
 
   function homeGo(where) {
+    /* ٢٣٣: أي انتقال بين الشاشات بيقفل غرفة الصوت لو كانت مفتوحة */
+    try { if (window.WaneesVoice && window.WaneesVoice.close) window.WaneesVoice.close(); } catch (eV) {}
     if (where === "home") { homeOpen(); return; }
     if (where === "fun") { funOpen(); return; }
     if (where === "study") { homeClose(); funClose(); homeNavPaint("study"); try { subjOpen(); } catch (e) {} return; }
